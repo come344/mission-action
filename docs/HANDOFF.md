@@ -7,7 +7,7 @@
 | 项目 | 值 |
 | --- | --- |
 | 当前批次 / 版本 | **第 88 批 / v88** |
-| Git 基线 | `main` 分支，已关联 `origin` = `https://github.com/come344/mission-action`（Private）；基线提交 `25db469`，注解 tag `v88` 已推送（此前历史见 `docs/RELEASES.md`） |
+| Git 基线 | `main` 分支，已关联 `origin` = `https://github.com/come344/mission-action`（Public）；基线提交 `25db469`，注解 tag `v88` 已推送（此前历史见 `docs/RELEASES.md`） |
 | 线上应用 | `app_17mdm67kryn`（https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn） |
 | 当前线上 release | `7723529237920369951` · status `finished` |
 | 构建产物 | 仓库根 `使命行动.html`（Git 忽略；`bash scripts/build.sh` 生成） |
@@ -61,7 +61,7 @@
 - 构建：`bash scripts/build.sh` → 仓库根 `使命行动.html`（Git 忽略，禁止直接手改或提交）。
 - 发布：`bash scripts/deploy.sh`（先 `--dry-run` 检查；需已登录 `lark-cli`），App ID `app_17mdm67kryn`；完整规则/失败降级见 `docs/RELEASE.md`。
 - 发布后：仅用 `present_files` 交付 `online_url`；正文不要输出链接、不要访问链接做检查；把 release/字节/sha256 写入本文件与 `docs/RELEASES.md`。
-- GitHub 远程 `origin` 已配置并完成首次推送：`https://github.com/come344/mission-action`（Private）；已推送 `main` 与 tag `v88`。后续每批：`git push origin main --tags`。
+- GitHub 远程 `origin` 已配置并完成首次推送：`https://github.com/come344/mission-action`（Public）；已推送 `main` 与 tag `v88`。后续每批：`git push origin main --tags`。
 - GitHub Actions CI 已启用：`.github/workflows/ci.yml`（push/PR 触发 `scripts/check.sh` + `scripts/build.sh`，不跑浏览器回归）。
 
 ## 6. 已知问题 / 注意
