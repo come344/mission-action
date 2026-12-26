@@ -3,6 +3,20 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v89 — 第 89 批（2026-12-26，工程优化批次：P0–P2 全量落地）
+- **P0 持久化云存档**：新增零依赖 Node 后端 `server/cloud-sync.mjs`（文件原子落盘、2MiB 上限、topic 校验、IP 限流、CORS、`/api/health`）与 `Dockerfile`；客户端 `g6_account.js` 优先走 `cod-cloud-api`（`build.py --cloud-api` / `window.COD_CLOUD_API`），不再依赖会过期/限流的公共 ntfy；未配置时保留旧 ntfy 兼容回退。修复新设备仅云端有档时因 `saveScore` 不含 CP 漏恢复（`login` 无条件恢复云端存档）。
+- **P0 存档版本迁移**：`G.SAVE_VERSION=3` + `SAVE_MIGRATIONS` + `migrateSave()`（v1→v2 关闭旧战斗辅助；v2→v3 规范化 `hiddenFound/hiddenLog`）；`loadSave` / `mergeSaves` / `applySave` 统一迁移，旧档 fixtures 双端测试。
+- **P0 测试可靠性**：`tests/lib/cdp.mjs` 默认注入 mulberry32 固定随机种子（可 `launch({seed})` 覆盖、`seed:false` 关闭）并标记 `navigator.webdriver=true`（自动化环境新手指引不自动弹窗）；新增 `scripts/test_smoke.sh`（t140/t139/t107/t137 四个核心双端测试，约 6–10 分钟）；GitHub Actions 新增 `smoke` job（安装 Chrome + 中文字体）；CI 静态 job 加入 ESLint、preflight、后端单测。
+- **P0 AI 交接门禁**：`scripts/preflight.sh` 在改 `src/` 时强制同批更新 `docs/HANDOFF.md / CHANGELOG.md / docs/RELEASES.md / package.json / tests/regression/*`，并阻止构建产物/归档/截图日志进暂存区；本地 commit 前与 CI `check-and-build` 均运行。
+- **P1 静态检查与模块拆分**：新增 ESLint 9 高价值正确性规则（`no-redeclare` / `no-undef` / `no-dupe-keys` / `no-unreachable` / `no-constant-condition` / `no-func-assign` / ...）+ `scripts/check.sh` 跨文件顶层声明冲突检查；修复 ESLint 抓到的真实 bug——霜冻弹 `cryoAt` 使用未定义变量 `o`（改 `owner`）、6 个重复翻译键、1 处常量条件；远景 LOD `rigMat` 增加 sRGB 亮度下限 0.24，修复固定种子下 `t128` 深色配件偏暗问题（50/0）。`g4_game.js` 拆为 `g4_setup/g4_game/g4_vehicles/g4_util`，`g5_ui.js` 拆为 `g5_defs/g5_ui/g5_art/g5_boot`，由 `src/build.manifest.json` 接管分组拼接（同组同一 `<script>`，语义不变）。
+- **P1 地图质量门禁**：新增 `G.validateMapConnectivity(map)`（主连通域比例、全部出生点/据点/炸弹点/热点可达、基地到目标点寻路、基地到目标平均距离公平度）；35 张地图 + 7 张大战场加宽版共 42 项全部通过。
+- **P1 性能可观测性**：新增 `G.Perf`（`lobbyReady` / `mapBuild:<id>` / `battleStart:<mode>` 标记、帧时间采样、`snapshot()` 输出 FPS/帧均/P95/Draw/Tri/Heap）；`?debug=1` 或 `window.COD_DEBUG=true` 显示左下角 `#perfOverlayDebug` 面板。
+- **P1 平衡/数据体检**：新增 `scripts/balance_report.mjs`（固定种子的武器分系 DPS/极差、13 模式 rollRoster 有效性、42 地图连通性、奖励池统计、30s 确定性 TDM 自动对局摘要；支持 `--no-match` / `--json` / `--out`；不发送遥测）；报告当前 328 武器 / 13 模式 / 42 地图 0 问题，明确“控制堆量、以数据驱动平衡”。
+- **P2 新手指引**：大厅侧栏新增「🧭 新手指引」`btnGuide`，`openGuide/maybeShowGuide` 提供 3 步上手（模式/配装/隐藏奖励）；首次进入自动展示（`navigator.webdriver` 自动化环境跳过，避免打断回归），`localStorage['cod_op_guide_seen_v1']` 记录。
+- **P2 GitHub Release / 交付**：新增 `scripts/release_github.sh`（生成 `使命行动-vNN.html` + `.sha256` 并创建/更新 GitHub Release）；新增 `Dockerfile`、`.dockerignore`、`server/README.md`；`package.json` 升至 `89.0.0` 并补 lint/preflight/server/test:server/balance/release 脚本。
+- **测试**：新增 `tests/regression/t140_batch89.mjs`（双端 21 项：云后端注册/上传/跨设备恢复、存档迁移、Perf、指引、全地图连通性、平衡脚本）；`tests/regression` 共 39 个。
+- 产物：见 `docs/RELEASES.md` / `docs/HANDOFF.md`。
+
 ## v88 — 第 88 批（2026-12-26）
 - 新增常规/排位地图「星海大学城」`campus`（88×88 urban，教学楼/图书馆/宿舍/食堂/体育馆/操场，入 `STD_MAPS` 与排位池）。
 - 新增大厅模式「手枪对决」`pistol`（4v4 / 300s / 40 杀 / 排位）：玩家主副武器为背包副武器手枪（默认 glock）、人机随机手枪、禁技能/海克斯/被动、100 血、禁切配装、仅可拾取手枪、不可占点；大厅模式格高亮。

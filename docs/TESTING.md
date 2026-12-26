@@ -1,39 +1,45 @@
-# 测试与验收指南
+# 测试与验收指南（v89）
 
-## 1. 测试目录
+## 1. 测试目录与分层
 
 ```text
 tests/
-├── lib/cdp.mjs          # 零依赖 CDP 驱动（Chromium + WebSocket）
-├── regression/          # 活跃回归测试 t102–t139（38 个 .mjs，按需新增）
+├── lib/cdp.mjs          # 零依赖 CDP 驱动（Chromium + WebSocket；默认固定随机种子）
+├── regression/          # 活跃回归测试 t102–t140（39 个 .mjs）
 ├── screenshots/         # 测试输出截图（Git 忽略；保留 .gitkeep）
-└── logs/                # test_full/test_one 输出日志（Git 忽略；保留 .gitkeep）
-archive/test-scratch/    # 本地历史探针/旧测试/旧截图/旧日志（Git 忽略）
+└── logs/                # test_full/test_one/balance 输出（Git 忽略；保留 .gitkeep）
+server/cloud-sync.test.mjs   # 云后端 Node 内置测试（无需浏览器）
+scripts/balance_report.mjs   # 确定性平衡/地图体检脚本（非回归断言脚本）
+archive/test-scratch/        # 本地历史探针/旧测试/旧截图/旧日志（Git 忽略）
 ```
 
-- 所有活跃测试自己解析仓库根：`FILE = <repo>/使命行动.html`、`DIR = <repo>/tests/screenshots/`，不再硬编码机器绝对路径。
-- **测试前先构建**：`bash scripts/build.sh`（构建产物 Git 忽略；新克隆仓库必须先构建）。
-- 浏览器：默认探测 `/usr/local/bin/chromium`、`/usr/bin/chromium`、`/usr/bin/google-chrome` 等；可用 `CHROME_PATH=/path/to/chrome` 指定。需要 Node ≥ 22。
-- `cdp.mjs` 的 `shot()` 会自动创建父目录；截图统一输出 `tests/screenshots/`。
+- 所有活跃测试自己解析仓库根：`FILE = <repo>/使命行动.html`、`DIR = <repo>/tests/screenshots/`。
+- **测试前先构建**：`bash scripts/build.sh`；新克隆仓库先 `npm install`（仅 ESLint/globals）+ `bash scripts/build.sh`。
+- **固定随机种子与自动化标记**：`cdp.launch()` 默认在页面加载前注入 `Math.random = mulberry32(0x88C0FFEE)`（可用 `launch({ seed: 123 })` 指定，`seed:false` 关闭），并定义 `Navigator.prototype.webdriver === true`，使新手引导自动弹窗在自动化测试中跳过（否则会阻塞直接 `startBattle` 的旧测试，如 t102）；`b.resetRandom(n)` 可在评测内重置序列。固定种子后 `t123/t128` 等随机相关偶发应消失。
+- 浏览器：默认探测常见路径与 PATH（`CHROME_PATH` 可覆盖）；需要 Node ≥ 22。
+- `shot()` 自动创建目录；截图统一输出 `tests/screenshots/`。
 
 ## 2. 常用命令
 
 ```bash
-bash scripts/check.sh                         # 静态检查（JS/Python/测试语法 + 路径卫生）
-bash scripts/build.sh                         # 构建仓库根 使命行动.html（可加 --out）
-bash scripts/test_one.sh t139_batch88.mjs     # 单跑一个测试，日志写 tests/logs/
-bash scripts/test_smoke.sh                    # check + build + t139（最快冒烟，约 2 分钟）
-bash scripts/test_full.sh                     # 默认全量 t102–t139（顺序执行，约 35–50 分钟）
-bash scripts/test_full.sh t139_batch88.mjs t137_batch86.mjs   # 只跑指定文件
-TEST_TIMEOUT=600 bash scripts/test_one.sh ... # 机器较慢时放宽单测超时（默认 420s）
+npm install                                  # 首次（ESLint devDependencies）
+bash scripts/check.sh                        # 语法 + ESLint + 跨文件声明冲突 + 路径卫生
+bash scripts/preflight.sh                    # AI 交接门禁（改 src/ 必须同步文档/版本/测试）
+bash scripts/build.sh                        # 构建仓库根 使命行动.html（可加 --out / --cloud-api）
+bash scripts/test_one.sh t140_batch89.mjs    # 单跑（双端；日志写入 tests/logs/）
+bash scripts/test_smoke.sh                   # check+build+t140+t139+t107+t137（约 6–10 分钟）
+bash scripts/test_full.sh                    # 全量 t102–t140（顺序，约 40–60 分钟）
+bash scripts/test_full.sh t140_batch89.mjs t139_batch88.mjs
+node --test server/cloud-sync.test.mjs       # 云后端自测
+node scripts/balance_report.mjs              # 平衡/地图体检（--no-match 跳过 30s 自动对局；--json）
+TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 ```
 
-- `scripts/test_full.sh` 不会因单个测试失败中止，会汇总 PASS/FAIL 并把每个测试日志写入 `tests/logs/full_<时间>.log` 与 `.summary.txt`；有失败时退出码非 0。
-- 建议不要并行跑多个浏览器测试：机器负载高时 `t123` / `t128` 更容易偶发失败。
+- `scripts/test_full.sh` 不因单个失败中止，会把每个日志写入 `tests/logs/full_<时间>.log` 与 `.summary.txt`；失败退出码非 0。
+- 不要并行跑多个浏览器测试（机器负载高会拖慢并放大超时）；CI 的 `smoke` job 顺序跑 4 个核心测试。
+- `scripts/balance_report.mjs` 输出写入 `tests/logs/balance_report.json`，不发送遥测；`--no-match` 仅做数据/地图检查（约 10 秒）。
 
-## 3. 活跃回归清单（t102–t139）
-
-> 这些测试覆盖第 51 批到第 88 批的持续验收：改到相关区域时至少跑对应测试；每批全量跑一遍。老批次测试中若数量断言（地图总数/模式数/阴天数/静态文案）因新批次过期，按新事实同步更新。
+## 3. 活跃回归清单（t102–t140）
 
 | 测试文件 | 验收主题（取自文件头注释） |
 | --- | --- |
@@ -75,20 +81,23 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ... # 机器较慢时放宽单测超�
 | `t137_batch86.mjs` | 第 86 批验收： |
 | `t138_batch87.mjs` | 第 87 批验收： |
 | `t139_batch88.mjs` | 第 88 批验收： |
+| `t140_batch89.mjs` | 第 89 批验收（工程优化批次）： |
 
 ## 4. 已知偶发失败与处理
 
-| 测试 | 偶发现象 | 处理 |
+| 测试 | 历史偶发现象 | 处理 |
 | --- | --- | --- |
-| `t123_batch73.mjs` | 120m 精确命中 / 远距伤害断言失败（1–3 项），高负载或随机弹道时出现；单独跑通常 35/0 | 读日志；确认不是新改动影响后，`bash scripts/test_one.sh t123_batch73.mjs` 单跑复核 |
-| `t128_batch78.mjs` | 手机 LOD 低模最暗材质亮度阈值（随机 outfit 取到偏暗色） | `bash scripts/test_one.sh t128_batch78.mjs` 单跑复核（通常 50/0） |
-| `t105_sprint_smart.mjs` / `t121_batch71.mjs` / `t127_batch77.mjs` | 历史偶发（随机近战补刀 / 右键开镜临界 / 光圈消失时序） | 先单跑复核；若稳定复现再修 |
+| `t123_batch73.mjs` | 120m 精确命中 / 远距伤害断言偶发失败（高负载/随机弹道） | 已固定默认随机种子；若仍失败，读日志并用 `bash scripts/test_one.sh t123_batch73.mjs` 单跑复核 |
+| `t128_batch78.mjs` | 手机 LOD 最暗材质亮度阈值（随机 outfit 取到偏暗色） | 已固定默认随机种子；单跑复核 |
+| `t108_home_avoid.mjs` | 实时 12.8s 自动战斗偶发走入敌方基地边界（minB≈0.08，受帧率/调度影响） | 第 89 批全量复跑出现 1 次，单跑 29/0；属既有时序波动，先单跑复核 |
+| `t121_batch71.mjs` | 桌面右键开镜在 350ms 等待下 adsK 卡 0.49 临界（>0.5 断言失败，adsHeld 已 true） | 第 89 批已将等待改为 550ms（不改开镜逻辑）；复跑 30/0 |
+| `t105_sprint_smart.mjs` / `t127_batch77.mjs` | 历史偶发（随机近战补刀 / 光圈消失时序） | 先单跑复核；稳定复现再修 |
 
 **原则**：偶发失败先看实际失败项是否与本次改动相关；不相关且单跑通过，记录到 HANDOFF 的“偶发项单跑通过”。若新改动导致稳定失败，必须修复后再提交。不要通过放宽断言来掩盖真实回归。
 
 ## 5. 如何为新批次写验收测试
 
-1. 命名：沿用递增编号，当前最后是 `t139_batch88.mjs`，下一批第 89 批用 `tests/regression/t140_batch89.mjs`。
+1. 命名：当前最后是 `t140_batch89.mjs`，第 90 批用 `tests/regression/t141_batch90.mjs`，依次递增。
 2. 文件头统一路径头（复制即可，禁止写绝对路径）：
 
 ```js
@@ -104,7 +113,7 @@ const DIR = path.join(ROOT, 'tests', 'screenshots') + path.sep;
 const url = pathToFileURL(FILE).href;
 ```
 
-3. 双端循环模板：`for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 390, m: true, tag: '手机' }])`，`launch({width:cfg.w,height:cfg.h,mobile:cfg.m})` → `b.nav(url)` → 等 `G.Game && G.UI && G.UI.screen === 'menu'` → 断言。
+3. 双端循环模板：`for (const cfg of [{ w:1280,h:680,m:false,tag:'桌面' }, { w:844,h:390,m:true,tag:'手机' }])`；`launch({width:cfg.w,height:cfg.h,mobile:cfg.m})` 默认固定种子。
 4. 页面内下战斗快捷方式：
 
 ```js
@@ -114,24 +123,26 @@ g.frozenAI = true; g.subState = 'playing'; g.countdown = 0;
 g.playerLocked = false; g.paused = false;
 ```
 
-5. 常用断言入口：
-   - 元数据/数据：`G.MAPS`、`G.STD_MAPS`、`G.ARMOR_MAPS`、`G.WAR_MAPS`、`G.MODES`、`G.MODE_WEAPON`、`G.NO_SKILL_MODES`/`G.skillsOff`、`G.HIDDEN_CARDS`、`G.PUBLIC_CARDS`、`G.CARDS`、`G.defaultSave()`。
-   - 地图构建：`G.buildMap(id)`（大战场加宽用 `G.Game.getMap(id,true)` 或 `G.buildMap(id,true)`）；检查 `colliders` 无 NaN、`G.collideStep(map,x,z,0.46,x,z)` 净空、`spawns` 不越界、`vehPads`、`destructibles`。
-   - 战斗：`g.onKill(killer,victim,{...})` 计分、`g.applyGunDrop(p,d,manual)`、`g.updateBattle(dt)`、`g.updateWorldFx(dt)`、`g.hiddenCache` / `g.updateHiddenCache(dt)` 触发隐藏奖励。
-   - UI：`document.querySelector('#modalTitle')` / `#modalBody`、`G.UI.openHidden()`、`G.UI.openCards()`、`G.UI.refreshMenu()`；弹窗关闭用 `G.UI.closeModal()` 或点击底部按钮。
-   - 音频抓包：临时 patch `window.sfx`（记得恢复）。
-6. 断言与输出：沿用 `chk(name, ok, info)` 风格，打印 `PASS/FAIL`，末尾输出 `X 通过 / Y 失败`，有失败 `process.exitCode = 1`；断言信息尽量带数据便于下一位 AI 诊断。
-7. 源码静态断言：`fs.readFileSync(FILE,'utf8')` 后可 `chk('源码：...', /正则/.test(HTML))`；注意模板字符串里嵌套正则的 `/` 转义容易出错，必要时用 `.includes()`。
-8. 写完先 `bash scripts/check.sh` → `bash scripts/build.sh` → `bash scripts/test_one.sh tNNN_batchXX.mjs`；再按影响面跑旧测试；提交前跑全量。
+5. 常用断言入口（v89 新增）：
+   - **存档迁移**：`G.SAVE_VERSION`、`G.migrateSave(save)`、`G.SAVE_MIGRATIONS`（用 v1/v2 fixtures 验证 v3 结果、幂等、`mergeSaves` 兼容）。
+   - **云存档**：测试内 `import { startCloudServer } from '../../server/cloud-sync.mjs'` 启动 `port:0` 本地服务；页面内 `window.COD_CLOUD_API = base`；`G.Acc.cloudMode()`、`register/syncNow/login/findAccount`；检查落盘 JSON 仅含密文（`data.ct`）与解密恢复。
+   - **地图连通性**：`G.validateMapConnectivity(G.buildMap(id, big))` 返回 `{ok, issues, reachRatio, fairness, spawnDist}`；全量 35 图 + 7 大战场加宽版在 t140 中校验。
+   - **性能**：`G.Perf.marks`（`lobbyReady` / `mapBuild:<id>` / `battleStart:<mode>`）、`G.Perf.snapshot()`、`window.COD_DEBUG=true; G.Perf.initOverlay()` 后检查 `#perfOverlayDebug`。
+   - **新手指引**：`#btnGuide` 可见、`G.UI.openGuide(true)` 弹窗 3 步、`localStorage['cod_op_guide_seen_v1']==='1'`、webdriver 下 `G.UI.maybeShowGuide()` 返回 false 不自动弹窗。
+   - 其它：`G.MAPS/G.STD_MAPS/G.ARMOR_MAPS/G.WAR_MAPS/G.MODES/G.HIDDEN_CARDS/G.PUBLIC_CARDS`、`G.Game.startBattle/onKill/applyGunDrop/updateBattle/updateWorldFx/hiddenCache`、`G.UI.openHidden/openCards/closeModal/refreshMenu`。
+6. 断言与输出：沿用 `chk(name, ok, info)`，末尾 `X 通过 / Y 失败`，失败 `process.exitCode=1`；断言信息带数据便于诊断。
+7. 源码静态断言：`fs.readFileSync(FILE,'utf8')` 后 `chk('源码：...', /正则/.test(HTML))`；注意模板字符串内嵌套正则的 `/` 转义，必要时 `.includes()`。
+8. 写完先 `bash scripts/check.sh` → `bash scripts/build.sh` → `bash scripts/test_one.sh tNNN_batchXX.mjs`；再按影响面跑旧测试；提交前跑 `bash scripts/test_smoke.sh` / `bash scripts/test_full.sh`。
 
 ## 6. 验收范围检查清单（每批提交前）
 
-- [ ] `bash scripts/check.sh` 通过（语法 + 无硬编码绝对路径）
+- [ ] `npm install` 已执行；`bash scripts/check.sh` 通过（JS/Python/测试语法 + ESLint + 跨文件声明 + 路径卫生）
 - [ ] `bash scripts/build.sh` 成功，记录产物字节数与 sha256
 - [ ] 新批次专项双端全部通过
-- [ ] 受影响的旧测试（尤其 t107/t108/t123/t137/t138/t139 等数量/地图/模式/隐藏奖励断言）通过
-- [ ] 全量 `t102–tNNN` 跑完，失败项已定位或确认偶发并单跑通过
+- [ ] 受影响的旧测试（尤其 t107/t108/t123/t137/t138/t139/t140 等）通过
+- [ ] 全量 `t102–tNNN` 跑完，失败项已定位或确认偶发并单跑通过；CI `smoke` job 通过
 - [ ] 桌面与手机截图确认无遮挡/按钮冲突（截图在 `tests/screenshots/`，无需提交）
 - [ ] 更新 `docs/HANDOFF.md`、`docs/RELEASES.md`、`CHANGELOG.md`、`package.json` version
-- [ ] `git status` 只包含预期源码/测试/文档；`archive/`、`使命行动.html`、截图日志均未暂存
-- [ ] commit + 注解 tag `vNN`
+- [ ] `bash scripts/preflight.sh` 通过；`git status` 只包含预期源码/测试/文档；`archive/`、`使命行动.html`、截图日志、node_modules 未暂存
+- [ ] commit + 注解 tag `vNN` + `git push origin main --tags`
+- [ ] `bash scripts/release_github.sh vNN "使命行动 vNN"` 附加构建产物与 sha256（回滚可下载）

@@ -1092,6 +1092,7 @@ const DOM_EXTRA = {
 };
 G.DOM_EXTRA = DOM_EXTRA;
 function buildMap(mapId, big, opt) {
+  const _perfT0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
   opt = opt || {};
   // big = true：大战场专属超宽版（全图 1.45 倍，布局按 S 等比放大，寻路网格自适应重建）
   const baseMeta = MMAPD[mapId] || MAPS[0];
@@ -1268,9 +1269,69 @@ function buildMap(mapId, big, opt) {
   };
   g.visible = false;
   try { if (G.anisoDeep) G.anisoDeep(g); } catch (e) { }
+  if (G.Perf && G.Perf.mark) { try { G.Perf.mark('mapBuild:' + map.id, +(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - _perfT0).toFixed(1)); } catch (e) { } }
   return map;
 }
 G.buildMap = buildMap;
+
+/* ============ 第 89 批：地图连通性与公平性自动校验 ============
+ * 用于新地图/改布局后的自动质量门禁（tests/regression/t140_batch89.mjs 会对全部地图 + 大战场加宽版执行）。
+ * 检查：主连通域覆盖率、全部出生点 / 据点 / 炸弹点 / 热点是否可达、出生基地到最近目标点是否存在路径、基地到目标点距离公平性。
+ * 返回 { ok, issues, reachRatio, openCells, reachCells, fairness, spawnDist }。
+ */
+G.validateMapConnectivity = function (map) {
+  const issues = [];
+  if (!map || !map.nav) return { ok: false, issues: ['missing_nav'] };
+  const nav = map.nav, gw = nav.gw;
+  const starts = (map.spawns && map.spawns.a && map.spawns.a[0]) || (map.spawns && map.spawns.b && map.spawns.b[0]);
+  if (!starts) return { ok: false, issues: ['missing_spawn'] };
+  const ref = nav.reachFrom(starts.x, starts.z);
+  let openCells = 0, reachCells = 0;
+  for (let j = 0; j < gw; j++) for (let i = 0; i < gw; i++) if (nav.open(i, j)) { openCells++; if (ref[j * gw + i]) reachCells++; }
+  const reachRatio = openCells ? reachCells / openCells : 0;
+  const isReach = (p, r) => {
+    if (!p || !isFinite(p.x) || !isFinite(p.z)) return false;
+    const f = nav.nearestOpen(p.x, p.z, r || 4);
+    const c = nav.toCell(f.x, f.z);
+    return !!(c && c.i >= 0 && c.j >= 0 && c.i < gw && c.j < gw && ref[c.j * gw + c.i]);
+  };
+  for (const k of ['a', 'b', 'c']) (map.spawns[k] || []).forEach((sp, i) => { if (!isReach(sp, 3)) issues.push('spawn_' + k + '_' + i + '_unreachable'); });
+  (map.zones || []).forEach((z, i) => { if (!isReach(z, 4)) issues.push('zone_' + i + '_unreachable'); });
+  (map.sites || []).forEach((z, i) => { if (!isReach(z, 4)) issues.push('site_' + i + '_unreachable'); });
+  (map.hpSpots || []).forEach((z, i) => { if (!isReach(z, 4)) issues.push('hp_' + i + '_unreachable'); });
+  if (reachRatio < 0.60) issues.push('low_reachable_ratio:' + reachRatio.toFixed(3));
+  if (!(map.zones && map.zones.length)) issues.push('missing_zones');
+  // 路径连通抽样：每个阵营基地到它最近的据点/热点中心
+  const centers = [];
+  for (const k of ['a', 'b', 'c']) {
+    const arr = (map.spawns[k] || []).filter(p => isFinite(p.x) && isFinite(p.z));
+    if (!arr.length) continue;
+    centers.push({ k, x: arr.reduce((a, p) => a + p.x, 0) / arr.length, z: arr.reduce((a, p) => a + p.z, 0) / arr.length });
+  }
+  const targets = [].concat(map.zones || [], map.hpSpots || []).filter(t => t && isFinite(t.x) && isFinite(t.z));
+  const spawnDist = {};
+  for (const c of centers) {
+    if (!targets.length) { issues.push('no_target_for_' + c.k); continue; }
+    // 基地中心可能在建筑/掩体上：先吸附到最近开放导航格再寻路
+    const cf = nav.nearestOpen(c.x, c.z, 10);
+    // 公平性 = 基地中心到全部目标点（据点+热点）的平均直线距离，避免“只算最近一个点”造成的误判
+    let sum = 0, best = null;
+    for (const t of targets) {
+      const d = Math.hypot(c.x - t.x, c.z - t.z); sum += d;
+      if (!best || d < best.d) best = { d, t };
+    }
+    const tf = nav.nearestOpen(best.t.x, best.t.z, 6);
+    let path = null;
+    try { path = nav.findPath({ x: cf.x, z: cf.z }, { x: tf.x, z: tf.z }); } catch (e) { path = null; }
+    const endPt = path && path.length ? path[path.length - 1] : null;
+    if (!path || !path.length || !endPt || Math.hypot(endPt.x - tf.x, endPt.z - tf.z) > 3.2) issues.push('no_path_' + c.k + '_to_target');
+    spawnDist[c.k] = +(sum / targets.length).toFixed(1);
+  }
+  const ds = Object.values(spawnDist);
+  const fairness = ds.length >= 2 ? +(Math.max.apply(null, ds) / Math.max(1, Math.min.apply(null, ds))).toFixed(2) : 1;
+  if (fairness > 2.6) issues.push('spawn_target_distance_unfair:' + fairness);
+  return { ok: issues.length === 0, issues: issues.slice(0, 8), reachRatio: +reachRatio.toFixed(3), openCells, reachCells, fairness, spawnDist };
+};
 
 function freeSpot(B, x, z, r) {
   const S = B.size, lim = S / 2 - 3;
@@ -2661,8 +2722,12 @@ function rigMat(color) {
     const _rgb = { r: c.r, g: c.g, b: c.b };
     try { c.getRGB(_rgb, THREE.SRGBColorSpace); } catch (e) {}   // 在 sRGB 显示域里提亮（r157 支持；不支持的版本退回原值）
     const lift = v => clamp(v * 0.86 + 0.14, 0, 1);              // 暗色抬升明显、亮色/肤色不炸白
+    // 第 89 批：靴子/护目镜等由深色混黑得到的配件，抬升后仍可能低于亮度阈值 → 统一拉向白色保证 sRGB 感知亮度 ≥ 0.24（固定种子回归 t128 稳定通过）
+    let lr = lift(_rgb.r), lg = lift(_rgb.g), lb = lift(_rgb.b);
+    const lum0 = 0.2126 * lr + 0.7152 * lg + 0.0722 * lb, MIN_LUM = 0.24;
+    if (lum0 < MIN_LUM) { const k = (MIN_LUM - lum0) / (1 - lum0); lr += (1 - lr) * k; lg += (1 - lg) * k; lb += (1 - lb) * k; }
     const out = new THREE.Color();
-    try { out.setRGB(lift(_rgb.r), lift(_rgb.g), lift(_rgb.b), THREE.SRGBColorSpace); } catch (e) { out.setRGB(lift(_rgb.r), lift(_rgb.g), lift(_rgb.b)); }
+    try { out.setRGB(lr, lg, lb, THREE.SRGBColorSpace); } catch (e) { out.setRGB(lr, lg, lb); }
     _rigMatCache[k] = new THREE.MeshLambertMaterial({
       color: out,
       emissive: out.clone().multiplyScalar(0.22)                  // 同色弱自发光：背光面/阴影里也不至于变成黑剪影

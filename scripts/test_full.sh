@@ -23,7 +23,7 @@ else
   while IFS= read -r t; do
     case "$(basename "$t")" in t100*|t101*) continue;; esac
     TESTS+=("$t")
-  done < <(ls "$ROOT"/tests/regression/t1[0-3][0-9]_*.mjs 2>/dev/null | sort)
+  done < <(ls "$ROOT"/tests/regression/t[0-9]*_*.mjs 2>/dev/null | sort -V)
 fi
 
 fail=0; pass=0; total=${#TESTS[@]}

@@ -1,50 +1,3 @@
-/* ============================================================
- * g5_ui.js —— 菜单 / 部署 / 背包 / 角色 / 名片 / 成就 / 任务 / 设置 / HUD / 触屏
- * ============================================================ */
-'use strict';
-
-/* 动态个性名片 HTML（被占领据点/无名片…统一复用）：c 为 CARDS 条目，name 为玩家或人机昵称，sub 为等级军衔等副标题 */
-function cardHTML(c, name, sub, extraCls, style) {
-  c = c || CARDS[0];
-  return '<div class="dynCard ' + (c.cls || '') + (c.static ? ' staticCard' : '') + (extraCls ? ' ' + extraCls : '') + '" style="--c1:' + c.c1 + ';--c2:' + c.c2 + ';--c3:' + (c.c3 || '#ffffff') + ';' + (style || '') + '">' +
-    '<i class="dcFx f1"></i><i class="dcFx f2"></i><i class="dcGrid"></i><i class="dcSweep"></i>' +
-    '<span class="dcEm">' + (c.em || '★') + '</span>' +
-    '<div class="dcTxt"><b>' + escapeHtml(name || '') + '</b><em>' + c.name + ' · ' + c.title + '</em>' + (sub ? '<span>' + sub + '</span>' : '') + '</div>' +
-    (extraCls && extraCls.indexOf('mini') >= 0 ? '' : '<i class="dcSig">' + (c.sig || '') + '</i>') +
-    '</div>';
-}
-G.cardHTML = cardHTML;
-
-/* 第 82 批：击杀骷髅图标 —— 只保留头骨（无交叉骨），实体填充（currentColor：非爆头白 / 爆头红），
- * 眼窝、鼻孔、牙缝用 evenodd 子路径真正镂空（透出下方画面）。 */
-G.SKULL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="' +
-  'M12 1.6C6.7 1.6 2.8 5.5 2.8 10.7C2.8 13.4 4 15.5 5.9 16.8L6.4 19.8C6.5 20.7 7.2 21.3 8.1 21.3L15.9 21.3C16.8 21.3 17.5 20.7 17.6 19.8L18.1 16.8C20 15.5 21.2 13.4 21.2 10.7C21.2 5.5 17.3 1.6 12 1.6Z' +
-  'M9.55 10.1C8.15 10.1 7.05 11.1 7.05 12.2C7.05 13.4 8.15 14.3 9.55 14.3C10.95 14.3 12.05 13.4 12.05 12.2C12.05 11.1 10.95 10.1 9.55 10.1Z' +
-  'M14.45 10.1C13.05 10.1 11.95 11.1 11.95 12.2C11.95 13.4 13.05 14.3 14.45 14.3C15.85 14.3 16.95 13.4 16.95 12.2C16.95 11.1 15.85 10.1 14.45 10.1Z' +
-  'M12 13.3L10.4 16.1L13.6 16.1Z' +
-  'M9.3 17.6H10.4V20.2H9.3ZM11.45 17.6H12.55V20.2H11.45ZM13.6 17.6H14.7V20.2H13.6Z' +
-  '"/></svg>';
-
-/* 第 6 批：五大战斗辅助开关（PC / 移动端 / 设置共用） */
-const ASSIST_KEYS = ['autoPath', 'autoBattle', 'smart', 'smartADS', 'smartFire', 'autoLoot'];
-const ASSIST_NAMES = { autoPath: '🧭 自动寻路', autoBattle: '⚡ 自动战斗', smart: '🎯 智能战斗', smartADS: '🔍 智能开镜', smartFire: '🔫 自动射击', autoLoot: '🎒 自动拾取武器' };
-/* 第 60 批：触屏按键可自定义布局（归一化位置 x/y + 缩放 s），设置中打开可视化编辑器拖拽与调大小 */
-const TOUCH_BTN_DEFS = [
-  { id: 'btnFire', label: '开火', x: 0.931, y: 0.713, size: 84, fs: 13 },
-  { id: 'btnADS', label: '瞄准', x: 0.846, y: 0.595, size: 52, fs: 10 },
-  { id: 'btnReload', label: '换弹', x: 0.841, y: 0.779, size: 48, fs: 10 },
-  { id: 'btnMed', label: '💉3', x: 0.713, y: 0.528, size: 44, fs: 10 },
-  { id: 'btnJump', label: '跳/翻', x: 0.954, y: 0.531, size: 46, fs: 10 },
-  { id: 'btnSwitch', label: '切枪', x: 0.891, y: 0.441, size: 44, fs: 9 },
-  { id: 'btnGrenade', label: '手雷', x: 0.950, y: 0.400, size: 44, fs: 9 },
-  { id: 'btnSkill', label: '扫描', x: 0.826, y: 0.433, size: 46, fs: 9 },
-  { id: 'btnCrouch', label: '半蹲', x: 0.775, y: 0.656, size: 44, fs: 9 },
-  { id: 'btnProne', label: '趴下', x: 0.775, y: 0.785, size: 44, fs: 9 },
-  { id: 'btnSlide', label: '滑铲', x: 0.774, y: 0.526, size: 46, fs: 10 },
-  { id: 'btnVeh', label: '上车', x: 0.774, y: 0.269, size: 46, fs: 9 },
-  /* 第 83 批：聊天频道条（团队/全部）也纳入自定义布局 —— 可拖动避开移动区域（bar:true 表示按左上角坐标定位，不改宽高） */
-  { id: 'chatBar', label: '聊天', x: 0.012, y: 0.015, size: 40, fs: 8, bar: true }
-];
 const UI = G.UI = {
   modalOpen: false, screen: '', _els: {}, mmT: 0, hitT: 0, hurtT: 0, animT: 0,
   mapPre: {}, hitmarkerT: 0, bannerTO: 0, cdShown: -1,
@@ -294,6 +247,7 @@ const UI = G.UI = {
     on('btnSkins', () => { this.skinTag = '全部'; this._modalKeepScroll = null; this.openSkins(G.S.loadout.primary); });   // 第 16 批：大厅直达枪械皮肤
     on('btnCard', () => this.openCards());
     on('btnHidden', () => this.openHidden());   // 第 88 批：隐藏发现（未知信号破译档案）
+    on('btnGuide', () => this.openGuide(true));   // 第 89 批：新手指引（可随时在侧栏重看）
     on('btnMeta', () => this.openMeta());
     // 第 71 批：btnHex 改为触屏 tapBtn（pointerdown），见 bindTouch
     on('btnAch', () => this.openAch());
@@ -411,6 +365,9 @@ const UI = G.UI = {
     this.renderQuickModes();
     this.refreshMenu();
     this.syncAutoButtons(true);
+    if (G.Perf && G.Perf.mark) G.Perf.mark('lobbyReady');
+    // 第 89 批：首次进入大厅自动展示 3 步新手指引（自动化测试环境 webdriver 下不自动弹窗，避免打断既有回归）
+    setTimeout(() => { try { this.maybeShowGuide(); } catch (e) { } }, 420);
     // 第 26 批：账号初始化（读取本机账号；勾选「记住密码」时用本机设备密钥自动解锁）
     if (G.Acc && G.Acc.init) G.Acc.init().then(() => { this.syncAutoButtons(true); if (this.modalOpen) this.refreshSettingsIfOpen(); }).catch(() => { });
   },
@@ -2112,6 +2069,28 @@ const UI = G.UI = {
     });
   },
 
+  /* ============================ 第 89 批：新手指引（3 步上手 + 首次进入自动提示 + 可随时重看） ============================ */
+  openGuide(manual) {
+    try { localStorage.setItem('cod_op_guide_seen_v1', '1'); } catch (e) { }
+    const body = `<div class="miniNote"><b>欢迎来到《使命行动》！</b> 这是单文件 3D 横屏射击游戏，电脑端与手机横屏都可玩；下面 3 步帮你快速上手，详细操作随时可在「设置」中调整。</div>
+      <div class="achList">
+        <div class="it"><i>1️⃣</i><span><b>选模式开打</b>：大厅左下「全部模式」选地图/规则，或直接点「⚡ 快速匹配」；手机可横屏，触屏按键位置/大小/透明度都能在设置里自定义。</span></div>
+        <div class="it"><i>2️⃣</i><span><b>配好装备</b>：右侧「背包」编辑四组配装（按 ~ 切换，阵亡后下次复活生效），「🔧 枪械改装」可改瞄准镜/枪口/枪管/握把/弹匣/枪托并 360° 预览模型。</span></div>
+        <div class="it"><i>3️⃣</i><span><b>找隐藏奖励</b>：每局战场随机藏 1 处金色 ❓ 未知信号，走近自动破译隐藏名片；大厅「❓ 隐藏发现」可查看收集进度，赛季通行证奖励优先补发未拥有收藏。</span></div>
+      </div>
+      <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><span class="tag or">操作提示</span><span class="tag">左键开火</span><span class="tag">右键/开镜键瞄准</span><span class="tag">G 长按丢雷</span><span class="tag">4 打针</span><span class="tag">空格翻越</span></div>`;
+    this.openModal('🧭 新手指引', '3 步快速上手 · ' + (manual ? '随时可从侧栏重新打开' : '首次进入自动提示'), body, [
+      { label: '知道了', fn: () => this.closeModal() },
+      { label: '打开全部模式', fn: () => { this.closeModal(); const el = document.querySelector('.modePanel') || document.getElementById('btnQuick'); if (el && el.scrollIntoView) { try { el.scrollIntoView({ block: 'center' }); } catch (e) { } } window.__guideHighlight = true; } }
+    ]);
+  },
+  maybeShowGuide(force) {
+    if (!force && (typeof navigator !== 'undefined' && navigator.webdriver)) return false;
+    let seen = false; try { seen = localStorage.getItem('cod_op_guide_seen_v1') === '1'; } catch (e) { }
+    if (seen || this.modalOpen || !G.Game || G.Game.state !== 'menu') return false;
+    this.openGuide(false); return true;
+  },
+
   /* ============================ 第 88 批：隐藏发现（未知信号破译档案） ============================ */
   openHidden() {
     const S = G.S, hc = G.HIDDEN_CARDS || [], un = cardsUnlocked(S);
@@ -3797,7 +3776,7 @@ const UI = G.UI = {
     this.setText('rsScore', res.scoreText);
     const top = res.rows[0]; const myIdx = res.rows.findIndex(x => x.isPlayer);
     this.setText('rsMvpTag', top && top.isPlayer ? 'MVP' : '第 ' + (myIdx + 1) + ' 名');
-    this.$('rsBoardBody').innerHTML = res.rows.map((x, i) => `<tr class="${x.isPlayer ? 'me' : ''} ${x.isPlayer ? '' : (x.ally && !G.S && false ? '' : (x.ally ? 'win' : 'lose'))}"><td>${escapeHtml(x.name)}${x.isPlayer ? '（你）' : ''}${x.teamName ? ' <span style="font-size:9px;color:' + G.teamColor(x.team) + '">[' + x.teamName + ']</span>' : ''} <span style="font-size:9px;opacity:.65">Lv.${x.level} ${escapeHtml(x.rankName)}</span>${x.tierLabel ? `<span style="color:${x.tierColor || '#ffd24a'};font-size:9px;font-weight:900;margin-left:3px;white-space:nowrap">◆ ${escapeHtml(x.tierLabel)}</span>` : ''}</td><td>${x.kills}</td><td>${x.deaths}</td><td>${x.assists}</td><td>${x.headshots}</td><td>${x.score}</td></tr>`).join('');
+    this.$('rsBoardBody').innerHTML = res.rows.map((x, i) => `<tr class="${x.isPlayer ? 'me' : ''} ${x.isPlayer ? '' : (x.ally ? 'win' : 'lose')}"><td>${escapeHtml(x.name)}${x.isPlayer ? '（你）' : ''}${x.teamName ? ' <span style="font-size:9px;color:' + G.teamColor(x.team) + '">[' + x.teamName + ']</span>' : ''} <span style="font-size:9px;opacity:.65">Lv.${x.level} ${escapeHtml(x.rankName)}</span>${x.tierLabel ? `<span style="color:${x.tierColor || '#ffd24a'};font-size:9px;font-weight:900;margin-left:3px;white-space:nowrap">◆ ${escapeHtml(x.tierLabel)}</span>` : ''}</td><td>${x.kills}</td><td>${x.deaths}</td><td>${x.assists}</td><td>${x.headshots}</td><td>${x.score}</td></tr>`).join('');
     // 经验
     this.setText('rsXpTotal', '+' + res.total + ' XP');
     let lines = res.xpLines.map(l => `<div class="row"><span>${l.k}</span><b>+${l.v}</b></div>`).join('');
@@ -4314,151 +4293,3 @@ const UI = G.UI = {
   }
 };
 
-function escapeHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-
-/* 干员矢量头像（第 14 批：支持二次元角色的发型 / 瞳色 / 大眼像素风头像） */
-function operatorSVG(outfitIdx, gender) {
-  const o = OUTFITS[outfitIdx] || OUTFITS[0];
-  const hex = n => '#' + ((n >>> 0) & 0xffffff).toString(16).padStart(6, '0');
-  const female = gender === 'female';
-  const hw = female ? 27 : 30, ux = female ? 46 : 40, uw = female ? 28 : 40, vx = female ? 44 : 38, vw = female ? 32 : 44;
-  const legX1 = female ? 50 : 45, legX2 = female ? 63 : 63, legW = female ? 8 : 12;
-  const armL = female ? 33 : 26, armR = female ? 78 : 84;
-  const hair = hex(o.hair != null ? o.hair : o.helm), eye = hex(o.eye != null ? o.eye : 0x3fb8ff), ac = hex(o.accent), hm = hex(o.helm), sk = hex(o.skin);
-  const cx = 60, hy = 34 - hw;
-  let headBack = '', headFront = '';
-  if (o.anime) {
-    headBack += `<rect x="${cx - hw / 2 - 4}" y="${hy - 3}" width="${hw + 8}" height="${Math.round(hw * 0.5)}" rx="4" fill="${hair}"/>`;
-    if (o.hairStyle === 'long' || o.hairStyle === 'wings') headBack += `<rect x="${cx - hw / 2 - 2}" y="${hy + 4}" width="${hw + 4}" height="58" rx="4" fill="${hair}"/>`;
-    if (o.hairStyle === 'bob') headBack += `<rect x="${cx - hw / 2 - 6}" y="${hy + 6}" width="${hw + 12}" height="26" rx="5" fill="${hair}"/>`;
-    if (o.hairStyle === 'twin') {
-      const tx1 = cx - hw / 2 - 15, tx2 = cx + hw / 2 + 5;
-      headBack += `<rect x="${tx1}" y="${hy + 6}" width="10" height="44" rx="4" fill="${hair}"/><rect x="${tx2}" y="${hy + 6}" width="10" height="44" rx="4" fill="${hair}"/>` +
-        `<rect x="${tx1 - 1}" y="${hy + 5}" width="12" height="6" rx="2" fill="${ac}"/><rect x="${tx2 - 1}" y="${hy + 5}" width="12" height="6" rx="2" fill="${ac}"/>` +
-        `<rect x="${tx1}" y="${hy + 46}" width="10" height="6" rx="2" fill="${ac}"/><rect x="${tx2}" y="${hy + 46}" width="10" height="6" rx="2" fill="${ac}"/>`;
-    }
-    if (o.hairStyle === 'cat') {
-      headBack += `<path d="M ${cx - hw / 2 - 1} ${hy + 2} L ${cx - hw / 2 + 3} ${hy - 13} L ${cx - hw / 2 + 11} ${hy + 1} Z" fill="${ac}"/><path d="M ${cx + hw / 2 + 1} ${hy + 2} L ${cx + hw / 2 - 3} ${hy - 13} L ${cx + hw / 2 - 11} ${hy + 1} Z" fill="${ac}"/>`;
-    }
-    if (o.hairStyle === 'bunny') {
-      // 第 16 批：兔耳发箍
-      headBack += `<rect x="${cx - hw / 2 + 1}" y="${hy - 21}" width="9" height="25" rx="4.5" fill="${hair}"/><rect x="${cx + hw / 2 - 10}" y="${hy - 21}" width="9" height="25" rx="4.5" fill="${hair}"/>` +
-        `<rect x="${cx - hw / 2 + 3}" y="${hy - 18}" width="5" height="18" rx="2.5" fill="${ac}"/><rect x="${cx + hw / 2 - 8}" y="${hy - 18}" width="5" height="18" rx="2.5" fill="${ac}"/>` +
-        `<rect x="${cx - hw / 2 - 2}" y="${hy + 1}" width="${hw + 4}" height="4" rx="2" fill="${ac}"/>`;
-    }
-    if (o.hairStyle === 'pony') {
-      headBack += `<rect x="${cx + hw / 2 - 4}" y="${hy - 4}" width="12" height="16" rx="5" fill="${hair}"/><rect x="${cx + hw / 2 + 2}" y="${hy + 8}" width="11" height="42" rx="5" fill="${hair}"/><rect x="${cx + hw / 2 - 2}" y="${hy + 2}" width="12" height="5" rx="2" fill="${ac}"/>`;
-    }
-    if (o.hairStyle === 'wings') {
-      headBack += `<path d="M ${cx - hw / 2 - 2} ${hy + 12} L ${cx - hw / 2 - 23} ${hy + 2} L ${cx - hw / 2 - 17} ${hy + 16} Z" fill="${ac}"/><path d="M ${cx + hw / 2 + 2} ${hy + 12} L ${cx + hw / 2 + 23} ${hy + 2} L ${cx + hw / 2 + 17} ${hy + 16} Z" fill="${ac}"/><rect x="${cx - 6}" y="${hy + hw + 2}" width="12" height="6" rx="2" fill="${ac}"/>`;
-    }
-    if (o.hairStyle === 'spiky') {
-      headBack += `<path d="M ${cx - hw / 2} ${hy + 3} L ${cx - hw / 2 + 4} ${hy - 12} L ${cx - 4} ${hy - 2} L ${cx + 1} ${hy - 15} L ${cx + 5} ${hy - 2} L ${cx + hw / 2 - 4} ${hy - 11} L ${cx + hw / 2} ${hy + 3} Z" fill="${hair}"/>`;
-    }
-    // 第 32 批：新增 4 种二次元发型 —— 螺旋双马尾 / 姬发式 / 呆毛 / 狼耳
-    if (o.hairStyle === 'drill') {
-      const dx1 = cx - hw / 2 - 17, dx2 = cx + hw / 2 + 1;
-      headBack += `<rect x="${dx1 + 2}" y="${hy + 2}" width="12" height="15" rx="6" fill="${hair}"/><rect x="${dx2}" y="${hy + 2}" width="12" height="15" rx="6" fill="${hair}"/>` +
-        `<circle cx="${dx1 + 8}" cy="${hy + 20}" r="8" fill="${hair}"/><circle cx="${dx2 + 6}" cy="${hy + 20}" r="8" fill="${hair}"/>` +
-        `<circle cx="${dx1 + 5}" cy="${hy + 32}" r="8" fill="${hair}"/><circle cx="${dx2 + 9}" cy="${hy + 32}" r="8" fill="${hair}"/>` +
-        `<circle cx="${dx1 + 8}" cy="${hy + 44}" r="7" fill="${hair}"/><circle cx="${dx2 + 6}" cy="${hy + 44}" r="7" fill="${hair}"/>` +
-        `<rect x="${dx1 + 1}" y="${hy + 1}" width="14" height="6" rx="2" fill="${ac}"/><rect x="${dx2}" y="${hy + 1}" width="14" height="6" rx="2" fill="${ac}"/>` +
-        `<circle cx="${dx1 + 4}" cy="${hy + 26}" r="2.5" fill="${ac}"/><circle cx="${dx2 + 10}" cy="${hy + 26}" r="2.5" fill="${ac}"/>`;
-    }
-    if (o.hairStyle === 'hime') {
-      headBack += `<rect x="${cx - hw / 2 - 3}" y="${hy + 3}" width="${hw + 6}" height="62" rx="4" fill="${hair}"/>` +
-        `<rect x="${cx - hw / 2 - 7}" y="${hy + 4}" width="8" height="50" rx="4" fill="${hair}"/><rect x="${cx + hw / 2 - 1}" y="${hy + 4}" width="8" height="50" rx="4" fill="${hair}"/>`;
-    }
-    if (o.hairStyle === 'ahoge') {
-      headBack += `<rect x="${cx - hw / 2 - 4}" y="${hy + 6}" width="${hw + 8}" height="22" rx="6" fill="${hair}"/>` +
-        `<path d="M ${cx - 2} ${hy - 1} Q ${cx + 10} ${hy - 20} ${cx - 7} ${hy - 24}" stroke="${hair}" stroke-width="5" fill="none" stroke-linecap="round"/>` +
-        `<circle cx="${cx - 7}" cy="${hy - 24}" r="3.5" fill="${ac}"/>`;
-    }
-    if (o.hairStyle === 'wolf') {
-      headBack += `<rect x="${cx - hw / 2 - 2}" y="${hy + 4}" width="${hw + 4}" height="52" rx="4" fill="${hair}"/>` +
-        `<path d="M ${cx - hw / 2 - 2} ${hy + 3} L ${cx - hw / 2 + 3} ${hy - 16} L ${cx - hw / 2 + 14} ${hy + 1} Z" fill="${hair}"/><path d="M ${cx + hw / 2 + 2} ${hy + 3} L ${cx + hw / 2 - 3} ${hy - 16} L ${cx + hw / 2 - 14} ${hy + 1} Z" fill="${hair}"/>` +
-        `<path d="M ${cx - hw / 2 + 1} ${hy} L ${cx - hw / 2 + 4} ${hy - 10} L ${cx - hw / 2 + 9} ${hy + 1} Z" fill="${ac}"/><path d="M ${cx + hw / 2 - 1} ${hy} L ${cx + hw / 2 - 4} ${hy - 10} L ${cx + hw / 2 - 9} ${hy + 1} Z" fill="${ac}"/>`;
-    }
-    headFront += `<rect x="${cx - hw / 2}" y="${hy}" width="${hw}" height="${hw}" rx="5" fill="${sk}"/>`;
-    const ey = hy + Math.round(hw * 0.38), exL = cx - Math.round(hw * 0.3), exR = cx + 1;
-    headFront += `<rect x="${exL}" y="${ey}" width="9" height="11" rx="3" fill="#1a1420"/><rect x="${exR}" y="${ey}" width="9" height="11" rx="3" fill="#1a1420"/>` +
-      `<rect x="${exL + 1}" y="${ey + 2}" width="7" height="7" rx="2" fill="${eye}"/><rect x="${exR + 1}" y="${ey + 2}" width="7" height="7" rx="2" fill="${eye}"/>` +
-      `<rect x="${exL + 2}" y="${ey + 2}" width="3" height="3" fill="#fff"/><rect x="${exR + 2}" y="${ey + 2}" width="3" height="3" fill="#fff"/>` +
-      `<rect x="${cx - 3}" y="${ey + 15}" width="6" height="2" fill="#b05a6a"/>` +
-      `<rect x="${cx - 12}" y="${ey + 12}" width="4" height="2" fill="#ff9db0"/><rect x="${cx + 8}" y="${ey + 12}" width="4" height="2" fill="#ff9db0"/>`;
-    headFront += `<rect x="${cx - hw / 2 - 3}" y="${hy - 3}" width="${hw + 6}" height="${Math.round(hw * 0.34)}" rx="4" fill="${hair}"/>` +
-      `<rect x="${cx - hw / 2 + 2}" y="${hy + Math.round(hw * 0.28)}" width="6" height="8" rx="2" fill="${hair}"/><rect x="${cx + hw / 2 - 8}" y="${hy + Math.round(hw * 0.28)}" width="6" height="8" rx="2" fill="${hair}"/>`;
-    if (o.hairStyle !== 'bob' && o.hairStyle !== 'ahoge' && o.hairStyle !== 'hime') headFront += `<rect x="${cx - hw / 2 - 5}" y="${hy - 1}" width="6" height="${hw + 14}" rx="3" fill="${hair}"/><rect x="${cx + hw / 2 - 1}" y="${hy - 1}" width="6" height="${hw + 14}" rx="3" fill="${hair}"/>`;
-    if (o.hairStyle === 'hime' && headFront.indexOf('hime-sidetag') < 0) headFront += `<rect x="${cx - hw / 2 - 8}" y="${hy + 40}" width="9" height="7" rx="2" fill="${ac}"/><rect x="${cx + hw / 2 - 1}" y="${hy + 40}" width="9" height="7" rx="2" fill="${ac}"/>`;
-    if (o.hairStyle === 'drill') headFront += `<rect x="${cx - hw / 2 + 2}" y="${hy + 1}" width="7" height="5" rx="2" fill="${ac}"/><rect x="${cx + hw / 2 - 9}" y="${hy + 1}" width="7" height="5" rx="2" fill="${ac}"/>`;
-    if (o.hairStyle === 'ahoge') headFront += `<rect x="${cx - hw / 2 + 3}" y="${hy + Math.round(hw * 0.3)}" width="8" height="5" rx="2" fill="${ac}"/>`;
-    if (o.hairStyle === 'wolf') headFront += `<rect x="${cx - hw / 2 + 9}" y="${hy + Math.round(hw * 0.3)}" width="6" height="4" rx="1" fill="${ac}"/><rect x="${cx + hw / 2 - 15}" y="${hy + Math.round(hw * 0.3)}" width="6" height="4" rx="1" fill="${ac}"/>`;
-    if (o.hairStyle === 'cat') {
-      headFront += `<rect x="${cx - hw / 2 - 5}" y="${hy + Math.round(hw * 0.42)}" width="6" height="11" rx="2" fill="#1b2f3a"/><rect x="${cx + hw / 2 - 1}" y="${hy + Math.round(hw * 0.42)}" width="6" height="11" rx="2" fill="#1b2f3a"/>` +
-        `<rect x="${cx - hw / 2 - 1}" y="${hy - 10}" width="${hw + 2}" height="3" rx="1.5" fill="${ac}"/>`;
-    }
-    if (o.hairStyle === 'bob') headFront += `<rect x="${cx + hw / 2 - 9}" y="${hy + 2}" width="8" height="5" rx="2" fill="${ac}"/>`;
-  } else {
-    const hat = o.hat || 'helmet';
-    const face = `<rect x="${cx - hw / 2}" y="${hy}" width="${hw}" height="${hw}" rx="6" fill="${sk}"/>`;
-    const beard = o.beard ? `<rect x="${cx - 10}" y="${hy + hw - 5}" width="20" height="7" rx="2" fill="${hair}"/>` : '';
-    const femaleHair = female ? `<rect x="${cx - hw / 2 - 4}" y="${hy + Math.round(hw * 0.3)}" width="6" height="${hw + 14}" rx="3" fill="${hair}"/><rect x="${cx + hw / 2 - 2}" y="${hy + Math.round(hw * 0.3)}" width="6" height="${hw + 14}" rx="3" fill="${hair}"/>` : '';
-    const shades = `<rect x="${cx - hw / 2 + 4}" y="${hy + Math.round(hw * 0.5) - 5}" width="${hw - 8}" height="5" rx="1.5" fill="#152630"/><rect x="${cx - hw / 2 + 7}" y="${hy + Math.round(hw * 0.5) - 3.5}" width="5" height="2" fill="${ac}"/>`;
-    if (hat === 'boonie') {
-      headFront = face + `<rect x="${cx - hw / 2 - 15}" y="${hy - 2}" width="${hw + 30}" height="6" rx="2" fill="${hm}"/><rect x="${cx - hw / 2 + 3}" y="${hy - 13}" width="${hw - 6}" height="12" rx="4" fill="${hm}"/><rect x="${cx - hw / 2 + 3}" y="${hy}" width="${hw - 6}" height="3" fill="${ac}"/>` + shades + beard;
-    } else if (hat === 'cap') {
-      headFront = face + `<rect x="${cx - hw / 2 + 1}" y="${hy - 12}" width="${hw - 2}" height="12" rx="4" fill="${hm}"/><rect x="${cx - hw / 2 + 1}" y="${hy + 5}" width="${hw + 8}" height="5" rx="2" fill="${hm}"/><rect x="${cx - 4}" y="${hy - 7}" width="8" height="4" rx="1" fill="${ac}"/>` + shades + beard + femaleHair;
-    } else if (hat === 'beret') {
-      headFront = face + `<rect x="${cx - hw / 2 + 2}" y="${hy - 9}" width="${hw - 2}" height="11" rx="5" fill="${hm}" transform="rotate(-8 ${cx} ${hy})"/><rect x="${cx + 2}" y="${hy - 8}" width="7" height="5" rx="1" fill="${ac}"/>` + shades + beard + femaleHair;
-    } else if (hat === 'hood') {
-      headFront = `<rect x="${cx - hw / 2 - 5}" y="${hy - 8}" width="${hw + 10}" height="${hw + 18}" rx="8" fill="${hm}"/>` + face + `<rect x="${cx - hw / 2 + 3}" y="${hy + Math.round(hw * 0.5) - 6}" width="${hw - 6}" height="11" rx="2" fill="#152630"/><rect x="${cx - hw / 2 + 6}" y="${hy + Math.round(hw * 0.5) - 3}" width="6" height="2" fill="${ac}"/><rect x="${cx - hw / 2 + 3}" y="${hy + hw - 9}" width="${hw - 6}" height="6" rx="2" fill="${ac}"/>` + (o.hair != null ? femaleHair : '');
-    } else if (hat === 'skull') {
-      headFront = face + `<rect x="${cx - hw / 2 + 3}" y="${hy - 8}" width="${hw - 6}" height="11" rx="4" fill="${hm}"/><rect x="${cx - hw / 2 + 2}" y="${hy + 7}" width="${hw - 4}" height="${hw - 6}" rx="4" fill="${ac}"/>` +
-        `<rect x="${cx - 9}" y="${hy + 12}" width="6" height="7" rx="2" fill="#0c1014"/><rect x="${cx + 3}" y="${hy + 12}" width="6" height="7" rx="2" fill="#0c1014"/><rect x="${cx - 1}" y="${hy + 20}" width="2" height="4" fill="#0c1014"/>` +
-        `<rect x="${cx - 7}" y="${hy + 25}" width="2" height="5" fill="#0c1014"/><rect x="${cx - 2}" y="${hy + 25}" width="2" height="5" fill="#0c1014"/><rect x="${cx + 3}" y="${hy + 25}" width="2" height="5" fill="#0c1014"/>`;
-    } else if (hat === 'gasmask') {
-      headFront = `<rect x="${cx - hw / 2 - 3}" y="${hy - 2}" width="${hw + 6}" height="${Math.round(hw * 0.44)}" rx="5" fill="${hm}"/>` + face + `<rect x="${cx - hw / 2 + 2}" y="${hy + Math.round(hw * 0.4)}" width="${hw - 4}" height="${hw - 12}" rx="4" fill="${ac}"/><rect x="${cx - hw / 2 + 6}" y="${hy + Math.round(hw * 0.44)}" width="${hw - 12}" height="5" rx="2" fill="#152630"/><circle cx="${cx - 10}" cy="${hy + hw - 3}" r="5" fill="${hm}" stroke="#0c1014" stroke-width="1.5"/><circle cx="${cx + 10}" cy="${hy + hw - 3}" r="5" fill="${hm}" stroke="#0c1014" stroke-width="1.5"/>`;
-    } else if (hat === 'visor') {
-      headFront = face + `<rect x="${cx - hw / 2 - 2}" y="${hy - 3}" width="${hw + 4}" height="9" rx="4" fill="${hm}"/><rect x="${cx - hw / 2 - 3}" y="${hy + Math.round(hw * 0.42)}" width="${hw + 6}" height="9" rx="2" fill="#152630"/><rect x="${cx - hw / 2 - 3}" y="${hy + Math.round(hw * 0.42)}" width="${hw + 6}" height="2.5" fill="${ac}"/><rect x="${cx + hw / 2 - 1}" y="${hy + Math.round(hw * 0.42)}" width="6" height="8" rx="1.5" fill="${ac}"/>` + femaleHair;
-    } else if (hat === 'headset') {
-      headFront = `<rect x="${cx - hw / 2 - 1}" y="${hy - 6}" width="${hw + 2}" height="${Math.round(hw * 0.4)}" rx="5" fill="${hair}"/>` + face + `<path d="M ${cx - hw / 2 - 5} ${hy + 6} Q ${cx} ${hy - 11} ${cx + hw / 2 + 5} ${hy + 6}" stroke="${hm}" stroke-width="4" fill="none"/>` +
-        `<rect x="${cx - hw / 2 - 8}" y="${hy + Math.round(hw * 0.42)}" width="7" height="13" rx="2" fill="${hm}"/><rect x="${cx + hw / 2 + 1}" y="${hy + Math.round(hw * 0.42)}" width="7" height="13" rx="2" fill="${hm}"/><rect x="${cx + 2}" y="${hy + hw - 6}" width="9" height="3" rx="1.5" fill="${hm}" transform="rotate(14 ${cx + 4} ${hy + hw - 4})"/><circle cx="${cx + 10}" cy="${hy + hw - 2}" r="2.5" fill="${ac}"/>` + shades + femaleHair;
-    } else {
-      headFront = face + `<rect x="${cx - hw / 2 - 3}" y="${hy - 2}" width="${hw + 6}" height="${Math.round(hw * 0.44)}" rx="5" fill="${hm}"/>` + shades + femaleHair + beard +
-        (!female && !o.beard ? `<rect x="${cx + hw / 2 - 1}" y="${hy + Math.round(hw * 0.45) - 4}" width="5" height="9" rx="1.5" fill="${hm}"/>` : '') +
-        (o.heavy ? `<rect x="${cx - hw / 2 - 4}" y="${hy - 4}" width="${hw + 8}" height="4" rx="2" fill="${ac}"/><rect x="${cx - hw / 2 + 1}" y="${hy + hw - 5}" width="${hw - 2}" height="5" rx="1.5" fill="${hm}"/>` : '');
-    }
-  }
-  return `<svg viewBox="0 0 120 150" xmlns="http://www.w3.org/2000/svg">
-    <rect x="0" y="0" width="120" height="150" rx="6" fill="rgba(255,255,255,0.035)"/>
-    <ellipse cx="60" cy="143" rx="30" ry="4.5" fill="rgba(0,0,0,0.5)"/>
-    ${headBack}
-    <rect x="${legX1}" y="88" width="${legW}" height="46" fill="${hex(o.uni)}"/>
-    <rect x="${legX2}" y="88" width="${legW}" height="46" fill="${hex(o.uni)}"/>
-    <rect x="${legX1 - 2}" y="131" width="${legW + 4}" height="11" rx="2" fill="${hm}"/>
-    <rect x="${legX2 - 2}" y="131" width="${legW + 4}" height="11" rx="2" fill="${hm}"/>
-    <rect x="${ux}" y="44" width="${uw}" height="46" rx="5" fill="${hex(o.uni)}"/>
-    <rect x="${vx}" y="48" width="${vw}" height="32" rx="5" fill="${hex(o.vest)}"/>
-    <rect x="${vx + 2}" y="83" width="${vw - 4}" height="6" fill="${ac}"/>
-    <rect x="${armL}" y="49" width="10" height="34" rx="4" fill="${hex(o.uni)}"/>
-    <rect x="${armR}" y="49" width="10" height="34" rx="4" fill="${hex(o.uni)}"/>
-    <rect x="52" y="64" width="52" height="7" rx="2" fill="#1a1f24"/>
-    <rect x="62" y="71" width="8" height="13" rx="1" fill="#2c333a"/>
-    <rect x="90" y="56" width="5" height="12" fill="#2c333a"/>
-    <rect x="52" y="63" width="20" height="2" fill="${ac}"/>
-    ${headFront}
-  </svg>`;
-}
-
-/* ============================ 启动 ============================ */
-window.addEventListener('load', () => {
-  try {
-    Game.init();
-  } catch (err) {
-    console.error('init error', err);
-    const d = document.createElement('div');
-    d.style.cssText = 'position:fixed;inset:0;background:#080b0e;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;z-index:999;text-align:center;padding:20px';
-    d.textContent = '初始化失败：' + (err && err.message ? err.message : err) + '（请使用支持 WebGL 的浏览器）';
-    document.body.appendChild(d);
-  }
-});

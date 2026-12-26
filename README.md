@@ -2,7 +2,7 @@
 
 > 基于 Three.js 的程序化 3D 射击游戏，最终产物是**单个自包含 HTML 文件** `使命行动.html`，支持电脑端与手机横屏游玩。
 >
-> 当前基线：**v88（第 88 批）** · 35 张地图 · 13 种模式 · 线上应用 `app_17mdm67kryn`
+> 当前基线：**v89（第 89 批工程优化）** · 35 张地图 · 13 种模式 · 线上应用 `app_17mdm67kryn`
 
 ## 🤖 给下一次接手的 AI
 
@@ -12,10 +12,11 @@
 | --- | --- |
 | `AGENTS.md` | AI 接手顺序、不可破坏约束、每批标准工作流、回退规则 |
 | `docs/HANDOFF.md` | **当前进度交接**：最新批次、线上版本、验证记录、已知问题、下一步 |
-| `docs/ARCHITECTURE.md` | 源码模块职责、关键系统索引、改哪里怎么改、历史坑点 |
-| `docs/TESTING.md` | 测试结构、单测/全量回归、偶发失败、如何为新批次写验收 |
-| `docs/RELEASE.md` | 构建、检查、发布到豆包 HTML、失败降级与回滚 |
-| `docs/RELEASES.md` | v81–v88 版本 / 字节数 / release_id 对照表 |
+| `docs/ARCHITECTURE.md` | 源码模块职责、构建清单、关键系统索引、改哪里怎么改、历史坑点 |
+| `docs/TESTING.md` | 测试结构、smoke/full 分层、固定随机种子、偶发失败、如何写验收 |
+| `docs/RELEASE.md` | 构建、检查、发布豆包 HTML、云存档后端部署、GitHub Release、回滚 |
+| `docs/RELEASES.md` | v81–当前版本 / 字节数 / release_id 对照表 |
+| `server/README.md` | 持久化云存档后端（零依赖 Node / Docker）部署与 API |
 | `CHANGELOG.md` | 按批次的变更历史 |
 | `docs/ARCHIVE.md` | 本地 `archive/` 说明（不纳入 Git） |
 
@@ -24,27 +25,39 @@
 环境要求：**Node.js ≥ 22**（测试用到内置 `WebSocket` / `fetch`）、**Python 3.9+**、**Chromium / Chrome**（自动化测试；默认探测常见路径，也可 `export CHROME_PATH=/path/to/chrome`）。
 
 ```bash
-# 1. 静态检查（JS/Python/测试语法 + 禁止硬编码本机路径）
-bash scripts/check.sh
+npm install                              # 安装 ESLint 开发依赖（唯一依赖，无运行时 npm 依赖）
 
-# 2. 构建单文件 HTML → 仓库根 使命行动.html
-bash scripts/build.sh
+bash scripts/check.sh                    # 静态检查：JS/Python/测试语法 + ESLint + 跨文件声明冲突 + 无硬编码路径
+bash scripts/build.sh                    # 构建单文件 HTML → 仓库根 使命行动.html
 
-# 3. 冒烟验收（check + build + t139，双端约 2 分钟）
-bash scripts/test_smoke.sh
+bash scripts/test_one.sh t140_batch89.mjs   # 单跑新批次专项（双端）
+bash scripts/test_smoke.sh               # 冒烟：check+build+ t140/t139/t107/t137（约 6–10 分钟）
+bash scripts/test_full.sh                # 全量回归 t102–t140（约 40–60 分钟，顺序执行）
+bash scripts/preflight.sh                # AI 交接门禁：改 src/ 时必须同步交接文档/版本/测试
 
-# 4. 单跑一个相关回归（例如改动地图/出生点时）
-bash scripts/test_one.sh t107_clip_fix.mjs
-
-# 5. 全量回归（t102–t139 共 38 个文件，顺序执行约 35–50 分钟）
-bash scripts/test_full.sh
-
-# 6. 发布（需要已安装并登录 lark-cli；先看 docs/RELEASE.md）
-bash scripts/deploy.sh --dry-run
-bash scripts/deploy.sh
+node --test server/cloud-sync.test.mjs   # 云存档后端单元/接口自测
+node scripts/balance_report.mjs          # 确定性平衡/地图体检报告（写入 tests/logs/）
+node scripts/balance_report.mjs --no-match
 ```
 
-也可以使用 `npm run check` / `npm run build` / `npm run test:smoke` / `npm run test:full`（无第三方 npm 依赖，无需 `npm install`）。
+也可以使用 `npm run check` / `npm run build` / `npm run test:smoke` / `npm run test:full` / `npm run lint` / `npm run preflight` / `npm run test:server` / `npm run balance`。
+
+## 云存档后端
+
+客户端默认仍兼容旧版公共 ntfy 中转，但**正式云存档**使用 [`server/cloud-sync.mjs`](server/cloud-sync.mjs)（零依赖 Node 22，Dockerfile 已就绪）：
+
+```bash
+# 本地运行（默认 8787 / DATA_DIR=./server/data）
+npm run server
+
+# 构建时把持久化后端地址写入 meta cod-cloud-api
+bash scripts/build.sh --cloud-api https://your-cloud.example.com
+
+# 或 Docker
+docker build -t mission-action-cloud . && docker run -d -p 8787:8787 -v mission_cloud_data:/data mission-action-cloud
+```
+
+服务端只保存客户端 **AES-GCM 加密后的密文记录**，不会接触明文密码/明文存档；未配置 `--cloud-api` 时会回退到旧版公共中转（标记为「旧版公共中转」，可能限流/过期）。详见 `server/README.md`。
 
 ## 目录结构
 
@@ -53,46 +66,48 @@ bash scripts/deploy.sh
 ├── AGENTS.md                  # AI 接手入口（必须遵守）
 ├── README.md
 ├── CHANGELOG.md
-├── package.json               # 仅脚本别名，无依赖
-├── 使命行动.html               # 构建产物（Git 忽略；运行 bash scripts/build.sh 生成）
-├── src/                       # 全部源码（唯一需要手改的地方）
-│   ├── 01_head.html           # <head> + 全部 CSS
-│   ├── 02_ui.html             # 全部 DOM 结构（大厅/设置/弹窗/触屏按键）
-│   ├── g1_data.js             # 静态数据：武器/配件/地图元数据/模式/名片/通行证/奖励
-│   ├── g2_world.js            # 地图构建器、模式化布局、天空/云、建筑与碰撞
-│   ├── g3_actors.js           # 角色模型、武器模型/音效、第一人称手臂、特效 FX
-│   ├── g4_game.js             # Game 核心循环、模式规则、AI、载具、隐藏信号、战斗
-│   ├── g5_ui.js               # UI 渲染、弹窗、匹配、部署、触屏/HUD、设置
-│   ├── g6_account.js          # 本地账号、云端存档、mergeSaves、同步
-│   ├── build.py               # 单文件拼接脚本（默认输出到仓库根）
+├── package.json               # 脚本别名 + ESLint devDependencies（无运行时依赖）
+├── Dockerfile                 # 云存档后端容器
+├── 使命行动.html               # 构建产物（Git 忽略；bash scripts/build.sh 生成）
+├── src/                       # 全部游戏源码（唯一需要手改的地方）
+│   ├── build.py               # 按 build.manifest.json 分组拼接单文件
+│   ├── build.manifest.json    # 构建清单（组顺序 = 加载顺序；拆分后的碎片同组共享 <script>）
+│   ├── 01_head.html / 02_ui.html
+│   ├── g1_data.js
+│   ├── g2_world.js            # 地图 + buildMap + validateMapConnectivity
+│   ├── g3_actors.js
+│   ├── g4_setup.js / g4_game.js / g4_vehicles.js / g4_util.js
+│   ├── g6_account.js          # 账号/云同步/mergeSaves/持久化后端适配
+│   ├── g5_defs.js / g5_ui.js / g5_art.js / g5_boot.js
 │   ├── vendor/three.min.js    # Three.js r157（内联进产物）
-│   └── tools/map_threeview.html # 地图三视图设计工具（非运行时）
+│   └── tools/map_threeview.html
+├── server/                    # 持久化云存档后端 + 测试 + 部署说明
 ├── tests/
-│   ├── lib/cdp.mjs            # 极简 CDP 驱动（无第三方依赖）
-│   ├── regression/            # 活跃回归测试 t102–t139（38 个文件）
-│   ├── screenshots/           # 测试截图输出（Git 忽略，保留 .gitkeep）
-│   └── logs/                  # 测试日志输出（Git 忽略，保留 .gitkeep）
-├── scripts/                   # check / build / test_one / test_smoke / test_full / deploy
+│   ├── lib/cdp.mjs            # 零依赖 CDP 驱动（固定随机种子、截图目录自动创建）
+│   ├── regression/            # 活跃回归测试 t102–t140（39 个文件）
+│   ├── screenshots/           # 测试截图输出（Git 忽略）
+│   └── logs/                  # 测试/平衡报告输出（Git 忽略）
+├── scripts/                   # check / preflight / build / test_one / test_smoke / test_full / deploy / balance_report / release_github
 ├── docs/                      # 交接、架构、测试、发布、版本表、归档说明
-├── .github/workflows/ci.yml   # GitHub Actions：静态检查 + 构建（不跑浏览器测试）
+├── eslint.config.mjs          # 高价值正确性规则（no-redeclare/no-undef/no-dupe-keys/...）
+├── .github/workflows/ci.yml   # GitHub Actions：静态检查/门禁/构建/后端自测 + Chromium 冒烟回归
 └── archive/                   # 本地归档：旧游戏、早期原型、历史探针/截图/日志（Git 忽略）
 ```
 
 ## Git 版本管理与回退
 
-本仓库以 `main` 为主分支，**每批一个提交并打一个 tag**（如 `v88`），提交前必须保证 `scripts/check.sh`、`scripts/build.sh` 通过且对应专项测试通过。
+本仓库以 `main` 为主分支，**每批一个提交并打一个 tag**（如 `v89`），提交前必须通过 `scripts/preflight.sh`、`scripts/check.sh`、`scripts/build.sh` 与对应专项/冒烟测试。
 
 ```bash
 git log --oneline --decorate -10     # 查看批次历史
-git show v88 --stat                  # 查看 v88 改动范围
-git checkout v88                     # 临时回到 v88（随后 bash scripts/build.sh 重建游戏）
+git show v89 --stat                  # 查看 v89 改动范围
+git checkout v88                     # 临时回到任意历史版本（随后 bash scripts/build.sh 重建游戏）
 git revert <坏提交>                  # 已推送历史后安全撤销某次提交
-git remote add origin <your-repo-url>
-git push -u origin main --tags       # 首次推送到 GitHub 时连同所有版本 tag 推送
+git push origin main --tags
 ```
 
-**不要提交** `使命行动.html`、`archive/`、测试截图和日志——它们已在 `.gitignore` 中；源码 + tag 可以随时重建出完全一致的产物（v88 构建字节数 2,771,146）。完整回退/回滚发布流程见 `docs/RELEASE.md`。
+**不要提交** `使命行动.html`、`archive/`、`tests/screenshots/`、`tests/logs/`、`node_modules/`——均已在 `.gitignore`。GitHub Releases 可附加构建产物：`bash scripts/release_github.sh v89 "使命行动 v89"`。
 
 ## 本地归档说明
 
-原工作区中的旧游戏（学园战姬/星野回响/晴岚之境/王者峡谷）、早期原型目录、历史探针脚本、旧截图与日志已整理进 `archive/`，**仅保留在本机、不进入 Git**，避免仓库膨胀；当前活跃项目只保留《使命行动》的源码、回归测试和文档。详见 `docs/ARCHIVE.md`。
+原工作区中的旧游戏、早期原型、历史探针/截图/日志已整理进 `archive/`，**仅保留在本机、不进入 Git**；当前活跃项目只保留《使命行动》的源码、回归测试和文档。详见 `docs/ARCHIVE.md`。

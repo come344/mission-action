@@ -6,101 +6,114 @@
 
 | 项目 | 值 |
 | --- | --- |
-| 当前批次 / 版本 | **第 88 批 / v88** |
-| Git 基线 | `main` 分支，已关联 `origin` = `https://github.com/come344/mission-action`（Public）；基线提交 `25db469`，注解 tag `v88` 已推送（此前历史见 `docs/RELEASES.md`） |
+| 当前批次 / 版本 | **第 89 批（工程优化 P0–P2 全量落地）/ v89** |
+| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；上一基线 tag `v88` = `25db469`；本次提交打 tag `v89` |
 | 线上应用 | `app_17mdm67kryn`（https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn） |
-| 当前线上 release | `7723529237920369951` · status `finished` |
+| 当前线上 release | **v89：`7723584393596767530`（finished）**；上一版 v88：`7723529237920369951` |
 | 构建产物 | 仓库根 `使命行动.html`（Git 忽略；`bash scripts/build.sh` 生成） |
-| 产物大小 / sha256 | **2,771,146 字节** / `9f0bd30a5bcf6d1d999e9155b8e290ec1aba9a0d1a580d67e071ff324b562575` |
+| 产物大小 / sha256（v89） | **2,786,520 字节** / `fc72da1ddd98a8494f908c51109be451b50ae6ec45acf43398544b81a8724ddb` |
 | 更新时间 | 2026-12-26（UTC+8） |
-| 当前工作区 | 干净；v88 基线已提交并打 tag（仓库整理后验证通过） |
+| 当前工作区 | v89 提交并推送后保持干净（含交接文档） |
 
 ## 2. 当前游戏规模（已验证）
 
-- 地图 **35** 张：`G.MAPS.length = 35`；常规/排位池 `G.STD_MAPS = 27`；装甲 `G.ARMOR_MAPS = 8`；大战场 `G.WAR_MAPS = 7`；阴天 `overcast = 16`。
-- 模式 **13** 种：`tdm, dom, sd, koth, kc, ffa, gg, sniper, melee, pistol, surv, war, armor`（第 88 批新增 `pistol` 手枪对决）。
-- 隐藏奖励：`G.HIDDEN_CARDS = 5` 张隐藏专属名片；普通随机池 `G.PUBLIC_CARDS = CARDS.length - 5`。
-- 武器：第 62 批同名去重后 328 把；角色 250 名；其它收集数量以 `g1_data.js` 运行时数组为准（测试有断言）。
-- 第 88 批 3 张新地图：
-  - `campus` 星海大学城：88×88，`urban`，常规/排位池（`STD_MAPS` 自动包含）；
-  - `skyport` 云港物流城：94×94 `harbor`，大战场池（大战场构建时 `big=true`，`S=136`，`laySkyport` 用 `_k=S/94` 代理缩放整张布局）；
-  - `armorsolar` 曜日光伏站·装甲战场：200×200 `armor`，装甲池，停机坪 2 坦克 / 1 步战 / 3 突击 / 2 直升机 / 2 火箭炮，8 张装甲图编成两两不同。
+- 地图 **35** 张：`G.MAPS.length = 35`；常规/排位池 `G.STD_MAPS = 27`；装甲 `G.ARMOR_MAPS = 8`；大战场 `G.WAR_MAPS = 7`；阴天 `overcast = 16`。地图连通性 42/42（35 图 + 7 大战场 136m 加宽版）通过。
+- 模式 **13** 种：`tdm, dom, sd, koth, kc, ffa, gg, sniper, melee, pistol, surv, war, armor`。
+- 数据池（`balance_report.mjs` 实测）：武器 **328**、名片 **377**（公开 372 + 隐藏 5）、枪皮肤 **320**、角色/服装 **386**。
+- 隐藏奖励：`G.HIDDEN_CARDS = 5` 张专属隐藏名片；`G.PUBLIC_CARDS = 372`。
+- 存档版本：`G.SAVE_VERSION = 3`（`G.migrateSave` / `SAVE_MIGRATIONS`）。
+- 源码：`build.manifest.json` 6 组共 12 个 JS 文件 + 2 个 HTML + build.py；`g4_game` 拆为 4 段、`g5_ui` 拆为 4 段。
 
-## 3. 最近完成（第 88 批，v88）
+## 3. 第 89 批（v89）完成内容（P0–P2）
 
-- 源码改动：
-  - `src/g1_data.js`：`campus/skyport/armorsolar` 元数据 + 池更新；`pistol` 模式/`MODE_WEAPON.pistol`/`NO_SKILL_MODES` 加 pistol；`HIDDEN_CARDS` 5 张 + `G.PUBLIC_CARDS`；`cardsUnlocked`/`missingCollectibles` 隐藏隔离；`hiddenRewardStatus`/`grantHiddenReward`；随机名片改 `PUBLIC_CARDS.length`。
-  - `src/g2_world.js`：3 张新图的 `BLD_STYLE`/`DOM_EXTRA`/`theme`/布局函数 `layCampus`、`laySkyport`（含缩放代理）、`layArmorsolar`。
-  - `src/g4_game.js`：`pistol` 全流程钩子（开局主副=背包副手枪、人机随机手枪、禁技能/海克斯/被动、100 血、禁切配装、禁拾非手枪、禁占点、计分/HUD）；隐藏信号 `spawnHiddenCache`/`updateHiddenCache`/`collectHiddenCache`（每局 1 处金色 ❓ + 10m 光柱，2.2m 自动破译，释放资源）；`makeProfile` 随机名片排除隐藏；`updateWorldFx` 开局提示；cleanup 重置。
-  - `src/g5_ui.js`：`modeSub('pistol')`；`btnHidden` 绑定、`refreshMenu` 角标、`openHidden` 档案弹窗、`openCards` 隐藏剪影/装备、部署预览手枪。
-  - `src/g6_account.js`：`mergeSaves` 合并 `hiddenFound`（max）与 `hiddenLog`（并集去重，截断 12）。
-  - `src/01_head.html` / `src/02_ui.html`：手枪模式高亮、`btnHidden`、静态文案 `13 种模式 · 35 张地图`、`quickModeCount` 13。
-- 测试：新增 `tests/regression/t139_batch88.mjs`；更新 `t107/t108/t137/t138` 的旧计数/文案断言。
-- 发布：`7723529237920369951` finished；`使命行动.html` 2,771,146 字节；`online_url` 已用 `present_files` 交付。
+### P0
+1. **持久化云存档后端**：`server/cloud-sync.mjs`（零依赖 Node 22，文件原子落盘 / 2MiB / topic 校验 / IP 限流 / CORS / health）、`server/cloud-sync.test.mjs`、`Dockerfile`、`.dockerignore`、`server/README.md`；客户端 `g6_account.js` 优先走 `<meta name="cod-cloud-api">` 或 `window.COD_CLOUD_API`（`build.py --cloud-api URL` 注入），未配置才回退旧版公共 ntfy；`ACC.cloudMode()` 返回 `persistent|legacy`；修复新设备仅云端有档时 `saveScore` 不含 CP 导致不恢复的问题（`login` 无条件应用云端档）。
+2. **测试分层与 CI 冒烟**：`scripts/test_smoke.sh` 跑 `t140_batch89 + t139_batch88 + t107_clip_fix + t137_batch86`（4 个双端核心测试）；`.github/workflows/ci.yml` 新增 `smoke` job（setup-chrome + fonts-noto-cjk）与 `check-and-build` 的 lint/preflight/server 单测/产物校验。
+3. **固定随机种子**：`tests/lib/cdp.mjs` 通过 `Page.addScriptToEvaluateOnNewDocument` 注入 mulberry32（默认种子 `0x88C0FFEE`）；`launch({seed})` 可覆盖，`seed:false` 可关闭；`b.resetRandom(n)` 可在评测内重置。
+4. **存档迁移框架**：`G.SAVE_VERSION=3`、`SAVE_MIGRATIONS`（1→2 关闭旧战斗辅助；2→3 规范化 `hiddenFound/hiddenLog`）、`G.migrateSave` 在 `loadSave` / `mergeSaves` / `applySave` 调用；`defaultSave.v=3`；旧档 fixtures 在 t140。
+5. **AI 交接门禁**：`scripts/preflight.sh`（本地/`--ci`）在 `src/` 改动时强制要求同批改动 `docs/HANDOFF.md`、`CHANGELOG.md`、`docs/RELEASES.md`、`package.json`、`tests/regression/*`；阻止构建产物/归档/截图日志进入暂存区；CI 已接入。
+
+### P1
+6. **ESLint 9 子集 + 跨文件声明冲突检查**：`eslint.config.mjs`（`no-redeclare/no-undef/no-dupe-keys/no-unreachable/no-constant-condition/no-func-assign/no-obj-calls/no-unsafe-negation/valid-typeof`）；`scripts/check.sh` 从 manifest 读取源码、运行 ESLint 与顶层声明冲突扫描；依赖 `eslint@9` + `globals@15`（`package-lock.json` 已提交）。**顺带修复真实缺陷**：`g4_game.js` 的 `cryoAt` 使用未定义变量 `o`（应为 `owner`）、g1 翻译词典 6 个重复键、g5 一处常量条件。
+7. **渐进拆分**：`g4_game.js` → `g4_setup.js`（响应式辅助 + 聊天模板 + `G.Perf`）+ `g4_game.js`（Game 主对象）+ `g4_vehicles.js`（载具系统与 `addVehicleDetails`）+ `g4_util.js`；`g5_ui.js` → `g5_defs.js` + `g5_ui.js` + `g5_art.js` + `g5_boot.js`；`src/build.manifest.json` 分组拼接（同组同一 `<script>`，语义不变）；`build.py` 支持 manifest 与 `--cloud-api`。
+8. **地图质量门禁**：`G.validateMapConnectivity(map)` 校验主连通域比例、全部出生点/据点/炸弹点/热点可达、基地到目标点寻路、基地到全部目标平均距离公平度；t140 对 42 项（35 图 + 7 大战场加宽版）全检通过（最低连通率 0.957 / 最大公平比 1.55）。
+9. **性能可观测性**：`G.Perf`（`mark` / `frame` / `snapshot` / overlay），主循环采样，标记 `lobbyReady`、`mapBuild:<id>`、`battleStart:<mode>`；`?debug=1` 或 `window.COD_DEBUG=true` 显示 `#perfOverlayDebug`（FPS/P95/帧均/Draw/Tri/Heap/marks）；t140 双端验证。
+10. **平衡/数据体检**：`scripts/balance_report.mjs`（默认含 30s 确定性 TDM 自动对局；`--no-match` 快速模式；`--json`；写 `tests/logs/balance_report.json`）；当前 328 武器分系统计、13 模式 rollRoster 3 次采样全部有效、42 地图连通性全通过、自动对局 600 步无错（5:5）。后续策略：以数据驱动平衡，不再盲目堆武器/地图数量。
+
+### P2
+11. **新手指引**：`02_ui.html` 侧栏 `btnGuide`；`g5_ui.js` `openGuide/maybeShowGuide` 三步指引（模式开打/配装/隐藏奖励），首次进入自动弹（webdriver 自动化环境跳过），`localStorage['cod_op_guide_seen_v1']` 记忆；t140 双端验证并截图。
+12. **GitHub Release / 交付**：`scripts/release_github.sh <tag> [标题]` 生成 `使命行动-<tag>.html` + `.sha256` 并创建/更新 Release（`DRY_RUN=1` 可预览）；`Dockerfile`/`.dockerignore`/`server/README.md`；`package.json` 新增 lint/preflight/server/test:server/balance/release:github 脚本。
+13. **测试**：新增 `tests/regression/t140_batch89.mjs`（21 项，双端）；活跃回归共 39 个（t102–t140）。
 
 ## 4. 验证记录
 
-### 第 88 批原工作区验证（整理前，2026-12-26）
-- `t139_batch88.mjs`：**45 通过 / 0 失败**（桌面 1280×680 + 手机 844×390，最终构建）。
-- `t137_batch86.mjs`：49/0；`t107_clip_fix.mjs`：31/0；`t108_home_avoid.mjs`：29/0；`t138_batch87.mjs`：34/0。
-- 全量 `t102–t139`：一次全量 35/38（`t123`、`t128` 机器高负载偶发失败；`t123` 单跑 35/0、`t128` 单跑 50/0；其余全过）。已知偶发见 `docs/TESTING.md`。
+### 第 89 批（2026-12-26）
+- `bash scripts/check.sh`：通过（12 个源码文件 + build.py + 回归/服务端测试语法 + ESLint + 跨文件声明冲突 + 无硬编码绝对路径）。
+- `node --test server/cloud-sync.test.mjs`：1/1 通过。
+- `node scripts/balance_report.mjs --no-match`：issues=0（328 武器 / 13 模式 / 42 地图 / 0 问题）；含自动对局：30s 模拟 600 步，5:5，无 loop error。
+- `tests/regression/t140_batch89.mjs`：**21/0 双端通过**（持久化云后端注册/上传/跨设备登录恢复、密文落盘校验、存档迁移 fixtures、Perf 标记与 debug 面板、新手指引、42 地图连通性、平衡脚本）。
+- `tests/regression/t128_batch78.mjs`：**50/0 双端通过**（修复远景 LOD 深色配件亮度下限后；旧随机偶发在固定种子下稳定复现并转为真实修复）。
+- `bash scripts/test_smoke.sh`：**4/4 通过**（`t140_batch89`、`t139_batch88`、`t107_clip_fix`、`t137_batch86`）。
+- 全量回归 `t102–t140`（39 个，最终版构建）：**37/39 一次通过**（`tests/logs/full_20261226_192616.log`）；未通过的两项为既有时序型波动：`t108_home_avoid`（桌面实时自动战斗 12.8s 偶发走入敌方基地 0.08m）单跑 **29/0**；`t121_batch71`（桌面右键开镜 350ms 等待时 adsK=0.49 卡在 >0.5 临界值）单跑 **30/0**，并将该测试等待调整为 550ms 消除临界误报。其余 37 项（含修复后的 `t128_batch78` 50/0、`t123_batch73`、`t140_batch89` 21/0）全部通过。
+- 发布：v89 已覆盖发布到线上 `app_17mdm67kryn`，release `7723584393596767530` status **finished**（2,786,520 字节，sha256 `fc72da1d...4ddb`）；`docs/RELEASES.md` 已同步。
+- GitHub Actions `ci`：待推送 v89 后确认（`check-and-build` + `smoke`），结果补记于 `docs/HANDOFF.md` 文末更新日志。
 
-### 仓库整理后验证（2026-12-26）
-- `bash scripts/check.sh`：通过（6 个 JS 模块 + build.py + 38 个回归测试语法正确，无硬编码本机路径）。
-- `bash scripts/build.sh`：通过，产物 **2,771,146 字节**，sha256 与上表一致（与整理前逐字节相同）。
-- 整理后独立复跑：
-  - `bash scripts/test_smoke.sh` → `scripts/check.sh` + `scripts/build.sh` + `t139_batch88.mjs`：**45/0 双端通过**；
-  - `bash scripts/test_full.sh t107_clip_fix.mjs t137_batch86.mjs`（同时验证 runner）：`t107_clip_fix.mjs` **31/0**、`t137_batch86.mjs` **49/0**，2/2 通过；
-  - 测试路径全部解析到仓库根 `使命行动.html` 与 `tests/screenshots/`，`tests/logs/` 正常生成日志与总结。
-
-> 整理只移动目录、统一相对路径、新增文档/脚本，未改游戏逻辑；构建字节数与 sha256 与 v88 原产物一致。
+> 说明：v89 新增了持久化云后端代码与客户端切换能力，但**尚未部署公网后端 URL**；因此线上构建若不带 `--cloud-api` 仍回退旧版公共 ntfy（客户端会标记 legacy）。要彻底关闭旧中转：部署 `server/cloud-sync.mjs`，用 `bash scripts/build.sh --cloud-api https://你的地址` 重建后发布。详见 `server/README.md` / `docs/RELEASE.md`。
 
 ## 5. 环境与发布要点
 
-- 测试环境：Node ≥ 22、Python 3.9+、Chromium/Chrome（`CHROME_PATH` 可覆盖；`tests/lib/cdp.mjs` 默认探测 `/usr/local/bin/chromium` 等）。
-- 构建：`bash scripts/build.sh` → 仓库根 `使命行动.html`（Git 忽略，禁止直接手改或提交）。
-- 发布：`bash scripts/deploy.sh`（先 `--dry-run` 检查；需已登录 `lark-cli`），App ID `app_17mdm67kryn`；完整规则/失败降级见 `docs/RELEASE.md`。
-- 发布后：仅用 `present_files` 交付 `online_url`；正文不要输出链接、不要访问链接做检查；把 release/字节/sha256 写入本文件与 `docs/RELEASES.md`。
-- GitHub 远程 `origin` 已配置并完成首次推送：`https://github.com/come344/mission-action`（Public）；已推送 `main` 与 tag `v88`。后续每批：`git push origin main --tags`。
-- GitHub Actions CI 已启用：`.github/workflows/ci.yml`（push/PR 触发 `scripts/check.sh` + `scripts/build.sh`，不跑浏览器回归）。
+- 测试环境：Node ≥ 22、Python 3.9+、Chromium/Chrome（`CHROME_PATH`）；首次 `npm install`（ESLint/globals）。
+- 构建：`bash scripts/build.sh [--out <path>] [--cloud-api <url>]` → 仓库根 `使命行动.html`（Git 忽略，禁止手改/提交）。
+- 发布：`bash scripts/deploy.sh`（先 `--dry-run`）；App ID `app_17mdm67kryn`。成功后仅 `present_files` 交付 `online_url`，正文不贴链接、不再访问链接；把 release/字节/sha256 写入本文件与 `docs/RELEASES.md`。
+- GitHub：`origin` = `https://github.com/come344/mission-action`（Public）；每批 `git push origin main --tags`；可用 `bash scripts/release_github.sh vNN "使命行动 vNN"` 在 Releases 附构建产物。
+- 本地 `archive/`（旧游戏/早期原型/历史探针/旧截图日志）被 `.gitignore` 排除，不推送。
 
 ## 6. 已知问题 / 注意
 
-- `t123_batch73.mjs`（大战场 120m 精确命中）和 `t128_batch78.mjs`（手机 LOD 最暗材质亮度阈值）在高负载/随机输入下偶发失败；单跑通过即可，不算新回归（详见 `docs/TESTING.md`）。
-- CI：`.github/workflows/ci.yml` 只做静态检查 + 构建，不跑浏览器回归（GitHub 托管 runner 未预装所需 Chromium/软件渲染环境）；浏览器回归需在带 Chromium 的机器执行。
-- 本地 `archive/` 目录（旧游戏/早期原型/旧探针/历史截图日志，约 167MB）被 `.gitignore` 排除，**不会被推到 GitHub**；不要把它当作仓库源码的一部分。
-- 旧于 v81 的历史没有可靠 release 表；从 v88 基线起建立了完整 Git 历史/tag 规范。
-- 待改进（非阻塞）：
-  1. 未来可把 `tests/regression` 拆成更细的 `smoke/` 与 `full/`，或给 `t123/t128` 增加更确定的随机种子来消除偶发（当前先保持稳定行为，不随意放宽断言）。
-  2. 可在 GitHub 配置自托管/带 Chromium 的 CI 跑冒烟测试。
+- **公网持久化云后端未部署**：仓库已提供服务端代码/镜像/本地测试，客户端也支持 `--cloud-api`；线上目前仍可用旧版 ntfy 兼容回退。下一步可部署后端后重新构建（不需改客户端代码）。
+- GitHub Actions `smoke` job 依赖 `browser-actions/setup-chrome@v1` 与 `fonts-noto-cjk`；首次推送后需观察 CI 结果，若 Chrome 路径输出变更，改 `.github/workflows/ci.yml` 的 `CHROME_PATH`。
+- 全量回归较长（39 个测试约 40–60 分钟）；本地不要并行跑多个浏览器测试。
+- 本地 `archive/` 不参与 Git；旧于 v81 无发布记录。
+- 仓库已启用 ESLint devDependencies；新克隆需 `npm install` 后 `scripts/check.sh` 才会运行 ESLint（未安装时给出提示跳过）。
 
 ## 7. 下一步建议（给下一位 AI）
 
-1. 先按 `AGENTS.md` §0 做上下文恢复；确认 `git status` 干净、当前在 `v88` / `main`。
-2. 本地验证环境：
+1. 按 `AGENTS.md` §0 恢复上下文，`git status` 确认干净。
+2. 本地验证：
    ```bash
+   npm install
    bash scripts/check.sh
    bash scripts/build.sh
-   bash scripts/test_one.sh t139_batch88.mjs
+   bash scripts/test_one.sh t140_batch89.mjs
    ```
-3. 接收用户第 89 批需求后，按 `AGENTS.md` §2 工作流实现、补 `tests/regression/t140_batch89.mjs`、跑受影响测试与全量回归。
-4. 每完成一批务必更新本文件、`CHANGELOG.md`、`docs/RELEASES.md`、`package.json` version，并 commit + tag `vNN`。
+3. 若要让线上云存档真正持久化：把 `server/cloud-sync.mjs`（或 Docker 镜像）部署到公网 HTTPS，按 `server/README.md` 配置持久卷；然后 `bash scripts/build.sh --cloud-api https://...` → `bash scripts/deploy.sh`，更新 HANDOFF/RELEASES。
+4. 新批次按 `AGENTS.md` §2 流程：新增 `tests/regression/t141_batch90.mjs`、跑 smoke/full、更新交接文档、`bash scripts/preflight.sh`、commit + tag vNN + push + GitHub Release。
+5. 用 `node scripts/balance_report.mjs` 做每次涉及武器/模式/地图改动后的体检；避免无数据支撑的盲目加内容。
 
 ---
 
 ## 8. 交接更新日志
 
-### 第 88 批（2026-12-26）
-- 版本 / tag：v88
-- 需求摘要：新增 1 张常规/排位图、1 个新模式、大战场新图、装甲新图、隐藏奖励机制。
-- 源码改动：`src/g1_data.js`、`g2_world.js`、`g4_game.js`、`g5_ui.js`、`g6_account.js`、`01_head.html`、`02_ui.html`。
-- 新增/更新测试：新增 `t139_batch88.mjs`（45 项）；更新 `t107/t108/t137/t138` 数量与静态文案断言。
-- 验证结果：专项 45/0 双端；全量 35/38（`t123`/`t128` 偶发单跑通过）；详见 §4。
-- 构建与发布：2,771,146 字节；release `7723529237920369951` finished；online_url 已交付。
-- 已知问题 / 下一步：见 §6/§7；随后完成仓库结构整理（本文件、AGENTS、docs、scripts、tests 路径相对化、Git 基线 v88）。
-
 ### 仓库同步（2026-12-26）
-- 已创建 GitHub 私有仓库 `come344/mission-action` 并推送 `main` + tag `v88`；基线提交 `25db469`。
-- 已补授权 `workflow` scope，并把 CI 模板正式移到 `.github/workflows/ci.yml` 推送启用。
+- GitHub 仓库 `come344/mission-action`（Public）；基线 tag v88 = `25db469`；v88 后完成 CI workflow 启用、公开可见性与文档同步。
+
+### 第 88 批（2026-12-26）
+- 版本 / tag：v88（基线提交 `25db469`）
+- 需求摘要：新增常规/排位图 campus、手枪对决 pistol、大战场 skyport、装甲 armorsolar、隐藏奖励「未知信号」。
+- 源码改动：g1/g2/g4/g5/g6/01_head/02_ui。
+- 新增/更新测试：新增 t139_batch88（45 项）；更新 t107/t108/t137/t138 数量/文案断言。
+- 验证结果：专项 45/0 双端；全量 t102–t139 一次 35/38（t123/t128 偶发单跑 35/0、50/0）；详见旧记录。
+- 构建与发布：2,771,146 字节；release `7723529237920369951` finished；online_url 已交付。
+- 已知问题 / 下一步：随后完成仓库整理与 Git/GitHub 初始化。
+
+### 第 89 批（2026-12-26，工程优化）
+- 版本 / tag：v89
+- 需求摘要：完成上一轮审阅列出的 P0–P2 全部优化（云存档持久化后端、存档迁移、随机种子与 CI 冒烟、preflight 门禁、ESLint+拆模块、地图连通性校验、Perf、平衡体检、新手指引、GitHub Release）。
+- 源码改动：`src/build.manifest.json`、`src/build.py`、`01_head/02_ui`、`g1/g2/g4*/g5*/g6`；新增 `server/`、`Dockerfile`、`eslint.config.mjs`、`scripts/preflight.sh`、`scripts/balance_report.mjs`、`scripts/release_github.sh`。
+- 新增/更新测试：新增 `t140_batch89.mjs`（21 项）；`cdp.mjs` 固定种子；`test_smoke.sh` 4 项；`ci.yml` 增 smoke job。
+- 验证结果：专项 21/0 双端；smoke 4/4；check 通过；server 1/1；balance 0 issues；全量/CI 见上方补充。
+- 验证补充：全量 37/39 一次通过 + t108 单跑 29/0、t121 单跑 30/0；t128 修复后 50/0；t121 测试等待 350ms→550ms。
+- 构建与发布：2,786,520 字节；sha256 `fc72da1ddd98a8494f908c51109be451b50ae6ec45acf43398544b81a8724ddb`；线上 release `7723584393596767530` finished。
+- 已知问题 / 下一步：公网持久化云后端需部署后用 `--cloud-api` 重建；其余见 §6/§7。
 
 > 下次在此表格上方按相同格式追加新批次；旧的条目保留即可（太长时压缩早期条目，但保留每批 tag/release/测试结论）。

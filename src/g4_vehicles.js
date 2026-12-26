@@ -1,0 +1,1217 @@
+/* ============================================================
+ * 第 15 批：载具系统（玩家 + 人机共用）
+ *  - 5 种载具：主战坦克 / 武装直升机 / 步战车 / 突击车 / 火箭炮车
+ *  - 载具停在停机坪，摧毁后 5 秒原地刷新（G.VEH_RESPAWN_T）
+ *  - F / 触屏「上车·下车」上下车；玩家：追尾镜头 + 主武器开火；人机：自动寻车、
+ *    智能瞄准开火、残血 / 卡住 / 被贴脸时跳车
+ *  - 可破坏建筑 / 树木：被爆炸与炮火摧毁后隐藏模型、移除碰撞体、寻路 carve 开路
+ * ============================================================ */
+G.rayVehicle = function (origin, dir, v, maxT) {
+  if (!v || !v.alive) return null;
+  const c = v.hitC(), r = v.def.radius + 0.45;
+  const cx = c.x - origin.x, cy = c.y - origin.y, cz = c.z - origin.z;
+  const b = cx * dir.x + cy * dir.y + cz * dir.z;
+  const cc = cx * cx + cy * cy + cz * cz - r * r;
+  const disc = b * b - cc;
+  if (disc <= 0) return null;
+  const tt = b - Math.sqrt(disc);
+  if (tt > 0.15 && tt < maxT) return { t: tt, head: false, part: 'veh' };
+  return null;
+};
+
+/* 第 80 批：装甲模式载具精细化 —— 在原有像素方块车体上叠加装甲板 / 轮毂 / 履带板 / 观察窗 /
+ * 炮口制退器 / 烟幕弹 / 天线 / 尾灯 / 备胎 / 储物箱等细节。静态件随合批，轮毂随车轮旋转，炮塔件随炮塔转动。 */
+function addVehicleDetails(grp, turret, def, wheels, P, put, lamp, pixelCyl, pixelSphere) {
+  const box = (par, w, h, d, c, x, y, z, rx, ry, rz, k) => put(par, P(w, h, d, c, k), x, y, z, rx, ry, rz);
+  const cyl = (par, r, h, c, x, y, z, rx, ry, rz, k) => { const m = pixelCyl(c, k || 'pillar'); m.scale.set(r, h, r); return put(par, m, x, y, z, rx, ry, rz); };
+  const glass = 0x16202a, metal = 0x5a626a, dark = 0x202428, rubber = 0x14171a;
+  const tail = (x, y, z) => lamp(grp, x, y, z, 0xff4030, 0.16, 0.11, 0.08);
+  const antenna = (x, y, z, h) => cyl(grp, 0.018, h, dark, x, y + h / 2, z, 0, 0, 0.10);
+  // 轮毂（外侧突出，随车轮一起转）；out = 轮胎半厚 + 少量突出
+  const hubs = (xs, y, zs, r, out) => {
+    for (const sx of xs) for (const z of zs) {
+      const h = pixelCyl(metal, 'pillar'); h.scale.set(r, 0.08, r); h.rotation.z = Math.PI / 2;
+      put(grp, h, sx + Math.sign(sx) * out, y, z); wheels.push(h);
+    }
+  };
+  if (def.id === 'tank') {
+    hubs([-1.95, 1.95], 0.56, [-1.8, -0.6, 0.6, 1.8], 0.34, 0.12);
+    for (const sx of [-1, 1]) for (let i = 0; i < 9; i++) box(grp, 0.10, 0.30, 0.34, rubber, sx * 2.08, 0.62, -2.2 + i * 0.55);
+    box(grp, 0.52, 0.16, 0.08, glass, 0, 1.30, -2.55);
+    box(grp, 2.1, 0.42, 0.5, 0x4a533c, 0, 1.18, 2.08);
+    cyl(grp, 0.09, 0.5, 0x2b3034, 1.25, 1.35, 1.95);
+    // 第 81 批：首上斜装甲板 + 正面反应装甲瓦片 + 挡泥板 + 排气管 + 迷彩斑块
+    box(grp, 2.5, 0.42, 0.10, 0x55603f, 0, 1.06, -1.74, -0.20);
+    for (const sx of [-1, 1]) {
+      for (let i = 0; i < 3; i++) box(grp, 0.34, 0.20, 0.08, 0x6d7852, sx * 0.72, 0.95, -1.80);
+      cyl(grp, 0.09, 0.55, dark, sx * 1.1, 0.65, 2.5);
+      box(grp, 0.30, 0.05, 0.55, 0x55603f, sx * 1.2, 1.51, 0.9);
+      box(grp, 0.30, 0.05, 0.45, 0x55603f, sx * 1.2, 1.51, -0.3);
+      box(grp, 0.12, 0.18, 0.5, dark, sx * 1.95, 1.15, -2.2);
+      box(grp, 0.12, 0.18, 0.5, dark, sx * 1.95, 1.15, 2.1);
+    }
+    for (const sx of [-1, 1]) {
+      box(grp, 0.04, 0.34, 1.15, 0x55603f, sx * 1.69, 1.36, 0.35);
+      box(grp, 0.04, 0.26, 0.8, 0x6d7852, sx * 1.69, 1.30, -0.85);
+      tail(sx * 1.0, 1.15, 2.55);
+    }
+    cyl(turret, 0.34, 0.22, 0x555e44, 0.45, 0.86, 0.5);
+    box(turret, 0.5, 0.06, 0.5, 0x4a533c, 0.45, 0.99, 0.5);
+    box(turret, 0.18, 0.12, 0.12, glass, 0.45, 1.0, 0.28);
+    cyl(turret, 0.19, 0.5, 0x33383d, 0, 0.35, -4.35, Math.PI / 2);
+    cyl(turret, 0.05, 0.9, dark, 0.3, 0.42, -2.7, Math.PI / 2);
+    // 第 81 批：炮塔储物篮 / 炮盾 / 炮管热护套分段 / 车长舱盖 / 观瞄镜
+    box(turret, 1.8, 0.30, 0.30, dark, 0, 0.25, 1.30);
+    box(turret, 0.62, 0.46, 0.22, 0x3a4046, 0, 0.32, -1.10);
+    cyl(turret, 0.105, 0.70, 0x5a626a, 0, 0.35, -2.00, Math.PI / 2);
+    cyl(turret, 0.105, 0.50, 0x5a626a, 0, 0.35, -3.05, Math.PI / 2);
+    cyl(turret, 0.20, 0.07, 0x4a533c, -0.50, 0.80, 0.30);
+    box(turret, 0.15, 0.13, 0.12, glass, 0.50, 0.80, 0.10);
+    for (const sx of [-1, 1]) {
+      for (let i = 0; i < 3; i++) cyl(turret, 0.07, 0.26, 0x3a4046, sx * 1.02, 0.55 + i * 0.12, -0.55 - i * 0.05, -0.5);
+      box(turret, 0.5, 0.3, 0.8, 0x4a533c, sx * 1.18, 0.32, 0.55);
+    }
+    antenna(-0.82, 0.8, 0.95, 1.7);
+  } else if (def.id === 'ifv') {
+    hubs([-1.45, 1.45], 0.58, [-1.55, 0, 1.55], 0.30, 0.24);
+    for (const sx of [-1, 1]) {
+      box(grp, 0.10, 0.55, 4.3, 0x6b654d, sx * 1.52, 0.92, 0);
+      tail(sx * 0.95, 1.3, 2.24);
+    }
+    box(grp, 2.2, 0.9, 0.08, 0x6f6a52, 0, 1.3, 2.22);
+    box(grp, 0.5, 0.16, 0.08, glass, 0, 1.55, -2.18);
+    cyl(grp, 0.08, 0.45, 0x2b3034, 1.1, 1.5, 1.9);
+    // 第 81 批：尾跳门 / 车顶舱盖 / 侧装甲瓦 / 观瞄镜 / 迷彩斑块
+    box(grp, 1.9, 0.85, 0.10, 0x5f5a44, 0, 1.05, 2.24);
+    box(grp, 0.60, 0.06, 0.60, 0x7d785e, 0.50, 1.82, 0.20);
+    for (const sx of [-1, 1]) {
+      for (let i = 0; i < 3; i++) box(grp, 0.08, 0.30, 0.50, 0x6b654d, sx * 1.46, 1.15, -1.2 + i * 1.1);
+      box(grp, 0.30, 0.05, 0.50, 0x8b8468, sx * 1.2, 1.82, -0.6);
+    }
+    box(turret, 0.16, 0.14, 0.14, glass, -0.42, 0.72, 0.30);
+    cyl(turret, 0.07, 0.70, 0x33383d, -0.55, 0.42, 0.10, 0, 0, Math.PI / 2);
+    cyl(turret, 0.13, 0.4, 0x2c3033, 0, 0.36, -3.45, Math.PI / 2);
+    box(turret, 0.2, 0.12, 0.1, glass, 0, 0.78, -0.55);
+    cyl(turret, 0.05, 0.8, dark, 0.42, 0.78, -0.9, Math.PI / 2);
+    for (const sx of [-1, 1]) for (let i = 0; i < 2; i++) cyl(turret, 0.06, 0.22, 0x3a4046, sx * 0.82, 0.5 + i * 0.12, -0.5, -0.5);
+    antenna(-0.7, 0.85, 0.8, 1.5);
+  } else if (def.id === 'jeep') {
+    hubs([-1.06, 1.06], 0.52, [-1.18, 1.2], 0.26, 0.23);
+    for (const sx of [-1, 1]) {
+      box(grp, 0.5, 0.5, 0.5, 0x2b3033, sx * 0.45, 1.35, 0.55);
+      box(grp, 0.42, 0.45, 0.10, 0x2b3033, sx * 0.45, 1.55, 0.78);
+      box(grp, 0.16, 0.12, 0.06, dark, sx * 1.12, 1.78, -0.75);
+      box(grp, 0.05, 0.28, 0.05, dark, sx * 1.12, 1.62, -0.75);
+      box(grp, 0.12, 0.05, 0.05, dark, sx * 1.08, 1.35, 0.1);
+      tail(sx * 0.85, 1.15, 1.82);
+    }
+    box(grp, 2.1, 0.16, 0.16, 0x3a3f42, 0, 0.72, -1.9);
+    cyl(grp, 0.42, 0.24, rubber, 0, 1.15, 1.95, Math.PI / 2);
+    cyl(grp, 0.2, 0.26, metal, 0, 1.15, 1.95, Math.PI / 2);
+    // 第 81 批：前后保险杠 / 绞盘盒 / 后视镜 / 挡泥板 / 轮毂盖
+    box(grp, 2.0, 0.16, 0.14, dark, 0, 0.55, -1.86);
+    box(grp, 2.0, 0.16, 0.14, dark, 0, 0.55, 1.82);
+    box(grp, 0.50, 0.22, 0.20, dark, 0, 0.62, -1.86);
+    for (const sx of [-1, 1]) {
+      box(grp, 0.06, 0.10, 0.14, glass, sx * 1.12, 1.82, -0.78);
+      box(grp, 0.10, 0.14, 0.40, dark, sx * 1.10, 0.55, -1.18);
+      box(grp, 0.10, 0.14, 0.40, dark, sx * 1.10, 0.55, 1.20);
+      const cap1 = pixelCyl(metal, 'pillar'); cap1.scale.set(0.12, 0.09, 0.12); cap1.rotation.z = Math.PI / 2;
+      put(grp, cap1, sx * 1.30, 0.52, -1.18);
+      const cap2 = pixelCyl(metal, 'pillar'); cap2.scale.set(0.12, 0.09, 0.12); cap2.rotation.z = Math.PI / 2;
+      put(grp, cap2, sx * 1.30, 0.52, 1.20);
+    }
+    antenna(1.0, 2.3, 1.4, 1.2);
+  } else if (def.id === 'heli') {
+    for (const sx of [-1, 1]) {
+      box(grp, 0.06, 0.34, 0.7, glass, sx * 0.89, 1.28, -1.15);
+      box(grp, 0.05, 0.3, 1.0, 0x3d4a37, sx * 0.88, 1.05, 0.55);
+      cyl(grp, 0.09, 1.1, 0x3a4046, sx * 1.72, 0.55, -0.2, Math.PI / 2);
+    }
+    const sensor = pixelSphere(0x2b3034); sensor.scale.set(0.18, 0.18, 0.18); put(grp, sensor, 0, 0.95, -2.45);
+    cyl(grp, 0.1, 0.3, 0x2b3034, 0, 1.5, 2.0, Math.PI / 2);
+    // 第 81 批：发动机进气口 / 排气 / 旋翼毂 / 尾翼端板 / 挂弹筒口环 / 座舱框
+    for (const sx of [-1, 1]) {
+      box(grp, 0.10, 0.30, 0.60, dark, sx * 0.90, 1.35, 0.60);
+      cyl(grp, 0.08, 0.40, dark, sx * 0.85, 1.20, 1.40, Math.PI / 2);
+      cyl(grp, 0.07, 0.80, 0x2b3034, sx * 1.72, 0.82, -0.2, Math.PI / 2);
+    }
+    box(grp, 0.30, 0.18, 0.30, dark, 0, 2.00, 0.20);
+    box(grp, 0.06, 0.50, 0.40, 0x424e3c, 0, 1.95, 4.40);
+    box(grp, 1.50, 0.20, 0.10, glass, 0, 1.30, -1.78);
+    antenna(0, 1.7, 1.6, 0.9);
+  } else { // mlrs 火箭炮车
+    hubs([-1.22, 1.22], 0.58, [-1.75, 0, 1.75], 0.30, 0.25);
+    for (const sx of [-1, 1]) {
+      box(grp, 0.08, 0.5, 1.4, glass, sx * 1.08, 2.0, -2.05);
+      box(grp, 0.16, 0.12, 0.06, dark, sx * 1.12, 1.78, -2.95);
+      tail(sx * 0.8, 1.2, 2.58);
+    }
+    box(grp, 2.2, 0.16, 0.16, 0x343936, 0, 0.78, -2.6);
+    cyl(grp, 0.4, 0.22, rubber, 0, 1.1, 2.62, Math.PI / 2);
+    cyl(grp, 0.19, 0.24, metal, 0, 1.1, 2.62, Math.PI / 2);
+    cyl(grp, 0.09, 0.45, 0x2b3034, 1.0, 1.55, -2.2);
+    // 第 81 批：驾驶室格栅 / 后挡板 / 液压撑杆 / 发射箱侧筋 / 迷彩斑块
+    box(grp, 1.60, 0.50, 0.10, dark, 0, 1.60, -2.92);
+    box(grp, 2.00, 0.40, 0.10, 0x343936, 0, 1.00, 2.55);
+    for (const sx of [-1, 1]) {
+      cyl(grp, 0.05, 0.90, dark, sx * 0.95, 1.10, 2.20, 0.35, 0, 0);
+      box(grp, 0.30, 0.05, 0.55, 0x5f6c54, sx * 1.0, 1.55, -1.2);
+    }
+    for (let i = 0; i < 3; i++) box(turret, 2.42, 0.07, 0.1, 0x33393e, 0, 0.55, -0.9 + i * 0.95);
+    box(turret, 0.10, 0.42, 2.30, 0x33393e, -1.20, 0.10, 0.15);
+    box(turret, 0.10, 0.42, 2.30, 0x33393e, 1.20, 0.10, 0.15);
+    antenna(-0.9, 2.5, -1.9, 1.4);
+  }
+}
+
+Object.assign(Game, {
+  /* ---------------- 载具外观：像素方块模型（车头 / 炮口朝 -Z） ---------------- */
+  buildVehicleMesh(def, team) {
+    const ac = team === 0 ? 0x3ad7ff : team === 1 ? 0xff5560 : team === 2 ? 0xffd24a : 0xcfd6dd;
+    const grp = new THREE.Group();
+    // 第 15 批修复：pixelBox 返回的是 1m 单位方块（w/h/d 仅用于 UV 像素密度），必须再 scale 成真实尺寸
+    const P = (w, h, d, c, k) => { const m = pixelBox(w, h, d, c, k || 'panel'); m.scale.set(w, h, d); return m; };
+    const put = (par, m, x, y, z, rx, ry, rz) => { m.position.set(x, y, z); if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz; par.add(m); return m; };
+    const lamp = (par, x, y, z, c, w, h, d) => { const m = new THREE.Mesh(UNIT_BOX, new THREE.MeshBasicMaterial({ color: c })); m.scale.set(w, h, d || w); m.position.set(x, y, z); par.add(m); return m; };
+    const turret = new THREE.Group(); grp.add(turret);
+    const muzzle = new THREE.Object3D(); turret.add(muzzle);
+    let wheels = [], rotor = null, rotor2 = null;
+    if (def.id === 'tank') {
+      // 履带 + 车体 + 炮塔
+      put(grp, P(3.05, 0.55, 4.9, 0x30353a), 0, 0.45, 0);
+      put(grp, P(3.35, 0.95, 3.2, 0x67714f), 0, 1.02, 0.55);
+      put(grp, P(2.9, 0.55, 1.2, 0x67714f, 'roof'), 0, 0.95, -2.0, -0.22, 0, 0);
+      for (const sx of [-1, 1]) {
+        put(grp, P(0.82, 1.12, 5.05, 0x262a2e), sx * 1.62, 0.62, 0);
+        put(grp, P(0.92, 0.2, 5.15, 0x3a4046, 'stripe'), sx * 1.62, 1.2, 0);
+        put(grp, P(0.62, 0.5, 0.5, 0x3c4349), sx * 1.3, 1.62, 1.95);
+        put(grp, P(0.3, 0.28, 1.4, ac, 'stripe'), sx * 1.5, 1.05, -1.4);
+        // 负重轮（可见 4 个，随速度滚动）
+        for (let i = 0; i < 4; i++) { const wm = pixelCyl(0x3d4348); wm.scale.set(0.62, 0.2, 0.62); wm.rotation.z = Math.PI / 2; put(grp, wm, sx * 1.95, 0.56, -1.8 + i * 1.2); wheels.push(wm); }
+      }
+      lamp(grp, -1.05, 1.18, -2.62, 0xfff2c0, 0.42, 0.24, 0.1); lamp(grp, 1.05, 1.18, -2.62, 0xfff2c0, 0.42, 0.24, 0.1);
+      // 炮塔
+      turret.position.set(0, 1.58, -0.15);
+      put(turret, P(2.25, 0.55, 2.55, 0x5b6446), 0, 0.1, 0.1);
+      put(turret, P(1.65, 0.42, 1.9, 0x6b7550), 0, 0.55, 0.25);
+      put(turret, P(0.52, 0.22, 0.52, ac, 'stripe'), -0.5, 0.86, 0.45); put(turret, P(0.52, 0.22, 0.52, ac, 'stripe'), 0.5, 0.86, 0.45);
+      put(turret, P(0.3, 0.3, 3.1, 0x454b51), 0, 0.35, -2.35);
+      put(turret, P(0.44, 0.44, 0.55, 0x33383d), 0, 0.35, -4.1);
+      put(turret, P(0.14, 0.14, 2.8, 0x33383d), 0.32, 0.72, -1.5);
+      muzzle.position.set(0, 0.35, -4.45);
+      turret.rotation.x = 0;
+    } else if (def.id === 'heli') {
+      // 机身 + 尾梁 + 主旋翼 + 尾桨 + 短翼火箭巢 + 起落橇
+      put(grp, P(1.75, 1.3, 3.5, 0x4c5a44), 0, 1.05, 0.1);
+      put(grp, P(1.25, 0.8, 1.2, 0x22323c), 0, 1.1, -1.95, -0.16, 0, 0);
+      lamp(grp, 0, 0.86, -2.5, 0xa8e6ff, 0.55, 0.16, 0.12);
+      put(grp, P(0.52, 0.52, 3.2, 0x4c5a44), 0, 1.25, 3.15);
+      put(grp, P(0.16, 1.35, 0.95, 0x424e3c, 'roof'), 0, 1.95, 4.4);
+      put(grp, P(0.95, 0.2, 1.1, 0x3a4440), 0, 1.38, 4.35);
+      rotor2 = new THREE.Group(); rotor2.position.set(0.36, 1.95, 4.5); grp.add(rotor2);
+      put(rotor2, P(0.08, 1.55, 0.16, 0x1f2428), 0, 0, 0); put(rotor2, P(0.08, 0.16, 1.55, 0x1f2428), 0, 0, 0);
+      for (const sx of [-1, 1]) {
+        put(grp, P(1.05, 0.24, 1.0, 0x424e3c), sx * 1.28, 1.02, -0.15);
+        put(grp, P(0.5, 0.5, 1.3, 0x2e353a), sx * 1.72, 0.82, -0.2);
+        put(grp, P(0.3, 0.2, 0.8, ac, 'stripe'), sx * 1.55, 1.16, -0.2);
+        put(grp, P(0.72, 0.42, 1.1, 0x3a4440), sx * 0.92, 1.72, 0.5);
+        // 起落橇
+        put(grp, P(0.12, 0.12, 3.2, 0x2a2f33), sx * 0.95, 0.14, -0.1);
+        put(grp, P(0.1, 0.55, 0.1, 0x2a2f33), sx * 0.95, 0.42, -1.0); put(grp, P(0.1, 0.55, 0.1, 0x2a2f33), sx * 0.95, 0.42, 0.8);
+      }
+      put(grp, P(0.34, 0.5, 0.34, 0x2c3236), 0, 1.95, 0.2);
+      rotor = new THREE.Group(); rotor.position.set(0, 2.28, 0.2); grp.add(rotor);
+      put(rotor, P(0.42, 0.26, 0.42, 0x2c3236), 0, 0, 0);
+      for (let i = 0; i < 4; i++) { const b = P(0.3, 0.06, 5.4, 0x202428); b.rotation.y = i * Math.PI / 4; rotor.add(b); }
+      // 机头机炮塔
+      turret.position.set(0, 0.72, -2.05);
+      put(turret, pixelCyl(0x2b3034, 'pillar'), 0, 0, 0, 0, 0, 0).scale.set(0.7, 0.45, 0.7);
+      put(turret, P(0.16, 0.16, 1.3, 0x22262a), 0, -0.02, -0.72);
+      muzzle.position.set(0, -0.02, -1.4);
+      turret.rotation.x = 0;
+    } else if (def.id === 'ifv') {
+      put(grp, P(2.5, 0.55, 4.4, 0x3a3f3d), 0, 0.62, 0);
+      put(grp, P(2.8, 1.05, 4.4, 0x8b8468), 0, 1.28, 0);
+      put(grp, P(2.55, 0.38, 1.3, 0x9a9376, 'roof'), 0, 1.2, -1.95, -0.34, 0, 0);
+      for (const sx of [-1, 1]) {
+        for (let i = 0; i < 3; i++) { const wm = pixelCyl(0x1e2225); wm.scale.set(1.12, 0.44, 1.12); wm.rotation.z = Math.PI / 2; put(grp, wm, sx * 1.45, 0.58, -1.55 + i * 1.55); wheels.push(wm); }
+        put(grp, P(0.26, 0.3, 2.2, ac, 'stripe'), sx * 1.44, 1.45, -0.4);
+        put(grp, P(0.3, 0.3, 0.5, 0x3a3f42), sx * 1.2, 1.5, 2.05);
+      }
+      lamp(grp, -0.95, 1.35, -2.22, 0xfff2c0, 0.38, 0.2, 0.1); lamp(grp, 0.95, 1.35, -2.22, 0xfff2c0, 0.38, 0.2, 0.1);
+      turret.position.set(0, 1.84, -0.2);
+      put(turret, P(1.55, 0.55, 1.85, 0x6f6a52), 0, 0.14, 0.1);
+      put(turret, P(0.95, 0.34, 1.2, 0x7d785e), 0, 0.52, 0.2);
+      put(turret, P(0.3, 0.24, 0.6, ac, 'stripe'), 0.42, 0.74, 0.5);
+      put(turret, P(0.17, 0.17, 2.7, 0x3a3f42), 0, 0.36, -1.95);
+      put(turret, P(0.3, 0.3, 0.42, 0x2c3033), 0, 0.36, -3.25);
+      muzzle.position.set(0, 0.36, -3.5);
+      turret.rotation.x = 0;
+    } else if (def.id === 'jeep') {
+      put(grp, P(2.0, 0.5, 3.6, 0x3a3f3d), 0, 0.62, 0);
+      put(grp, P(2.15, 0.72, 3.55, 0x7c8a62), 0, 1.1, 0);
+      put(grp, P(2.0, 0.34, 1.3, 0x8b9a6e), 0, 1.55, -1.05);
+      put(grp, P(1.7, 0.55, 0.12, 0x26333b), 0, 1.72, -0.36, -0.24, 0, 0);
+      for (const sx of [-1, 1]) {
+        put(grp, P(0.1, 0.95, 0.1, 0x2b3033), sx * 0.92, 1.85, 0.35);
+        put(grp, P(0.1, 0.95, 0.1, 0x2b3033), sx * 0.92, 1.85, 1.5);
+        put(grp, P(0.12, 0.12, 1.3, 0x2b3033), sx * 0.92, 2.33, 0.92);
+        put(grp, P(0.22, 0.26, 1.6, ac, 'stripe'), sx * 1.1, 1.2, 0.1);
+        for (const zz of [-1.18, 1.2]) { const wm = pixelCyl(0x1d2124); wm.scale.set(1.04, 0.42, 1.04); wm.rotation.z = Math.PI / 2; put(grp, wm, sx * 1.06, 0.52, zz); wheels.push(wm); }
+      }
+      lamp(grp, -0.65, 1.45, -1.8, 0xfff2c0, 0.32, 0.18, 0.1); lamp(grp, 0.65, 1.45, -1.8, 0xfff2c0, 0.32, 0.18, 0.1);
+      // 车载 12.7mm 重机枪
+      turret.position.set(0, 1.78, 0.78);
+      put(turret, pixelCyl(0x4a4f54, 'pillar'), 0, 0.25, 0, 0, 0, 0).scale.set(0.34, 0.5, 0.34);
+      put(turret, P(0.26, 0.26, 1.65, 0x24282c), 0, 0.62, -0.7);
+      put(turret, P(0.5, 0.3, 0.5, 0x505960), 0, 0.62, 0.1);
+      put(turret, P(0.34, 0.24, 0.34, ac, 'stripe'), 0.34, 0.52, 0.1);
+      put(turret, P(0.46, 0.46, 0.16, 0x30353a), 0, 0.62, -1.5);
+      muzzle.position.set(0, 0.62, -1.72);
+      turret.rotation.x = 0;
+    } else { // mlrs 火箭炮车
+      put(grp, P(2.15, 0.62, 5.1, 0x343936), 0, 0.72, 0);
+      put(grp, P(2.15, 1.5, 1.7, 0x5f6c54), 0, 1.75, -2.05);
+      put(grp, P(1.85, 0.6, 0.14, 0x22323b), 0, 1.98, -2.92, -0.18, 0, 0);
+      lamp(grp, -0.7, 1.2, -2.95, 0xfff2c0, 0.34, 0.2, 0.1); lamp(grp, 0.7, 1.2, -2.95, 0xfff2c0, 0.34, 0.2, 0.1);
+      for (const sx of [-1, 1]) {
+        for (let i = 0; i < 3; i++) { const wm = pixelCyl(0x1d2124); wm.scale.set(1.16, 0.46, 1.16); wm.rotation.z = Math.PI / 2; put(grp, wm, sx * 1.22, 0.58, -1.75 + i * 1.75); wheels.push(wm); }
+        put(grp, P(0.24, 0.26, 2.6, ac, 'stripe'), sx * 1.12, 1.0, 0.9);
+      }
+      // 发射箱（多管火箭）
+      turret.position.set(0, 2.0, 1.05);
+      put(turret, P(2.35, 0.42, 2.5, 0x3c4246), 0, -0.3, 0);
+      for (let r = 0; r < 2; r++) for (let cidx = 0; cidx < 4; cidx++) {
+        const tube = pixelCyl(0x2b3034, 'pillar'); tube.scale.set(0.46, 2.5, 0.46); tube.rotation.x = Math.PI / 2;
+        tube.position.set((cidx - 1.5) * 0.55, -0.1 + r * 0.56, 0.15); turret.add(tube);
+        const ring = pixelCyl(ac, 'stripe'); ring.scale.set(0.5, 0.16, 0.5); ring.rotation.x = Math.PI / 2; ring.position.set((cidx - 1.5) * 0.55, -0.1 + r * 0.56, -1.0); turret.add(ring);
+      }
+      put(turret, P(2.4, 0.16, 2.5, 0x495056), 0, 0.5, 0.15);
+      muzzle.position.set(0, 0.1, -1.35);
+      turret.rotation.x = -0.16;
+    }
+    // 第 80 批：载具精细化细节（轮毂随轮转、炮塔件随炮塔转；静态件随后一起合批）
+    addVehicleDetails(grp, turret, def, wheels, P, put, lamp, pixelCyl, pixelSphere);
+    // 第 19 批：载具网格合批 —— 车体/炮塔/旋翼分别按材质合并，保留炮塔、旋翼、车轮独立转动
+    try {
+      mergeStaticMeshes(grp, { skipGroups: [turret, rotor, rotor2].concat(wheels).filter(Boolean) });
+      mergeStaticMeshes(turret);
+      if (rotor) mergeStaticMeshes(rotor);
+      if (rotor2) mergeStaticMeshes(rotor2);
+    } catch (e) { /* 合批失败保留原网格 */ }
+    // 第 19 批：载具整身单网格 LOD（远距离使用）
+    try {
+      const lodm = buildOperatorLOD(grp);
+      grp.add(lodm);
+      grp.userData.lod = lodm;
+      grp.userData.hi = grp.children.filter(c => c !== lodm);
+    } catch (e) { /* 忽略 */ }
+    return { group: grp, turret, muzzle, rotor, rotor2, wheels };
+  },
+
+  initVehicles() {
+    this.vehicles = [];
+    const pads = (this.map && this.map.vehPads) || [];
+    const padTeam = pt => (pt.x < -30 && Math.abs(pt.z) < 36) ? 0 : ((pt.x > 30 && Math.abs(pt.z) < 36) ? 1 : ((pt.z > 50 && Math.abs(pt.x) < 30) ? 2 : -1));
+    pads.forEach((pt, i) => {
+      const def = VMAP[pt.type] || VMAP.jeep;
+      const team = padTeam(pt);
+      const built = this.buildVehicleMesh(def, team);
+      const grp = built.group;
+      grp.position.set(pt.x, def.fly ? def.alt : 0, pt.z); grp.rotation.y = pt.yaw;
+      this.scene.add(grp);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(def.radius + 0.65, def.radius + 1.05, 26),
+        new THREE.MeshBasicMaterial({ color: team >= 0 ? G.teamHex(team) : 0xcfd6dd, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2; ring.position.set(pt.x, 0.08, pt.z); ring.userData.col = team >= 0 ? G.teamHex(team) : 0xcfd6dd;
+      this.scene.add(ring);
+      const v = {
+        id: i, def, type: def.id, team, ownerTeam: team,
+        spawnX: pt.x, spawnZ: pt.z, spawnYaw: pt.yaw,
+        pos: new THREE.Vector3(pt.x, def.fly ? def.alt : 0, pt.z),
+        yaw: pt.yaw, aimYaw: pt.yaw, aimPitch: 0, faceYaw: null,
+        hp: def.hp, maxHp: def.hp, alive: true, driver: null,
+        group: grp, parts: built, ring, vel: { x: 0, z: 0 }, speedNow: 0,
+        fireCd: rnd(0.2, 0.8), mainCd: rnd(1.0, 2.0), burstLeft: 0, burstT: 0,
+        respawnT: 0, hitFlash: 0, engineT: rnd(0, 0.3), stuckT: 0, aiT: rnd(0.1, 0.5),
+        pMoveX: 0, pMoveZ: 0, ctrlX: 0, ctrlZ: 0, dmgFxT: 0, lastAttacker: null, lastHitT: -99,
+        hitC() { return { x: v.pos.x, y: v.pos.y + (def.fly ? 1.1 : 1.25), z: v.pos.z }; },
+        dist2D(x, z) { return Math.hypot(v.pos.x - x, v.pos.z - z); }
+      };
+      this.vehicles.push(v);
+    });
+    // 错开人机找车节奏
+    for (const a of this.actors) if (a.isBot) { a.vehCheckT = this.time + rnd(1.2, 4.5); a.vehCd = 0; a.vehGoal = null; }
+  },
+
+  findNearVehicle(actor, maxD) {
+    let best = null, bd = maxD == null ? 4.4 : maxD;
+    for (const v of (this.vehicles || [])) {
+      if (!v.alive || v.driver) continue;
+      if (actor.isBot && v.team !== -1 && v.team !== actor.team) continue;
+      const d = Math.hypot(v.pos.x - actor.pos.x, v.pos.z - actor.pos.z);
+      // 直升机悬停高度也算可登机（站在停机坪下方即可）
+      if (d < bd) { bd = d; best = v; }
+    }
+    return best;
+  },
+
+  tryToggleVehicle() {
+    const p = this.player; if (!p || !p.alive) return;
+    if (p.medT > 0) { G.UI.toast('💉 正在注射治疗，完成后才能上车'); return; }
+    if (p.vehicle) { this.exitVehicle(p, false); return; }
+    const v = this.findNearVehicle(p, 4.6);
+    if (!v) { G.UI.toast('🚗 附近没有可驾驶的载具（找到地面彩色圆环停机坪，靠近后按 F / 点「上车」）'); return; }
+    this.enterVehicle(p, v);
+  },
+
+  enterVehicle(actor, v) {
+    if (!actor || !actor.alive || !v || !v.alive || v.driver) return false;
+    if (actor.vehicle) this.exitVehicle(actor, false);
+    v.driver = actor; actor.vehicle = v;
+    v.engineT = 0;   // 第 86 批：上车立即触发一次引擎 / 旋翼声，不必等随机冷却
+    if (actor.medT > 0) { actor.medT = 0; if (actor._medProp) actor._medProp.visible = false; if (actor.isPlayer) this.hideFpMed(); }
+    v.team = actor.team;
+    v.fireCd = Math.max(v.fireCd, 0.3);
+    v.bound = true;
+    actor.pos.set(v.pos.x, v.def.fly ? v.pos.y : 0, v.pos.z);
+    actor.vel.x = 0; actor.vel.z = 0; actor.stance = 'stand'; actor.slideT = 0;
+    actor.target = null; actor.path = null; actor.vehGoal = null; actor.lootTarget = null;
+    if (actor.isBot) {
+      actor.mesh && (actor.mesh.visible = false); actor.plate && (actor.plate.visible = false);
+      actor.vehCheckT = this.time + rnd(1.0, 2.0);
+    } else {
+      actor.fireHeld = false; actor.adsHeld = false; actor.adsK = 0; actor.smartTarget = null; actor.smartADS = false;
+      if (this.viewRoot) this.viewRoot.visible = false;
+      if (actor.mesh) actor.mesh.visible = false;
+      this.camSnap = true;
+      G.UI.toast('🚗 已登上「' + v.def.name + '」 · ' + v.def.desc + ' · 左键开火 / F 或「下车」离开');
+      G.UI.medal(v.def.icon + ' 登上 ' + v.def.name, 'cy');
+    }
+    sfx('vehEnter', v.def && v.def.id ? { veh: v.def.id } : undefined);   // 第 85 批：上下车音按载具类型叠加专属音色
+    const pd = this.player ? dist2(this.player.pos.x, this.player.pos.z, v.pos.x, v.pos.z) : 0;
+    if (pd < 36) FX.burst(v.pos.x, v.pos.y + 0.8, v.pos.z, 10, G.teamHex(actor.team), 3.2, 0.06, 0.4, { up: 0.9 });
+    return true;
+  },
+
+  exitVehicle(actor, force, smart) {
+    const v = actor && actor.vehicle; if (!v) return false;
+    v.driver = null; actor.vehicle = null;
+    if (v.bound) { v.team = v.ownerTeam; v.bound = false; }
+    if (!force) {
+      // 在载具侧面找一处开阔落点（不下车穿墙 / 不悬空）
+      const r = v.def.radius + 1.4;
+      const nav = this.map.nav;
+      let ox = v.pos.x + r, oz = v.pos.z;
+      for (let k = 0; k < 8; k++) {
+        const ang = v.yaw + Math.PI / 2 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.7;
+        const tx = v.pos.x + Math.cos(ang) * r * 1.4, tz = v.pos.z - Math.sin(ang) * r * 1.4;
+        const c = nav && nav.nearestOpen ? nav.nearestOpen(tx, tz, 6) : { x: tx, z: tz };
+        if (nav && nav.clearXZ && nav.clearXZ(v.pos.x, v.pos.z, c.x, c.z)) { ox = c.x; oz = c.z; break; }
+      }
+      actor.pos.set(ox, 0, oz); actor.yaw = v.yaw; actor.pitch = 0;
+      actor.vy = 0; actor.onGround = true; actor.speedNow = 0;
+      if (actor.isBot) {
+        actor.mesh && (actor.mesh.visible = true); actor.plate && (actor.plate.visible = true);
+        if (actor.mesh) { actor.mesh.rotation.set(0, actor.yaw, 0); actor.mesh.position.set(ox, 0, oz); }
+        actor.thinkT = 0; actor.repathT = 0; actor.path = null; actor._goal = null; actor.stuckT = 0;
+        actor.vehCd = this.time + (smart ? 7 : 4); actor.vehGoal = null; actor.vehCheckT = this.time + rnd(1.5, 3.5);
+        actor.mesh && (actor.mesh.visible = true);
+        // 跳车后短暂加速逃跑，更接近真人反应
+        if (smart) actor.adrenalineT = Math.max(actor.adrenalineT || 0, 1.2);
+      } else {
+        if (actor.mesh) { actor.mesh.position.set(ox, 0, oz); actor.mesh.rotation.set(0, actor.yaw, 0); actor.mesh.visible = !!G.S.settings.thirdPerson; }
+        if (this.viewRoot) this.viewRoot.visible = !G.S.settings.thirdPerson;
+        this.camSnap = true;
+        actor.fireHeld = false; actor.adsHeld = false;
+        G.UI.toast('🚶 已离开「' + v.def.name + '」');
+      }
+    } else if (actor.isPlayer) {
+      // 第 20 批：载具被摧毁强制弹出时，把载具内较大的俯仰角收回水平附近，避免落地后仍朝天看
+      actor.pitch = clamp(actor.pitch || 0, -0.45, 0.45);
+      this.camSnap = true;
+    }
+    sfx('vehExit', v.def && v.def.id ? { veh: v.def.id } : undefined);
+    return true;
+  },
+
+  ejectFromVehicle(actor, force) { if (actor && actor.vehicle) return this.exitVehicle(actor, true); return false; },
+
+  damageVehicle(v, dmg, attacker, opts) {
+    opts = opts || {};
+    if (!v || !v.alive) return false;
+    if (v.driver === attacker || (attacker && attacker.vehicle === v)) return false;
+    const def = v.def;
+    if (v.driver && attacker && attacker !== v.driver && attacker.team === v.driver.team) return false;   // 队友不误伤己方载具
+    let mul = 1;
+    if (opts.bullet) mul = ({ tank: 0.14, heli: 0.5, ifv: 0.24, jeep: 1.0, mlrs: 0.3 }[def.id] || 0.5);
+    else if (opts.explosive || opts.direct) mul = ({ tank: 0.72, heli: 1.0, ifv: 0.9, jeep: 1.15, mlrs: 1.0 }[def.id] || 1);
+    dmg = Math.max(1, dmg * mul);
+    v.hp -= dmg; v.hitFlash = 0.25; v.lastHitT = this.time;
+    if (attacker && attacker.alive) v.lastAttacker = attacker;
+    // 受击火花（限流）
+    if (this.time - (v._sparkT || -9) > 0.08) {
+      v._sparkT = this.time;
+      const c = v.hitC();
+      FX.burst(c.x + rnd(-0.6, 0.6), c.y + rnd(-0.3, 0.4), c.z + rnd(-0.6, 0.6), 3, opts.bullet ? 0xffe0a0 : 0xffa050, 2.6, 0.06, 0.3, { up: 0.8 });
+    }
+    if (v.hp <= 0) { this.destroyVehicle(v, attacker || v.lastAttacker); return true; }
+    return true;
+  },
+
+  destroyVehicle(v, attacker) {
+    if (!v.alive) return;
+    const def = v.def, x = v.pos.x, y = v.pos.y, z = v.pos.z;
+    v.alive = false; v.hp = 0; v.respawnT = G.VEH_RESPAWN_T || 5;
+    v.group.visible = false;
+    if (v.ring) { v.ring.material.opacity = 0.16; }
+    // 大爆炸特效 + 音效
+    FX.flash(x, y + 1.4, z, 10.5, 0.45);
+    FX.burst(x, y + 1.2, z, 36, 0xffa040, 10.5, 0.2, 0.8, { up: 2.4 });
+    FX.burst(x, y + 1.0, z, 18, 0x4a4a4a, 6.5, 0.3, 1.0, { up: 2.0, g: 1.6 });
+    FX.smoke(x, y + 2.0, z, 5.2, 4.2);
+    const pl = this.player;
+    const pd = pl ? dist2(pl.pos.x, pl.pos.z, x, z) : 999;
+    if (pd < 600) sfx('vehBoom', { veh: def.id });
+    if (pd < 60) this.shake = Math.max(this.shake, clamp(1 - pd / 60, 0.2, 1) * 0.9);
+    const drv = v.driver;
+    if (drv) {
+      this.exitVehicle(drv, true);
+      if (drv.alive) {
+        const drvProt = drv.spawnProtect;
+        if (!(drvProt > 0)) {
+          if (drv.isBot) drv.takeDamage(99999, attacker || null, { weapon: 'veh_boom', explosive: true, dist: 0 });
+          else drv.takeDamage(52, attacker || null, { weapon: 'veh_boom', explosive: true, dist: 0 });
+        }
+      }
+    }
+    if (attacker && attacker.isPlayer) {
+      this.pmScore(120);
+      G.UI.medal('💥 击毁 ' + def.name + ' +120', 'gold');
+      G.S.stats.vehKills = (G.S.stats.vehKills || 0) + 1;
+    }
+    if (this.mode === 'armor' && pd < 70) G.UI.toast('💥 ' + def.name + ' 被摧毁！5 秒后原地刷新');
+  },
+
+  pmScore(v) { if (this.player) { this.pMatch.score += v; } },
+
+  respawnVehicle(v) {
+    v.alive = true; v.hp = v.maxHp; v.driver = null; v.bound = false; v.team = v.ownerTeam;
+    v.pos.set(v.spawnX, v.def.fly ? v.def.alt : 0, v.spawnZ);
+    v.yaw = v.aimYaw = v.spawnYaw; v.aimPitch = 0; v.faceYaw = null;
+    v.vel.x = 0; v.vel.z = 0; v.speedNow = 0; v.fireCd = 0.7; v.mainCd = 1.4; v.burstLeft = 0; v.stuckT = 0;
+    v.group.visible = true; v.group.position.copy(v.pos); v.group.rotation.set(0, v.yaw, 0);
+    if (v.ring) { v.ring.material.opacity = 1; v.ring.scale.set(1.7, 1.7, 1); }
+    FX.flash(v.pos.x, v.pos.y + 1.2, v.pos.z, 4.2, 0.32);
+    FX.burst(v.pos.x, v.pos.y + 0.6, v.pos.z, 18, v.ownerTeam >= 0 ? G.teamHex(v.ownerTeam) : 0xcfd6dd, 6, 0.07, 0.6, { up: 1.1 });
+    const p = this.player;
+    if (p && dist2(p.pos.x, p.pos.z, v.pos.x, v.pos.z) < 75 * 75) {
+      sfx('vehSpawn', { veh: v.def.id });
+      if (p.pos.x !== undefined) G.UI.toast('🔄 ' + v.def.name + ' 已刷新（停机坪原地重生 · 5 秒）');
+    }
+  },
+
+  /* ---------------- 可破坏建筑 / 树木 ---------------- */
+  damageDestructibles(x, y, z, radius, dmg, owner, opts) {
+    const list = this.map && this.map.destructibles; if (!list || !list.length) return;
+    opts = opts || {};
+    for (const d of list.slice()) {
+      if (!d.alive) continue;
+      const hw = d.w / 2, hd = d.d / 2;
+      const cx = clamp(x, d.x - hw, d.x + hw), cz = clamp(z, d.z - hd, d.z + hd);
+      const dist = Math.hypot(x - cx, z - cz);
+      const rr = radius * (opts.crush ? 1.0 : 1.0);
+      if (dist > rr) continue;
+      if (!opts.crush && y > d.h + 2.5) continue;   // 高空爆炸不拆楼
+      const fall = 1 - clamp(dist / Math.max(0.2, rr), 0, 1) * 0.68;
+      this.damageDestructible(d, dmg * fall, owner, opts);
+    }
+  },
+  damageDestructible(d, dmg, owner, opts) {
+    if (!d || !d.alive) return false;
+    d.hp -= Math.max(1, dmg); d.hitT = 0.25;
+    if (this.time - (d.fxT || -9) > 0.3) {
+      d.fxT = this.time;
+      const fy = Math.min(d.h * 0.7, 3.2);
+      FX.burst(d.x + rnd(-d.w * 0.3, d.w * 0.3), fy, d.z + rnd(-d.d * 0.3, d.d * 0.3), 4, d.kind === 'tree' ? 0x4a6e35 : 0xb7ad9c, 2.6, 0.08, 0.45, { up: 0.9, g: 1.5 });
+    }
+    if (d.hp <= 0) { this.destroyDestructible(d, owner, opts); return true; }
+    return false;
+  },
+  destroyDestructible(d, owner, opts) {
+    if (!d.alive) return;
+    d.alive = false; d.hp = 0;
+    for (const m of d.meshes) m.visible = false;
+    // 注意：必须原地移除碰撞体 —— nav.carve 闭包持有同一个 colliders 数组引用
+    const cols = this.map.colliders;
+    for (const c of d.cols) { const i = cols.indexOf(c); if (i >= 0) cols.splice(i, 1); }
+    if (this.map.nav && this.map.nav.carve) for (const c of d.cols) this.map.nav.carve(c);
+    const isTree = d.kind === 'tree';
+    const cy = Math.min(d.h * 0.55, 3.4);
+    FX.flash(d.x, cy, d.z, isTree ? 2.4 : 4.4, 0.28);
+    FX.burst(d.x, cy * 0.7, d.z, isTree ? 14 : 28, isTree ? 0x4a6e35 : 0xb7ad9c, isTree ? 5 : 7.2, 0.16, 0.72, { up: 1.7, g: 1.4 });
+    FX.smoke(d.x, cy, d.z, isTree ? 2.2 : 3.8, 3.2);
+    const pd = this.player ? dist2(this.player.pos.x, this.player.pos.z, d.x, d.z) : 999;
+    if (pd < 48) sfx('break');
+    if (pd < 28) this.shake = Math.max(this.shake, 0.32);
+    if (owner && owner.isPlayer && owner.alive) {
+      this.pmScore(d.score || 15);
+      G.UI.medal((isTree ? '🌲 摧毁树木 +' : '🧱 摧毁 ' + d.name + ' +') + (d.score || 15), 'cy');
+    }
+    if (this.mode === 'armor') G.S.stats.destrKills = (G.S.stats.destrKills || 0) + 1;
+    if (d.boom) {
+      // 燃料罐殉爆：延迟 0.35 秒二次爆炸（可连锁拆楼 / 炸载具）
+      if (!this._chainBooms) this._chainBooms = [];
+      this._chainBooms.push({ x: d.x, z: d.z, t: 0.35, r: d.boom.r, dmg: d.boom.dmg, owner: owner || null });
+    }
+  },
+
+  /* ---------------- 驾驶物理（玩家与人机共用） ---------------- */
+  driveVehicle(v, dt, mx, mz) {
+    const def = v.def, map = this.map;
+    const len = Math.hypot(mx, mz);
+    let tvx = 0, tvz = 0;
+    if (len > 0.06) { const k = Math.min(1, len) / len; tvx = mx * k * def.speed; tvz = mz * k * def.speed; }
+    const acc = def.accel * (len > 0.06 ? 1 : 1.8);
+    v.vel.x += clamp(tvx - v.vel.x, -acc * dt, acc * dt);
+    v.vel.z += clamp(tvz - v.vel.z, -acc * dt, acc * dt);
+    const sp = Math.hypot(v.vel.x, v.vel.z);
+    if (sp < 0.05) { v.vel.x = 0; v.vel.z = 0; }
+    // 车体朝向：直升机用 faceYaw（机头对准镜头 / 目标）；地面载具朝行进方向缓慢转身
+    let wantYaw = v.yaw;
+    if (def.fly) { if (v.faceYaw != null) wantYaw = v.faceYaw; }
+    else if (sp > 1.1) wantYaw = Math.atan2(-v.vel.x, -v.vel.z);
+    v.yaw += clamp(angDiff(v.yaw, wantYaw), -def.turn * dt, def.turn * dt);
+    const ox = v.pos.x, oz = v.pos.z;
+    let nx = ox + v.vel.x * dt, nz = oz + v.vel.z * dt;
+    if (def.fly) {
+      const lim = map.size / 2 - 5;
+      nx = clamp(nx, -lim, lim); nz = clamp(nz, -lim, lim);
+      v.pos.y = lerp(v.pos.y, def.alt || 10.5, Math.min(1, dt * 2.2));
+    } else {
+      // 第 15 批：载具碾过可破坏树木 / 矮建筑 → 直接撞毁（碰撞体移除后再做碰撞推出）
+      if (sp > 2.0 && map.destructibles && map.destructibles.length) {
+        const r = def.radius * 0.92;
+        for (const d of map.destructibles.slice()) {
+          if (!d.alive) continue;
+          const dx = clamp(nx, d.x - d.w / 2, d.x + d.w / 2) - nx, dz = clamp(nz, d.z - d.d / 2, d.z + d.d / 2) - nz;
+          if (dx * dx + dz * dz > r * r) continue;
+          if (d.kind === 'building' && def.id !== 'tank') continue;   // 只有坦克能硬碾建筑
+          if (d.kind === 'tree' || d.kind === 'fuel' || def.id === 'tank') {
+            const crushDmg = (d.kind === 'tree' ? 140 : 90) * dt * Math.max(2, sp) * 0.4;
+            this.damageDestructible(d, crushDmg, v.driver, { crush: true, ownerRef: v.driver });
+          }
+        }
+      }
+      let res = collideStep(map, ox, oz, def.radius * 0.8, nx, nz);
+      const lim = map.size / 2 - 4;
+      res.x = clamp(res.x, -lim, lim); res.z = clamp(res.z, -lim, lim);
+      nx = res.x; nz = res.z;
+      v.pos.y = 0;
+    }
+    v.pos.x = nx; v.pos.z = nz;
+    const moved = Math.hypot(nx - ox, nz - oz);
+    v.speedNow = moved / Math.max(dt, 1e-4);
+    const exp = sp * dt;
+    if (exp > 0.02 && moved < exp * 0.22) v.stuckT += dt; else v.stuckT = Math.max(0, v.stuckT - dt * 1.6);
+    // 行驶尘烟 / 尾气（靠近玩家才生成，节省性能）
+    const pl = this.player;
+    if (sp > 2.2 && pl && (!def.fly || true)) {
+      const pd = dist2(pl.pos.x, pl.pos.z, v.pos.x, v.pos.z);
+      if (pd < 2500) {
+        v.fxT = (v.fxT || 0) - dt;
+        if (v.fxT <= 0) {
+          v.fxT = def.fly ? 0.09 : 0.07;
+          const fx0 = v.pos.x + Math.sin(v.yaw) * def.radius * 0.7, fz0 = v.pos.z + Math.cos(v.yaw) * def.radius * 0.7;
+          FX.burst(fx0, v.pos.y + (def.fly ? 0.2 : 0.25), fz0, 2, def.fly ? 0x9aa4ad : 0xcfc3a8, 1.3, def.fly ? 0.2 : 0.12, def.fly ? 0.9 : 0.5, { up: def.fly ? -0.6 : 0.5 });
+        }
+      }
+    }
+  },
+
+  /* ============================ 第 86 批：装甲模式智能战斗 · 自动载具 ============================ */
+  playerAutoVehicleOn(p) {
+    return !!(p && p.alive && (p.smart || p.autoBattle || p.autoPath) && this.mode === 'armor' && !this.frozenAI && !this.playerLocked);
+  },
+  /* 步行时：挑选附近空闲友方载具 → 自动寻路靠过去 → 进入；刚下车躲避期间冷却不再抢车 */
+  updatePlayerAutoVehicleScan(dt, p) {
+    if (p.vehicle) return;
+    if (p.medT > 0) { p._vehWant = null; return; }   // 打针中不抢车
+    if ((p._vehAvoidT || 0) > this.time) { p._vehWant = null; return; }
+    p._vehScanT = (p._vehScanT == null ? 0.35 : p._vehScanT) - dt;
+    let v = p._vehWant;
+    if (v && (!v.alive || v.driver || (v.team !== -1 && v.team !== p.team) || Math.hypot(v.pos.x - p.pos.x, v.pos.z - p.pos.z) > 72)) { p._vehWant = null; v = null; }
+    if (v) {
+      const dv = Math.hypot(v.pos.x - p.pos.x, v.pos.z - p.pos.z);
+      if (dv < 3.6) {
+        if (this.enterVehicle(p, v)) { p._vehWant = null; p._vehExitT = this.time + 2.0; p.path = null; p.autoGoal = null; p.goalT = 0; p._vehGoal = null; }
+        return;
+      }
+    }
+    if (p._vehScanT > 0) return;
+    p._vehScanT = 0.85;
+    if (v) return;
+    let best = null, bsc = 46;
+    for (const c of (this.vehicles || [])) {
+      if (!c.alive || c.driver) continue;
+      if (c.team !== -1 && c.team !== p.team) continue;
+      if (c.hp < c.maxHp * 0.32) continue;
+      const d = Math.hypot(c.pos.x - p.pos.x, c.pos.z - p.pos.z);
+      if (d > 46) continue;
+      // 载具旁有敌人蹲守就先不抢车（避免送人头）
+      let hot = false;
+      for (const a of this.actors) { if (a.alive && this.isEnemy(p, a) && Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z) < 7.5) { hot = true; break; } }
+      if (hot) continue;
+      const sc = d - (c.hp / Math.max(1, c.maxHp)) * 4;
+      if (sc < bsc) { bsc = sc; best = c; }
+    }
+    if (best) { p._vehWant = best; p.goalT = 0; p.arriveT = 0; p.autoGoal = { x: best.pos.x, z: best.pos.z }; p.path = null; p.pathIdx = 0; p.repathT = 0; }
+  },
+  /* 车内：AI 接管驾驶 / 炮塔瞄准 / 开火；残血、被击中重伤、卡死、步兵贴脸时自动下车并朝反方向躲避 */
+  updatePlayerVehicleAI(dt, p, v) {
+    const def = v.def;
+    let tgt = (p.smartTarget && p.smartTarget.alive) ? p.smartTarget : null;
+    if (!tgt) {
+      let bd = def.botRange * 1.3;
+      const eyeY = v.pos.y + (def.fly ? 0.6 : 2.0);
+      for (const o of this.actors) {
+        if (!o.alive || !this.isEnemy(p, o)) continue;
+        const d = Math.hypot(o.pos.x - v.pos.x, o.pos.z - v.pos.z);
+        if (d > bd) continue;
+        if (!this.losBetween(v.pos.x, eyeY, v.pos.z, o.pos.x, o.pos.y + 1.25, o.pos.z)) continue;
+        bd = d; tgt = o;
+      }
+    }
+    const td = tgt ? Math.hypot(tgt.pos.x - v.pos.x, tgt.pos.z - v.pos.z) : 1e9;
+    const hpK = v.hp / Math.max(1, v.maxHp);
+    const recentHit = (this.time - (v.lastHitT || -99)) < 1.3;
+    const lowHp = hpK < 0.34;
+    const hurtBad = recentHit && hpK < 0.62;
+    const stuck = v.stuckT > 2.0;
+    const infantryClose = !def.fly && tgt && !tgt.vehicle && td < 9.5 && hpK < 0.7;
+    if (lowHp || hurtBad || stuck || infantryClose) {
+      const tx = tgt ? tgt.pos.x : v.pos.x + Math.sin(v.yaw) * 10, tz = tgt ? tgt.pos.z : v.pos.z + Math.cos(v.yaw) * 10;
+      this.exitVehicle(p, false, true);
+      p._vehWant = null; p._vehAvoidT = this.time + 4.5; p._vehDodgeT = this.time + 2.8; p._vehScanT = 1.2; p._vehExitT = this.time + 2.0;
+      const dx = p.pos.x - tx, dz = p.pos.z - tz, dl = Math.hypot(dx, dz) || 1;
+      const lim = this.map.size / 2 - 6;
+      p.autoGoal = { x: clamp(p.pos.x + dx / dl * 13, -lim, lim), z: clamp(p.pos.z + dz / dl * 13, -lim, lim) };
+      p.goalT = 0; p.arriveT = 0; p.path = null; p.pathIdx = 0; p.repathT = 0;
+      p._vehExitWhy = lowHp ? '低血量' : hurtBad ? '被击中' : stuck ? '车辆卡住' : '敌人贴近';
+      if (G.UI && G.UI.toast) { try { G.UI.toast('🚪 智能战斗：载具危险（' + p._vehExitWhy + '），自动下车躲避'); } catch (e) {} }
+      return;
+    }
+    let mx = 0, mz = 0, aimY = p.yaw, aimP = p.pitch;
+    if (tgt && tgt.alive && !this.inEnemyHome(p.team, tgt.pos.x, tgt.pos.z, 0.2)) {
+      const dx = tgt.pos.x - v.pos.x, dz = tgt.pos.z - v.pos.z, d = Math.hypot(dx, dz) || 1;
+      aimY = dirToYaw(dx, dz);
+      const dy = (tgt.pos.y + 1.1) - (v.pos.y + (def.fly ? 0.3 : 1.75));
+      aimP = clamp(Math.atan2(dy, d) + 0.015, -0.35, 0.55);
+      const pref = def.id === 'mlrs' ? 46 : def.id === 'tank' ? 27 : def.id === 'heli' ? 22 : def.id === 'jeep' ? 14 : 17;
+      if (Math.random() < dt * 0.45) p._vehStrafe = -(p._vehStrafe || 1);
+      if (d > pref * 1.22) { mx = dx / d; mz = dz / d; }
+      else if (d < pref * 0.5) { mx = -dx / d * 0.85; mz = -dz / d * 0.85; }
+      else { mx = (-dz / d) * (p._vehStrafe || 1) * 0.7; mz = (dx / d) * (p._vehStrafe || 1) * 0.7; }
+      const ad = Math.abs(angDiff(p.yaw, aimY));
+      p.fireHeld = ad < 0.3 && Math.abs(p.pitch - aimP) < 0.22 && d < def.botRange * 1.05;
+    } else {
+      p._vehGoalT = (p._vehGoalT || 0) - dt;
+      if (!p._vehGoal || p._vehGoalT <= 0) {
+        p._vehGoalT = 5 + Math.random() * 3;
+        const zs = this.map.zones || [];
+        const z = zs.length ? choice(zs) : null;
+        p._vehGoal = (p.autoGoal && isFinite(p.autoGoal.x)) ? { x: p.autoGoal.x, z: p.autoGoal.z }
+          : (z ? { x: z.x + rnd(-12, 12), z: z.z + rnd(-12, 12) } : { x: rnd(-40, 40), z: rnd(-40, 40) });
+      }
+      const dx = p._vehGoal.x - v.pos.x, dz = p._vehGoal.z - v.pos.z, d = Math.hypot(dx, dz) || 1;
+      if (d > 6) { mx = dx / d; mz = dz / d; aimY = dirToYaw(dx, dz); aimP = 0; }
+      if (v.stuckT > 0.7) {   // 被卡住：侧向绕行
+        const sd = p._vehAvoidSide || (p._vehAvoidSide = Math.random() < 0.5 ? -1 : 1);
+        const l = Math.hypot(mx, mz) || 1;
+        mx = mx / l * 0.35 + (-dz / d) * sd; mz = mz / l * 0.35 + (dx / d) * sd;
+        const l2 = Math.hypot(mx, mz) || 1; mx /= l2; mz /= l2;
+      }
+      p.fireHeld = false;
+    }
+    p.yaw += clamp(angDiff(p.yaw, aimY), -2.4 * dt, 2.4 * dt);
+    p.pitch = lerp(p.pitch, aimP, Math.min(1, dt * 2.4));
+    p.adsHeld = false;
+    v.aimYaw = p.yaw; v.aimPitch = p.pitch;
+    v.pMoveX = mx; v.pMoveZ = mz;
+    if (def.fly) v.faceYaw = p.yaw;
+  },
+
+  /* ---------------- 玩家驾驶：输入 + 追尾镜头 ---------------- */
+  updatePlayerVehicle(dt, p) {
+    const v = p.vehicle, def = v.def;
+    if (!v.alive) { this.exitVehicle(p, true); return; }
+    const locked = this.playerLocked || this.frozenAI;
+    // 第 86 批：装甲模式智能战斗 —— AI 接管载具驾驶 / 瞄准 / 开火，并在危险时自动下车躲避
+    const autoAI = this.playerAutoVehicleOn(p) && !locked;
+    if (autoAI) { this.updatePlayerVehicleAI(dt, p, v); if (!p.vehicle || !v.alive) return; }
+    // 输入 → 世界方向（相对相机朝向）
+    let mx = 0, mz = 0;
+    if (!autoAI) {
+      if (this.isTouch) { mx = this.input.joyX; mz = this.input.joyY; }
+      else {
+        mx = ((this.keys['KeyD'] || this.keys['ArrowRight']) ? 1 : 0) - ((this.keys['KeyA'] || this.keys['ArrowLeft']) ? 1 : 0);
+        mz = ((this.keys['KeyW'] || this.keys['ArrowUp']) ? 1 : 0) - ((this.keys['KeyS'] || this.keys['ArrowDown']) ? 1 : 0);
+      }
+      if (locked) { v.pMoveX = 0; v.pMoveZ = 0; p.fireHeld = false; p.adsHeld = false; }
+      else if (mx !== 0 || mz !== 0) {
+        const lx = mx, lz = mz, len = Math.hypot(lx, lz) || 1;
+        const fwdX = -Math.sin(p.yaw), fwdZ = -Math.cos(p.yaw), rX = Math.cos(p.yaw), rZ = -Math.sin(p.yaw);
+        v.pMoveX = (fwdX * lz + rX * lx) / Math.max(1, len);
+        v.pMoveZ = (fwdZ * lz + rZ * lx) / Math.max(1, len);
+      } else { v.pMoveX = 0; v.pMoveZ = 0; }
+    }
+    // ADS 平滑 + 面板同步（每帧在 updateVehicles 里再同步开火）
+    p.adsK = lerp(p.adsK, p.adsHeld && !locked && !autoAI ? 1 : 0, Math.min(1, dt * 12));
+    // 追尾镜头
+    const cam = this.camera, baseFov = (G.S.settings.fov || 76) * 1.04;
+    cam.fov = lerp(cam.fov, baseFov * (1 - p.adsK * 0.36), Math.min(1, dt * 12));
+    cam.updateProjectionMatrix();
+    const yaw = p.yaw, pitch = clamp(p.pitch, -0.62, 0.8);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    // 第 15 批：追尾镜头严格沿「瞄准方向」反向偏移 —— 屏幕中心准星射线 = 载具武器实际射向（所见即所打）
+    const fx = -Math.sin(yaw) * cp, fy = sp, fz = -Math.cos(yaw) * cp;
+    const dxz = Math.hypot(fx, fz) || 1e-4, hx = fx / dxz, hz = fz / dxz;
+    let distC = def.camDist * (1 - p.adsK * 0.34);
+    const hC = def.camH * (1 - p.adsK * 0.22);
+    const nav = this.map && this.map.nav;
+    if (!def.fly && nav && nav.clearXZ) { let guard = 0; while (distC > 4 && guard++ < 20 && !nav.clearXZ(v.pos.x, v.pos.z, v.pos.x - hx * distC, v.pos.z - hz * distC)) distC -= 0.5; }
+    const sh = this.shake;
+    const ax = v.pos.x, ay = v.pos.y + hC + (def.fly ? 0.4 : 0.6), az = v.pos.z;   // 瞄准锚点
+    cam.position.set(
+      ax - fx * distC + (sh > 0 ? rnd(-1, 1) * sh * 0.1 : 0),
+      ay - fy * distC + (sh > 0 ? rnd(-1, 1) * sh * 0.08 : 0),
+      az - fz * distC + (sh > 0 ? rnd(-1, 1) * sh * 0.1 : 0)
+    );
+    cam.lookAt(ax + fx * 30, ay + fy * 30, az + fz * 30);
+    cam.rotation.z = 0;
+    this.camSnap = false;
+    if (this.viewRoot) this.viewRoot.visible = false;
+    if (p.mesh) p.mesh.visible = false;
+    G.UI.setScope(false);
+    p.bobT += dt;
+  },
+
+  /* ---------------- 人机驾驶 AI：自动寻敌 / 智能开火 / 跳车 ---------------- */
+  updateBotVehicle(v, dt) {
+    const bot = v.driver, def = v.def;
+    if (!bot || !bot.alive) return;
+    bot.aiT = (bot.aiT || 0) - dt;
+    if (bot.aiT <= 0) {
+      bot.aiT = rnd(0.22, 0.42);
+      let best = null, bd = 1e9;
+      const eyeY = v.pos.y + (def.fly ? 0.6 : 2.0);
+      for (const o of this.actors) {
+        if (o === bot || !o.alive || !this.isEnemy(bot, o)) continue;
+        const d = Math.hypot(o.pos.x - v.pos.x, o.pos.z - v.pos.z);
+        if (d > def.botRange * 1.25) continue;
+        // 优先打敌方载具（威胁大），其次才是步兵
+        const score = d - (o.vehicle ? 12 : 0);
+        if (score >= bd) continue;
+        if (!this.losBetween(v.pos.x, eyeY, v.pos.z, o.pos.x, o.pos.y + 1.25, o.pos.z)) continue;
+        bd = score; best = o;
+      }
+      bot.vehTarget = best; bot.vehDist = bd;
+      // 跳车：残血 / 卡住 / 步兵贴脸（地面载具）
+      const lowHp = v.hp < v.maxHp * 0.33;
+      const stuck = v.stuckT > 2.1;
+      const enemyClose = !def.fly && best && bd < 8.5 && Math.random() < 0.55;
+      if (lowHp || stuck || enemyClose) {
+        this.exitVehicle(bot, false, true);
+        if (lowHp && Math.random() < 0.6) this.queueChat(bot, 'tauntAlly', rnd(0.2, 0.9));
+        return;
+      }
+      // 低血但还在车里：偶尔跟队友/敌人喊话
+      if (v.hp < v.maxHp * 0.5 && Math.random() < 0.2) this.queueChat(bot, 'nade', rnd(0.3, 1.2));
+    }
+    const tgt = bot.vehTarget;
+    let mx = 0, mz = 0;
+    if (tgt && tgt.alive) {
+      const dx = tgt.pos.x - v.pos.x, dz = tgt.pos.z - v.pos.z, d = Math.hypot(dx, dz) || 1;
+      let aimY = dirToYaw(dx, dz);
+      const dy = (tgt.pos.y + 1.1) - (v.pos.y + (def.fly ? 0.3 : 1.75));
+      let aimP = clamp(Math.atan2(dy, d) + 0.015, -0.3, 0.55);
+      bot.aimWobbleT = (bot.aimWobbleT || 0) + dt;
+      const sk = bot.skill || DIFFS[1];
+      const err = (sk.acc || 1) * 0.03;
+      aimY += Math.sin(bot.aimWobbleT * 2.1 + bot.humanSeed) * err;
+      aimP += Math.sin(bot.aimWobbleT * 2.9 + bot.humanSeed * 1.3) * err * 0.6;
+      v.aimYaw += clamp(angDiff(v.aimYaw, aimY), -2.6 * dt, 2.6 * dt);
+      v.aimPitch = lerp(v.aimPitch, aimP, Math.min(1, dt * 2.6));
+      const pref = def.id === 'mlrs' ? 46 : def.id === 'tank' ? 27 : def.id === 'heli' ? 22 : def.id === 'jeep' ? 14 : 17;
+      if (d > pref * 1.22) { mx = dx / d; mz = dz / d; }
+      else if (d < pref * 0.5) { mx = -dx / d * 0.85; mz = -dz / d * 0.85; }
+      else {
+        bot.vehStrafe = bot.vehStrafe || (Math.random() < 0.5 ? -1 : 1);
+        if (Math.random() < dt * 0.45) bot.vehStrafe *= -1;
+        mx = (-dz / d) * bot.vehStrafe * 0.75; mz = (dx / d) * bot.vehStrafe * 0.75;
+      }
+      const ad = Math.abs(angDiff(v.aimYaw, aimY));
+      if (ad < 0.3 && d < def.botRange) this.vehicleFire(v, bot, true);
+    } else {
+      // 巡逻：前往随机据点 / 地图中央
+      bot.vehPatrolT = (bot.vehPatrolT || 0) - dt;
+      if (!bot.vehPatrol || bot.vehPatrolT <= 0 || Math.hypot(bot.vehPatrol.x - v.pos.x, bot.vehPatrol.z - v.pos.z) < 7) {
+        bot.vehPatrolT = rnd(6, 11);
+        const zs = this.map.zones || [];
+        const z = zs.length ? choice(zs) : null;
+        bot.vehPatrol = z ? { x: z.x + rnd(-10, 10), z: z.z + rnd(-10, 10) } : { x: rnd(-40, 40), z: rnd(-40, 40) };
+      }
+      const dx = bot.vehPatrol.x - v.pos.x, dz = bot.vehPatrol.z - v.pos.z, d = Math.hypot(dx, dz) || 1;
+      if (d > 5) { mx = dx / d; mz = dz / d; }
+      v.aimYaw += clamp(angDiff(v.aimYaw, v.yaw), -1.8 * dt, 1.8 * dt);
+      v.aimPitch = lerp(v.aimPitch, 0, Math.min(1, dt * 2));
+    }
+    if (def.fly) v.faceYaw = (tgt && tgt.alive) ? v.aimYaw : (Math.hypot(mx, mz) > 0.1 ? Math.atan2(-mx, -mz) : v.yaw);
+    else v.faceYaw = null;
+    v.ctrlX = mx; v.ctrlZ = mz;
+    this.driveVehicle(v, dt, mx, mz);
+  },
+
+  /* ---------------- 载具开火 ---------------- */
+  vehicleFire(v, actor, isBot) {
+    if (!v || !v.alive || v.fireCd > 0 || !actor || v.driver !== actor) return false;
+    const def = v.def;
+    let aimY = v.aimYaw, aimP = v.aimPitch;
+    if (isBot) {
+      const sk = actor.skill || DIFFS[1];
+      const err = (sk.acc || 1) * 1.9 * DEG;
+      aimY += rnd(-1, 1) * err; aimP += rnd(-1, 1) * err * 0.55;
+    }
+    v.group.updateMatrixWorld(true);
+    const org = new THREE.Vector3(); v.parts.muzzle.getWorldPosition(org);
+    const dir = dirFromAngles(aimY, aimP);
+    const p = this.player;
+    const pd = p ? Math.sqrt(dist2(p.pos.x, p.pos.z, v.pos.x, v.pos.z)) : 0;
+    const audible = actor.isPlayer || pd < 60;
+    const vfx = (G.VEH_SFX && G.VEH_SFX[def.id]) || null;   // 第 85 批：每类载具专属开火音（tank / ifv / jeep / heli / mlrs 各不相同）
+    const spOpt = { spatial: { x: v.pos.x, z: v.pos.z, y: 1.5, maxDist: 95 } };
+    let cd = def.fireCd;
+    if (def.id === 'tank') {
+      this.spawnVehShot(v, 'shell', org, dir, def.dmg, def.splash, actor);
+      v.fireCd = def.fireCd * (isBot ? rnd(1.25, 1.7) : 1);
+      if (audible) sfx(vfx ? vfx.fire : 'tankShot', actor.isPlayer ? undefined : spOpt);
+      if (actor.isPlayer) { this.shake = Math.max(this.shake, 0.42); actor.kick = Math.min(0.05, (actor.kick || 0) + 0.03); }
+    } else if (def.id === 'ifv') {
+      this.spawnVehShot(v, 'shell', org, dir, def.dmg, def.splash, actor);
+      v.fireCd = def.fireCd * (isBot ? rnd(1.3, 1.9) : 1);
+      if (audible) sfx(vfx ? vfx.fire : 'autocannon', actor.isPlayer ? undefined : spOpt);
+      if (actor.isPlayer) this.shake = Math.max(this.shake, 0.08);
+    } else if (def.id === 'jeep') {
+      this.spawnVehShot(v, 'racer', org, dir, def.dmg, 0, actor);
+      v.fireCd = def.fireCd * (isBot ? rnd(1.3, 1.8) : 1);
+      if (audible) sfx(vfx ? vfx.fire : 'autocannon', actor.isPlayer ? undefined : spOpt);
+      if (actor.isPlayer) this.shake = Math.max(this.shake, 0.025);
+    } else if (def.id === 'heli') {
+      this.spawnVehShot(v, 'racer', org, dir, def.dmg, 0.9, actor);
+      if (v.mainCd <= 0) {
+        v.mainCd = def.rocketCd * (isBot ? rnd(1.2, 1.7) : 1);
+        const d2 = dirFromAngles(aimY + rnd(-0.04, 0.04), aimP - 0.04);
+        const o2 = org.clone(); o2.x += Math.cos(aimY) * 0.6; o2.y -= 0.25; o2.z -= Math.sin(aimY) * 0.6;
+        this.spawnVehShot(v, 'rocket', o2, d2, def.rocketDmg, def.rocketSplash, actor);
+        if (audible) sfx(vfx && vfx.rocket ? vfx.rocket : 'vehRocket', actor.isPlayer ? undefined : spOpt);
+        if (actor.isPlayer) this.shake = Math.max(this.shake, 0.16);
+      }
+      v.fireCd = def.fireCd * (isBot ? rnd(1.3, 1.9) : 1);
+      if (audible) sfx(vfx ? vfx.fire : 'autocannon', actor.isPlayer ? undefined : spOpt);
+    } else if (def.id === 'mlrs') {
+      v.burstLeft = def.salvo || 4; v.burstT = 0;
+      v.fireCd = def.fireCd + 0.55;
+      if (audible) sfx(vfx ? vfx.fire : 'vehRocket', actor.isPlayer ? undefined : spOpt);
+      if (actor.isPlayer) this.shake = Math.max(this.shake, 0.2);
+    }
+    FX.burst(org.x + dir.x * 0.5, org.y, org.z + dir.z * 0.5, def.id === 'tank' || def.id === 'mlrs' ? 8 : 3, 0xffc070, def.id === 'tank' ? 4.6 : 2.2, 0.06, 0.25, { up: 0.5 });
+    return true;
+  },
+
+  spawnVehShot(v, kind, org, dir, dmg, splash, owner) {
+    if (!this.vehShots) this.vehShots = [];
+    const def = v.def;
+    const grp = new THREE.Group();
+    let mesh;
+    if (kind === 'racer') {
+      mesh = new THREE.Mesh(UNIT_BOX, new THREE.MeshBasicMaterial({ color: 0xffe08a }));
+      mesh.scale.set(0.07, 0.07, 1.1); grp.add(mesh);
+    } else if (kind === 'shell') {
+      mesh = new THREE.Mesh(UNIT_SPH, new THREE.MeshBasicMaterial({ color: 0xffb050 }));
+      mesh.scale.setScalar(0.36); grp.add(mesh);
+      const halo = new THREE.Mesh(UNIT_SPH, new THREE.MeshBasicMaterial({ color: 0xffe2a8, transparent: true, opacity: 0.55 }));
+      halo.scale.setScalar(0.72); grp.add(halo);
+    } else {
+      mesh = new THREE.Group();
+      const body = new THREE.Mesh(UNIT_CYL, mat(0x3a4247)); body.rotation.x = Math.PI / 2; body.scale.set(0.18, 0.95, 0.18); mesh.add(body);
+      const nose = new THREE.Mesh(UNIT_CONE, mat(0xd6dde3)); nose.rotation.x = -Math.PI / 2; nose.scale.set(0.2, 0.4, 0.2); nose.position.z = -0.66; mesh.add(nose);
+      const fl = new THREE.Mesh(UNIT_SPH, new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.92 })); fl.scale.set(0.24, 0.24, 0.7); fl.position.z = 0.7; mesh.add(fl);
+      grp.add(mesh);
+    }
+    grp.position.copy(org);
+    grp.lookAt(org.x + dir.x, org.y + dir.y, org.z + dir.z);
+    this.fxGroup.add(grp);
+    const speed = kind === 'racer' ? def.projSpeed : (kind === 'rocket' ? def.projSpeed : def.projSpeed);
+    const life = kind === 'racer' ? 1.15 : (kind === 'rocket' ? 5.2 : 3.2);
+    this.vehShots.push({ kind, pos: org.clone(), dir: new THREE.Vector3(dir.x, dir.y, dir.z), speed, dmg, splash, owner, veh: v, team: owner ? owner.team : v.team, t: 0, life, grp, trailT: 0 });
+  },
+
+  updateVehShots(dt) {
+    const shots = this.vehShots; if (!shots || !shots.length) return;
+    const p = this.player, cols = this.map.colliders, lim = this.map.size / 2 - 1.2;
+    for (let i = shots.length - 1; i >= 0; i--) {
+      const sh = shots[i]; sh.t += dt;
+      const kind = sh.kind, v = sh.veh, owner = sh.owner;
+      let dead = false, boom = false, bx = sh.pos.x, by = sh.pos.y, bz = sh.pos.z, hitRef = null, hitType = null;
+      const stepLen = sh.speed * dt;
+      const sub = Math.max(1, Math.ceil(stepLen / (kind === 'racer' ? 4.0 : 1.3)));
+      for (let s = 0; s < sub && !dead && !boom; s++) {
+        const sd = dt / sub;
+        const nx = sh.pos.x + sh.dir.x * sh.speed * sd, ny = sh.pos.y + sh.dir.y * sh.speed * sd, nz = sh.pos.z + sh.dir.z * sh.speed * sd;
+        if (ny <= 0.14) { boom = kind !== 'racer'; hitType = 'ground'; hitRef = null; bx = nx; by = 0.2; bz = nz; break; }
+        if (Math.abs(nx) > lim || Math.abs(nz) > lim) { boom = kind !== 'racer'; hitType = 'wall'; bx = nx; by = Math.max(0.2, ny); bz = nz; break; }
+        // 建筑 / 掩体 / 未倒的可破坏物（碰撞体里）
+        if (ny < 12) {
+          let wallHit = false;
+          for (let k = 0; k < cols.length; k++) {
+            const c = cols[k]; if (c.top < 0.5) continue;
+            if (G.colPointHit(c, nx, nz, 0.16) && ny < c.top + 0.12 && ny > (c.miny || 0) - 0.15) { wallHit = true; break; }
+          }
+          if (wallHit) { bx = nx; by = Math.max(0.25, ny); bz = nz; hitType = 'wall'; boom = kind !== 'racer'; break; }
+        }
+        if (kind === 'racer') {
+          // 轻武器：直击步兵 / 载具 / 可破坏物
+          for (const a of this.actors) {
+            if (!a.alive || a === owner || a.vehicle) continue;
+            if (owner && !this.isEnemy(owner, a)) continue;
+            if (Math.abs(a.pos.x - nx) < 0.95 && Math.abs(a.pos.z - nz) < 0.95 && ny > a.pos.y - 0.15 && ny < a.pos.y + 2.15) { hitType = 'actor'; hitRef = a; bx = nx; by = ny; bz = nz; break; }
+          }
+          if (hitType) break;
+          for (const vv of this.vehicles) {
+            if (!vv.alive || vv === v || (vv.driver && owner && vv.driver.team === owner.team)) continue;
+            const c = vv.hitC(), r2 = vv.def.radius + 0.25;
+            const dx = nx - c.x, dy = ny - c.y, dz = nz - c.z;
+            if (dx * dx + dy * dy + dz * dz < r2 * r2) { hitType = 'veh'; hitRef = vv; bx = nx; by = ny; bz = nz; break; }
+          }
+          if (hitType) break;
+          const dl = this.map.destructibles;
+          if (dl && dl.length) for (const d of dl) {
+            if (!d.alive) continue;
+            if (nx > d.x - d.w / 2 - 0.25 && nx < d.x + d.w / 2 + 0.25 && nz > d.z - d.d / 2 - 0.25 && nz < d.z + d.d / 2 + 0.25 && ny < d.h + 0.2) { hitType = 'destr'; hitRef = d; bx = nx; by = ny; bz = nz; break; }
+          }
+          if (hitType) break;
+          sh.pos.set(nx, ny, nz);
+        } else {
+          // 炮弹 / 火箭：直击步兵或载具即爆炸
+          for (const a of this.actors) {
+            if (!a.alive || a === owner || a.vehicle) continue;
+            if (owner && !this.isEnemy(owner, a)) continue;
+            const dx = a.pos.x - nx, dz = a.pos.z - nz;
+            if (dx * dx + dz * dz < 1.44 && ny > a.pos.y - 0.25 && ny < a.pos.y + 2.25) { boom = true; hitType = 'actor'; hitRef = a; bx = nx; by = ny; bz = nz; break; }
+          }
+          if (boom) break;
+          for (const vv of this.vehicles) {
+            if (!vv.alive || vv === v || (vv.driver && owner && vv.driver.team === owner.team)) continue;
+            const c = vv.hitC(), r2 = vv.def.radius + 0.5;
+            const dx = nx - c.x, dy = ny - c.y, dz = nz - c.z;
+            if (dx * dx + dy * dy + dz * dz < r2 * r2) { boom = true; hitType = 'veh'; hitRef = vv; bx = nx; by = ny; bz = nz; break; }
+          }
+          if (boom) break;
+          sh.pos.set(nx, ny, nz);
+        }
+      }
+      // 视觉：朝向 + 拖尾
+      sh.grp.position.copy(sh.pos);
+      sh.grp.lookAt(sh.pos.x + sh.dir.x, sh.pos.y + sh.dir.y, sh.pos.z + sh.dir.z);
+      if (kind !== 'racer') {
+        sh.trailT -= dt;
+        if (sh.trailT <= 0) {
+          sh.trailT = 0.045;
+          const pd = p ? dist2(p.pos.x, p.pos.z, sh.pos.x, sh.pos.z) : 0;
+          if (pd < 4900) FX.burst(sh.pos.x - sh.dir.x * 0.6, sh.pos.y - sh.dir.y * 0.6, sh.pos.z - sh.dir.z * 0.6, 1, kind === 'rocket' ? 0x9aa4ad : 0xffd08a, 0.5, 0.12, kind === 'rocket' ? 0.55 : 0.3, { up: 0.15, g: -0.15 });
+        }
+      }
+      if (!dead && sh.t > sh.life) { boom = kind !== 'racer'; if (!boom) dead = true; }
+      if (hitType === 'actor' || hitType === 'veh' || hitType === 'destr' || hitType === 'wall' || hitType === 'ground' || boom) {
+        if (hitType === 'wall' || hitType === 'destr') dead = true;
+        if (hitType === 'ground') dead = true;
+        // 轻武器命中结算（无爆炸）
+        if (kind === 'racer') {
+          if (hitType === 'actor' && hitRef) hitRef.takeDamage(sh.dmg, owner, { weapon: 'veh_' + v.type, dist: sh.t * 40 });
+          else if (hitType === 'veh' && hitRef) this.damageVehicle(hitRef, sh.dmg * 0.55, owner, { weapon: 'veh_' + v.type, bullet: true });
+          else if (hitType === 'destr' && hitRef) this.damageDestructible(hitRef, sh.dmg * 0.9, owner, { weapon: 'veh_' + v.type });
+          if (p && dist2(p.pos.x, p.pos.z, bx, bz) < 3600) FX.burst(bx, by, bz, 3, 0xffe0a0, 2.4, 0.05, 0.26, { up: 0.6 });
+          this.fxGroup.remove(sh.grp); shots.splice(i, 1); continue;
+        }
+        if (boom || hitType) {
+          // 爆炸：范围伤害（步兵 / 载具 / 可破坏物）+ 特效
+          if (p && dist2(p.pos.x, p.pos.z, bx, bz) < 6400) {
+            if (kind === 'rocket') FX.smoke(bx, Math.max(0.4, by), bz, 3.0, 3.4);
+          }
+          this.explodeAt(bx, Math.max(0.3, by), bz, sh.splash || 4, sh.dmg, owner, 'veh_' + v.type, { explosive: true, destructMul: kind === 'rocket' ? 2.1 : 1.7, vehMul: 1.0, fx: kind === 'rocket' ? 1.25 : 1.5 });
+        }
+        this.fxGroup.remove(sh.grp); shots.splice(i, 1);
+      }
+    }
+  },
+
+  /* ---------------- 每帧载具更新总入口 ---------------- */
+  updateVehicles(dt) {
+    // 燃料罐殉爆队列
+    if (this._chainBooms && this._chainBooms.length) {
+      for (let i = this._chainBooms.length - 1; i >= 0; i--) {
+        const cb = this._chainBooms[i]; cb.t -= dt;
+        if (cb.t <= 0) { this._chainBooms.splice(i, 1); FX.flash(cb.x, 1.4, cb.z, 5.5, 0.3); this.explodeAt(cb.x, 1.2, cb.z, cb.r, cb.dmg, cb.owner, 'veh_boom', { explosive: true, destructMul: 1.8, vehMul: 1.1 }); }
+      }
+    }
+    const vs = this.vehicles; if (!vs || !vs.length) return;
+    // 第 19 批：载具距离 LOD（>48m 行程/静止载具切单网格低模）
+    if (this.camera) {
+      const _cp = this.camera.position;
+      for (const v of vs) {
+        const ud = v.group && v.group.userData; if (!ud || !ud.lod) continue;
+        let far = false;
+        if (v.alive) { const dx = v.pos.x - _cp.x, dz = v.pos.z - _cp.z; far = (dx * dx + dz * dz) > 2304; }
+        if (far !== !!v._lodFar) {
+          v._lodFar = far; ud.lod.visible = far;
+          const hi = ud.hi || []; for (let i = 0; i < hi.length; i++) hi[i].visible = !far;
+        }
+      }
+    }
+    const p = this.player;
+    // 人机寻车 / 上车调度（装甲模式）
+    if (this.actors && this.subState === 'playing') {
+      for (const a of this.actors) {
+        if (!a.isBot || !a.alive || a.vehicle) continue;
+        if (a.vehGoal && a.vehGoal.veh) {
+          const gv = a.vehGoal.veh;
+          if (!gv.alive || gv.driver || (gv.team !== -1 && gv.team !== a.team) || this.time > a.vehGoal.until) { a.vehGoal = null; a._goal = null; }
+        }
+        if (a.vehGoal && a.vehGoal.veh) {
+          const gv = a.vehGoal.veh;
+          const d = Math.hypot(gv.pos.x - a.pos.x, gv.pos.z - a.pos.z);
+          const inCombat = a.target && a.target.alive && a.seesTarget && Math.hypot(a.target.pos.x - a.pos.x, a.target.pos.z - a.pos.z) < 24;
+          if (d < 3.4 && !inCombat && !this.frozenAI) { if (this.enterVehicle(a, gv)) { a.vehGoal = null; a._goal = null; } }
+        } else if (this.time >= (a.vehCheckT || 0) && this.time >= (a.vehCd || 0) && !this.frozenAI) {
+          a.vehCheckT = this.time + rnd(1.0, 2.0);
+          if (Math.random() < 0.62) {
+            let bv = null, bs = 1e9;
+            for (const v of vs) {
+              if (!v.alive || v.driver) continue;
+              if (v.team !== -1 && v.team !== a.team) continue;
+              const d = Math.hypot(v.pos.x - a.pos.x, v.pos.z - a.pos.z);
+              if (d > 60) continue;
+              const sc = d + (v.team === -1 ? 10 : 0);
+              if (sc < bs) { bs = sc; bv = v; }
+            }
+            const driven = vs.filter(v => v.alive && v.driver).length;
+            if (bv && driven < 8) { a.vehGoal = { x: bv.spawnX, z: bv.spawnZ, veh: bv, until: this.time + rnd(9, 16) }; a._goal = null; }
+          }
+        }
+      }
+    }
+    for (const v of vs) {
+      const def = v.def;
+      if (!v.alive) {
+        v.respawnT -= dt;
+        if (v.ring) { const sc = 1 + 0.1 * Math.sin(this.time * 6); v.ring.scale.set(sc, sc, 1); v.ring.rotation.z += dt * 0.9; }
+        if (v.respawnT <= 0) this.respawnVehicle(v);
+        continue;
+      }
+      v.hitFlash = Math.max(0, v.hitFlash - dt);
+      v.fireCd = Math.max(0, v.fireCd - dt);
+      v.mainCd = Math.max(0, (v.mainCd || 0) - dt);
+      if (v.driver && (!v.driver.alive || v.driver.vehicle !== v)) v.driver = null;
+      const drv = v.driver;
+      const pd2 = p ? dist2(p.pos.x, p.pos.z, v.pos.x, v.pos.z) : 1e9;
+      const pd = Math.sqrt(pd2);
+      const isMine = drv && drv.isPlayer;
+      // 引擎 / 旋翼音（节流）
+      v.engineT -= dt;
+      if (drv && v.engineT <= 0) {
+        // 第 85 批：五类载具各自专属引擎 / 旋翼音（G.VEH_SFX），不再共用同一段 engine / heliRotor
+        const vfx = (G.VEH_SFX && G.VEH_SFX[def.id]) || null;
+        const ename = vfx ? vfx.engine : (def.fly ? 'heliRotor' : 'engine');
+        const et = vfx ? vfx.engineT : (def.fly ? 0.52 : 0.3);
+        v.engineT = et;
+        if (isMine) sfx(ename);
+        else if (def.fly ? pd < 80 : (pd < 55 && (Math.abs(v.vel.x) + Math.abs(v.vel.z)) > 0.5)) sfx(ename, { spatial: { x: v.pos.x, z: v.pos.z, y: def.fly ? v.pos.y + 1.5 : 1.0, maxDist: def.fly ? 80 : 55 } });
+      }
+      if (drv) {
+        if (drv.isPlayer) {
+          v.aimYaw = drv.yaw; v.aimPitch = drv.pitch;
+          if (def.fly) v.faceYaw = drv.yaw;
+          this.driveVehicle(v, dt, v.pMoveX || 0, v.pMoveZ || 0);
+          if (drv.fireHeld && !this.playerLocked) this.vehicleFire(v, drv, false);
+        } else {
+          this.updateBotVehicle(v, dt);
+        }
+        if (v.driver === drv) {   // 第 15 批：人机跳车后不能再把位置 / 隐藏状态写回，否则刚跳车就被拉回车里
+          drv.pos.x = v.pos.x; drv.pos.z = v.pos.z; drv.pos.y = def.fly ? v.pos.y : 0;
+          drv.vel.x = v.vel.x; drv.vel.z = v.vel.z; drv.speedNow = v.speedNow;
+          drv.yaw = v.aimYaw; drv.pitch = v.aimPitch;
+          if (drv.isBot && drv.mesh) drv.mesh.visible = false;
+          if (drv.isBot && drv.plate) drv.plate.visible = false;
+        }
+      } else {
+        v.vel.x = lerp(v.vel.x, 0, Math.min(1, dt * 2.2)); v.vel.z = lerp(v.vel.z, 0, Math.min(1, dt * 2.2));
+        v.speedNow = 0; v.stuckT = Math.max(0, v.stuckT - dt);
+        if (def.fly) v.pos.y = lerp(v.pos.y, def.alt || 10.5, Math.min(1, dt * 1.2));
+      }
+      // MLRS 齐射逐发发射
+      if (v.burstLeft > 0) {
+        v.burstT -= dt;
+        if (v.burstT <= 0) {
+          v.burstT = 0.16; v.burstLeft--;
+          v.group.updateMatrixWorld(true);
+          const org = new THREE.Vector3(); v.parts.muzzle.getWorldPosition(org);
+          const dir = dirFromAngles(v.aimYaw + rnd(-0.075, 0.075), v.aimPitch + 0.12 + rnd(-0.03, 0.035));
+          this.spawnVehShot(v, 'rocket', org, dir, def.dmg, def.splash, drv || null);
+          const pdn = p ? Math.sqrt(dist2(p.pos.x, p.pos.z, v.pos.x, v.pos.z)) : 0;
+          const isP = drv && drv.isPlayer;
+          if (isP || pdn < 85) sfx((G.VEH_SFX && G.VEH_SFX.mlrs && G.VEH_SFX.mlrs.rocket) || 'vehRocket', isP ? undefined : { spatial: { x: v.pos.x, z: v.pos.z, y: 1.5, maxDist: 85 } });
+          // 第 85 批：MLRS 逐发离架音走专属 vehMlrsRocket（低沉拖尾），与直升机火箭的 vehHeliRocket 区分
+          if (drv && drv.isPlayer) this.shake = Math.max(this.shake, 0.14);
+        }
+      }
+      // 视觉同步
+      const bob = def.fly ? Math.sin(this.time * 1.7 + v.id) * 0.22 : 0;
+      v.group.position.set(v.pos.x, v.pos.y + bob, v.pos.z);
+      v.group.rotation.y = v.yaw;
+      if (v.parts) {
+        if (v.parts.rotor) v.parts.rotor.rotation.y += dt * 27;
+        if (v.parts.rotor2) v.parts.rotor2.rotation.x += dt * 36;
+        if (v.parts.wheels && v.parts.wheels.length) for (const wm of v.parts.wheels) wm.rotation.x -= v.speedNow * dt * 1.9;
+        if (v.parts.turret) {
+          const ty = clamp(angDiff(v.yaw, v.aimYaw), -Math.PI, Math.PI);
+          if (def.id === 'heli') { v.parts.turret.rotation.y = clamp(ty, -1.15, 1.15); v.parts.turret.rotation.x = clamp(-v.aimPitch, -0.45, 0.45); }
+          else if (def.id === 'mlrs') { v.parts.turret.rotation.y = clamp(ty, -0.9, 0.9); v.parts.turret.rotation.x = -0.16 - clamp(v.aimPitch, -0.2, 0.38); }
+          else { v.parts.turret.rotation.y = ty; v.parts.turret.rotation.x = clamp(-v.aimPitch, -0.42, 0.42); }
+        }
+      }
+      // 受损冒烟 / 残血起火
+      if (v.hp < v.maxHp * 0.45) {
+        v.dmgFxT -= dt;
+        if (v.dmgFxT <= 0) {
+          v.dmgFxT = 0.13;
+          if (pd < 70) {
+            FX.burst(v.pos.x + rnd(-0.7, 0.7), v.pos.y + 1.5, v.pos.z + rnd(-0.7, 0.7), 2, v.hp < v.maxHp * 0.22 ? 0x333333 : 0x6b6b6b, 1.7, 0.2, 0.9, { up: 1.5, g: -0.25 });
+            if (v.hp < v.maxHp * 0.22 && Math.random() < 0.45) FX.burst(v.pos.x + rnd(-0.3, 0.3), v.pos.y + 1.2, v.pos.z + rnd(-0.3, 0.3), 2, 0xff8a30, 1.9, 0.1, 0.4, { up: 1.5 });
+          }
+        }
+      }
+      // 停机坪圆环：队伍色 + 靠近高亮脉冲（车内隐藏 / 重生转圈）
+      if (v.ring) {
+        const nearP = p && p.alive && !drv && pd < 5.5;
+        const need = !!isMine;
+        const sc = 1 + ((need || nearP) ? 0.07 * Math.sin(this.time * 5.2) : 0);
+        v.ring.scale.set(sc, sc, 1);
+        const want = need ? 0.2 : (nearP ? 0.9 : 0.42);
+        v.ring.material.opacity = lerp(v.ring.material.opacity, want, Math.min(1, dt * 6));
+        const col = v.team >= 0 ? G.teamHex(v.team) : 0xcfd6dd;
+        if (v.ring.userData.col !== col) { v.ring.userData.col = col; v.ring.material.color.setHex(col); }
+      }
+    }
+  }
+});
+

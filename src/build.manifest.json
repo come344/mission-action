@@ -1,0 +1,47 @@
+{
+  "comment": "构建清单：每组的 files 按顺序拼接进同一个 <script>，组顺序即加载顺序（g1→g2→g3→g4→g6→g5）",
+  "groups": [
+    {
+      "name": "g1_data.js",
+      "files": [
+        "g1_data.js"
+      ]
+    },
+    {
+      "name": "g2_world.js",
+      "files": [
+        "g2_world.js"
+      ]
+    },
+    {
+      "name": "g3_actors.js",
+      "files": [
+        "g3_actors.js"
+      ]
+    },
+    {
+      "name": "g4_game.js",
+      "files": [
+        "g4_setup.js",
+        "g4_game.js",
+        "g4_vehicles.js",
+        "g4_util.js"
+      ]
+    },
+    {
+      "name": "g6_account.js",
+      "files": [
+        "g6_account.js"
+      ]
+    },
+    {
+      "name": "g5_ui.js",
+      "files": [
+        "g5_defs.js",
+        "g5_ui.js",
+        "g5_art.js",
+        "g5_boot.js"
+      ]
+    }
+  ]
+}

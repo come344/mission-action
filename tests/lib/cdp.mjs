@@ -7,6 +7,13 @@ import path from 'node:path';
 function resolveChrome() {
   const cands = [process.env.CHROME_PATH, '/usr/local/bin/chromium', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].filter(Boolean);
   for (const c of cands) { try { if (fs.existsSync(c)) return c; } catch (e) { } }
+  // GitHub Actions / 自定义环境：在 PATH 中寻找 chrome / chromium
+  for (const dir of String(process.env.PATH || '').split(path.delimiter)) {
+    if (!dir) continue;
+    for (const name of ['chrome', 'chromium', 'chromium-browser', 'google-chrome']) {
+      try { const c = path.join(dir, name); if (fs.existsSync(c)) return c; } catch (e) { }
+    }
+  }
   return process.env.CHROME_PATH || '/usr/local/bin/chromium';
 }
 export const CHROME_BIN = resolveChrome();
@@ -52,6 +59,11 @@ export async function launch(opts = {}) {
   };
   const send = (method, params = {}) => new Promise((res, rej) => { const i = ++id; pending.set(i, { res, rej }); ws.send(JSON.stringify({ id: i, method, params })); });
   await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable').catch(() => {});
+  // 第 89 批：默认固定随机种子（mulberry32），消除回归测试的偶发随机波动；可用 launch({ seed: 123 }) 指定或 seed:false 关闭；同时标记 navigator.webdriver=true，模拟自动化环境（新手引导不自动弹窗）
+  const seed = opts.seed === false ? null : (Number.isFinite(Number(opts.seed)) ? (Number(opts.seed) >>> 0) : 0x88C0FFEE);
+  const seedSrc = seed === null ? '' : `function m32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}var SEED=${seed}>>>0;Math.random=m32(SEED);window.__resetRandom=function(n){Math.random=m32((Number(n)||SEED)>>>0);};`;
+  const autoSrc = `try{Object.defineProperty(Navigator.prototype,'webdriver',{get:function(){return true;},configurable:true});}catch(e){}`;
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `(function(){${autoSrc}${seedSrc}})();` }).catch(() => {});
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: !!opts.mobile, screenWidth: width, screenHeight: height });
   if (opts.mobile) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   const ev = async (expression, awaitPromise = true) => {
@@ -60,6 +72,7 @@ export async function launch(opts = {}) {
     return r.result && r.result.value;
   };
   const nav = async (url) => { await send('Page.navigate', { url }); await new Promise(r => setTimeout(r, 500)); };
+  const resetRandom = async (n) => { try { return await ev('window.__resetRandom && window.__resetRandom(' + (Number.isFinite(Number(n)) ? (Number(n) >>> 0) : 'undefined') + ')'); } catch (e) { return null; } };
   const shot = async (file) => { const r = await send('Page.captureScreenshot', { format: 'png' }); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, Buffer.from(r.data, 'base64')); return file; };
   const wait = (ms) => new Promise(r => setTimeout(r, ms));
   const click = async (x, y, opts2 = {}) => {
@@ -78,5 +91,5 @@ export async function launch(opts = {}) {
     await send('Input.dispatchKeyEvent', { type: 'keyUp', code, key: key2 || code });
   };
   const close = async () => { try { ws.close(); } catch (e) {} try { proc.kill('SIGKILL'); } catch (e) {} };
-  return { send, ev, nav, shot, wait, click, clickSel, key, close, logs, errors, ws, proc };
+  return { send, ev, nav, shot, wait, click, clickSel, key, close, logs, errors, ws, proc, seed, resetRandom };
 }

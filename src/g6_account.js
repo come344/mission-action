@@ -15,6 +15,16 @@
   const DEV_KEY = 'cod_op_acc_dev_v1';        // 本机设备密钥（用于「记住密码」自动解锁）
   const IT = 120000;                          // PBKDF2 迭代次数
   const CHUNK = 1400;                         // 单条云端消息分块大小（字符）
+  // 第 89 批：持久化云存档服务（server/cloud-sync.mjs）优先于公共 ntfy 中转。
+  // 配置方式：<meta name="cod-cloud-api" content="https://your-server"> 或 window.COD_CLOUD_API / 构建 --cloud-api
+  function cloudApiBase() {
+    try {
+      const w = (typeof window !== 'undefined' && window.COD_CLOUD_API) ? String(window.COD_CLOUD_API) : '';
+      const m = document.querySelector ? document.querySelector('meta[name="cod-cloud-api"]') : null;
+      const v = (w || (m && m.content) || '').trim();
+      return v ? v.replace(/\/+$/, '') : '';
+    } catch (e) { return ''; }
+  }
 
   const ACC = {};
   let _enc = null, _dec = null;
@@ -199,6 +209,7 @@
     // 每日任务 / 抽奖 / 周榜：取当天/当周更完整的一份
     if (a.daily && b.daily) out.daily = ((b.daily.date || '') > (a.daily.date || '')) ? b.daily : (((a.daily.date || '') === (b.daily.date || '') && (b.daily.items || []).length > (a.daily.items || []).length) ? b.daily : a.daily);
     if (a.draw && b.draw && (b.draw.week || '') > (a.draw.week || '')) out.draw = b.draw;
+    if (typeof G.migrateSave === 'function') { try { G.migrateSave(out); } catch (e) { } }
     return out;
   };
 
@@ -222,6 +233,7 @@
       merged.loadout = merged.loadout || def.loadout; merged.loadout.card = CARDS[0].id;
     }
     if (!merged.skins || typeof merged.skins !== 'object') merged.skins = {};
+    if (typeof G.migrateSave === 'function') { try { G.migrateSave(merged); } catch (e) { } }
     if (typeof G.normalizeUnlockSave === 'function') G.normalizeUnlockSave(merged);
     // 第 46 批：云存档 / 旧备份同样规范化三组自定义配装，并恢复 loadout ↔ loadouts[loadoutIdx] 引用
     if (typeof G.normalizeLoadouts === 'function') G.normalizeLoadouts(merged);
@@ -275,6 +287,18 @@
   }
   async function fetchCloudRecord(u) {
     const topic = await topicOf(u);
+    const _api = cloudApiBase();
+    if (_api) {
+      // 持久化后端：保存客户端 AES-GCM 加密记录；无过期时间，支持跨设备恢复
+      let res;
+      try { res = await fetchT(_api + '/api/records/' + encodeURIComponent(topic), null, 8000); }
+      catch (e) { throw new Error('云存档服务无法连接（' + _api + '），请检查网络或稍后重试'); }
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error('云存档服务返回 HTTP ' + res.status + (res.status === 429 ? '（请求过于频繁，请稍后重试）' : ''));
+      let rec; try { rec = await res.json(); } catch (e) { throw new Error('云存档数据损坏，无法解析'); }
+      return (rec && rec.u && rec.saltPw && rec.wrappedPw) ? rec : null;
+    }
+    // 兼容回退：未配置持久化后端时使用旧版公共 ntfy 中转（第三方节点，可能限流/过期）
     // 并行向全部节点查询（单个节点失败/限流不影响其它节点），按 sid 降序取最新完整记录
     const lists = await Promise.all(CLOUDS.map(async (base) => {
       try {
@@ -292,6 +316,16 @@
     const topic = await topicOf(u);
     const clean = cloudRecord(rec);
     const json = JSON.stringify(clean);
+    const _api = cloudApiBase();
+    if (_api) {
+      let res;
+      try { res = await fetchT(_api + '/api/records/' + encodeURIComponent(topic), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: json }, 10000); }
+      catch (e) { throw new Error('云存档服务无法连接（' + _api + '），本机存档已保留，稍后会自动重试'); }
+      if (!res.ok) throw new Error('云端上传失败 HTTP ' + res.status + (res.status === 429 ? '（请求过于频繁，请稍后重试）' : ''));
+      let out = null; try { out = await res.json(); } catch (e) { }
+      return { sid: (out && out.topic) || topic, total: 1, bytes: json.length, server: _api };
+    }
+    // 兼容回退：旧版公共 ntfy 中转（第三方节点，消息会过期/限流）
     const chunks = []; for (let i = 0; i < json.length; i += CHUNK) chunks.push(json.slice(i, i + CHUNK));
     const total = chunks.length;
     const sid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -336,6 +370,10 @@
       if (ACC._retryTimer) { clearTimeout(ACC._retryTimer); ACC._retryTimer = null; }
     }
     return on;
+  };
+  ACC.cloudMode = function () {
+    const api = cloudApiBase();
+    return { mode: api ? 'persistent' : 'legacy', api, label: api ? '持久化云存档' : '旧版公共中转' };
   };
   ACC.status = function () {
     const s = ACC.session; const a = s ? (ACC._accounts || {})[s.u] : null; const act = ACC._active || {};
@@ -452,7 +490,8 @@
     let pick = null;
     if (cloudData && localData) pick = { save: ACC.mergeSaves(localData.save, cloudData.save) };
     else pick = cloudData || localData;
-    if (pick && (saveScore(pick.save) > curScore + 1 || (cloudData && localData && cloudData.save && localData.save))) {
+    // 第 89 批：新设备仅云端有存档时无条件恢复（避免默认存档与云端分数接近时被跳过）；双端都有则按合并后较优恢复
+    if (pick && ((cloudData && !localData) || saveScore(pick.save) > curScore + 1 || (cloudData && localData && cloudData.save && localData.save))) {
       if (ACC.applySave(pick.save)) applied = cloudData ? 'cloud' : 'local';
     }
     // 记住密码

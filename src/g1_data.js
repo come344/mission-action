@@ -574,15 +574,15 @@ G.WEAPONS = WEAPONS; G.WMAP = WMAP;
     '战术': 'Tactical', '重型': 'Heavy', '重装': 'Heavy', '轻型': 'Light', '轻量': 'Lightweight', '轻矛': 'Light Spear', '泵动': 'Pump', '突击步枪': 'Assault Rifle', '射手步枪': 'Marksman Rifle',
     '精确狙击': 'Precision Sniper', '精确射击': 'Precision', '生存': 'Survival', '沙漠': 'Desert', '绿色': 'Green', '紫色': 'Violet', '黄金': 'Golden', '黑曜': 'Obsidian', '星火': 'Spark',
     '赤隼': 'Red Falcon', '极光': 'Aurora', '冷月': 'Cold Moon', '暗影': 'Shadow', '夜刃': 'Nightblade', '战狼': 'Warwolf', '狼牙': 'Fang', '猎隼': 'Kestrel', '猎鹰': 'Falcon', '猛犸': 'Mammoth',
-    '毒刺': 'Stinger', '毒蜂': 'Wasp', '蜂刺': 'Sting', '蜂群': 'Swarm', '蜂鸟': 'Hummingbird', '火神': 'Vulcan', '雷神': 'Thor', '雷霆': 'Thunder', '旋风': 'Cyclone', '狂怒': 'Fury',
+    '毒刺': 'Stinger', '毒蜂': 'Wasp', '蜂刺': 'Sting', '蜂群': 'Swarm', '蜂鸟': 'Hummingbird', '火神': 'Vulcan', '雷神': 'Thor', '旋风': 'Cyclone', '狂怒': 'Fury',
     '暴君': 'Tyrant', '破晓': 'Dawn', '裁决': 'Verdict', '天盾': 'Skyshield', '天穹': 'Skyvault', '苍穹': 'Firmament', '山岳': 'Mountain', '铁壁': 'Ironwall', '铁流': 'Ironflow', '铁拳': 'Ironfist',
-    '游侠': 'Ranger', '游骑': 'Dragoon', '猎人': 'Hunter', '幽灵': 'Ghost', '幻影': 'Phantom', '魅影': 'Phantom', '黑龙': 'Black Dragon', '白虎': 'White Tiger', '雪豹': 'Snow Leopard',
+    '游侠': 'Ranger', '游骑': 'Dragoon', '猎人': 'Hunter', '幻影': 'Phantom', '魅影': 'Phantom', '黑龙': 'Black Dragon', '白虎': 'White Tiger', '雪豹': 'Snow Leopard',
     '银狐': 'Silverfox', '银星': 'Silverstar', '暗语': 'Darkwhisper', '掠影': 'Shade', '追光': 'Lightchaser', '逆流': 'Backflow', '灵动': 'Agile', '战歌': 'Warsong', '自由': 'Freedom',
-    '不屈': 'Unyielding', '极地': 'Polar', '远征': 'Expedition', '铁血': 'Ironblood', '青锋': 'Azureblade', '赤霄': 'Redsky', '夜莺': 'Nightingale', '夜枭': 'Owl', '夜雨': 'Nightrain',
+    '不屈': 'Unyielding', '极地': 'Polar', '远征': 'Expedition', '铁血': 'Ironblood', '青锋': 'Azureblade', '赤霄': 'Redsky', '夜莺': 'Nightingale',
     '沙暴': 'Sandstorm', '寒霜': 'Frost', '雷鸣': 'Thunder', '寂静': 'Silence', '湮灭': 'Annihilation', '终焉': 'Finale', '起源': 'Origin', '先驱': 'Harbinger', '先锋': 'Vanguard',
     '维京': 'Viking', '百夫长': 'Centurion', '吸血鬼': 'Vampire', '雷明顿': 'Remington', '贝雷塔': 'Beretta', '贝内利': 'Benelli', '赛加': 'Saiga', '斯通纳': 'Stoner', '汤姆逊': 'Thompson',
     '维克托': 'Vector', '维列斯克': 'Vityaz', '加利尔': 'Galil', '塔沃尔': 'Tavor', '德拉贡诺夫': 'Dragunov', '蝎式': 'Skorpion', '野牛': 'Bizon', '大狼': 'Grizzly', '打击者': 'Striker',
-    '判官': 'Judge', '工兵': 'Engineer', '战术匕首': 'Tactical Knife', '开山': 'Mountain', '武士': 'Samurai', '重锤': 'Sledge', '风暴': 'Storm', '重击': 'Impact'
+    '判官': 'Judge', '工兵': 'Engineer', '战术匕首': 'Tactical Knife', '开山': 'Mountain', '武士': 'Samurai', '重锤': 'Sledge'
   };
   const PREFS = ['steady', 'aggressive', 'precise', 'wild', 'mobile'];
   const PREF_CN = { steady: '稳控型', aggressive: '突击型', precise: '精准型', wild: '狂放型', mobile: '机动型' };
@@ -3698,7 +3698,7 @@ G.STD_MAPS = MAPS.filter(m => !m.armor);   // 常规模式地图池（不含 200
 const SAVE_KEY = 'cod_op_save_v1';
 function defaultSave() {
   return {
-    v: 2, name: '狼牙', totalXP: 0, matches: 0, wins: 0, kills: 0, deaths: 0, headshots: 0,
+    v: 3, name: '狼牙', totalXP: 0, matches: 0, wins: 0, kills: 0, deaths: 0, headshots: 0,
     bestStreak: 0, bestWinStreak: 0, winStreak: 0, bestWave: 0,
     rp: 0, rankedWins: 0, rankedMatches: 0,
     tokens: 0, boostNext: false, matchesToday: 0,
@@ -3871,6 +3871,41 @@ function normalizeLoadouts(s) {
 }
 G.normalizeLoadouts = normalizeLoadouts;
 
+/* ============ 第 89 批：存档版本迁移框架 ============
+ * 约定：每次新增/重命名存档字段时递增 G.SAVE_VERSION，并在 SAVE_MIGRATIONS 里补一步幂等迁移；
+ * 旧版本（v1/v2/v3...）在 loadSave / 云存档合并 / 应用存档时统一顺序执行迁移。
+ * 测试：t140_batch89.mjs 使用旧档 fixtures 验证 v1/v2 → v3 后的字段完整性。
+ */
+G.SAVE_VERSION = 3;
+const SAVE_MIGRATIONS = {
+  1: s => {
+    // v1 → v2：战斗辅助默认关闭；被动扩展到 4 槽
+    if (s.settings) ['smart', 'smartADS', 'smartFire', 'autoPath', 'autoBattle', 'autoLoot'].forEach(k => { s.settings[k] = false; });
+  },
+  2: s => {
+    // v2 → v3：隐藏奖励字段规范化（hiddenFound 非负整数、hiddenLog 数组 ≤12 条）
+    s.hiddenFound = Math.max(0, Math.floor(Number(s.hiddenFound) || 0));
+    if (!Array.isArray(s.hiddenLog)) s.hiddenLog = [];
+    s.hiddenLog = s.hiddenLog.filter(x => x && typeof x === 'object').slice(0, 12);
+  }
+};
+function migrateSave(s) {
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return s;
+  let v = parseInt(s.v, 10); if (!isFinite(v) || v < 1) v = 1;
+  let guard = 0;
+  while (v < G.SAVE_VERSION && guard++ < 32) {
+    const fn = SAVE_MIGRATIONS[v];
+    if (typeof fn === 'function') { try { fn(s); } catch (e) { } }
+    v++; s.v = v;
+  }
+  // 即使版本号已是最新，也做一次轻量规范化（防止云存档字段缺失/非法）
+  s.hiddenFound = Math.max(0, Math.floor(Number(s.hiddenFound) || 0));
+  if (!Array.isArray(s.hiddenLog)) s.hiddenLog = [];
+  s.hiddenLog = s.hiddenLog.filter(x => x && typeof x === 'object').slice(0, 12);
+  return s;
+}
+G.migrateSave = migrateSave; G.SAVE_MIGRATIONS = SAVE_MIGRATIONS;
+
 function loadSave() {
   let s = null;
   try { const raw = localStorage.getItem(SAVE_KEY); if (raw) s = JSON.parse(raw); } catch (e) { s = null; }
@@ -3908,11 +3943,8 @@ function loadSave() {
   for (const wk in s.skins) { if (!WMAP[wk] || !GUN_SKIN_MAP[s.skins[wk]]) delete s.skins[wk]; }
   // 第 33 批：角色 / 枪皮肤解锁记录（兼容旧存档：保留旧存档当前已选角色与已装皮肤，避免玩家既有外观突然丢失）
   if (typeof normalizeUnlockSave === 'function') normalizeUnlockSave(s);
-  // 第 9 批：旧存档迁移 —— v2 起所有战斗辅助默认全部关闭（玩家需在设置中手动开启）；被动扩展到 4 槽
-  if (!s.v || s.v < 2) {
-    ['smart', 'smartADS', 'smartFire', 'autoPath', 'autoBattle', 'autoLoot'].forEach(k => { if (s.settings) s.settings[k] = false; });
-    s.v = 2;
-  }
+  // 第 89 批：统一迁移入口（v1→v2 关闭辅助、v2→v3 规范化隐藏奖励字段；后续版本在此追加迁移）
+  migrateSave(s);
   if (s.loadout) {
     if (!PERKS.some(p => p.id === s.loadout.perk1)) s.loadout.perk1 = 'ghost';
     if (!PERKS.some(p => p.id === s.loadout.perk2)) s.loadout.perk2 = 'sprint';

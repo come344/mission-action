@@ -9,12 +9,38 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # preflight --ci 需要比较当前提交/PR 与基线的变更文件
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Syntax & hygiene check
+      - name: Install dev dependencies (eslint)
+        run: npm ci --no-audit --no-fund
+      - name: Syntax, lint & hygiene check
         run: bash scripts/check.sh
+      - name: Preflight handoff gate
+        run: bash scripts/preflight.sh --ci
       - name: Build single-file HTML
         run: bash scripts/build.sh
       - name: Verify build artifact
         run: test -s 使命行动.html && ls -lh 使命行动.html
+      - name: Cloud sync server unit tests
+        run: node --test server/cloud-sync.test.mjs
+
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - id: chrome
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
+      - name: Install CJK fonts
+        run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
+      - name: Run smoke regression (desktop + mobile, seeded)
+        env:
+          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: bash scripts/test_smoke.sh

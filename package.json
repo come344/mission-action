@@ -1,6 +1,6 @@
 {
   "name": "mission-action",
-  "version": "88.0.0",
+  "version": "89.0.0",
   "private": true,
   "description": "《使命行动》单文件 Three.js 横屏射击游戏 —— 源码、回归测试与 AI 交接仓库",
   "type": "module",
@@ -9,9 +9,19 @@
   },
   "scripts": {
     "check": "bash scripts/check.sh",
+    "lint": "bash scripts/check.sh",
+    "preflight": "bash scripts/preflight.sh",
     "build": "bash scripts/build.sh",
+    "test:one": "bash scripts/test_one.sh",
     "test:smoke": "bash scripts/test_smoke.sh",
     "test:full": "bash scripts/test_full.sh",
-    "test:one": "bash scripts/test_one.sh"
+    "test:server": "node --test server/cloud-sync.test.mjs",
+    "balance": "node scripts/balance_report.mjs",
+    "server": "node server/cloud-sync.mjs",
+    "release:github": "bash scripts/release_github.sh"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.4",
+    "globals": "^15.15.0"
   }
 }

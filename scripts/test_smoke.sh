@@ -1,8 +1,17 @@
 #!/usr/bin/env bash
-# 冒烟/快速验收：check + build + t139（第 88 批专项，双端约 2 分钟）
+# 冒烟/快速验收：check + build + 核心 4 个双端测试（t140 第89批工程优化 / t139 第88批 / t107 碰撞地图 / t137 地图池与账号同步）
+# 可用 SMOKE_TESTS 覆盖测试列表；CI 与本地提交通用，默认约 5–8 分钟。
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 bash scripts/check.sh
 bash scripts/build.sh
-bash scripts/test_one.sh t139_batch88.mjs
+TESTS="${SMOKE_TESTS:-t140_batch89.mjs t139_batch88.mjs t107_clip_fix.mjs t137_batch86.mjs}"
+ok=0; fail=0; TOTAL=0
+for t in $TESTS; do
+  TOTAL=$((TOTAL+1))
+  echo "=== SMOKE START $t ==="
+  if bash scripts/test_one.sh "$t"; then ok=$((ok+1)); echo "=== SMOKE PASS $t ==="; else fail=$((fail+1)); echo "=== SMOKE FAIL $t ==="; fi
+done
+echo "[smoke] 完成：${ok}/${TOTAL} 通过，${fail} 失败"
+[ "$fail" -eq 0 ]

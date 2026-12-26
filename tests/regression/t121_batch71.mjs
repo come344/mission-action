@@ -22,7 +22,7 @@ try {
   await evd(`(()=>{ const g=G.Game; g.startBattle({mode:'tdm',mapId:'desert',diff:1,ranked:false,training:false}); g.frozenAI=true; g.subState='playing'; g.countdown=0; g.playerLocked=false; g.paused=false; const p=g.player; p.alive=true; p.hp=100; p.spawnProtect=0; p.adsHeld=false; })()`);
   await d.wait(450);
   await d.click(640, 340, { button: 'right' });
-  await d.wait(350);
+  await d.wait(550);   // 第 89 批：350ms 在高负载时 adsK 可能停在 0.49 临界值，放宽等待避免时序误报（右键开镜逻辑未变）
   const d1 = J(await evd(`JSON.stringify((()=>{const p=G.Game.player;return {adsHeld:!!p.adsHeld,adsK:+(p.adsK||0).toFixed(2),touchDisp:getComputedStyle(document.getElementById('touch')).display};})())`));
   chk('桌面端右键单击开镜仍正常（鼠标事件未受触屏改造影响），触屏层保持隐藏', d1.adsHeld === true && d1.adsK > 0.5 && d1.touchDisp === 'none', d1);
   await d.shot(DIR + 't121_desktop_battle.png');

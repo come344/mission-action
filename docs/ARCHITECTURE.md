@@ -1,111 +1,126 @@
-# 架构与源码地图
+# 架构与源码地图（v89）
 
 ## 1. 构建产物与加载顺序
 
-`src/build.py` 做纯文本拼接（无打包器、无转译）：
+`src/build.py` 读取 `src/build.manifest.json`，把每个组的 `files` 顺序拼接进**同一个 `<script>`**（组顺序即加载顺序）：
 
 ```
-01_head.html  (<head> + 全部 <style>)
+01_head.html  (<head> + 全部 <style> + meta cod-cloud-api)
 02_ui.html    (DOM: 大厅/模式/设置/弹窗/触屏按钮等)
 three.min.js  (r157，内联为独立 <script>)
-<script> g1_data.js   — 数据/常量/工具/奖励/音频入口
-<script> g2_world.js  — 地图构建、角色/武器低模、天空
-<script> g3_actors.js — 高模角色/第一人称手臂/手持武器/FX
-<script> g4_game.js   — Game 核心（状态机/战斗/模式/AI/载具/拾取/隐藏信号）
-<script> g6_account.js— 账号/云同步/存档合并
-<script> g5_ui.js     — UI 层（最后加载，启动时读取 G.Game / G.S）
+<script> g1_data.js                                  — 数据/常量/工具/奖励/音频入口
+<script> g2_world.js                                 — 地图构建、连通性校验、角色/武器低模、天空
+<script> g3_actors.js                                — 高模角色/第一人称手臂/手持武器/FX
+<script> g4_game.js (g4_setup.js + g4_game.js + g4_vehicles.js + g4_util.js)
+         g4_setup: 响应式辅助/聊天模板/ G.Perf 性能观测
+         g4_game : Game 核心（状态机/战斗/模式/AI/拾取/隐藏信号）
+         g4_vehicles: 载具系统 + addVehicleDetails
+         g4_util : setDailyMax / makeLetterSprite
+<script> g6_account.js                               — 账号/云同步/mergeSaves/持久化后端适配
+<script> g5_ui.js (g5_defs.js + g5_ui.js + g5_art.js + g5_boot.js)
+         g5_defs : cardHTML / SKULL_SVG / 辅助开关 / TOUCH_BTN_DEFS
+         g5_ui   : UI 主对象（大厅/弹窗/匹配/部署/触屏/设置/云账号设置）
+         g5_art  : escapeHtml / operatorSVG
+         g5_boot : window load 启动
 </body></html>
 ```
 
-所有 JS 共享同一个全局作用域，`window.G` 是总命名空间（`G.Game`、`G.UI`、`G.S`、`G.MAPS`、`G.WEAPONS`、`G.MODES` 等）；测试通过 `page.evaluate` 直接访问 `G` / `WMAP` / `MMAP` 等顶层标识符。**改拼接顺序前先确认没有跨文件顶层常量依赖**。
+所有 JS 共享同一个全局作用域，`window.G` 是总命名空间（`G.Game`、`G.UI`、`G.S`、`G.MAPS`、`G.WEAPONS`、`G.MODES` 等）；测试通过 `page.evaluate` 直接访问 `G` / `WMAP` / `MMAP` 等顶层标识符。
+**新增/拆分源文件必须更新 `src/build.manifest.json`**；`scripts/check.sh` 会检查跨文件顶层声明冲突与 ESLint 规则。
+
+`build.py` 参数：
+- `--out <path>`：输出路径（默认仓库根 `使命行动.html`）
+- `--cloud-api <url>`：写入 `<meta name="cod-cloud-api" content="...">`，启用持久化云存档后端（也可用环境变量 `COD_CLOUD_API`）
 
 ## 2. 模块职责与常用改动入口
 
-### `src/01_head.html`（约 164 KB）
-- 全部 CSS：大厅布局、模式格 `.qchip`、弹窗、HUD、触屏按键、媒体查询/竖屏提示、`#touch.simple` 等。
-- 第 87 批：`.qchip[data-mode="melee"]` 高亮；第 88 批：`.qchip[data-mode="pistol"]` 高亮、`#btnHidden` 样式。
+### `src/01_head.html` / `src/02_ui.html`
+- 全部 CSS 与静态 DOM；`btnQuick` 文案「13 种模式 · 35 张地图」、`quickModeCount`、侧边菜单（`btnCard` / `btnHidden` / `btnGuide` 等）、弹窗骨架、触屏按钮。
+- **静态计数文案不随 MODES/MAPS 自动更新**，改数量时必须同步，旧测试会断言。
 
-### `src/02_ui.html`（约 18 KB）
-- 全部静态 DOM：`.mSide` 侧边菜单（`btnCard` / `btnHidden` / `btnAch` 等）、`btnQuick` 文案、`quickModeCount`、`modal` 骨架、触屏按钮定义 `#touch`。
-- **静态计数文案必须与运行时数据同步**：如「13 种模式 · 35 张地图」、`quickModeCount` 默认「13 种」。
-
-### `src/g1_data.js`（约 543 KB，静态数据 + 基础函数）
-| 内容 | 关键符号/位置 |
-| --- | --- |
-| 武器/配件/投掷物/被动/角色/名片/皮肤数据 | `WEAPONS`, `WMAP`, `ATTS`, `CARDS`, `CARDS_B31`, `HIDDEN_CARDS`, `GUN_SKINS`, `OUTFITS` |
-| 第 88 批隐藏奖励 | `HIDDEN_CARDS`（5 张 `hidden:true` 专属名片）、`G.PUBLIC_CARDS`、`cardsUnlocked`、`missingCollectibles`、`hiddenRewardStatus`、`grantHiddenReward` |
-| 随机收藏补发 | `missingCollectibles` / `grantRandomMissing`（普通池排除隐藏名片） |
-| 地图元数据 | `MAPS`（`G.MAPS`）、`G.STD_MAPS = MAPS.filter(!armor)`、`ARMOR_MAPS`、`WAR_MAPS`、`MMAPD` |
-| 模式元数据 | `MODES`（v88 共 13 个）、`MODE_WEAPON`、`NO_SKILL_MODES = ['sd','gg','sniper','melee','pistol']`、`skillsOff()` |
-| 通行证/签到/抽奖/军需箱 | `bpRewardsFor`、`claimMonthlySign`、`doDraw`、`openCrate`、`_bpCache`、`_seasonGen` |
-| 存档/工具 | `defaultSave()`、`loadSave()`、`persist()`、`audioInit()`、`sfx()`、`G.VEH_SFX` |
-
-### `src/g2_world.js`（约 305 KB，世界/模型/地图）
+### `src/g1_data.js`（约 5440 行）
 | 内容 | 关键符号 |
 | --- | --- |
-| 地图构建入口 | `buildMap(mapId, big, opt)` → `{ meta, group, colliders, destructibles, spawns, vehPads, nav, ... }`；`big=true` 时整图 ×1.45（大战场） |
-| 主题/建筑风格表 | `BLD_STYLE`、`DOM_EXTRA`、`theme` 表（`theme = { ... oldtown: layOldtown, armorairbase: layArmorairbase, campus: layCampus, skyport: laySkyport, armorsolar: layArmorsolar, ... }`） |
-| 通用建筑/掩体工具 | `MapBuilder.prototype.addBuilding/addBox/addCyl/trySandbag/tryCrate/tryCyl/tryTree/rectFree` |
-| 地图布局函数 | `layHarbor`, `layOldtown`, `layCampus`, `laySkyport`, `layArmorsolar`, `armorVariantLayout` 等 |
-| 角色/武器低模 & 高模 | `buildOperator`, `buildOperatorRig`, `buildOperatorLOD`；装备 `userData.gear.vest/pack` |
-| 天空/云/夜图 | `pixelSky`（`_noAniso` 轻量渐变）、`skyCloudTexture`、`skyClouds2D`（2D Sprite 云片，夜图无云） |
+| 武器/配件/投掷物/被动/角色/名片/皮肤 | `WEAPONS`, `WMAP`, `ATTS`, `CARDS`, `CARDS_B31`, `HIDDEN_CARDS`, `PUBLIC_CARDS`, `GUN_SKINS`, `OUTFITS` |
+| 隐藏奖励 | `hiddenRewardStatus`, `grantHiddenReward`（5 张专属隐藏名片，普通池/一键解锁/补发均排除） |
+| 地图/模式元数据 | `MAPS`(35), `STD_MAPS`(27), `ARMOR_MAPS`(8), `WAR_MAPS`(7), `MMAPD`, `MODES`(13), `MODE_WEAPON`, `NO_SKILL_MODES`, `skillsOff()` |
+| 存档与迁移 | `defaultSave()`(v3), `loadSave()`, `migrateSave()`, `G.SAVE_VERSION=3`, `SAVE_MIGRATIONS`（v1→v2 关闭辅助，v2→v3 规范化 hiddenFound/hiddenLog；新字段必须追加迁移） |
+| 通行证/签到/抽奖/军需箱 | `bpRewardsFor`, `claimMonthlySign`, `doDraw`, `openCrate`, `_bpCache`, `_seasonGen` |
+| 音频 | `audioInit()`, `sfx()`, `G.VEH_SFX` |
 
-**关键坑点（第 88 批）**：`skyport` 元数据尺寸 94，但大战场以 `big=true` 构建时 `S=136`；`laySkyport` 开头用 `_k = S / 94` 的缩放代理包装 `B`，让坐标与建筑等比放大，否则建筑会挤在中央、出生点面对边界剪影。新增可进大战场的地图若写固定坐标，必须做同样处理（或全部按 `S` 归一化）。
+### `src/g2_world.js`（约 4660 行）
+- `buildMap(mapId, big, opt)`：返回 `{ meta, group, colliders, destructibles, spawns, zones, sites, hpSpots, vehPads, nav, ... }`；大战场 `big=true` 整图 ×1.45。
+- `G.validateMapConnectivity(map)`（第 89 批）：主连通域覆盖率、全部出生点/据点/炸弹点/热点可达、阵营基地到目标点存在路径、基地到全部目标点平均距离公平度（默认阈值 reachRatio≥0.60 / 公平度≤2.6）。全量结果见 `tests/regression/t140_batch89.mjs`。
+- `BLD_STYLE` / `DOM_EXTRA` / `theme` 表 + `layCampus/layOldtown/laySkyport/layArmorsolar/...`；`skyport` 用 `_k=S/94` 代理缩放适配大战场。
+- `buildOperator` / `buildOperatorRig` / `buildOperatorLOD`（背心前板 `-Z`、背包 `+Z`）；`pixelSky` / `skyCloudTexture` / `skyClouds2D`。
 
-### `src/g3_actors.js`（约 146 KB，角色/武器/特效）
-- 第一人称手臂/武器建模与贴图、更精细的枪械瞄具模型、角色网格（高模）、命中特效 `FX.burst`、枪皮材质等。
-- 打针动作（第一人称左臂仅留针眼红点，无白色圆贴/红十字、无音效）、冲刺两套动作、半蹲/匍匐/滑铲/翻越姿态相关建模。
+### `src/g3_actors.js`（约 2400 行）
+- 第一人称手臂/武器建模、瞄具模型、角色高模、枪皮材质、`FX.burst` 等特效；打针左臂仅留针眼红点（无贴纸/音效）；`_e1/_e2/_e3` 共享临时向量也定义在此文件顶部。
 
-### `src/g4_game.js`（约 538 KB，核心玩法，改动最频繁）
+### `src/g4_setup.js`（约 310 行）
+- 横竖屏自适应辅助 `_evalLandMedia/_findCssBrace/_cssForLandscape/_landViewportUnits`、聊天模板 `BOT_MENTION_TPL` / `PLAYER_MENTION_TPL`、**`G.Perf`**：
+  - `mark(name, extra)` 记录 performance 标记（`lobbyReady`、`mapBuild:<id>`、`battleStart:<mode>`）
+  - `frame(now)` 主循环采样（最近 240 帧）
+  - `snapshot()` 输出 `{fps, frameAvgMs, frameP95Ms, drawCalls, triangles, heapMB, marks}`
+  - `?debug=1` 或 `window.COD_DEBUG=true` 时创建 `#perfOverlayDebug` 面板（左下角，每 400ms 刷新）
+
+### `src/g4_game.js`（约 6860 行，Game 主对象）
 | 系统 | 关键符号/说明 |
 | --- | --- |
-| Game 对象 | `const Game = G.Game = { ... }`；主循环 `updateBattle(dt)`、状态 `menu/deploy/battle/ended`、`subState` |
-| 开局/清理 | `startBattle(cfg)`、`cleanupBattle()`；`startBattle` 内依次：清理 → 选图 `getMap(mapId, war? big)` → `spawnHiddenCache()` → 载入配装/模式规则 → 创建玩家/人机/据点/载具 |
-| 模式规则 | `makeProfile`、`rollRoster`、`onKill`、`checkMatchEnd`、`getHudScore`、`scoreText`、`canZone`、`cycleLoadoutGroup`、`applyPendingGroup`、`doRespawn`、`tryPickupGun`、`applyGunDrop` |
-| 第 88 批「手枪对决」 | 分支关键词 `mode === 'pistol'`：开局主副=`S.loadout.secondary`（非手枪回落 `glock`）、人机 `MODE_WEAPON.pistol`、`noHex`、禁切配装、禁拾非手枪、禁占点、计分/结算/HUD 文案 `🔫 手枪对决 · 仅手枪` |
-| 第 88 批隐藏信号 | `spawnHiddenCache()` / `updateHiddenCache(dt)` / `collectHiddenCache()`：每局随机 1 处（避开中心 11m、0.7m 碰撞净空），金色立方体 + 环 + `?` Sprite + 10m 金色信标光柱；`subState==='playing'` 且玩家存活、未乘车、2.2m 内触发 `G.grantHiddenReward()`；`cleanupBattle` 重置并释放纹理/光柱几何材质 |
-| 智能战斗/人机 | `updateBot`、`updatePlayerAI`、`updatePlayerVehicleScan`、`updatePlayerVehicleAI`、`homeDist`/`inEnemyHome`、聊天 `updateChat` |
-| 载具 | `enterVehicle`/`exitVehicle`/`vehicleFire`、`G.VEH_SFX` 五类载具专属音效、`vehPads` |
-| 武器/配件/拾取 | `playerShoot`、`gunScore`、`takePickedWeapon`、`applyGunDrop`、`updateGunDrops` |
-| 第 88 批小地图/隐藏提示 | `updateWorldFx(dt)` 首段调用 `updateHiddenCache(dt)`，首次进入 `playing` 弹一次 toast「战场藏有 1 处…」 |
-| HUD 文案 | `getHudScore()` 返回 `obj/scoreText`；`modeSub` 在 `g5_ui.js` |
+| 主循环/初始化 | `init()`（rAF `step` 中先 `G.Perf.frame(now)` 再 `this.loop(now)`；`G.UI.init()` 后 `G.Perf.initOverlay()`）、`updateBattle(dt)` |
+| 开局/清理 | `startBattle(cfg)`（先 `Perf.mark('battleStart:...')`，选图→`spawnHiddenCache()`→规则/配装）、`cleanupBattle()` |
+| 模式规则 | `makeProfile`、`rollRoster`、`onKill`、`checkMatchEnd`、`getHudScore`、`scoreText`、`canZone`、`cycleLoadoutGroup`、`doRespawn`、`tryPickupGun`、`applyGunDrop` |
+| 手枪对决 | `mode === 'pistol'`：主副=背包副手枪（默认 glock）、人机随机手枪、`noHex`、禁切配装/禁拾非手枪/禁占点；计分/结算/HUD 同步 |
+| 隐藏信号 | `spawnHiddenCache/updateHiddenCache/collectHiddenCache`：每局 1 处金色 ❓+光柱，2.2m 破译→`G.grantHiddenReward()`；cleanup 释放资源 |
+| 霜冻弹修复 | `cryoAt(x,z,owner)` 使用 `owner`（第 89 批 ESLint no-undef 修复了原 `o` 未定义） |
+| 智能战斗/载具/拾取 | `updateBot`/`updatePlayerAI`/`updatePlayerVehicleScan`/`updatePlayerVehicleAI`、`enterVehicle/exitVehicle/vehicleFire`、`gunScore/takePickedWeapon/applyGunDrop` |
 
-### `src/g5_ui.js`（约 367 KB，界面层）
-- 页面切换 `showMenu/startBattle/deploy/...`、`refreshMenu()`、事件绑定 `on(...)`（`btnHidden` 绑定 `openHidden()`）、`openModal`、`toast`、`medal`。
-- 大厅模式格：从 `MODES` 动态渲染 `.qchip`；静态 `quickModeCount` 在 `02_ui.html`。
-- 弹窗：`openCards()`（隐藏名片未拥有显示 `？？？ · 隐藏名片` 且不可装备；拥有可 `equipCard`）、`openHidden()`（隐藏发现档案：进度标签 + 5 张卡 + 破译记录 `S.hiddenLog`）、`openPass()`（仅当前赛季 `#seasonNowBar`，S7+ 用 `_seasonGen` 随机）。
-- 触控：`TOUCH_BTN_DEFS`、简易模式合并半蹲/滑铲、`oneTapADS`、摇杆前推冲刺、`#chatBar` 可拖动。
-- `modeSub(mode)`：`pistol → '4v4 · 手枪 N 杀'`、`melee → '4v4 · 近战 N 杀'` 等。
+### `src/g4_vehicles.js` / `src/g4_util.js`
+- 载具系统（`G.rayVehicle` 爆反装甲、`G.VEH_SFX` 五类专属音效、`G.disposeMapGroup`、`armorVariantLayout` 等）与 `addVehicleDetails` 细节；`G.setDailyMax`、`makeLetterSprite`。
 
-### `src/g6_account.js`（约 42 KB，账号与同步）
-- 本地账号/密码/记住密码/忘记密码/绑定邮箱/云端存档；`AUTOSYNC_KEY='cod_op_autosync_v1'`；`ACC.mergeSaves(a,b)`。
-- **第 88 批**：`hiddenFound` 取最大、`hiddenLog` 并集去重并截断 12 条——新存档字段若需要跨端同步，必须同步更新 `mergeSaves`。
+### `src/g5_defs.js` / `src/g5_ui.js` / `src/g5_art.js` / `src/g5_boot.js`
+- `g5_defs`：`cardHTML`、`G.SKULL_SVG`、`ASSIST_KEYS/NAMES`、`TOUCH_BTN_DEFS`（含 `chatBar`）。
+- `g5_ui`：`const UI = G.UI`；`refreshMenu()`、`openModal`、`openCards`、`openHidden`、`openPass`、`openGuide/maybeShowGuide`（第 89 批 3 步新手指引，`navigator.webdriver` 下不自动弹窗）、`modeSub`、匹配/部署/触屏/设置（含账号设置）。
+- `g5_art`：`escapeHtml`、`operatorSVG`；`g5_boot`：`load` 时 `Game.init()`。
+
+### `src/g6_account.js`（约 730 行）+ `server/cloud-sync.mjs`
+- 客户端：本地 AES-GCM 加密账号记录、`AUTOSYNC_KEY='cod_op_autosync_v1'`、`mergeSaves(a,b)`（数值 max / 数组并集 / 隐藏发现字段 / 合并前 `migrateSave`）、`ACC.cloudMode()` 返回 `{mode:'persistent'|'legacy', api}`。
+- **云同步读取优先级**：若 `window.COD_CLOUD_API` 或 `<meta name="cod-cloud-api">` 配置了 URL → 走持久化后端 `GET/PUT /api/records/:topic`（无过期）；否则回退旧版多节点公共 ntfy 中转（`X-Message-Expire: 7d`，仅兼容）。`login()` 新设备仅云端有存档时无条件恢复云端存档。
+- `server/cloud-sync.mjs`：零依赖 Node 22 文件持久化服务（原子写入、2MiB 上限、topic 校验、按 IP 限流、CORS、`/api/health`）；Dockerfile 已提供；`server/cloud-sync.test.mjs` 自测。
+- 永久备份码（`recCode`）仍可在设置中使用；账号相关测试见 `t137_batch86.mjs`、`t140_batch89.mjs`。
 
 ## 3. 数据与接口速查
 
-- **新增模式**：在 `g1_data.js` 的 `MODES` 注册；按需更新 `MODE_WEAPON`、`NO_SKILL_MODES`；在 `g4_game.js` 补 `makeProfile` / `rollRoster` / `startBattle` 武器分支 / `noHex` / 计分 `onKill` / `checkMatchEnd` / `getHudScore` / `scoreText` / `canZone` / 拾取限制 / 切配装限制；`g5_ui.js` 补 `modeSub`、`deploy` 预览；大厅 `02_ui.html` 静态文案计数、`01_head.html` 高亮；同步更新 `tests` 中断言模式数的测试。
-- **新增地图**：`g1_data.js` 的 `MAPS` 插入元数据；若进大战场/装甲池再改 `WAR_MAPS`/`ARMOR_MAPS`；`g2_world.js` 的 `BLD_STYLE`/`DOM_EXTRA`/`theme` 注册 + 末尾写 `layXxx(B,S,R)`；确保出生点 0.46m 净空、建筑有门/室内隔断、碰撞体/掩体合理；全量计数测试与地图池测试同步。
-- **新增隐藏/稀有奖励**：数据表 + 随机池隔离（如 `PUBLIC_CARDS`）+ 发奖入口 + 持久化字段 + `mergeSaves` + 弹窗入口 + 测试（普通池/一键解锁/补发均不泄露）。
-- **新存档字段**：`defaultSave()` 加默认值 → `loadSave` 容错/规范化 → `mergeSaves` 合并规则 → 测试刷新后持久化与双端合并。
-- **音效**：`g1_data.js` `sfx(name)` 的 `case` 与 `audioInit()`；载具专属在 `G.VEH_SFX`；`sfx('med')` 已删除不要再加回。
+- **新增模式**：`g1_data.js` 的 `MODES`/`MODE_WEAPON`/`NO_SKILL_MODES` → `g4_game.js` 的 `makeProfile/rollRoster/startBattle/noHex/onKill/checkMatchEnd/getHudScore/scoreText/canZone/拾取/切配装` → `g5_ui.js` 的 `modeSub/deploy` → `02_ui.html` 静态计数 + `01_head.html` 高亮 → 更新模式数断言测试。
+- **新增地图**：`g1_data.js` 的 `MAPS`（+池数组）→ `g2_world.js` 的 `BLD_STYLE/DOM_EXTRA/theme` + `layXxx` → 跑 `G.validateMapConnectivity` + `t107/t108/t137/t140`；大战场加宽布局必须按 `S` 缩放或使用 `armorVariantLayout`。
+- **新增存档字段**：`defaultSave` 默认值 → `loadSave` 规范化 → `G.SAVE_VERSION++` + `SAVE_MIGRATIONS[旧版本]` → `mergeSaves` 合并规则 → fixtures 测试。
+- **新增隐藏/稀有奖励**：数据表 + 普通池隔离（`PUBLIC_CARDS`/`!c.hidden`）+ 发奖入口 + 持久化字段 + `mergeSaves` + 弹窗入口 + 测试。
+- **新音效**：`g1_data.js` `sfx(name)` 的 `case`；载具专属 `G.VEH_SFX`；`sfx('med')` 已删除勿加回。
+- **云存档部署**：`npm run server` 或 Docker；客户端 `bash scripts/build.sh --cloud-api https://your-server`。
+- **平衡/地图体检**：`node scripts/balance_report.mjs [--no-match] [--json] [--out=...]`（数据结构/武器 DPS/TTK 分系/13 模式 roster/42 地图连通性/可选 30s 确定性自动对局）。
 
-## 4. 测试架构
+## 4. 测试与工具架构
 
-- `tests/lib/cdp.mjs`：零依赖 CDP 驱动（spawn Chromium + WebSocket + `Runtime.evaluate`）；`launch({width,height,mobile})` 返回 `{ ev, nav, wait, shot, close, errors }`。截图自动创建父目录。
-- `tests/regression/t102–t139`：按批次验收，每个脚本独立启动浏览器、独立读写大厅/战斗状态；大部分支持 `桌面 1280×680` + `手机 844×390` 双循环。
-- 测试不再硬编码机器路径：统一由各文件头部 `__HERE/ROOT/FILE/DIR` 解析仓库根、根目录 `使命行动.html`、`tests/screenshots/`。
-- 常见页面内入口：`G.Game.startBattle({mode,mapId,diff:1,ranked:false,training:false})`、`G.Game.subState='playing'; countdown=0; playerLocked=false; paused=false; frozenAI=true`、`g.updateBattle(dt)`、`g.onKill`、`G.buildMap`、`G.defaultSave()`、`G.UI.toast` 可在页面 eval 内 patch。
-- 注意 Node 作用域与页面作用域隔离：如 `WMAP`、`G` 只能在 `page.evaluate` 内使用；Node 侧用 `J(await ev('JSON.stringify(...)'))` 取回。
+- `tests/lib/cdp.mjs`：零依赖 CDP 驱动；**默认固定 `Math.random` 种子 0x88C0FFEE**（mulberry32，可由 `launch({seed})` 覆盖、`seed:false` 关闭）并标记 `navigator.webdriver=true`（自动化环境跳过新手引导自动弹窗，避免阻塞既有测试）；`shot()` 自动 `mkdir -p`；返回 `seed/resetRandom`。
+- `tests/regression/t102–t140`：39 个双端批次验收，各自解析 `ROOT/FILE/DIR`，不硬编码机器路径。
+- `scripts/check.sh`：node syntax + python syntax + 测试语法 + 跨文件顶层声明冲突 + ESLint（`no-redeclare/no-undef/no-dupe-keys/no-unreachable/no-constant-condition/no-func-assign/no-obj-calls/no-unsafe-negation/valid-typeof`）+ 硬编码路径检查。
+- `scripts/preflight.sh`：改动 `src/` 时强制同一批修改 `docs/HANDOFF.md / CHANGELOG.md / docs/RELEASES.md / package.json / tests/regression/*`，并阻止构建产物/归档/截图日志进入暂存区。
+- `scripts/test_smoke.sh`：默认 `t140_batch89 + t139_batch88 + t107_clip_fix + t137_batch86`（约 6–10 分钟）；GitHub Actions `smoke` job 使用 Chromium 执行。
+- `scripts/balance_report.mjs`：本地无头体检（`--no-match` 不跑自动对局，默认跑 30s TDM 模拟）；不发送遥测。
 
 ## 5. 历史坑点（改动前必读）
 
-1. **UI/聊天禁止“人机”字样**：所有面向玩家文本用「敌方 / 对手 / 队友 / 干员 / 随机档案」等替代。
-2. **静态 HTML 计数不会自动跟随 MODES/MAPS**：`02_ui.html` 的「13 种模式 · 35 张地图」、`quickModeCount` 必须手改，`t138` 等会断言。
+1. **UI/聊天禁止“人机”字样**：用「敌方 / 对手 / 队友 / 干员 / 随机档案」等替代。
+2. **静态 HTML 计数不会自动跟随 MODES/MAPS**：`02_ui.html` 的「13 种模式 · 35 张地图」、`quickModeCount` 必须手改。
 3. **大战场大图 1.45 倍**：固定坐标布局需随 `S` 缩放（见 `laySkyport`）。
-4. **地图建筑/出生点**：`B.rectFree` 放置前检查；`t107` 验证 35 图全部出生点 0.46m 净空、`t108` 验证 35 图基地胶囊；`t137/t139` 验证装甲图 8 张载具编成两两不同。
-5. **`buildOperator` 与 `buildOperatorRig` 要同步**：背心前板 `-Z`、背包 `+Z`，否则第一/第三人称不一致。
-6. **内存释放**：独占几何/材质/贴图用完即释放；共享资源标 `__shared`（`UNIT_*`、`MATC`、`pixel`），地图缓存单图 LRU，`cleanupBattle` 负责重置隐藏信号/太阳/星空/载具状态。
-7. **贴图滤镜**：`pixelSky` 标 `_noAniso` 不进 8x 各向异性；不要给 2D 云/天空贴图加各向异性开销（手机会发热）。
-8. **`grantRandomMissing` 本身不 `persist()`**：由调用方（`grantHiddenReward` / 奖励弹窗流程）统一持久化。
-9. **隐藏名片**：`cardsUnlocked` 的 `unlockAll` 分支也不返回未拥有隐藏名片；`missingCollectibles` 排除 `hidden`；人机随机名片用 `PUBLIC_CARDS.length` 或 `CARDS.length - HIDDEN_CARDS.length - 1`。
-10. **测试偶发**：`t123`（120m 精确命中受负载/随机弹道影响）、`t128`（LOD 最暗材质阈值随机 outfit）、历史 `t105/t121/t127` 偶发；先读日志单跑复核，不要直接当作新功能回归。
+4. **拆分后的源文件**：同一组的碎片拼在同一个 `<script>` 中；不要把 `g4_setup`/`g5_defs` 等移出组或不更新 manifest；跨文件重复 `function` 会静默覆盖（`check.sh` 会拦）。
+5. **`buildOperator` 与 `buildOperatorRig` 要同步**：背心前板 `-Z`、背包 `+Z`。
+6. **内存释放**：独占几何/材质/贴图用完即释放；共享资源标 `__shared`；地图缓存单图 LRU；`cleanupBattle` 重置隐藏信号/太阳/星空/载具状态。
+7. **贴图滤镜**：`pixelSky` `_noAniso` 不进 8x 各向异性；2D 云/天空不要加各向异性。
+8. **`grantRandomMissing` 本身不 `persist()`**：由调用方统一持久化。
+9. **隐藏名片**：`cardsUnlocked` 的 `unlockAll` 也不返回未拥有隐藏名片；`missingCollectibles` 排除 `hidden`；人机随机名片用 `PUBLIC_CARDS.length`。
+10. **存档迁移**：`migrateSave` 在 `loadSave`、`mergeSaves`、`applySave` 都会运行；旧档字段缺失除迁移外仍由 `loadSave` 深合并兜底。新增字段要同步三处与 fixtures。
+11. **测试随机源**：默认固定种子后，新测试不要依赖 `Date.now()` 做唯一命名（用 tag/索引）；需要变化的随机分布测试显式 `b.resetRandom(seed)`。
+12. **新手指引自动弹窗**：仅在非 webdriver 环境自动出现；测试通过 `G.UI.openGuide(true)` 显式验证。
+13. **云存档**：`ACC.login` 的“新设备仅云端有档时无条件恢复”必须保留（曾因 `saveScore` 不含 CP 导致 cp 不入评分而不恢复，t140 修复）；`server` 只存密文。
+14. **测试偶发**：t123/t128 历史偶发；固定种子后应稳定，若再遇到先读日志单跑复核并记录。
