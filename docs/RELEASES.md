@@ -24,5 +24,5 @@
 - Git tag：`v90`（提交与 tag 见 `docs/HANDOFF.md`）
 - 构建：`bash scripts/build.sh`（未配置 `--cloud-api`；客户端回退旧版公共 ntfy 并标记 legacy；持久化后端部署方式见 `server/README.md`）
 - 变更：载具改为车体朝向驾驶（W/↑ 前进、S/↓ 自由倒车不掉头、A/D 与 ←/→ 只转向不驱动、触屏摇杆上下油门/左右转向）；击杀骷髅眼窝各外移 0.35（内缘间距 0.6）。
-- 验证：`t141_batch90.mjs` 33/33 双端；`t130` 22/0、`t132` 31/0、`t133` 40/0、`t136` 38/0；`test_smoke.sh` 4/4（t140/t139/t107/t137）；`check.sh` 通过；全量 `t102–t141` 与 CI 结果见 `docs/HANDOFF.md`。
-- 线上 release：`7723601065568668904`（finished）；CI 状态见 `docs/HANDOFF.md`。
+- 验证：`t141_batch90.mjs` 33/33 双端；`t130` 22/0、`t132` 31/0、`t133` 40/0、`t136` 38/0；`test_smoke.sh` 5/5（t141/t140/t139/t107/t137）；`check.sh`/`preflight.sh` 通过；全量 `t102–t141` **40/40 全部通过**（`tests/logs/full_20261226_211717.log`）；CI `51953293596`、`51953293555` 均 success。
+- Git：tag `v90` = `bd6eb64`；GitHub Release v90 资产 `mission-action-v90.html` / `.sha256`；线上 release `7723601065568668904`（finished）。

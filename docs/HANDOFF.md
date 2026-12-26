@@ -7,7 +7,7 @@
 | 项目 | 值 |
 | --- | --- |
 | 当前批次 / 版本 | **第 90 批（载具改为车体朝向驾驶 + 骷髅眼窝间距）/ v90** |
-| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；上一 tag `v89` = `b5904e1`；v90 提交与 tag 见本次收尾 |
+| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；tag `v90` = `bd6eb64`；上一 tag `v89` = `b5904e1` |
 | 线上应用 | `app_17mdm67kryn`（https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn） |
 | 当前线上 release | **v90：`7723601065568668904`（finished）**；上一版 v89：`7723584393596767530` |
 | 构建产物 | 仓库根 `使命行动.html`（Git 忽略；`bash scripts/build.sh` 生成） |
@@ -42,10 +42,11 @@
 - `tests/regression/t141_batch90.mjs`：**33/0 双端通过**（pc + mobile；骷髅路径几何与 150×150 渲染截图 + 键盘方向键/触屏/组合驾驶/兼容分支/ifv）。
 - 受影响旧测试：`t130_batch80` **22/0**（载具部件与车轮滚动）、`t132_batch81` **31/0**（载具细节/车轮）、`t133_batch82` **40/0**（骷髅 SVG 与装备/载具）、`t136_batch85` **38/0**（五类载具专属音效）双端全部通过。
 - `bash scripts/test_smoke.sh`（`t141_batch90` 33/0、`t140_batch89` 21/0、`t139_batch88` 45/0、`t107_clip_fix` 31/0、`t137_batch86` 49/0）：**5/5 通过，0 失败**。
-- `bash scripts/check.sh` / `bash scripts/build.sh`：通过；构建 **2,789,359 字节**，sha256 `de4ed94832a36a0f5aff756888cab0d31aa857890d3a6926d6a6dd6aac1ffd1b`。
+- `bash scripts/check.sh` / `bash scripts/preflight.sh` / `bash scripts/build.sh`：全部通过；构建 **2,789,359 字节**，sha256 `de4ed94832a36a0f5aff756888cab0d31aa857890d3a6926d6a6dd6aac1ffd1b`。
 - 发布：v90 已覆盖发布到线上 `app_17mdm67kryn`，release `7723601065568668904` status **finished**；`docs/RELEASES.md` 已同步。
-- 全量回归 `t102–t141`（40 个）：**待补齐**（运行中）。
-- GitHub Actions `ci`：**待推送后确认**（`check-and-build` + `smoke`）。
+- 全量回归 `t102–t141`（40 个，最终版构建）：**40/40 全部通过，0 失败**（`tests/logs/full_20261226_211717.log`；含 t123/t128 以及最终 `t141_batch90`）。
+- GitHub Actions `ci`：v90（commit `bd6eb64` / tag `v90`）两次触发（push + tag）均 **success**：run `51953293596`、run `51953293555`（`check-and-build` + `smoke` 5 项：t141/t140/t139/t107/t137，约 7.5 分钟）。
+- GitHub Release：v90 已创建并附加 `mission-action-v90.html`（2,789,359 字节）+ `mission-action-v90.sha256`。
 
 ### 第 89 批（历史，2026-12-26，已完成）
 - v89 工程优化 P0–P2 全量落地（持久化云存档后端+Docker、存档迁移 v3、固定随机种子与 CI smoke、preflight 门禁、ESLint+模块拆分、地图连通性、Perf、平衡体检、新手指引、GitHub Release）。
@@ -90,13 +91,12 @@
 - GitHub 仓库 `come344/mission-action`（Public）；`main` 已包含 v88 基线 `25db469`、CI workflow、公开可见性文档同步、v89 工程优化（`b5904e1` / tag v89）及 v89 文档补充 `a42c43d`。
 
 ### 第 90 批（2026-12-26，载具驾驶 + 骷髅眼窝）
-- 版本 / tag：v90（待提交打 tag；上一 tag `v89` = `b5904e1`）
+- 版本 / tag：v90（`bd6eb64`；上一 tag `v89` = `b5904e1`）
 - 需求摘要：① 载具可自由前进/后退，不用前进方式转弯后退，左右方向键只控制方向不驱动车辆；② 骷髅头两个眼凹稍微分开。
 - 源码改动：`src/g4_vehicles.js`（pManual/pThrottle/pSteer、heading 驾驶分支、转向同步镜头、车轮倒车反转、登车提示）；`src/g5_defs.js`（SKULL_SVG 眼窝中心 9.2/14.8，间距 0.6）。
 - 新增/更新测试：新增 `tests/regression/t141_batch90.mjs`（33 项）；文档更新 AGENTS/README/ARCHITECTURE/TESTING/RELEASES/CHANGELOG/HANDOFF。
-- 验证结果：专项 33/0 双端；其它待补（见 §4）。
-- 验证补充：受影响 t130 22/0、t132 31/0、t133 40/0、t136 38/0；冒烟 4/4。
-- 构建与发布：2,789,359 字节；sha256 `de4ed94832a36a0f5aff756888cab0d31aa857890d3a6926d6a6dd6aac1ffd1b`；线上 release `7723601065568668904` finished。
+- 验证结果：专项 33/0 双端；受影响 t130 22/0、t132 31/0、t133 40/0、t136 38/0；冒烟 5/5（t141/t140/t139/t107/t137）；全量 40/40 全部通过；CI 两次运行 success。
+- 构建与发布：2,789,359 字节；sha256 `de4ed94832a36a0f5aff756888cab0d31aa857890d3a6926d6a6dd6aac1ffd1b`；线上 release `7723601065568668904` finished；GitHub Release v90 资产齐全。
 - 已知问题 / 下一步：见 §6/§7。
 
 ### 第 89 批（2026-12-26，工程优化）

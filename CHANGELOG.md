@@ -8,7 +8,7 @@
 - **兼容人机 / 自动战斗**：`updatePlayerVehicleAI` 明确 `pManual=false`，人机与智能战斗仍走 `driveVehicle(v,dt,mx,mz)` 世界方向向量分支，行为不变；`enterVehicle` 重置手动输入残留。
 - **击杀骷髅眼窝分开**：`G.SKULL_SVG` 两个眼窝各向外移 0.35（中心 9.2 / 14.8，原 9.55 / 14.45 内缘相交 0.1），内缘间距 0.6，头骨轮廓/鼻孔/牙缝/evenodd 镂空保持不变。
 - **测试**：新增 `tests/regression/t141_batch90.mjs`（双端 33 项：骷髅路径几何与渲染、键盘/方向键/触屏驾驶、前进/倒车/弧线/组合、人机兼容、步战车通用逻辑），新增预览截图 `t141_skull_pc.png` / `t141_skull_mb.png`；活跃回归共 40 个。
-- 验证与发布：专项 33/0 双端；t130 22/0、t132 31/0、t133 40/0、t136 38/0；冒烟 4/4；线上 release `7723601065568668904` finished（2,789,359 字节，sha256 `de4ed948...1ffd1b`）；全量/CI 见 `docs/HANDOFF.md`。
+- 验证与发布：专项 33/0 双端；t130 22/0、t132 31/0、t133 40/0、t136 38/0；冒烟 5/5；全量 `t102–t141` **40/40 全部通过**；CI 两次运行 success（`51953293596`、`51953293555`）；tag `v90` = `bd6eb64`，GitHub Release v90 资产齐全；线上 release `7723601065568668904` finished（2,789,359 字节，sha256 `de4ed948...1ffd1b`）。
 
 ## v89 — 第 89 批（2026-12-26，工程优化批次：P0–P2 全量落地）
 - **P0 持久化云存档**：新增零依赖 Node 后端 `server/cloud-sync.mjs`（文件原子落盘、2MiB 上限、topic 校验、IP 限流、CORS、`/api/health`）与 `Dockerfile`；客户端 `g6_account.js` 优先走 `cod-cloud-api`（`build.py --cloud-api` / `window.COD_CLOUD_API`），不再依赖会过期/限流的公共 ntfy；未配置时保留旧 ntfy 兼容回退。修复新设备仅云端有档时因 `saveScore` 不含 CP 漏恢复（`login` 无条件恢复云端存档）。
