@@ -7,7 +7,7 @@
 | 项目 | 值 |
 | --- | --- |
 | 当前批次 / 版本 | **第 91 批（抽奖/结算/签到奖励上限 + 枪械改装新左栏 + 冲刺键位与滑铲）/ v91** |
-| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；tag `v91` = `PENDING_TAG`；上一 tag `v90` = `bd6eb64` |
+| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；tag `v91` = `1dcfb80`；上一 tag `v90` = `bd6eb64` |
 | 线上应用 | `app_17mdm67kryn`（https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn） |
 | 当前线上 release | **v91：`7723644227334654945`（finished）**；上一版 v90：`7723601065568668904` |
 | 构建产物 | 仓库根 `使命行动.html`（Git 忽略；`bash scripts/build.sh` 生成） |
@@ -54,8 +54,8 @@
 - 全量回归 `t102–t142`（41 个，最终版构建）：`tests/logs/full_20261226_230310.log` 全量 **40/41 通过**（仅 `t134_batch83` 手机云片漂移 0.6s 时序抖动；已把该断言改为轮询等待帧推进，改后单跑 **36/0**；其余 40 项全部一次通过）。
 - `bash scripts/test_smoke.sh`（t142/t141/t140/t139/t107/t137）：**6/6 全部通过**（t142 36/0、t141 33/0、t140 21/0、t139 45/0、t107 31/0、t137 49/0）。
 - 发布：v91 覆盖发布到线上 `app_17mdm67kryn`，release `7723644227334654945` status **finished**；`docs/RELEASES.md` 已同步。
-- GitHub Actions `ci`：待推送后由 GitHub Actions 运行（push + tag v91 触发 check-and-build / smoke 6 项）。
-- GitHub Release：待执行 `bash scripts/release_github.sh v91 "使命行动 v91"`（资产 `mission-action-v91.html` + `.sha256`）。
+- GitHub Actions `ci`：v91（commit `1dcfb80` / tag `v91`）两次触发（push + tag）均 **success**：run `51972643433`、run `51972643661`（`check-and-build` + `smoke` 6 项：t142/t141/t140/t139/t107/t137）。
+- GitHub Release：已创建 `v91`（https://github.com/come344/mission-action/releases/tag/v91），资产 `mission-action-v91.html`（2,791,818 字节）+ `mission-action-v91.sha256`。。
 
 ### 第 90 批（2026-12-26）
 - `tests/regression/t141_batch90.mjs`：**33/0 双端通过**（pc + mobile；骷髅路径几何与 150×150 渲染截图 + 键盘方向键/触屏/组合驾驶/兼容分支/ifv）。
@@ -106,12 +106,12 @@
 ## 8. 交接更新日志
 
 ### 第 91 批（2026-12-26，奖励上限 + 枪械改装新左栏 + 冲刺键位与滑铲）
-- 版本 / tag：v91（`PENDING_TAG`；上一 tag `v90` = `bd6eb64`）
+- 版本 / tag：v91（`1dcfb80`；上一 tag `v90` = `bd6eb64`）
 - 需求摘要：① 抽奖强化晶体≤50、单场结算强化晶体≤25、签到第 7/14/21 天 50/100/150；② 抽奖 CP≤80；③ 枪械改装删除「选择枪械」，配件板块移到原左栏，点配件类型标签→下方列表选配件；④ 左 Shift 双手抱枪冲刺、左 Ctrl 单手举枪冲刺、按住任一冲刺键 + C 滑铲（单独 C 蹲下）。
 - 源码改动：`src/g1_data.js`（上限常量/doDraw/签到）、`src/g4_game.js`（结算封顶、冲刺/滑铲键位）、`src/g3_actors.js`（`_sprintFixedStyle` 固定姿态）、`src/g5_ui.js`（openGunsmith 重写、gsSlot/gsPick、帮助文案）、`src/01_head.html`（gsOptList 等 CSS）。
 - 新增/更新测试：新增 `t142_batch91.mjs`（36 项）；重写 `t113`（28 项）；适配 `t106`（37）、`t109`（36）、`t112`（52）、`t124`（28）；`test_smoke.sh` 加入 t142。
 - 验证结果：专项 36/0 双端；受影响 5 个旧测试全过；全量 `t102–t142` 40/41（仅 t134 手机云漂移时序抖动，已加固轮询并单跑 36/0）；冒烟 6/6（t142/t141/t140/t139/t107/t137）。
-- 构建与发布：2,791,818 字节；sha256 `bb2e05727a89f2a8b65bc17f7222318f038fb7926232454ddc92ab73a59ea605`；release `7723644227334654945`（finished）；GitHub Release 待创建（v91 资产 mission-action-v91.html + .sha256）。
+- 构建与发布：2,791,818 字节；sha256 `bb2e05727a89f2a8b65bc17f7222318f038fb7926232454ddc92ab73a59ea605`；release `7723644227334654945`（finished）；GitHub Release 已创建 v91（资产 mission-action-v91.html 2,791,818 字节 + .sha256）。
 - 已知问题 / 下一步：见 §6/§7。
 
 ### 仓库同步（2026-12-26）
