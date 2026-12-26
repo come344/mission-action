@@ -656,7 +656,7 @@ class Actor {
     // 第 23 批：奔跑状态（玩家左 Shift / 触屏键；人机远距转点冲刺）+ 远距观感平滑渲染坐标
     this.sprinting = false; this._sprintVis = 0; this.sprintMood = rnd(0.36, 0.96); this._visX = null; this._visZ = null;
     // 第 55 批：冲刺两套交替动作 —— 0 单手举枪 / 1 双手拿枪（每次开始冲刺上升沿切换；默认初值 1，首次冲刺切到 0）
-    this._sprintStyle = 1; this._sprintStyVis = 0; this._sprintWas = false;
+    this._sprintStyle = 1; this._sprintStyVis = 0; this._sprintWas = false; this._sprintFixedStyle = null;
     if (!this.isPlayer) this.buildMesh();
   }
   setStance(s) {
@@ -1731,7 +1731,9 @@ class Actor {
   /* 第 55 批：冲刺状态上升沿切换两套动作（玩家与人机共用；第三人称 / 第一人称调用同一状态） */
   syncSprintStyle() {
     if (this.sprinting) {
-      if (!this._sprintWas) this._sprintStyle = (this._sprintStyle === 1) ? 0 : 1;   // 交替：0 单手举枪 ↔ 1 双手拿枪
+      const fixed = this._sprintFixedStyle;
+      if (fixed === 0 || fixed === 1) this._sprintStyle = fixed;                     // 第 91 批：玩家按住 Shift(1 双手抱枪) / Ctrl(0 单手举枪) 固定姿态
+      else if (!this._sprintWas) this._sprintStyle = (this._sprintStyle === 1) ? 0 : 1;   // 无固定键（触屏/双击 W/人机）仍交替：0 单手举枪 ↔ 1 双手拿枪
       this._sprintWas = true;
     } else {
       this._sprintWas = false;

@@ -3,6 +3,16 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v91 — 第 91 批（2026-12-26，奖励上限 + 枪械改装新左栏 + 冲刺键位与滑铲）
+- **抽奖 CP / 强化晶体上限**：`g1_data.js` 新增 `DRAW_CP_MAX=80`、`DRAW_CREDITS_MAX=50`、`MATCH_CREDITS_MAX=25`；`doDraw` 的 CP 奖池改为 `Math.min(DRAW_CP_MAX, rndInt(30,80))`，强化晶体奖池改为 `Math.min(DRAW_CREDITS_MAX, rndInt(20,50))`。
+- **单场结算强化晶体上限 25**：`g4_game.endMatch` 的 `creditsGain` 取 `Math.min(G.MATCH_CREDITS_MAX || 25, Math.max(5, ...))`，写入 `G.UI.res.credits`；胜利/失败/平局及模式加成后仍不越界。
+- **每月签到第 7/14/21 天强化晶体**：`MONTH_SIGN_REWARDS` 第 7/14/21 天保留原角色/枪皮首项并追加 `{"kind":"credits","amount":50/100/150}`，`desc` 同步「强化晶体 +50/+100/+150」。
+- **枪械改装 UI 改版**：`openGunsmith()` 删除「选择枪械」板块与旧横向配件条；左栏 `.gsSlotTabs` 六类配件标签（瞄准镜/枪口/枪管/握把/弹夹/枪托，`data-act="gsSlot"`）→ 下方 `.gsOptList` 仅列当前槽位配件（`data-act="gsPick"`）→ 属性；右栏 360° 模型预览 `#gsPv`、随机改装/恢复原厂保留；`gsPick` 用 `G.gunsmithFor(wid)` 初始化，默认瞄准镜 iron 不再被误存为空；每次打开固定当前背包主武器 `this.gsWid`，换枪请到背包更换主武器。
+- **冲刺键位与滑铲**：`g4_game.js` `input.sprintShift/sprintCtrl/sprintStyle`——左 Shift = 双手抱枪冲刺（`sprintStyle=1`）、左 Ctrl = 单手举枪冲刺（`sprintStyle=0`）；keyup 按仍按住的键重算，避免相互覆盖；`updatePlayer` 设 `p._sprintFixedStyle`，`g3_actors.syncSprintStyle()` 固定两套动作之一（第一/第三人称共用）；左 Ctrl 不再直接滑铲，改为按住任一冲刺键 + C 触发滑铲（滑铲中空格可滑铲跳），单独 C 仍蹲下/起身切换；触屏/双击 W/自动冲刺仍保持两套动作交替。帮助文案、姿态行与底部 miniNote 同步。
+- **测试稳健性**：`t134_batch83.mjs` 手机云片漂移断言由固定 `wait(600)` 改为轮询等待 `map.clouds.rotation.y` 真正增大（最多 15×200ms），避免 headless 帧调度抖动；改后单跑 36/0。
+- **测试**：新增 `tests/regression/t142_batch91.mjs`（双端 36 项：上限常量/400 次抽奖统计/签到三项实际到账/高战绩单场结算封顶/枪械改装六标签与点选持久化/Shift/Ctrl/C 键真实 KeyboardEvent 与第一人称权重/触屏模式兼容）；重写 `t113_batch63.mjs`（28/0 新 UI 双端）；适配 `t106`（37/0）、`t109`（36/0）、`t112`（52/0）、`t124`（28/0）；`scripts/test_smoke.sh` 默认加入 `t142_batch91`（6 项）。
+- 验证与发布：专项 36/0 双端；冒烟 **6/6**；全量 `t102–t142` **40/41 一次通过**（仅 `t134_batch83` 手机云片漂移 0.6s 时序抖动，测试改为轮询等待帧推进后单跑 **36/0**）；产物 2,791,818 字节；sha256 `bb2e0572...9ea605`；线上 release `7723644227334654945`（finished）；tag `v91`。
+
 ## v90 — 第 90 批（2026-12-26，载具驾驶方式 + 骷髅眼窝间距）
 - **载具驾驶改为车体朝向控制**：玩家手动驾驶新增 `v.pManual / v.pThrottle / v.pSteer` 与 `driveVehicle(..., {heading:true})` 分支——`W/↑` 沿车头前进、`S/↓` 直接向车尾自由倒车（车头保持朝前，不再自动掉头 180° 用前进方式后退）；`A/D` 与 `←/→` 只旋转车头方向（同时带动追尾镜头与炮塔朝向），不产生任何平移；转向后松开方向键按住 W 沿新车头方向行驶；倒车+转向仍保持倒车。触屏摇杆上下控制油门（前进/后退）、左右只控制转向。车轮滚动方向按车体有符号前向速度计算，倒车反转。
 - **兼容人机 / 自动战斗**：`updatePlayerVehicleAI` 明确 `pManual=false`，人机与智能战斗仍走 `driveVehicle(v,dt,mx,mz)` 世界方向向量分支，行为不变；`enterVehicle` 重置手动输入残留。

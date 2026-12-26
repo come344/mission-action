@@ -73,12 +73,12 @@ try {
   chk('全部 25 种瞄具 × 代表枪械模型构建无异常', mdl.optErrs.length === 0, mdl);
   chk('全部新增 50 个改装配件模型构建无异常', mdl.attErrs.length === 0, mdl);
 
-  // ---------- 4. 枪械改装 360° 预览 ----------
-  await p.ev(`G.UI.gsWid='w59_ar01'; G.UI.gsCat='全部'; G.UI._gsLimitCat=null; G.UI.openGunsmith();`);
+  // ---------- 4. 枪械改装 360° 预览（第 91 批：已移除选择枪械，固定当前主武器） ----------
+  await p.ev(`(()=>{ G.S.loadout.primary='w59_ar01'; G.UI.gsSlot='optic'; G.UI.openGunsmith(); })()`);
   await p.wait(650);
-  const pv1 = J(await p.ev(`JSON.stringify((()=>{ const pv = G.UI._gsPv, cv = document.getElementById('gsPv'); return { hasPv: !!pv, canvas: !!cv && cv.width === 640 && cv.height === 340, calls: pv && pv.renderer ? pv.renderer.info.render.calls : 0, yaw: pv ? pv.yaw : null, auto: pv ? pv.auto : null, btns: document.querySelectorAll('.gsGunBtn').length, total: WEAPONS.filter(w => !w.melee).length, more: !!document.querySelector('[data-act="gsMore"]'), modal: document.getElementById('modal').classList.contains('on'), tip: !!document.querySelector('.gsPvTip') }; })())`));
+  const pv1 = J(await p.ev(`JSON.stringify((()=>{ const pv = G.UI._gsPv, cv = document.getElementById('gsPv'); const mb=document.getElementById('modalBody'); return { modal: document.getElementById('modal').classList.contains('on'), hasPv: !!pv, canvas: !!cv && cv.width === 640 && cv.height === 340, calls: pv && pv.renderer ? pv.renderer.info.render.calls : 0, yaw: pv ? pv.yaw : null, auto: pv ? pv.auto : null, tip: !!document.querySelector('#gsPvWrap .gsPvTip'), gunName: mb ? mb.innerText.indexOf('W59')>=0 || mb.innerText.indexOf('w59')>=0 || mb.innerText.indexOf('雷霆')>=0 : false, slotTabs: mb ? mb.querySelectorAll('[data-act="gsSlot"]').length : 0, pickBtns: mb ? mb.querySelectorAll('[data-act="gsPick"]').length : 0, gunBtns: mb ? mb.querySelectorAll('[data-act="gsGun"],.gsGunBtn,.gsCat').length : -1 }; })())`));
   chk('枪械改装弹窗出现 360° 模型预览画布并持续渲染', pv1.modal && pv1.hasPv && pv1.canvas && pv1.calls > 0 && pv1.tip, pv1);
-  chk('枪械列表分批渲染（首屏 ≤ 300 个按钮 + 加载更多，去重后非近战 289 把）', pv1.btns <= 300 && pv1.more && pv1.total >= 280, pv1);
+  chk('第 91 批改版：选择枪械板块已移除（无枪械按钮），左栏为六类配件标签 + 下方选项列表（当前主武器 w59_ar01）', pv1.slotTabs === 6 && pv1.pickBtns >= 5 && pv1.gunBtns === 0, pv1);
   await p.ev(`(()=>{ const b = document.querySelector('.gsPvOps button[data-val="45"]'); if (b) b.click(); })()`);
   await p.wait(160);
   const pv2 = J(await p.ev(`JSON.stringify((()=>{ const pv = G.UI._gsPv; return { yaw: pv ? pv.yaw : null, auto: pv ? pv.auto : null }; })())`));
@@ -95,9 +95,9 @@ try {
   const pv5 = J(await p.ev(`JSON.stringify({ pvNull: G.UI._gsPv === null, modal: document.getElementById('modal').classList.contains('on') })`));
   chk('关闭弹窗释放预览渲染器与动画循环', pv5.pvNull && !pv5.modal, pv5);
   // 切换配件后预览重建
-  await p.ev(`G.UI.gsWid='w59_ar01'; G.UI.gsCat='突击步枪'; G.UI._gsLimitCat=null; G.UI.openGunsmith();`); await p.wait(400);
-  const sw = J(await p.ev(`JSON.stringify((()=>{ const btn = document.querySelector('.gsPvOps button[data-val="-45"]'); if (btn) btn.click(); return { hasPv: !!G.UI._gsPv }; })())`));
-  chk('重新打开枪械改装预览正常重建', sw.hasPv, sw);
+  await p.ev(`(()=>{ G.UI.gsSlot='muzzle'; G.UI.openGunsmith(); const b=document.querySelector('#modalBody [data-act="gsPick"][data-slot="muzzle"]'); if(b) b.click(); })()`); await p.wait(400);
+  const sw = J(await p.ev(`JSON.stringify((()=>{ const btn = document.querySelector('.gsPvOps button[data-val="-45"]'); if (btn) btn.click(); return { hasPv: !!G.UI._gsPv, slot: G.UI.gsSlot, gun: G.UI.gsWid }; })())`));
+  chk('重新打开枪械改装并在同一枪口列表点选配件后预览正常重建', sw.hasPv && sw.gun === 'w59_ar01' && sw.slot === 'muzzle', sw);
   await p.ev(`G.UI.closeModal()`);
 
   // ---------- 5. 大厅弹窗性能（分批渲染） ----------

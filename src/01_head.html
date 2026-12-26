@@ -1599,6 +1599,7 @@ html.forceLand #actCards .acHead{justify-content:center}
 @media(max-width:900px){
   .gsWrapH{grid-template-columns:1fr;gap:8px}
   .gsWrapH .gsGuns{max-height:132px}
+  .gsWrapH .gsOptList{max-height:150px}
   .gsWrapH .gsChips .chip.gsAttChip{flex:0 0 276px;width:276px;height:46px;min-height:46px;max-height:46px}
   .gsWrapH .gsArrow{flex-basis:24px}
   .gsWrapH .gsPvWrap canvas{height:236px}
@@ -1606,6 +1607,13 @@ html.forceLand #actCards .acHead{justify-content:center}
 }
 .gsGuns{display:flex;flex-wrap:wrap;gap:5px;max-height:138px;overflow:auto;padding:5px;border:1px solid var(--line);background:rgba(8,12,16,.5);border-radius:6px}
 .gsGunBtn{flex:0 0 auto;font-size:10.5px;padding:4px 8px}
+/* 第 91 批：枪械改装左栏改为「配件类型标签 → 下方配件列表」（沿用旧枪械选择模式） */
+.gsOptList{display:flex;flex-direction:column;flex-wrap:nowrap;gap:5px;max-height:232px;overflow:auto;padding:5px}
+.gsOptBtn{width:100%;flex:0 0 auto;justify-content:flex-start;align-items:flex-start;flex-direction:column;gap:2px;padding:7px 9px;text-align:left;font-size:11px;white-space:normal}
+.gsOptBtn b{font-size:11px;line-height:1.25}
+.gsOptBtn i{font-style:normal;font-size:9px;line-height:1.35;opacity:.82;font-weight:600;white-space:normal}
+.gsWrapH .gsSlotTabs{row-gap:4px;margin-bottom:4px}
+.gsWrapH .gsSlotTabs .catTab i{font-size:8.5px;opacity:.78;max-width:78px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gsStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(94px,1fr));gap:6px;margin:6px 0 8px}
 .gsStat{border:1px solid rgba(126,158,184,.26);background:rgba(14,22,30,.82);border-radius:6px;padding:5px 7px;font-size:10px;color:#9db2c4}
 .gsStat b{display:block;font-size:12px;color:#eaf4ff;margin-top:1px}

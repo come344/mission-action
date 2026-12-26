@@ -82,13 +82,12 @@ async function run(tag, opts) {
   chk(tag + ' 旧存档配装引用已删除武器时自动回退到有效主武器', b.fbOk, b);
   chk(tag + ' 去重后武器解锁判定与随机皮肤仍正常', b.lockedOk && b.skinOk, b);
 
-  // 枪械改装列表：分类数量与实际武器一致、不含重复名
-  const gs = J(await p.ev(`JSON.stringify((()=>{ G.UI.gsWid='m4a1'; G.UI.gsCat='全部'; G.UI._gsLimitCat=null; G.UI.openGunsmith(); const tabs=[...document.querySelectorAll('.catTab[data-act="gsCat"]')].map(x=>({c:x.dataset.val,n:+x.querySelector('i').textContent})); const btns=[...document.querySelectorAll('.gsGunBtn')].map(x=>x.textContent); return {tabs, btnsN:btns.length, more:!!document.querySelector('.gsMoreBtn')}; })())`));
-  await p.wait(250);
-  const gs2 = J(await p.ev(`JSON.stringify((()=>{ G.UI.gsWid='m4a1'; G.UI.gsCat='全部'; G.UI._gsLimitCat=null; G.UI.openGunsmith(); const tabs=[...document.querySelectorAll('.catTab[data-act="gsCat"]')].map(x=>({c:x.dataset.val,n:+x.querySelector('i').textContent})); const btns=[...document.querySelectorAll('.gsGunBtn')].map(x=>x.textContent); return {tabs, btnsN:btns.length, more:!!document.querySelector('.gsMoreBtn'), total:G.WEAPONS.filter(w=>!w.melee).length}; })())`));
+  // 枪械改装（第 91 批改版）：选择枪械板块已删除，左栏改为「配件类型标签 → 下方配件列表」
+  const gs = J(await p.ev(`JSON.stringify((()=>{ G.S.loadout.primary='m4a1'; G.UI.gsSlot='optic'; G.UI.openGunsmith(); const mb=document.getElementById('modalBody'); const slotTabs=[...mb.querySelectorAll('.catTab[data-act="gsSlot"]')].map(x=>({id:x.dataset.val,name:x.innerText.replace(/\\s+/g,' ').trim()})); const pickN=mb.querySelectorAll('[data-act="gsPick"]').length; const gunN=mb.querySelectorAll('[data-act="gsGun"],.gsGunBtn,.gsCat').length; const noSelect=mb.innerText.indexOf('选择枪械')<0; let counts={}; for(const sl of G.GS_SLOTS){ G.UI.gsSlot=sl.id; G.UI.openGunsmith(); const b=document.getElementById('modalBody'); const ids=[...b.querySelectorAll('[data-act="gsPick"]')].map(x=>x.dataset.val); counts[sl.id]={n:ids.length,uniq:new Set(ids).size}; } G.UI.gsSlot='optic'; G.UI.openGunsmith(); return {tabs:slotTabs.length, ids:slotTabs.map(x=>x.id), pickN, gunN, noSelect, counts, total:Object.values(counts).reduce((s,x)=>s+x.n,0), allUniq:Object.values(counts).every(x=>x.n>0&&x.n===x.uniq)}; })())`));
+  await p.wait(200);
   await p.shot(DIR + 't112_' + tag + '_gunsmith.png');
-  const tabSum = gs2.tabs.filter(t => t.c !== '全部').reduce((s, t) => s + t.n, 0);
-  chk(tag + ' 枪械改装列表分类计数 = 实际武器数（不含近战），首屏分批 + 加载更多', gs2.tabs.length === 9 && gs2.tabs[0].n === gs2.total && tabSum === gs2.total && gs2.btnsN === 90 && gs2.more, gs2);
+  chk(tag + ' 枪械改装已移除选择枪械板块：左栏六类配件标签 + 点开后在下方列表选配件（无枪械分类/枪械按钮）', gs.tabs===6 && gs.ids.join(',')==='optic,muzzle,barrel,grip,mag,stock' && gs.pickN>=5 && gs.gunN===0 && gs.noSelect, gs);
+  chk(tag + ' 六大配件类型均有独立、不重复的选项列表（去重后 ≥60 个配件/瞄具可选）', gs.total>=60 && gs.allUniq, gs);
   await p.ev(`G.UI.closeModal(); G.UI.showScreen('menu');`);
 
   // ---------- B. 机械瞄准无准星 / 光学瞄具正常 ----------

@@ -242,7 +242,7 @@ const UI = G.UI = {
     on('btnRsCrate', () => this.openCrate());
     on('btnLoadout', () => { this._modalKeepScroll = null; this.openLoadout(); });
     on('btnLoadout2', () => { this._modalKeepScroll = null; this.openLoadout(); });
-    on('btnGunsmith', () => { this._modalKeepScroll = null; this.gsWid = G.S.loadout.primary; this.gsCat = (WMAP[this.gsWid] && WMAP[this.gsWid].cls) || '突击步枪'; this.openGunsmith(); });   // 第 56 批：独立枪械改装板块
+    on('btnGunsmith', () => { this._modalKeepScroll = null; this.gsSlot = 'optic'; this.openGunsmith(); });   // 第 56/91 批：独立枪械改装板块（固定当前主武器，左栏配件类型+列表）
     on('btnChar', () => this.openChar());
     on('btnSkins', () => { this.skinTag = '全部'; this._modalKeepScroll = null; this.openSkins(G.S.loadout.primary); });   // 第 16 批：大厅直达枪械皮肤
     on('btnCard', () => this.openCards());
@@ -1114,6 +1114,7 @@ const UI = G.UI = {
       this.keepScroll(() => this.openMeta());
     }
     else if (act === 'pickHex') { this.chooseHex(val); }
+    else if (act === 'gsSlot') { this.gsSlot = val || 'optic'; this.keepScroll(() => this.openGunsmith()); }
     else if (act === 'gsMore') { this.gsLimit = (this.gsLimit || 90) + 120; this.keepScroll(() => this.openGunsmith()); }
     else if (act === 'gsScroll') {
       const strip = document.querySelector('#modalBody .gsChips[data-gsstrip="' + (el.dataset.slot || '') + '"]');
@@ -1141,7 +1142,7 @@ const UI = G.UI = {
       // 第 56 批：枪械改装 —— 按槽位写入当前枪械配置并立即存档（下次进入战斗 / 切组复活生效）
       const wid = this.gsWid; if (!WMAP[wid] || WMAP[wid].melee) return;
       const slot = el.dataset.slot || '';
-      const cfg = G.normGunsmith(S.gunsmith && S.gunsmith[wid]);
+      const cfg = G.gunsmithFor(wid) || G.normGunsmith(S.gunsmith && S.gunsmith[wid]);   // 第 91 批：未保存过配置时也保留默认瞄具（iron / sniper），避免保存出空 optic
       if (slot === 'optic') {
         if (!OPTICS[val]) return;
         cfg.optic = val;
@@ -1730,37 +1731,17 @@ const UI = G.UI = {
   /* ============================ 第 56 批：枪械改装（独立板块） ============================ */
   openGunsmith() {
     const S = G.S; S.gunsmith = (S.gunsmith && typeof S.gunsmith === 'object' && !Array.isArray(S.gunsmith)) ? S.gunsmith : {};
-    // 第 63 批：重渲染前记住每个横向配件条的滚动位置，点选 / 换枪 / 随机改装后不跳回最左端
-    const _prevGs = {};
-    if (this.modalOpen) document.querySelectorAll('#modalBody .gsChips[data-gsstrip]').forEach(s => { _prevGs[s.dataset.gsstrip] = s.scrollLeft; });
-    const cats = ['突击步枪', '冲锋枪', '霰弹枪', '狙击枪', '射手步枪', '轻机枪', '火箭筒', '手枪'];
-    if (!this.gsWid || !WMAP[this.gsWid] || WMAP[this.gsWid].melee) {
-      const p0 = S.loadout && S.loadout.primary;
-      this.gsWid = (p0 && WMAP[p0] && !WMAP[p0].melee) ? p0 : 'm4a1';
-    }
-    const wid = this.gsWid, w = WMAP[wid];
-    if (!this.gsCat || (this.gsCat !== '全部' && cats.indexOf(this.gsCat) < 0)) this.gsCat = w.cls;
-    const cat = this.gsCat;
+    // 第 91 批：删除「选择枪械」板块 —— 固定改装当前背包装备的主武器（无效或近战回退 m4a1），要换枪请去「背包」更换主武器
+    const p0 = S.loadout && S.loadout.primary;
+    const wid = (p0 && WMAP[p0] && !WMAP[p0].melee) ? p0 : 'm4a1';
+    this.gsWid = wid;
+    const w = WMAP[wid];
     const cfg = G.gunsmithFor(wid);
     const atts = G.gunsmithAtts(wid);
     const before = WMAP[wid];
     const after = G.attWdef(wid, atts, cfg.optic) || before;
-    // 枪械选择：按分类标签 + 紧凑枪械列表（避免 100 把枪一次铺满）
-    const tabs = ['全部'].concat(cats);
-    const tabHtml = `<div class="catTabs">${tabs.map(c => {
-      const n = c === '全部' ? WEAPONS.filter(x => !x.melee).length : WEAPONS.filter(x => !x.melee && x.cls === c).length;
-      return `<button class="catTab${cat === c ? ' on' : ''}" data-act="gsCat" data-val="${c}">${c}<i>${n}</i></button>`;
-    }).join('')}</div>`;
-    const listAll = WEAPONS.filter(x => !x.melee && (cat === '全部' || x.cls === cat));
-    // 第 59 批：枪械总量大幅扩充后分批渲染，避免一次铺满几百个按钮造成大厅卡顿
-    if (this._gsLimitCat !== cat) { this._gsLimitCat = cat; this.gsLimit = 90; }
-    if (this._gsLimitWid !== wid) { this._gsLimitWid = wid; const gi = listAll.findIndex(x => x.id === wid); if (gi >= (this.gsLimit || 90)) this.gsLimit = Math.ceil((gi + 1) / 60) * 60; }
-    const _lim = this.gsLimit || 90, list = listAll.slice(0, _lim);
-    const gunHtml = `<div class="gsGuns">${list.map(x => {
-      const lk = !G.weaponUnlocked(x);
-      return `<button class="catTab gsGunBtn${wid === x.id ? ' on' : ''}" data-act="gsGun" data-val="${x.id}"${lk ? ' title="未解锁也可预览改装"' : ''}>${x.name}${lk ? ' 🔒' : ''}<i>${x.cls}</i></button>`;
-    }).join('')}${listAll.length > list.length ? `<button class="catTab gsMoreBtn" data-act="gsMore">▼ 加载更多（已显示 ${list.length} / ${listAll.length} 把）</button>` : ''}</div>`;
-    // 属性对比
+    const slotName = (sl, id) => sl === 'optic' ? ((OPTICS[id] && OPTICS[id].name) || '机瞄') : ((G.GS_ATTS[id] && G.GS_ATTS[id].name) || '原厂');
+    // 属性对比（保持原样）
     const statCell = (label, a, b, betterLow, unit, digits) => {
       const fmt = v => (digits != null ? Number(v).toFixed(digits) : Math.round(v)) + (unit || '');
       let delta = '', cls = '';
@@ -1781,31 +1762,36 @@ const UI = G.UI = {
       ${statCell('开镜', before.ads, after.ads, true, 's', 2)}
       <div class="gsStat">瞄准镜 · 当前倍率<b>${after.opticName || '机瞄'} ×${Number(after.zoom || 1).toFixed(2)}</b></div>
     </div>`;
-    const slotName = (sl, id) => sl === 'optic' ? ((OPTICS[id] && OPTICS[id].name) || '机瞄') : ((G.GS_ATTS[id] && G.GS_ATTS[id].name) || '原厂');
-    const slotsHtml = G.GS_SLOTS.map(sl => {
-      const opts = G.gsOptions(w, sl.id);
-      const cur = sl.id === 'optic' ? cfg.optic : cfg[sl.id];
-      const chips = opts.map(id => {
-        const o = sl.id === 'optic' ? OPTICS[id] : G.GS_ATTS[id];
-        return `<div class="chip gsAttChip${cur === id ? ' on' : ''}" data-act="gsPick" data-slot="${sl.id}" data-val="${id}" title="${o.name} · ${o.desc}"><b>${o.name}</b><span>${o.desc}</span></div>`;
-      }).join('');
-      return `<div class="secTitle gsSecTitle" style="margin-top:10px">${sl.icon} ${sl.name} · 当前：${slotName(sl.id, cur)}<span class="gsHint">↔ 拖动 / 滑动</span></div>
-        <div class="gsSlider">
-          <button type="button" class="gsArrow gsArrowL" data-act="gsScroll" data-slot="${sl.id}" data-val="-1" aria-label="向左查看更多${sl.name}">‹</button>
-          <div class="chips gsChips" data-gsstrip="${sl.id}">${chips}</div>
-          <button type="button" class="gsArrow gsArrowR" data-act="gsScroll" data-slot="${sl.id}" data-val="1" aria-label="向右查看更多${sl.name}">›</button>
-        </div>`;
-    }).join('');
+    // 第 91 批：配件区域移到原「选择枪械」左栏，沿用旧枪械选择的交互模式：
+    //   上方分类标签 = 六大配件类型（瞄准镜/枪口/枪管/握把/弹夹/枪托），点开一类后下方列表选择具体配件
+    const slots = G.GS_SLOTS;
+    if (!this.gsSlot || !slots.some(sl => sl.id === this.gsSlot)) this.gsSlot = slots[0].id;
+    const curSlot = slots.find(sl => sl.id === this.gsSlot) || slots[0];
+    const curVal = curSlot.id === 'optic' ? cfg.optic : cfg[curSlot.id];
+    const slotTabs = `<div class="catTabs gsSlotTabs">${slots.map(sl => {
+      const sel = sl.id === 'optic' ? cfg.optic : cfg[sl.id];
+      return `<button class="catTab gsSlotTab${curSlot.id === sl.id ? ' on' : ''}" data-act="gsSlot" data-val="${sl.id}" title="${sl.icon} ${sl.name} · 当前：${escapeHtml(slotName(sl.id, sel))}">${sl.icon} ${sl.name}<i>${escapeHtml(slotName(sl.id, sel))}</i></button>`;
+    }).join('')}</div>`;
+    const opts = G.gsOptions(w, curSlot.id);
+    const optList = `<div class="gsGuns gsOptList" data-gsslot="${curSlot.id}">${opts.map(id => {
+      const o = curSlot.id === 'optic' ? OPTICS[id] : G.GS_ATTS[id];
+      if (!o) return '';
+      const on = curVal === id;
+      return `<button class="catTab gsOptBtn${on ? ' on' : ''}" data-act="gsPick" data-slot="${curSlot.id}" data-val="${id}"><b>${escapeHtml(o.name)}${on ? ' ✓' : ''}</b><i>${escapeHtml(o.desc || '')}</i></button>`;
+    }).join('')}</div>`;
     const summary = atts.length ? atts.map(id => (G.GS_ATTS[id] || {}).short).filter(Boolean).join(' · ') : '原厂无配件';
-    // 第 74 批：改枪面板由「纵向长条」改为「横向长条」——左栏选枪 + 属性，右栏模型预览 + 六大槽位配件
+    // 横向长条弹窗：左栏 = 配件改装（类型标签 + 配件列表 + 属性对比）；右栏 = 模型预览保持不动 + 枪械信息/随机/恢复原厂
     const body = `
       <div class="gsWrapH">
         <div class="gsColL">
-          <div class="gsColT">🔫 选择枪械 <i>${WEAPONS.filter(x => !x.melee).length} 把可选 · 点分类快速筛选</i></div>
-          ${tabHtml}${gunHtml}${statsHtml}
+          <div class="gsColT">🔧 配件改装 <i>当前主武器：${escapeHtml(w.name)} · 点上方配件类型，再选下方配件</i></div>
+          ${slotTabs}
+          <div class="secTitle gsSecTitle" style="margin-top:8px">${curSlot.icon} ${curSlot.name} · 当前：${escapeHtml(slotName(curSlot.id, curVal))}<span class="gsHint">点下面选择配件</span></div>
+          ${optList}
+          ${statsHtml}
         </div>
         <div class="gsColR">
-          <div class="gsColT">🎯 模型预览 · 配件改装 <i>360° 旋转查看</i></div>
+          <div class="gsColT">🎯 模型预览 <i>360° 旋转查看</i></div>
           <div class="gsPvWrap" id="gsPvWrap">
             <canvas id="gsPv" width="640" height="340"></canvas>
             <div class="gsPvTip">🖱 按住拖动 / 手指滑动 360° 旋转预览 · 双指或按钮可复位</div>
@@ -1813,18 +1799,16 @@ const UI = G.UI = {
             <div class="gsPvOps"><button data-act="gsSpin" data-val="-45">⟲ 45°</button><button data-act="gsSpin" data-val="45">⟳ 45°</button><button data-act="gsSpinReset">归位</button><button data-act="gsSpinAuto" id="gsSpinAutoBtn">⏸ 自动旋转</button></div>
           </div>
           <div class="gsHead" style="margin-top:8px">
-            <div><b>🔧 ${w.name}</b><span>${w.en ? w.en + ' · ' : ''}${w.cls} · ${w.desc || ''}</span><span>当前方案：${summary} · 瞄具：${OPTICS[cfg.optic] ? OPTICS[cfg.optic].name : '机瞄'}</span></div>
+            <div><b>🔧 ${escapeHtml(w.name)}</b><span>${w.en ? escapeHtml(w.en) + ' · ' : ''}${escapeHtml(w.cls)} · ${escapeHtml(w.desc || '')}</span><span>当前方案：${escapeHtml(summary)} · 瞄具：${escapeHtml(OPTICS[cfg.optic] ? OPTICS[cfg.optic].name : '机瞄')}</span></div>
             <div class="gsHeadOps"><button class="btn ghost" data-act="gsRandom">🎲 随机改装</button><button class="btn ghost" data-act="gsReset">↺ 恢复原厂</button></div>
           </div>
-          <div class="gsAttTip">↔ <b>配件横向排列</b>：每个槽位一行横向卡片，名称在左、说明在右；按住卡片左右拖动（鼠标 / 手指），或点两侧箭头 / 滚动条 / Shift＋滚轮查看全部配件。</div>
-          ${slotsHtml}
+          <div class="gsAttTip">🔧 <b>配件选择</b>：左栏点选配件类型（瞄准镜 / 枪口 / 枪管 / 握把 / 弹夹 / 枪托），下方列表点选具体配件立即生效，右侧 360° 模型预览同步更新；要换枪请到「背包」更换主武器。</div>
         </div>
       </div>
-      <div class="miniNote" style="margin-top:10px">🔧 <b style="color:var(--or2)">独立枪械改装</b> —— 左栏选枪、右栏改装：<b>瞄准镜 / 枪口 / 枪管 / 握把 / 弹夹 / 枪托</b> 六大槽位自由搭配，加成立即写入存档、<b>下次进入战斗 / 复活换组时生效</b>，每把枪单独保存。军备竞赛统一规则下自动停用全部改装，其他角色每局仍随机配枪、配件与瞄具。背包不再改装枪械，只负责选枪、投掷物与被动技能。<br>提示：高倍瞄准镜（3x / 5x / 6x / 高倍狙击镜 / ACOG）采用真实镜筒、物镜喇叭口、目镜、调节塔与双镜环支架模型；安装消音器 / 补偿器 / 长枪管 / 扩容弹夹 / 战术枪托后，枪械模型外观同步变化。切枪、掉落武器与阵亡后恢复自有武器时都保留这里的改装配置。</div>`;
+      <div class="miniNote" style="margin-top:10px">🔧 <b style="color:var(--or2)">独立枪械改装</b> —— 当前主武器六大槽位自由搭配：<b>瞄准镜 / 枪口 / 枪管 / 握把 / 弹夹 / 枪托</b>，加成立即写入存档、<b>下次进入战斗 / 复活换组时生效</b>，每把枪单独保存。军备竞赛统一规则下自动停用全部改装，其他角色每局仍随机配枪、配件与瞄具。背包不再改装枪械，只负责选枪、投掷物与被动技能。<br>提示：高倍瞄准镜（3x / 5x / 6x / 高倍狙击镜 / ACOG）采用真实镜筒、物镜喇叭口、目镜、调节塔与双镜环支架模型；安装消音器 / 补偿器 / 长枪管 / 扩容弹夹 / 战术枪托后，枪械模型外观同步变化。切枪、掉落武器与阵亡后恢复自有武器时都保留这里的改装配置。</div>`;
     this.openModal('枪械改装 · 军械工坊', `${w.name} · 六大槽位自由改装 · 360° 模型预览 · 配置永久保存`, body, [{ label: '完成', fn: () => this.closeModal() }]);
     const _gsb = document.querySelector('#modal .modalBox'); if (_gsb) _gsb.classList.add('wideGs');
     this._initGsPreview(wid, cfg, atts);
-    this._bindGsStrips(_prevGs);
   },
   /* 第 63 批：横向配件条绑定（恢复滚动位置 / 首次打开自动定位已选配件 / 箭头可用状态） */
   _bindGsStrips(prev) {
@@ -2475,7 +2459,7 @@ const UI = G.UI = {
       <div class="setRow"><span>🎞 帧数上限（30 / 60 / 90 / 无限帧）</span><div class="mini">${[['30', '30帧'], ['60', '60帧'], ['90', '90帧'], ['unlimited', '无限帧']].map(([v, l]) => `<button class="miniB${(st.fpsCap || 'unlimited') === v ? ' on' : ''}" data-act="setFpsCap" data-val="${v}">${l}</button>`).join('')}</div></div>
       <div class="setRow"><span>🖥 分辨率（自动 = 动态分辨率保帧率）</span><div class="mini">${[['auto', '自动'], ['low', '流畅'], ['mid', '均衡'], ['high', '高清'], ['ultra', '超清']].map(([v, l]) => `<button class="miniB${(st.res || 'auto') === v ? ' on' : ''}" data-act="setResolution" data-val="${v}">${l}</button>`).join('')}</div></div>
       <div class="setRow"><span>🪟 窗口化设置（浏览器全屏 / 窗口）</span><div class="mini">${[['window', '窗口化'], ['fullscreen', '全屏']].map(([v, l]) => `<button class="miniB${(st.windowMode || 'window') === v ? ' on' : ''}" data-act="setWindowMode" data-val="${v}">${l}</button>`).join('')}</div></div>
-      <div class="setRow"><span>操作说明</span><span style="font-size:10px;color:var(--dim);text-align:right;max-width:62%">${Game.isTouch ? '左摇杆移动 · 右半屏滑动瞄准 · 右侧开火/开镜/换弹/跳跃/翻越/切枪/手雷按钮 ·「💉」按钮打针回血（每次复活 3 次）·「滑铲」键快速滑铲 · 方向键向前推到底自动冲刺（无需奔跑键，松手自动解除） · 自动辅助只在上方本设置中开启（默认全关） · 左侧「一人称/三人称」切换视角 · 靠近任意掉落武器点「拾起更换」提示即可替换当前槽位（阵亡后恢复自有武器；设置可开自动拾取） · 左侧「（团队）/（全部）」按钮聊天（PC 也可按 J / K）' : 'WASD 移动 · 按住左 Shift 奔跑 · 鼠标瞄准 · 左键开火 · 右键开镜 · R 换弹 · 4 打针回血（每次复活 3 次）· 空格跳跃 / 面对矮障碍自动翻越 · 左 Ctrl 滑铲（滑铲中按空格可滑铲跳）· C 蹲下 · Z 趴下 · 1/2/3 或鼠标滚轮切枪 · F 拾起更换武器 / 上下车 · G 手雷 · Q 战术弹 · E 连杀奖励 · X 扫描 · V 切换第一/第三人称 · 长按 Tab 战况（松开即关）· J 团队聊天 / K 全部聊天 · Alt 海克斯三选一（1/2/3 选择，排位/爆破/军备禁用）· Esc 暂停 · 自动辅助只在本设置中开启（默认全关）'}</span></div>
+      <div class="setRow"><span>操作说明</span><span style="font-size:10px;color:var(--dim);text-align:right;max-width:62%">${Game.isTouch ? '左摇杆移动 · 右半屏滑动瞄准 · 右侧开火/开镜/换弹/跳跃/翻越/切枪/手雷按钮 ·「💉」按钮打针回血（每次复活 3 次）·「滑铲」键快速滑铲 · 方向键向前推到底自动冲刺（无需奔跑键，松手自动解除） · 自动辅助只在上方本设置中开启（默认全关） · 左侧「一人称/三人称」切换视角 · 靠近任意掉落武器点「拾起更换」提示即可替换当前槽位（阵亡后恢复自有武器；设置可开自动拾取） · 左侧「（团队）/（全部）」按钮聊天（PC 也可按 J / K）' : 'WASD 移动 · 按住左 Shift 奔跑 · 鼠标瞄准 · 左键开火 · 右键开镜 · R 换弹 · 4 打针回血（每次复活 3 次）· 空格跳跃 / 面对矮障碍自动翻越 · 左 Shift 双手抱枪冲刺 / 左 Ctrl 单手举枪冲刺 · 按住任一冲刺键 + C 滑铲（滑铲中按空格可滑铲跳）· 单独 C 蹲下 · Z 趴下 · 1/2/3 或鼠标滚轮切枪 · F 拾起更换武器 / 上下车 · G 手雷 · Q 战术弹 · E 连杀奖励 · X 扫描 · V 切换第一/第三人称 · 长按 Tab 战况（松开即关）· J 团队聊天 / K 全部聊天 · Alt 海克斯三选一（1/2/3 选择，排位/爆破/军备禁用）· Esc 暂停 · 自动辅助只在本设置中开启（默认全关）'}</span></div>
       <div class="setRow" style="opacity:.6;border-top:1px dashed rgba(255,255,255,.12);padding-top:7px;margin-top:2px"><span>🔓 隐藏功能 · 一键解锁 <span style="font-size:9px;color:var(--dim)">（武器 / 名片 / 角色 / 枪皮肤）</span></span><div class="mini"><button class="miniB" data-act="hiddenUnlockAll" style="font-size:9px;padding:4px 8px;border-color:rgba(255,210,74,.45);color:#ffd24a">${G.S.unlockAll ? '✓ 已全部解锁' : '一键解锁全部'}</button></div></div>
       <div class="setRow"><span>重置存档（不可恢复）</span><div class="mini"><button class="miniB" data-act="${this.resetArmed ? 'resetSave2' : 'resetSave1'}" style="${this.resetArmed ? 'background:#c9333a;color:#fff;border-color:#c9333a' : ''}">${this.resetArmed ? '再次点击确认重置' : '重置存档'}</button></div></div>`;
     const accOn = G.Acc && G.Acc.session;
@@ -3709,10 +3693,10 @@ const UI = G.UI = {
       <div class="setRow"><span>当前连杀</span><b>${p.streak}${Game.noSkills ? ' · ⛔ 本模式技能禁用' : ''}</b></div>
       <div class="setRow"><span>玩家等级 / 军衔</span><b>Lv.${p.level} · ${escapeHtml(p.rankName || G.rankNameOf(p.rankIdx || 1))}</b></div>
       ${Game.cfg && Game.cfg.ranked ? `<div class="setRow"><span>排位段位</span><b style="color:${p.tierColor || '#ffd24a'}">${escapeHtml(p.tierLabel || '')} · RP ${Math.round(G.S.rp || 0)}</b></div>` : ''}
-      <div class="setRow"><span>姿态（PC：按住左 Shift 奔跑 / C 蹲下 / Z 趴下 / 左 Ctrl 滑铲；触屏：方向键前推冲刺 / 半蹲 / 趴下 / 滑铲）</span><b>${p.slideT > 0 ? '滑铲中' : p.sprinting ? '奔跑中' : p.stance === 'prone' ? '匍匐趴下' : p.stance === 'crouch' ? '半蹲' : '站立'} · 蹲/趴更准，滑铲快速位移且压低身形</b></div>
+      <div class="setRow"><span>姿态（PC：左 Shift 双手抱枪冲刺 / 左 Ctrl 单手举枪冲刺 / 按住任一冲刺键 + C 滑铲 / 单独 C 蹲下 / Z 趴下；触屏：方向键前推冲刺 / 半蹲 / 趴下 / 滑铲）</span><b>${p.slideT > 0 ? '滑铲中' : p.sprinting ? '奔跑中' : p.stance === 'prone' ? '匍匐趴下' : p.stance === 'crouch' ? '半蹲' : '站立'} · 蹲/趴更准，滑铲快速位移且压低身形</b></div>
       <div class="setRow"><span>海克斯强化</span><b>${Game.noHex ? '⛔ 本模式已禁用' + (Game.cfg && Game.cfg.ranked ? '（排位赛）' : '') : (Object.keys(p.hexStacks || {}).length + ' 种 · 三选一能量 ' + (p.hexCharges || 0) + ' 次' + (Game.isTouch ? '（点「海克斯」）' : '（按 Alt，或 1/2/3 直接选）'))}</b></div>
       <div class="setRow"><span>战斗视角（${Game.isTouch ? '左上角按钮' : 'V'}）</span><div class="mini"><button class="miniB${!G.S.settings.thirdPerson ? ' on' : ''}" data-act="setView" data-val="0">第一人称</button><button class="miniB${G.S.settings.thirdPerson ? ' on' : ''}" data-act="setView" data-val="1">第三人称</button></div></div>
-      <div class="miniNote" style="margin-top:8px">🔒 自动寻路 / 自动战斗 / 智能战斗 / 智能开镜 / 自动射击 / 自动拾取掉落武器默认全部关闭，且<b>只能在大厅「设置」中手动开启或关闭</b>，游戏内不提供自动开关。${Game.isTouch ? '左摇杆移动，右半屏滑动瞄准；左侧按钮切换第一/第三人称，右侧「半蹲 / 趴下 / 滑铲」按钮切换姿态与滑铲（其他角色也会滑铲），右侧「💉」按钮打针回血（每次复活 3 次，其他角色脱战残血也会自己打针）。' : 'WASD 移动 · 鼠标瞄准 · 左键开火 · 右键开镜 · R 换弹 · 4 打针回血（每次复活 3 次，所有角色都会用）· 空格跳跃 / 面对矮障碍自动翻越 · 左 Ctrl 滑铲（滑铲中按空格可滑铲跳）· 1/2/3 或鼠标滚轮切枪 · F 拾起更换武器 / 上下车 · G 手雷 · Q 战术弹 · E 连杀奖励 · X 扫描 · V 切换第一/第三人称 · 长按 Tab 战况（松开即关）· J 团队聊天 / K 全部聊天（回车发送 / Esc 取消）· 按 Alt 海克斯三选一（1/2/3 选择）。冲刺每次开始会自动交替「单手举枪 / 双手拿枪」两套奔跑动作。'}</div>`;
+      <div class="miniNote" style="margin-top:8px">🔒 自动寻路 / 自动战斗 / 智能战斗 / 智能开镜 / 自动射击 / 自动拾取掉落武器默认全部关闭，且<b>只能在大厅「设置」中手动开启或关闭</b>，游戏内不提供自动开关。${Game.isTouch ? '左摇杆移动，右半屏滑动瞄准；左侧按钮切换第一/第三人称，右侧「半蹲 / 趴下 / 滑铲」按钮切换姿态与滑铲（其他角色也会滑铲），右侧「💉」按钮打针回血（每次复活 3 次，其他角色脱战残血也会自己打针）。' : 'WASD 移动 · 鼠标瞄准 · 左键开火 · 右键开镜 · R 换弹 · 4 打针回血（每次复活 3 次，所有角色都会用）· 空格跳跃 / 面对矮障碍自动翻越 · 左 Shift 双手抱枪冲刺 / 左 Ctrl 单手举枪冲刺 · 按住任一冲刺键 + C 滑铲（滑铲中按空格可滑铲跳）· 单独 C 蹲下 · Z 趴下 · 1/2/3 或鼠标滚轮切枪 · F 拾起更换武器 / 上下车 · G 手雷 · Q 战术弹 · E 连杀奖励 · X 扫描 · V 切换第一/第三人称 · 长按 Tab 战况（松开即关）· J 团队聊天 / K 全部聊天（回车发送 / Esc 取消）· 按 Alt 海克斯三选一（1/2/3 选择）。触屏 / 双击 W 冲刺仍自动交替「单手举枪 / 双手抱枪」两套动作；PC 左 Shift 固定双手抱枪、左 Ctrl 固定单手举枪。'}</div>`;
     this.openModal('暂停', '战斗已暂停', body, [
       { label: '继续战斗', fn: () => this.closeModal() },
       { label: '玩家资料', cls: 'ghost', fn: () => this.openProfile() },

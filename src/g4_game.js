@@ -5,7 +5,7 @@ const Game = G.Game = {
   actors: [], player: null, time: 0, paused: false, frozenAI: false, playerLocked: true,
   projectiles: [], helis: [], artillery: [], fxZones: [],
   rockets: [], drones: [], turrets: [], jets: [], ammoDrops: [], gunDrops: [], nearGunDrop: null, empRings: [], clusterBombs: [], playerMesh: null,
-  isTouch: false, keys: {}, input: { joyX: 0, joyY: 0, jump: false, slide: false, sprintHeld: false, sprintTouch: false, sprintLatch: false, wTapT: 0, grenadeHold: false },
+  isTouch: false, keys: {}, input: { joyX: 0, joyY: 0, jump: false, slide: false, sprintHeld: false, sprintStyle: null, sprintShift: false, sprintCtrl: false, sprintTouch: false, sprintLatch: false, wTapT: 0, grenadeHold: false },
   _spawnRecent: [],
   _nextFrameT: null,
   lastT: 0, shake: 0, camSnap: true, rankUps: [],
@@ -1526,7 +1526,7 @@ const Game = G.Game = {
     // 第 19 批：进入战斗重置动态分辨率（1.0 起步，按帧时间自动升降）
     this._perf = { scale: 1, ema: 16.7, acc: 0, cool: 0, good: 0, lodK: 1 };
     this.lodDist2Base = 784; this.lodDist2 = 784;
-    this.input.sprintHeld = false; this.input.sprintTouch = false; this.input.sprintLatch = false; this.input.wTapT = 0; this.input.grenadeHold = false; this._spawnRecent = [];
+    this.input.sprintHeld = false; this.input.sprintStyle = null; this.input.sprintShift = false; this.input.sprintCtrl = false; this.input.sprintTouch = false; this.input.sprintLatch = false; this.input.wTapT = 0; this.input.grenadeHold = false; this._spawnRecent = [];
     this.applyDpr();
     this.cleanupBattle();
     if (G.UI && G.UI.setSpectate) G.UI.setSpectate(null);   // 第 44 批：重开一局时清理上一局遗留的爆破观战条
@@ -1948,11 +1948,19 @@ const Game = G.Game = {
       }
       if (e.code === 'KeyE' && !this.playerLocked && !p.vehicle) this.useStreak();
       if (e.code === 'KeyX' && !this.playerLocked && !p.vehicle) this.useScan();
-      if (e.code === 'KeyC' && !this.playerLocked && p.alive && !p.vehicle) { p.setStance(p.stance === 'crouch' ? 'stand' : 'crouch'); sfx('step'); }
+      if (e.code === 'KeyC' && !this.playerLocked && p.alive && !p.vehicle) {
+        // 第 91 批：按住任一冲刺键（左 Shift / 左 Ctrl）时按 C 触发滑铲；未按冲刺键时 C 仍为蹲下切换
+        if (this.input.sprintHeld) {
+          e.preventDefault();
+          if (p.onGround && p.slideT <= 0 && p.slideCd <= 0 && p.stance === 'stand') { this.input.slide = true; sfx('step'); }
+          return;
+        }
+        p.setStance(p.stance === 'crouch' ? 'stand' : 'crouch'); sfx('step');
+      }
       if (e.code === 'KeyZ' && !this.playerLocked && p.alive && !p.vehicle) { p.setStance(p.stance === 'prone' ? 'stand' : 'prone'); sfx('step'); }
-      // 第 40 批：左 Shift 按住奔跑；左 Ctrl 滑铲（互不冲突；双击 W 仍可奔跑）
-      if (e.code === 'ShiftLeft' && !this.playerLocked && p.alive && !p.vehicle) { this.input.sprintHeld = true; return; }
-      if (e.code === 'ControlLeft' && !this.playerLocked && p.alive && !p.vehicle) { e.preventDefault(); this.input.slide = true; return; }
+      // 第 91 批：左 Shift = 双手抱枪冲刺（sprintStyle=1），左 Ctrl = 单手举枪冲刺（sprintStyle=0）；滑铲改由冲刺键 + C 触发
+      if (e.code === 'ShiftLeft' && !this.playerLocked && p.alive && !p.vehicle) { this.input.sprintShift = true; this.input.sprintHeld = true; this.input.sprintStyle = 1; return; }
+      if (e.code === 'ControlLeft' && !this.playerLocked && p.alive && !p.vehicle) { e.preventDefault(); this.input.sprintCtrl = true; this.input.sprintHeld = true; this.input.sprintStyle = 0; return; }
       // 第 12 批：海克斯三选一改为 Alt 键呼出（原 H 键位偏远）；呼出时主动释放鼠标指针
       if (isAlt) { if (!ui.modalOpen && !this.playerLocked) { if (this.noHex) G.UI.toast('⛔ ' + (this.cfg.ranked ? '排位赛' : (this.mode === 'melee' ? '近战对决' : this.mode === 'pistol' ? '手枪对决' : '爆破 / 军备竞赛模式')) + '已禁用海克斯强化'); else ui.openHexChoice(); } return; }
       if (e.code === 'KeyV') this.toggleView();
@@ -1969,7 +1977,16 @@ const Game = G.Game = {
     window.addEventListener('keyup', e => {
       if (G.UI && G.UI.chatTyping) { this.keys[e.code] = false; return; }
       this.keys[e.code] = false;
-      if (e.code === 'ShiftLeft') this.input.sprintHeld = false;
+      if (e.code === 'ShiftLeft') {
+        this.input.sprintShift = false;
+        this.input.sprintHeld = !!(this.input.sprintShift || this.input.sprintCtrl);
+        this.input.sprintStyle = this.input.sprintCtrl ? 0 : (this.input.sprintShift ? 1 : null);
+      }
+      if (e.code === 'ControlLeft') {
+        this.input.sprintCtrl = false;
+        this.input.sprintHeld = !!(this.input.sprintShift || this.input.sprintCtrl);
+        this.input.sprintStyle = this.input.sprintShift ? 1 : (this.input.sprintCtrl ? 0 : null);
+      }
       // 第 24 批：松开 W → 退出双击奔跑（不清 wTapT，保证第一次 W 松开后再按也能在 320ms 内触发双击）
       if (e.code === 'KeyW') { this.input.sprintLatch = false; }
       // 第 24 批：松开 G → 投掷出手（蓄力越久不影响伤害，仅动作表现；死亡 / 载具 / 暂停则取消）
@@ -2033,7 +2050,7 @@ const Game = G.Game = {
       const rd = this.rotDelta(mx, my);
       this.lookBy(rd.dx, rd.dy, locked ? 1 : 1.2);
     });
-    window.addEventListener('blur', () => { this.keys = {}; this.input.sprintHeld = false; this.input.sprintLatch = false; this.input.wTapT = 0; this.input.grenadeHold = false; if (this.player) { this.player.fireHeld = false; this.player.adsHeld = false; this.player.sprinting = false; if (this.player.sprinting != null) this.player.sprinting = false; } if (G.UI && G.UI.boardUp) G.UI.boardUp(true); });
+    window.addEventListener('blur', () => { this.keys = {}; this.input.sprintHeld = false; this.input.sprintStyle = null; this.input.sprintShift = false; this.input.sprintCtrl = false; this.input.sprintLatch = false; this.input.wTapT = 0; this.input.grenadeHold = false; if (this.player) { this.player.fireHeld = false; this.player.adsHeld = false; this.player.sprinting = false; if (this.player.sprinting != null) this.player.sprinting = false; } if (G.UI && G.UI.boardUp) G.UI.boardUp(true); });
   },
   lookBy(dx, dy, mul) {
     const p = this.player; if (!p) return;
@@ -2285,7 +2302,7 @@ const Game = G.Game = {
         }
       }
     }
-    // ---------- 滑铲（第 13/40 批）：左 Ctrl / 触屏键触发 ----------
+    // ---------- 滑铲（第 13/40/91 批）：触屏键，或按住左 Shift / 左 Ctrl 冲刺键后按 C 触发 ----------
     if (this.input.slide) {
       this.input.slide = false;
       if (p.onGround && p.slideT <= 0 && p.slideCd <= 0 && p.switchT <= 0) this.startSlide(p, wx, wz);
@@ -2300,7 +2317,7 @@ const Game = G.Game = {
     if (p.slowT > 0) spd *= (p.slowMul || 0.6);          // 第 9 批：液氮 / 催泪 / 声波减速
     if (p.adrenalineT > 0) spd *= 1.18;                 // 第 9 批：肾上腺素击杀加速
     if (p.medT > 0) spd *= 0.38;                        // 第 29 批：打针注射中移动减速（可缓慢挪动，但不能开枪 / 奔跑 / 滑铲）
-    // 第 23 批：奔跑（PC 按住左 Shift / 触屏「奔跑」键）—— 站立、向前移动、非开镜 / 换弹 / 开火 / 滑铲 / 载具时生效，速度 ×1.34
+    // 第 23/91 批：奔跑（PC 左 Shift = 双手抱枪 / 左 Ctrl = 单手举枪 / 触屏「奔跑」键）—— 站立、向前移动、非开镜 / 换弹 / 开火 / 滑铲 / 载具时生效，速度 ×1.34
     {
       const fwdDot = wl > 0.03 ? (wx * (-Math.sin(p.yaw)) + wz * (-Math.cos(p.yaw))) / wl : 0;
       // 第 24/55 批：奔跑触发 = 左 Shift 按住 / 触屏奔跑键 / 双击 W（sprintLatch）/ 智能战斗·自动战斗·自动寻路自动冲刺（赶路或远距接敌）
@@ -2312,7 +2329,9 @@ const Game = G.Game = {
       // 双击 W 奔跑的自动解除：停步 / 后退 / 开火 / 开镜 / 换弹 / 蹲趴 / 滑铲 / 上载具 / 死亡
       if (this.input.sprintLatch && !canSprint) this.input.sprintLatch = false;
       p.sprinting = !!canSprint;
-      if (p.syncSprintStyle) p.syncSprintStyle();   // 第 55 批：每次开始冲刺切换单手举枪 / 双手拿枪（第一人称也在此推进）
+      // 第 91 批：按住左 Shift 固定「双手抱枪」(1)，按住左 Ctrl 固定「单手举枪」(0)；触屏 / 双击 W / 自动冲刺无固定键时仍两套交替
+      p._sprintFixedStyle = (this.input.sprintStyle === 0 || this.input.sprintStyle === 1) ? this.input.sprintStyle : null;
+      if (p.syncSprintStyle) p.syncSprintStyle();
       if (canSprint) spd *= 1.34;
     }
     if (p.slideT > 0) {
@@ -6744,7 +6763,8 @@ const Game = G.Game = {
     S.weekKills = (S.weekKills || 0) + pm.kills;        // 第 14 批：本周击杀计入周榜
     G.addDaily('matches', 1); if (win) G.addDaily('wins', 1);
     // 第 7 批：强化晶体结算（局外养成货币）
-    const creditsGain = Math.max(5, Math.round((pm.score / 22 + pm.kills * 2 + (win ? 18 : 4) + pm.waves * 6) * ((this.player && this.player.mods && this.player.mods.credit) || 1)));
+    // 第 91 批：单场比赛强化晶体最多 25 点
+    const creditsGain = Math.min(G.MATCH_CREDITS_MAX || 25, Math.max(5, Math.round((pm.score / 22 + pm.kills * 2 + (win ? 18 : 4) + pm.waves * 6) * ((this.player && this.player.mods && this.player.mods.credit) || 1))));
     S.credits = (S.credits || 0) + creditsGain;
     st.creditsTotal = (st.creditsTotal || 0) + creditsGain;
     // 第 14 批：每模式结算丰富奖励 —— CP 点数 + 军需箱（开箱奖励）+ 随机额外奖励；MVP / 胜利 / 排位 / 生存波数越多越丰厚

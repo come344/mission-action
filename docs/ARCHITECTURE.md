@@ -78,10 +78,13 @@ three.min.js  (r157，内联为独立 <script>)
 ### `src/g4_vehicles.js` / `src/g4_util.js`
 - 载具系统（`G.rayVehicle` 爆反装甲、`G.VEH_SFX` 五类专属音效、`G.disposeMapGroup`、`armorVariantLayout` 等）与 `addVehicleDetails` 细节；`G.setDailyMax`、`makeLetterSprite`。
 - **驾驶控制（第 90 批）**：玩家手动驾驶走 `v.pManual=true` + `v.pThrottle / v.pSteer`；`updatePlayerVehicle` 把 W/↑、S/↓ 映射为油门 ±1，把 A/D、←/→ 及触屏 `joyX` 映射为纯转向（`v.yaw` 与 `p.yaw` 同步旋转，`pSteer` 不产生平移），`driveVehicle(v,dt,mx,mz,{heading:true})` 沿车头方向加减速并衰减横向速度、不再让地面车头自动追速度方向；倒车保持车头朝前（负油门）。人机/自动战斗/旧测试仍走 `driveVehicle(v,dt,mx,mz)` 世界方向向量分支（`pManual=false`，`pMoveX/pMoveZ`）。车轮滚动方向按 `vel · fwd(yaw)` 有符号计算，倒车反转。
+- **冲刺 / 滑铲键位（第 91 批）**：`g4_game.js` `input.sprintShift/sprintCtrl/sprintStyle`——`ShiftLeft` → `sprintStyle=1`（双手抱枪），`ControlLeft` → `sprintStyle=0`（单手举枪），keyup 按仍按住的键重算；`updatePlayer` 设 `p._sprintFixedStyle`，`g3_actors.syncSprintStyle()` 有固定值时不再交替；`KeyC` 在 `input.sprintHeld` 为真时触发滑铲（否则仍蹲下/起身），`ControlLeft` 不再直接滑铲；触屏/双击 W/自动冲刺仍走两套交替（`sprintStyle=null`）。
+- **经济上限（第 91 批）**：`g1_data.js` `DRAW_CP_MAX=80 / DRAW_CREDITS_MAX=50 / MATCH_CREDITS_MAX=25`；`doDraw` CP 与强化晶体奖池取 `Math.min`；`MONTH_SIGN_REWARDS` 第 7/14/21 天追加 `{kind:'credits',amount:50/100/150}`（保留原角色/枪皮首项）；`g4_game.endMatch` 的 `creditsGain` 封顶 25 并写入 `G.UI.res.credits`。
 - **击杀骷髅 `G.SKULL_SVG`（`g5_defs.js`）**：单 path evenodd；第 90 批两眼窝中心 9.2 / 14.8（各外移 0.35，内缘间距 0.6，不再相交），鼻孔三角与 3 条牙缝不变。
 
 ### `src/g5_defs.js` / `src/g5_ui.js` / `src/g5_art.js` / `src/g5_boot.js`
 - `g5_defs`：`cardHTML`、`G.SKULL_SVG`、`ASSIST_KEYS/NAMES`、`TOUCH_BTN_DEFS`（含 `chatBar`）。
+- `g5_ui` 枪械改装（第 91 批）：`openGunsmith()` 固定当前背包主武器 `this.gsWid`（无选择枪械列表），左栏 `.gsSlotTabs` 六类标签（`data-act="gsSlot"`：optic/muzzle/barrel/grip/mag/stock）→ 下方 `.gsOptList`（`data-act="gsPick"`，仅显示当前槽位配件）→ 属性；右栏模型预览 `#gsPv` / `_gsPv` 保留。`gsPick` 用 `G.gunsmithFor(wid)` 取默认配置，点选即保存并重建预览。
 - `g5_ui`：`const UI = G.UI`；`refreshMenu()`、`openModal`、`openCards`、`openHidden`、`openPass`、`openGuide/maybeShowGuide`（第 89 批 3 步新手指引，`navigator.webdriver` 下不自动弹窗）、`modeSub`、匹配/部署/触屏/设置（含账号设置）。
 - `g5_art`：`escapeHtml`、`operatorSVG`；`g5_boot`：`load` 时 `Game.init()`。
 
@@ -104,10 +107,10 @@ three.min.js  (r157，内联为独立 <script>)
 ## 4. 测试与工具架构
 
 - `tests/lib/cdp.mjs`：零依赖 CDP 驱动；**默认固定 `Math.random` 种子 0x88C0FFEE**（mulberry32，可由 `launch({seed})` 覆盖、`seed:false` 关闭）并标记 `navigator.webdriver=true`（自动化环境跳过新手引导自动弹窗，避免阻塞既有测试）；`shot()` 自动 `mkdir -p`；返回 `seed/resetRandom`。
-- `tests/regression/t102–t141`：40 个双端批次验收，各自解析 `ROOT/FILE/DIR`，不硬编码机器路径。
+- `tests/regression/t102–t142`：41 个双端批次验收，各自解析 `ROOT/FILE/DIR`，不硬编码机器路径。
 - `scripts/check.sh`：node syntax + python syntax + 测试语法 + 跨文件顶层声明冲突 + ESLint（`no-redeclare/no-undef/no-dupe-keys/no-unreachable/no-constant-condition/no-func-assign/no-obj-calls/no-unsafe-negation/valid-typeof`）+ 硬编码路径检查。
 - `scripts/preflight.sh`：改动 `src/` 时强制同一批修改 `docs/HANDOFF.md / CHANGELOG.md / docs/RELEASES.md / package.json / tests/regression/*`，并阻止构建产物/归档/截图日志进入暂存区。
-- `scripts/test_smoke.sh`：默认 `t141_batch90 + t140_batch89 + t139_batch88 + t107_clip_fix + t137_batch86`（5 个核心测试，约 7–10 分钟）；GitHub Actions `smoke` job 使用 Chromium 执行。
+- `scripts/test_smoke.sh`：默认 `t142_batch91 + t141_batch90 + t140_batch89 + t139_batch88 + t107_clip_fix + t137_batch86`（6 个核心测试，约 9–12 分钟）；GitHub Actions `smoke` job 使用 Chromium 执行。
 - `scripts/balance_report.mjs`：本地无头体检（`--no-match` 不跑自动对局，默认跑 30s TDM 模拟）；不发送遥测。
 
 ## 5. 历史坑点（改动前必读）

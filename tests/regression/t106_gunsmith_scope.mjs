@@ -34,31 +34,43 @@ try {
   chk('默认配置：步枪机瞄、狙击枪默认高倍镜', base.gsW.optic === 'iron' && base.gsAwm.optic === 'sniper', base);
   chk('不同枪械瞄具池合理（手枪 11 种 / 步枪 25 种，含第 59 批新增 10 种瞄具）', base.optM4 === 25 && base.optPistol === 11, base);
 
-  await p.ev(`G.UI.openGunsmith()`); await p.wait(150);
+  await p.ev(`(()=>{ G.S.loadout.primary='m4a1'; G.UI.gsSlot='optic'; G.UI.openGunsmith(); })()`); await p.wait(180);
   const ui1 = J(await p.ev(`JSON.stringify((()=>{
     const mb=document.getElementById('modalBody'), m=document.getElementById('modal');
+    const tabs=[...mb.querySelectorAll('.catTab[data-act="gsSlot"]')];
     const txt=mb.innerText;
     return { on:m.classList.contains('on'), title:document.getElementById('modalTitle').innerText, sub:document.getElementById('modalSub').innerText,
-      slots: G.GS_SLOTS.filter(s=>txt.indexOf(s.name)>=0).length,
-      hasMz: txt.indexOf('消音器')>=0 && txt.indexOf('补偿器')>=0 && txt.indexOf('消音')>=0,
-      hasBarrel: txt.indexOf('长枪管')>=0 && txt.indexOf('短枪管')>=0,
-      hasGrip: txt.indexOf('垂直握把')>=0 && txt.indexOf('激光指示器')>=0,
-      hasMag: txt.indexOf('高容量弹匣')>=0 && txt.indexOf('低容量弹匣')>=0,
-      hasStock: txt.indexOf('战术枪托')>=0 && txt.indexOf('轻量枪托')>=0,
-      hasOptic: txt.indexOf('4 倍镜')>=0 || txt.indexOf('ACOG')>=0,
-      gunBtns: mb.querySelectorAll('[data-act="gsGun"]').length,
-      pickBtns: mb.querySelectorAll('[data-act="gsPick"]').length,
+      slotTabs:tabs.length, tabSlots:tabs.map(x=>x.dataset.val).join(','), pickBtns:mb.querySelectorAll('[data-act="gsPick"]').length,
+      gunBtns:mb.querySelectorAll('[data-act="gsGun"],[data-act="gsCat"],.gsGunBtn').length,
+      hasGunPickText: txt.indexOf('选择枪械')>=0,
+      preview: !!(document.getElementById('gsPv') && mb.querySelector('#gsPvWrap')),
       sw: mb.scrollWidth, cw: mb.clientWidth
     };})())`));
-  chk('「枪械改装」弹窗正常打开，含瞄准镜/枪口/枪管/握把/弹夹/枪托六大槽位', ui1.on && ui1.title.indexOf('枪械改装') >= 0 && ui1.slots === 6 && ui1.pickBtns >= 30, ui1);
-  chk('六大槽位配件选项齐全（消音器/长短枪管/握把/高低容量弹夹/枪托/瞄具）', ui1.hasMz && ui1.hasBarrel && ui1.hasGrip && ui1.hasMag && ui1.hasStock && ui1.hasOptic, ui1);
-  chk('枪械列表与槽位选项不横向溢出弹窗', ui1.gunBtns >= 10 && ui1.sw <= ui1.cw + 4, ui1);
+  chk('「枪械改装」弹窗正常打开，左栏为六大配件类型标签（瞄准镜/枪口/枪管/握把/弹夹/枪托）', ui1.on && ui1.title.indexOf('枪械改装') >= 0 && ui1.slotTabs === 6 && ui1.tabSlots === 'optic,muzzle,barrel,grip,mag,stock', ui1);
+  chk('已删除选择枪械板块，默认展示当前主武器（M4A1）瞄准镜列表与 360° 模型预览', ui1.gunBtns === 0 && ui1.hasGunPickText === false && ui1.pickBtns >= 20 && ui1.preview, ui1);
+  // 点开各配件类型后在下方列表查看选项齐全（沿用旧枪械选择模式：点类型标签 → 下方选配件）
+  const slotTexts = J(await p.ev(`JSON.stringify((()=>{
+    const out={};
+    for(const sl of G.GS_SLOTS){ G.UI.gsSlot=sl.id; G.UI.openGunsmith(); const mb=document.getElementById('modalBody'); out[sl.id]={n:mb.querySelectorAll('[data-act="gsPick"]').length, txt:mb.innerText}; }
+    G.UI.gsSlot='optic'; G.UI.openGunsmith();
+    return out;
+  })())`));
+  const hasMz = slotTexts.muzzle.txt.indexOf('消音器')>=0 && slotTexts.muzzle.txt.indexOf('补偿器')>=0;
+  const hasBarrel = slotTexts.barrel.txt.indexOf('长枪管')>=0 && slotTexts.barrel.txt.indexOf('短枪管')>=0;
+  const hasGrip = slotTexts.grip.txt.indexOf('垂直握把')>=0 && slotTexts.grip.txt.indexOf('激光指示器')>=0;
+  const hasMag = slotTexts.mag.txt.indexOf('高容量弹匣')>=0 && slotTexts.mag.txt.indexOf('低容量弹匣')>=0;
+  const hasStock = slotTexts.stock.txt.indexOf('战术枪托')>=0 && slotTexts.stock.txt.indexOf('轻量枪托')>=0;
+  const hasOptic = slotTexts.optic.txt.indexOf('4倍镜')>=0 || slotTexts.optic.txt.indexOf('ACOG')>=0;
+  const totalOpts = Object.values(slotTexts).reduce((s,x)=>s+x.n,0);
+  chk('点开六类配件后在下方列表选项齐全（消音器/长短枪管/握把/高低容量弹夹/枪托/瞄具）', Object.values(slotTexts).every(x=>x.n>=2) && totalOpts>=60 && hasMz && hasBarrel && hasGrip && hasMag && hasStock && hasOptic, { counts:Object.fromEntries(Object.entries(slotTexts).map(([k,v])=>[k,v.n])), totalOpts });
+  chk('配件面板（原选择枪械位置）与选项列表不横向溢出弹窗', ui1.sw <= ui1.cw + 4, ui1);
   await p.shot('/tmp/t56_gunsmith_desktop.png');
 
   // 通过点击真实 UI 配置 M4A1（消音器 + 长枪管 + 垂直握把 + 高容量弹匣 + 战术枪托 + 4倍镜）
   const clickAct = async (act, slot, val) => p.ev(`(()=>{const el=document.querySelector('#modalBody [data-act="${act}"]${slot ? `[data-slot="${slot}"]` : ''}${val ? `[data-val="${val}"]` : ''}'); if(!el) return false; el.click(); return true;})()`);
   for (const [slot, val] of [['optic', 'acog'], ['muzzle', 'muzzle_suppressor'], ['barrel', 'barrel_long'], ['grip', 'grip_vertical'], ['mag', 'mag_high'], ['stock', 'stock_tactical']]) {
-    const ok = await clickAct('gsPick', slot, val); await p.wait(60); if (!ok) chk('点击配件 ' + val, false, { slot, val });
+    const okTab = await p.ev(`(()=>{const el=document.querySelector('#modalBody [data-act="gsSlot"][data-val="${slot}"]'); if(!el) return false; el.click(); return true;})()`); await p.wait(80);
+    const ok = await clickAct('gsPick', slot, val); await p.wait(60); if (!okTab || !ok) chk('点击配件 ' + val, false, { slot, val, okTab, ok });
   }
   const cfg = J(await p.ev(`JSON.stringify({
     saved: G.S.gunsmith.m4a1, store: JSON.parse(localStorage.getItem('cod_op_save_v1')).gunsmith.m4a1,
@@ -192,15 +204,16 @@ try {
   await m.nav(url);
   for (let i = 0; i < 150; i++) { if (await m.ev('!!(window.G&&G.Game&&G.UI&&G.UI.screen==="menu")')) break; await m.wait(100); }
   await m.ev(`(()=>{const b=document.getElementById('btnGunsmith'); if(b) b.click();})()`); await m.wait(250);
-  const mu = J(await m.ev(`JSON.stringify((()=>{const mb=document.getElementById('modalBody'), md=document.getElementById('modal'); const r=md.getBoundingClientRect(), br=mb.getBoundingClientRect();
+  const mu = J(await m.ev(`JSON.stringify((()=>{const mb=document.getElementById('modalBody'), md=document.getElementById('modal'); const r=md.getBoundingClientRect();
     return {on:md.classList.contains('on'), modalW:Math.round(r.width), vw:innerWidth, vh:innerHeight, bodyScrollH:mb.scrollHeight, bodyClientH:mb.clientHeight, sw:mb.scrollWidth, cw:mb.clientWidth,
-      slots:G.GS_SLOTS.filter(s=>mb.innerText.indexOf(s.name)>=0).length, btns:mb.querySelectorAll('[data-act="gsPick"]').length};})())`));
-  chk('手机横屏：枪械改装弹窗正常打开且六大槽位可滚动', mu.on && mu.modalW <= mu.vw && mu.slots === 6 && mu.btns >= 30 && mu.sw <= mu.cw + 4 && mu.bodyScrollH > mu.bodyClientH, mu);
+      tabs:mb.querySelectorAll('[data-act="gsSlot"]').length, noGun:mb.querySelectorAll('[data-act="gsGun"],.gsGunBtn,.gsCat').length, btns:mb.querySelectorAll('[data-act="gsPick"]').length};})())`));
+  chk('手机横屏：枪械改装弹窗正常打开，左栏六类配件标签 + 下方列表可滚动（无选择枪械）', mu.on && mu.modalW <= mu.vw && mu.tabs === 6 && mu.noGun === 0 && mu.btns >= 10 && mu.sw <= mu.cw + 4 && mu.bodyScrollH > mu.bodyClientH, mu);
   await m.shot('/tmp/t56_gunsmith_mobile.png');
-  // 手机横屏点击配件
-  await m.ev(`(()=>{const el=document.querySelector('#modalBody [data-slot="stock"][data-val="stock_light"]'); if(el) el.click();})()`); await m.wait(100);
+  // 手机横屏：先点「枪托」标签，再在下方列表点「轻量枪托」
+  await m.ev(`(()=>{const el=document.querySelector('#modalBody [data-act="gsSlot"][data-val="stock"]'); if(el) el.click();})()`); await m.wait(160);
+  await m.ev(`(()=>{const el=document.querySelector('#modalBody [data-act="gsPick"][data-slot="stock"][data-val="stock_light"]'); if(el) el.click();})()`); await m.wait(160);
   const mu2 = J(await m.ev(`JSON.stringify({stock:G.S.gunsmith.m4a1&&G.S.gunsmith.m4a1.stock, save:JSON.parse(localStorage.getItem('cod_op_save_v1')).gunsmith.m4a1.stock})`));
-  chk('手机横屏触屏点击配件可保存（战术枪托→轻量枪托）', mu2.stock === 'stock_light' && mu2.save === 'stock_light', mu2);
+  chk('手机横屏触屏点「枪托」标签后选择配件可保存（战术枪托→轻量枪托）', mu2.stock === 'stock_light' && mu2.save === 'stock_light', mu2);
   const merr = m.errors;
   chk('手机横屏验收无脚本错误', merr.length === 0, merr.slice(0, 4));
 } catch (e) {

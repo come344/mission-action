@@ -47,9 +47,10 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
     const wantN = cfg.m ? 4 : (['high', 'ultra', 'cinematic'].includes('mid') ? 9 : 7);
     chk(tag + ' 2D 云片：7 片（手机省电低配 4 片）Sprite、共享同一张 96×48 云贴图、透明不写深度', cloud.n === wantN && cloud.allSprite && cloud.shared && cloud.transp && cloud.mapW === 96 && cloud.mapH === 48, cloud);
     chk(tag + ' 天穹贴图已瘦身（桌面 512 / 手机省电 256）、天穹不做 8x 各向异性（aniso=1）', cloud.skyW === (cfg.m ? 256 : 512) && cloud.skyAniso === 1, cloud);
-    await wait(600);
-    const rot2 = J(await ev(`JSON.stringify((()=>{ const g=G.Game; return { rot:g.map.clouds.rotation.y }; })())`));
-    chk(tag + ' 云片缓慢漂移（0.6 秒后旋转角增大）', rot2.rot > cloud.rot + 0.0001, { a: cloud.rot, b: rot2.rot });
+    // 第 91 批测试稳健性：headless 移动端偶发帧调度延迟，轮询等待云层 rotation 真正推进（最多 ~3s）再断言
+    let rot2 = cloud;
+    for (let k = 0; k < 15; k++) { await wait(200); rot2 = J(await ev(`JSON.stringify((()=>{ const g=G.Game; return { rot:g.map.clouds.rotation.y }; })())`)); if (rot2.rot > cloud.rot + 0.0001) break; }
+    chk(tag + ' 云片缓慢漂移（帧推进后旋转角增大）', rot2.rot > cloud.rot + 0.0001, { a: cloud.rot, b: rot2.rot });
     const extra = J(await ev(`JSON.stringify((()=>{ const n=G.buildMap('night'), o=G.buildMap('snow'); return { night: !n.clouds || n.clouds.children.length===0, overcastN:o.clouds?o.clouds.children.length:0, darkTex: !!(o.clouds&&o.clouds.children[0].material.map===G._cloudTexCache.dark) }; })())`));
     chk(tag + ' 夜图不生成云片；阴天地图用深灰云贴图且云更密（桌面 9 / 手机 5）', extra.night && extra.darkTex && extra.overcastN === (cfg.m ? 5 : 9), extra);
 

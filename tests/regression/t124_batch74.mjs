@@ -103,9 +103,11 @@ try {
     out.pvSize = pv?{ w:Math.round(pv.getBoundingClientRect().width), h:Math.round(pv.getBoundingClientRect().height) }:null;
     out.pvCanvas = !!(cv&&cv.width===640&&cv.height===340);
     out.pvOps = !!(pv&&pv.querySelector('.gsPvOps'));
-    out.tabsInL = !!(L&&L.querySelector('.catTabs'));
+    out.tabsInL = !!(L&&L.querySelector('.gsSlotTabs')&&L.querySelectorAll('[data-act="gsSlot"]').length===6);
     out.statsInL = !!(L&&L.querySelector('.gsStats'));
-    out.slotsInR = !!(R&&R.querySelector('.gsChips'));
+    out.optsInL = !!(L&&L.querySelector('.gsOptList')&&L.querySelectorAll('[data-act="gsPick"]').length>=5);
+    out.noChips = !document.querySelector('#modalBody .gsChips') && !document.querySelector('#modalBody .gsArrow');
+    out.noGunSel = !document.querySelector('#modalBody [data-act="gsGun"]') && !document.querySelector('#modalBody [data-act="gsCat"]') && document.getElementById('modalBody').innerText.indexOf('选择枪械')<0;
     out.panelH = box?Math.round(box.getBoundingClientRect().height):null;
     out.panelW = box?Math.round(box.getBoundingClientRect().width):null;
     G.UI.closeModal();
@@ -115,8 +117,8 @@ try {
     G.UI.closeModal();
     return out;
   })())`));
-  chk('改枪面板改为横向长条：宽体弹窗 + 左右两栏网格（左 选枪 / 右 预览+配件）', gs.open && gs.wideGs && gs.sideBySide && gs.cols && gs.cols.split(' ').length === 2, gs);
-  chk('左栏含分类标签与属性对比、右栏含配件横向条', gs.tabsInL && gs.statsInL && gs.slotsInR, gs);
+  chk('改枪面板保持横向长条：宽体弹窗 + 左右两栏网格（第 91 批：左 配件类型+列表 / 右 预览+信息）', gs.open && gs.wideGs && gs.sideBySide && gs.cols && gs.cols.split(' ').length === 2, gs);
+  chk('左栏为配件类型标签 + 点开后的配件列表 + 属性对比；已删除选择枪械与旧横向配件条', gs.tabsInL && gs.statsInL && gs.optsInL && gs.noChips && gs.noGunSel, gs);
   chk('枪械模型预览板块保持原样（仍在右栏、画布 640×340、旋转按钮齐全、尺寸正常）', gs.pvInR && gs.pvCanvas && gs.pvOps && gs.pvSize && gs.pvSize.w > 260 && gs.pvSize.h > 120, gs.pvSize);
   chk('改枪面板整体为横向宽版（宽度 ≥900 且宽 > 高），关闭后宽体样式不残留到其他弹窗', gs.panelW >= 900 && gs.panelW > gs.panelH && gs.leak === false, { w: gs.panelW, h: gs.panelH, leak: gs.leak });
 
