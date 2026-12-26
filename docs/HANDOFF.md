@@ -62,12 +62,12 @@
 - 发布：`bash scripts/deploy.sh`（先 `--dry-run` 检查；需已登录 `lark-cli`），App ID `app_17mdm67kryn`；完整规则/失败降级见 `docs/RELEASE.md`。
 - 发布后：仅用 `present_files` 交付 `online_url`；正文不要输出链接、不要访问链接做检查；把 release/字节/sha256 写入本文件与 `docs/RELEASES.md`。
 - GitHub 远程 `origin` 已配置并完成首次推送：`https://github.com/come344/mission-action`（Private）；已推送 `main` 与 tag `v88`。后续每批：`git push origin main --tags`。
-- 当前 `gh` 登录 token 没有 `workflow` scope，所以 GitHub Actions CI 模板暂存在 `scripts/ci-github-workflow.yml`（未放入 `.github/workflows/`）；需要时先 `gh auth refresh -s workflow` 授权，再复制为 `.github/workflows/ci.yml` 提交。
+- GitHub Actions CI 已启用：`.github/workflows/ci.yml`（push/PR 触发 `scripts/check.sh` + `scripts/build.sh`，不跑浏览器回归）。
 
 ## 6. 已知问题 / 注意
 
 - `t123_batch73.mjs`（大战场 120m 精确命中）和 `t128_batch78.mjs`（手机 LOD 最暗材质亮度阈值）在高负载/随机输入下偶发失败；单跑通过即可，不算新回归（详见 `docs/TESTING.md`）。
-- CI 模板为 `scripts/ci-github-workflow.yml`（只做静态检查 + 构建，不跑浏览器回归；GitHub 托管 runner 未预装所需 Chromium/软件渲染环境）。当前 token 缺少 `workflow` scope，模板暂未放入 `.github/workflows/`；需要启用时先 `gh auth refresh -s workflow` 再复制并提交。
+- CI：`.github/workflows/ci.yml` 只做静态检查 + 构建，不跑浏览器回归（GitHub 托管 runner 未预装所需 Chromium/软件渲染环境）；浏览器回归需在带 Chromium 的机器执行。
 - 本地 `archive/` 目录（旧游戏/早期原型/旧探针/历史截图日志，约 167MB）被 `.gitignore` 排除，**不会被推到 GitHub**；不要把它当作仓库源码的一部分。
 - 旧于 v81 的历史没有可靠 release 表；从 v88 基线起建立了完整 Git 历史/tag 规范。
 - 待改进（非阻塞）：
@@ -101,6 +101,6 @@
 
 ### 仓库同步（2026-12-26）
 - 已创建 GitHub 私有仓库 `come344/mission-action` 并推送 `main` + tag `v88`；基线提交 `25db469`。
-- CI workflow 因 OAuth token 缺 `workflow` scope 暂存为 `scripts/ci-github-workflow.yml` 模板；后续需要时重新授权后启用。
+- 已补授权 `workflow` scope，并把 CI 模板正式移到 `.github/workflows/ci.yml` 推送启用。
 
 > 下次在此表格上方按相同格式追加新批次；旧的条目保留即可（太长时压缩早期条目，但保留每批 tag/release/测试结论）。

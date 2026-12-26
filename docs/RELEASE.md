@@ -103,4 +103,4 @@ bash scripts/test_one.sh t139_batch88.mjs   # 用对应版本专项测试复核
   git push -u origin main --tags
   ```
 - 本仓库 `.gitignore` 已排除 `使命行动.html`、`archive/`、`tests/screenshots/*`、`tests/logs/*`；`git add -A` 前先看 `git status --short`，不要把这些产物加进去。
-- CI 模板：`scripts/ci-github-workflow.yml`（静态检查 + 构建，不跑浏览器回归）。当前 gh 登录 token 无 `workflow` scope，暂未放到 `.github/workflows/`；如需启用，先 `gh auth refresh -s workflow` 授权，再复制为 `.github/workflows/ci.yml` 并提交。
+- CI：`.github/workflows/ci.yml` 在 push/PR 时执行 `scripts/check.sh` + `scripts/build.sh` 并检查产物非空（不跑需要浏览器的回归测试）。

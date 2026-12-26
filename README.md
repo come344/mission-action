@@ -74,7 +74,7 @@ bash scripts/deploy.sh
 │   └── logs/                  # 测试日志输出（Git 忽略，保留 .gitkeep）
 ├── scripts/                   # check / build / test_one / test_smoke / test_full / deploy
 ├── docs/                      # 交接、架构、测试、发布、版本表、归档说明
-├── scripts/ci-github-workflow.yml # GitHub Actions CI 模板（授权 workflow scope 后复制到 .github/workflows/ci.yml 启用）
+├── .github/workflows/ci.yml   # GitHub Actions：静态检查 + 构建（不跑浏览器测试）
 └── archive/                   # 本地归档：旧游戏、早期原型、历史探针/截图/日志（Git 忽略）
 ```
 
