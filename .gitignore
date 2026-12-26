@@ -1,0 +1,21 @@
+# 构建产物：由 scripts/build.sh 生成，不进入 Git（需要时可用 tag 重建）
+/使命行动.html
+/dist/
+
+# 本地归档：旧游戏/早期原型/历史测试截图与探针（保留在本机，不上传 GitHub）
+/archive/
+
+# 测试运行产物
+/tests/screenshots/*
+!/tests/screenshots/.gitkeep
+/tests/logs/*
+!/tests/logs/.gitkeep
+
+# 临时文件 / 缓存
+.tmp-tool-results/
+node_modules/
+__pycache__/
+*.pyc
+*.log
+.DS_Store
+Thumbs.db

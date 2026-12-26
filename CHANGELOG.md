@@ -1,0 +1,55 @@
+# 更新日志（CHANGELOG）
+
+> 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
+> 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
+
+## v88 — 第 88 批（2026-12-26）
+- 新增常规/排位地图「星海大学城」`campus`（88×88 urban，教学楼/图书馆/宿舍/食堂/体育馆/操场，入 `STD_MAPS` 与排位池）。
+- 新增大厅模式「手枪对决」`pistol`（4v4 / 300s / 40 杀 / 排位）：玩家主副武器为背包副武器手枪（默认 glock）、人机随机手枪、禁技能/海克斯/被动、100 血、禁切配装、仅可拾取手枪、不可占点；大厅模式格高亮。
+- 大战场新图「云港物流城」`skyport`（94×94 harbor；大战场 1.45 倍 S=136 时布局自动等比缩放；分拣中心/东西仓库/调度塔台/货运月台/充电站）。
+- 装甲模式新图「曜日光伏站·装甲战场」`armorsolar`（200×200；光伏阵列/控制楼/储能舱/检修车间/升压站/瞭望塔/冷却液罐；停机坪 2/1/3/2/2；8 张装甲图编成两两不同）。
+- 新增隐藏奖励「未知信号」：每局随机 1 处金色 ❓（带 10m 信标光柱，2.2m 内自动破译）；优先发 5 张隐藏专属名片 `HIDDEN_CARDS`（不进普通随机池/人机/一键解锁/未拥有补发），集齐后继续发未拥有收藏或隐藏馈赠 CP×188 + 强化晶体×88；`hiddenFound`/`hiddenLog` 双端 `mergeSaves` 合并；大厅「❓ 隐藏发现」档案入口（进度角标、剪影、记录）。
+- 修复：大战场加宽版新图布局缩放；隐藏提示与信标；旧测试计数断言同步（35 图 / 13 模式）。
+- 产物：2,771,146 字节；release `7723529237920369951` finished。
+
+## v87 — 第 87 批
+- 角色装备朝向修正：模型正面 `-Z`，背心前板/弹匣袋在 `-Z`、战术背包在 `+Z`（`buildOperator` 与 `buildOperatorRig` 同步）；重型背心肩轭下压、后颈护领后移，上衣/背心下移不挡脸。
+- 打针静音：删除 `sfx('med')` 与 `voiceSay('med')`（玩家+人机）；第一人称左臂去白色圆贴与红十字，仅留针眼红点。
+- 新增大厅模式「近战对决」`melee`（4v4 / 300s / 40 杀 / 排位）：`MODE_WEAPON.melee` 近战池；`NO_SKILL_MODES` + `ggFair` 统一 100 血无技能/海克斯/被动；`applyMeleeWeapon` 每局/每次复活随机近战；禁拾枪/禁切配装/不显示配装提示；大厅高亮 + 静态文案 12 种同步。
+- 重发修复：大厅近战对决入口高亮易找（首版 release `7723494647406873885`，重发 `7723504000788057306`；产物 2,739,695 字节）。
+
+## v86 — 第 86 批
+- 装甲模式智能战斗自动上下载具：`playerAutoVehicleOn`/`updatePlayerAutoVehicleScan`/`updatePlayerVehicleAI`（≤46m 选空闲友方载具、3.6m 上车、偏好距离驾驶/追瞄/开火；低血<34% / 被击<62% / 卡住 / 步兵<9.5m 自动下车，带避车冷却与躲避）。
+- 奖励系统：`grantRandomMissing` 未拥有补发（名片/枪皮/角色/武器）；`bpRewardsFor`/`doDraw`/`openCrate`/`claimMonthlySign` 优先未拥有并回落；`_bpCache` 每赛季单条。
+- 账号同步：`AUTOSYNC_KEY='cod_op_autosync_v1'` 持久化关闭状态；`mergeSaves` 数值 max / 数组并集 / `bpWeapons`/`ach` 并集 / `stats` 逐键 max + history 去重；login/syncNow/pull 先合并，失败 3 次退避重试，online/visibility 自动同步。
+- 地图共 32：新增大战场 `oldtown`、装甲 `armorairbase` 赤岩机场（200×200 desert，跑道/机库/塔台/油罐/10 停机坪五类各 2）；7 张装甲图载具编成两两不同。
+- 内存：`G.disposeMapGroup` 释放独占几何/材质/贴图；`UNIT_*/MATC/pixel` 标 `__shared`；地图缓存单图 LRU；`enterVehicle engineT=0`。
+- 产物：2,735,953 字节；release `7723471843622374696` finished。
+
+## v85 — 第 85 批
+- 装甲模式五类载具专属引擎/开火音效：`G.VEH_SFX` + `sfx` 12 个独立 case + `vFlavor`（tank/ifv/jeep/heli/mlrs 各不相同）。
+- UI 文案：通行证 → 赛季通行证；`openPass` 只展示当前赛季 `#seasonNowBar`；S6 后 `cycle≥1` 用 `_seasonGen(rawIdx)` 确定性生成 S7+ 随机名/配色/奖励（不重名、奖励全不同）。
+- 产物：2,703,990 字节；release `7723424557973933364` finished。
+
+## v84 — 第 84 批
+- 新增排位地图「临河古镇」`oldtown`（84×84 urban：石板广场/喷泉/钟楼/镇政厅/商铺/民居/路灯/摊位/行道树，注册进 `STD_MAPS` 常规与排位池）。
+- 排位匹配成功文案改为「匹配成功！已用时 N 秒，即将进入战斗」。
+- 通行证弹窗标题「🎫 通行证」。
+- 产物：2,693,985 字节；release `7723311036711046095` finished。
+
+## v83 — 第 83 批
+- PC 游戏内提示条 `#pcHint` 清空；天空改 2D Sprite 云片（`skyCloudTexture`/`skyClouds2D`，`pixelSky` 轻量渐变 `_noAniso` 不进 8x 各向异性，夜图无云）。
+- 手机 `#chatBar` 移到左上 `(6px,10px)` 避开摇杆并进 `TOUCH_BTN_DEFS` 可拖动；简易触控半蹲/滑铲合并（奔跑时 `btnCrouch` 变「滑铲」触发 `G.input.slide`）。
+- 新增设置 `oneTapADS` 一键开镜开火（默认 false）；FXAA 重写为 SMAA（边缘检测 pass + `tEdges`/`uSmaaSteps` 省电 6/均衡 10/高画质 14）。
+- 产物：2,685,916 字节；release `7723290487839394772` finished。
+
+## v82 — 第 82 批
+- 装甲模式 16 人（蓝隼 6 含玩家 / 赤焰 5 / 沙暴 5，`MODES.armor team 6 target 60`）。
+- 载具 HP：tank 1600 / ifv 1100 / jeep 900 / heli 900 / mlrs 850（均扛 3 发主炮/AT4）。
+- `buildOperator` 随机战斗背心 3 款 × 战术背包 4 款（`userData.gear.vest/pack`，seed=this.id）；击杀骷髅改 `G.SKULL_SVG` 单 path evenodd 实体头骨（白/爆头红）。
+- 产物：2,676,249 字节；release `7723272204294065118` finished。
+
+## v81 — 第 81 批
+- 天空盒增强：五段垂直渐变 + 双层太阳光晕 + 三层体积云（83 批改为 2D Sprite 云）。
+- 装甲模式载具细化 `addVehicleDetails`（坦克/步战/吉普/直升机/火箭炮细节；静态件不进 `wheels` 动态组）。
+- 产物：2,668,277 字节；release `7723254183285361616` finished。

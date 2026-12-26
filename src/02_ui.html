@@ -1,0 +1,276 @@
+<!-- ===================== 主菜单 ===================== -->
+<div class="screen on" id="menu">
+  <!-- 第 14 批：大厅左上角玩家档案卡（头像 / 等级 / 军衔图标 / 段位 / CP / 经验进度 / 赛季 / 改名 / 玩家资料入口） -->
+  <div id="mTop">
+    <div class="mAv" id="mBadge"><div id="mAvatar"></div><span class="mLv" id="mBadgeNum">1</span></div>
+    <div class="mInfo">
+      <div class="mRow"><b class="mName" id="mName">狼牙</b><button class="mEdit" id="btnRename">✎ 改名</button><button class="mEdit" id="btnMyProfile">📋 资料</button></div>
+      <div class="mSub"><span class="mRankIco" id="mRankIcon">◆</span><span id="mRankName">列兵</span><span class="mDot">·</span><span id="mLevel">玩家等级 1</span><span class="mDot">·</span><span class="tag cy" id="mCp">CP 1000</span></div>
+      <div class="mRankRow" id="mRankRow" title="排位段位与玩家等级分开计算：排位赛胜负改变 RP / 段位，日常对战获得经验提升玩家等级"><span class="mRankLbl">排位</span><span class="tag or" id="mTier">青铜 III</span><span class="mRp" id="mRp">0 RP · 距晋级 170 RP</span></div>
+      <div class="xpWrap"><div class="bar"><i id="xpFill"></i></div><em id="xpText">0 / 240 XP</em></div>
+      <div class="mSeason" id="mSeason">赛季 S1 · 剩 90 天</div>
+    </div>
+    <div class="mTopRight"><button class="mChip" id="btnCrateTop">📦 <b id="mBoxes">0</b></button><button class="mChip cy" id="btnLotteryTop">🎁 <b id="mDrawLeft">5/5</b></button><button class="mChip sg" id="btnSignTop">📅 <b id="mSignChip">签到</b></button></div>
+  </div>
+  <!-- 第 24 批：大厅通行证横条（在左上档案卡正下方 · 宽 392 与档案卡对齐 · 高于周榜层级且不与其重叠） -->
+  <div id="passRibbon" title="点击查看 / 购买赛季通行证">
+    <span class="prIco">🎫</span><span class="prTitle">赛季通行证</span>
+    <span class="prBar"><i id="passFill"></i></span>
+    <span class="prLv" id="passLv">Lv.1 / 150</span>
+    <span class="prState" id="passState">100 CP 解锁</span>
+  </div>
+  <!-- 第 14 批：大厅卡片式周榜（每周轮换 100 名人机 + 玩家，共 101 人 · 不遮挡右侧菜单） -->
+  <div id="lobbyBoard">
+    <div class="lbHead"><b>🏆 周榜</b><span id="lbWeek">本周</span><span id="lbMe">我的排名：--</span><button id="btnLobbyBoard">全部 101 人 ›</button></div>
+    <div class="lbTrack" id="lbTrack"></div>
+  </div>
+  <div class="mSide">
+    <button class="btn ghost mSideBtn" id="btnBoards"><span>🏆 排行榜</span><span id="boardBadge">3 榜</span></button>
+    <button class="btn ghost mSideBtn" id="btnLottery"><span>🎁 抽奖</span><span id="drawBadge">5/5</span></button>
+    <button class="btn ghost mSideBtn" id="btnCrate"><span>📦 军需箱</span><span id="crateBadge">×0</span></button>
+    <button class="btn ghost mSideBtn" id="btnLoadout"><span>背包</span><span>›</span></button>
+    <button class="btn ghost mSideBtn" id="btnGunsmith"><span>🔧 枪械改装</span><span>›</span></button>
+    <button class="btn ghost mSideBtn" id="btnChar"><span>角色</span><span>›</span></button>
+    <button class="btn ghost mSideBtn" id="btnSkins"><span>🎨 枪皮</span><span id="skinBadge">100</span></button>
+    <button class="btn ghost mSideBtn" id="btnMeta"><span>强化养成</span><span id="metaBadge">◈0</span></button>
+    <button class="btn ghost mSideBtn" id="btnCard"><span>名片</span><span>›</span></button>
+    <button class="btn ghost mSideBtn hasHidden" id="btnHidden"><span>❓ 隐藏发现</span><span id="hiddenBadge">0/5</span></button>
+    <button class="btn ghost mSideBtn" id="btnAch"><span>成就</span><span>›</span></button>
+    <button class="btn ghost mSideBtn" id="btnSign"><span>📅 月签到</span><span id="signBadge">可领</span></button>
+    <button class="btn ghost mSideBtn" id="btnDaily"><span>每日任务</span><span>›</span></button>
+    <button class="btn ghost mSideBtn" id="btnBoost"><span id="boostLabel">双倍经验：关</span><span id="boostCount">卡 ×0</span></button>
+    <button class="btn ghost mSideBtn" id="btnMusic"><span id="musicLabel">♪ 音乐：随机</span><span>›</span></button>
+    <button class="btn ghost mSideBtn" id="btnSet"><span>设置</span><span>›</span></button>
+  </div>
+
+  <div class="mMain">
+    <div class="titleBox">
+      <div class="sl">CALL OF OPERATION</div>
+      <h1>战区行动</h1>
+      <p id="mEventText">双倍经验：未开启 · 今日已战斗 0 场</p>
+    </div>
+    <div class="mBtns">
+      <button class="btn big" id="btnQuick"><i>▶</i><b>快速匹配</b><span>13 种模式 · 35 张地图 · 多人对战</span></button>
+      <button class="btn ghost" id="btnRanked"><b>排位赛</b><small>RP</small></button>
+      <button class="btn ghost" id="btnSurvival"><b>生存模式</b><small>无尽</small></button>
+      <button class="btn ghost" id="btnLoadout2"><b>配装</b><small>背包</small></button>
+      <button class="btn ghost" id="btnTrain"><b>训练场</b><small>练手法</small></button>
+    </div>
+    <div class="modePanel" id="modePanel">
+      <div class="modeHead"><b>🎮 全部模式<i id="quickModeCount">13 种</i></b><span id="quickModeInfo"></span></div>
+      <div class="quickRow" id="quickModes"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== 部署页 ===================== -->
+<div class="screen" id="deploy">
+  <div class="dpLeft">
+    <div class="dpHead">
+      <button class="btn ghost" id="btnDeployBack" style="width:38px;height:34px;font-size:14px">‹</button>
+      <div><h2 id="deployTitle">快速匹配</h2><p id="deploySub">选择模式与地图，配置对局难度</p></div>
+      <span class="tag or" id="dpDiffTag">老兵</span>
+    </div>
+    <div class="dpPreview">
+      <canvas id="dpCanvas"></canvas>
+      <div class="dpMapInfo"><div><b id="dpMapName">沙漠小镇</b><span id="dpMapSub">76 × 76 · 中距离交火</span></div><span class="tag cy" id="dpModeTag">团队死斗</span></div>
+      <div class="dpMapDesc" id="dpMapDesc"></div>
+    </div>
+    <div class="dpFoot">
+      <button class="btn" id="btnDeploy">进入战场</button>
+    </div>
+  </div>
+  <div class="dpRight">
+    <div class="secTitle">战斗模式</div>
+    <div class="chips" id="modeChips"></div>
+    <div class="secTitle">作战地图</div>
+    <div class="chips" id="mapChips"></div>
+    <div class="secTitle">对局难度</div>
+    <div class="chips" id="diffChips"></div>
+    <div class="secTitle">参战名单</div>
+    <div class="dpTeams">
+      <div class="teamCol ally"><h4><span>我方</span><span id="allyCount">4</span></h4><div id="dpTeamsAlly" style="display:flex;flex-direction:column;gap:5px"></div></div>
+      <div class="teamCol foe"><h4><span>敌方</span><span id="foeCount">4</span></h4><div id="dpTeamsFoe" style="display:flex;flex-direction:column;gap:5px"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== 战斗 HUD ===================== -->
+<div class="screen" id="hud">
+  <div id="vign"></div>
+  <div id="hurtVig"></div>
+  <div id="scopeVig"><div class="rt"></div><div class="rd"></div><div class="ln lh"></div><div class="ln lv"></div></div>
+  <div id="sightRet" data-kind="dot"><span class="sr-ring"></span><span class="sr-t"></span><span class="sr-b"></span><span class="sr-l"></span><span class="sr-r"></span><span class="sr-dot"></span></div>
+  <div class="hudTop">
+    <div class="hudScore">
+      <span class="a" id="hudScoreA">0</span>
+      <div class="mid"><b id="hudTimer">5:00</b><span id="hudMode">团队死斗</span></div>
+      <span class="b" id="hudScoreB">0</span>
+    </div>
+  </div>
+  <div class="hudObj" id="hudObj">消灭敌军 · 目标 40</div>
+  <div id="sdBar"><div class="sdSide a"><em>我方</em><div id="sdAlly"></div></div><i>VS</i><div class="sdSide b"><div id="sdFoe"></div><em>敌方</em></div></div>
+  <div id="warBar"><div class="wb w0"><b>蓝隼</b><span id="wb0">0</span><em id="wba0">8</em></div><div class="wb w1"><b>赤焰</b><span id="wb1">0</span><em id="wba1">8</em></div><div class="wb w2"><b>沙暴</b><span id="wb2">0</span><em id="wba2">8</em></div></div>
+  <div id="vehHint"></div>
+  <div id="protHint"></div>
+  <button id="groupTip" type="button">🎒 配装 1/3</button>
+  <div id="domBar"><div class="dz" id="dz0"><b>A</b><em>○</em><span class="dzPct">中立</span></div><div class="dz" id="dz1"><b>B</b><em>○</em><span class="dzPct">中立</span></div><div class="dz" id="dz2"><b>C</b><em>○</em><span class="dzPct">中立</span></div><div class="dz" id="dz3"><b>D</b><em>○</em><span class="dzPct">中立</span></div><div class="dz" id="dz4"><b>E</b><em>○</em><span class="dzPct">中立</span></div></div>
+  <div id="killfeed"></div>
+  <div class="hudMapWrap"><canvas id="minimap" width="248" height="248"></canvas><div class="mm"><span id="mmMode">TDM</span><span id="mmCoord">0,0</span></div><div id="hudRank"><b id="hudTier">◆ 段位</b><em id="hudRp">0 RP · 距晋级 170 RP</em><span id="hudLv">玩家 Lv.1 · 列兵</span></div></div>
+  <div id="chatBar"><button class="tbtn chatChBtn" id="btnChatTeam" data-ch="team">（团队）<i>J</i></button><button class="tbtn chatChBtn" id="btnChatAll" data-ch="all">（全部）<i>K</i></button></div>
+  <div id="botChat"></div>
+  <div id="chatInputBar">
+    <span id="chatChannelTag">【团队】</span>
+    <input id="chatInput" type="text" maxlength="80" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="输入聊天内容，回车发送…">
+    <button id="chatSendBtn" type="button">发送</button>
+    <button id="chatCancelBtn" type="button">✕</button>
+  </div>
+  <button class="tbtn" id="btnPause">暂停</button>
+  <button class="tbtn" id="btnBoard">战况</button>
+  <button class="tbtn" id="btnView">一人称</button>
+  <button class="tbtn" id="btnHex">◈ 海克斯</button>
+  <div id="hexHud">海克斯：无</div>
+
+  <div id="crosshair">
+    <div class="cbar" id="chT" style="top:11px"></div>
+    <div class="cbar" id="chB" style="top:24px"></div>
+    <div class="cbar" id="chL" style="left:11px"></div>
+    <div class="cbar" id="chR" style="left:24px"></div>
+    <div class="cbar" id="chDot"></div>
+  </div>
+  <div id="hitmarker"><i style="left:14px;top:0"></i><i style="left:14px;bottom:0"></i><i style="left:0;top:14px;width:9px;height:2px"></i><i style="right:0;top:14px;width:9px;height:2px"></i></div>
+  <div id="hitDmg"></div>
+  <div id="dmgDir"><i></i></div>
+  <!-- 第 29 批：打针回血进度条（玩家 / 人机注射时显示） -->
+  <div id="medProg"><b>💉 注射治疗中</b><span class="bar"><i id="medProgFill"></i></span></div>
+  <!-- 第 39 批：F 键 / 触屏拾取掉落武器提示 -->
+  <button id="pickupTip" type="button"><b>F</b><span id="pickupTipText">拾起更换</span></button>
+  <div id="killerInfo" class="hide"><b id="killerName"></b><span id="killerWeap"></span></div>
+  <div id="deathCamTip"><b>☠ 已阵亡</b><span>第三人称倒地视角 · 即将重新部署</span></div>
+
+  <div class="hpBox">
+    <div class="row"><b id="hpNum">100</b><span>生命值</span></div>
+    <div class="bar red"><i id="hpFill"></i></div>
+    <div class="sec"><span>手雷 <b id="grenadeNum">1</b></span><span>连杀 <b id="streakNum">0</b></span><span>💉<b id="medNum">3/3</b></span><span id="perkTip">幽灵</span></div>
+  </div>
+  <div class="ammoBox">
+    <div class="wn" id="wName">M4A1</div>
+    <div class="cnt"><span id="ammoMag">30</span><em> / <span id="ammoRes">90</span></em></div>
+    <div class="rl" id="reloadTip"></div>
+  </div>
+  <button class="streakBtn stHide" id="streakBtn">连杀奖励 <span id="streakTip">3 杀解锁</span></button>
+
+  <div id="autoHint" class="autoHint"></div>
+  <div id="pcAssist" class="pcAssist">
+    <button class="abtn" id="pcAutoPath" data-tog="autoPath">自动寻路</button>
+    <button class="abtn" id="pcAutoBattle" data-tog="autoBattle">自动战斗</button>
+    <button class="abtn" id="pcSmart" data-tog="smart">智能战斗</button>
+    <button class="abtn" id="pcSmartADS" data-tog="smartADS">智能开镜</button>
+    <button class="abtn" id="pcAutoFire" data-tog="smartFire">自动射击</button>
+  </div>
+  <div id="pcHint"></div>
+  <div id="spawnOv" class="spawnOv"><b id="spawnOvText">重新部署</b><div class="bar"><i id="spawnOvBar"></i></div></div>
+  <div id="countdown" class="cd hide"><b>3</b><span id="cdSub"></span></div>
+  <div id="killPop"></div>
+  <!-- 第 60 批：COD16 风格击杀分数跳动提示 -->
+  <div id="killSkull"></div>
+  <div id="scorePop"></div>
+  <!-- 第 18 批：右侧中间 · 连杀/技能使用名片播报（玩家与人机均用各自名片展示） -->
+  <div id="actCards"></div>
+
+  <div id="touch">
+    <div id="joyZone"></div>
+    <div id="joyBase"></div><div id="joyKnob"></div>
+    <div id="lookZone"></div>
+    <button class="tbtn" id="btnFire">开火</button>
+    <button class="tbtn" id="btnADS">瞄准</button>
+    <button class="tbtn" id="btnReload">换弹</button>
+    <button class="tbtn" id="btnMed">💉3</button>
+    <button class="tbtn" id="btnJump">跳/翻</button>
+    <button class="tbtn" id="btnSwitch">切枪</button>
+    <button class="tbtn" id="btnGrenade">手雷</button>
+    <button class="tbtn" id="btnSkill">扫描</button>
+    <button class="tbtn" id="btnCrouch">半蹲</button>
+    <button class="tbtn" id="btnProne">趴下</button>
+    <button class="tbtn" id="btnSlide">滑铲</button>
+    <button class="tbtn" id="btnSprint">奔跑</button>
+    <button class="tbtn" id="btnVeh">上车</button>
+    <div class="autoBtns">
+      <button class="abtn" id="btnAutoPath" data-tog="autoPath">自动寻路</button>
+      <button class="abtn" id="btnAutoBattle" data-tog="autoBattle">自动战斗</button>
+      <button class="abtn" id="btnSmart" data-tog="smart">智能战斗</button>
+      <button class="abtn" id="btnSmartADS" data-tog="smartADS">智能开镜</button>
+      <button class="abtn" id="btnAutoFire" data-tog="smartFire">自动射击</button>
+    </div>
+  </div>
+  <div id="boardOv"></div>
+</div>
+
+<!-- ===================== 击杀回放 ===================== -->
+<div id="kc" class="kc">
+  <div class="kcTop"><b>死 亡 回 放</b></div>
+  <div class="kcInfo" id="kcInfo"></div>
+  <div class="kcKill" id="kcKill"></div>
+  <button class="kcSkip" id="kcSkip">跳过</button>
+</div>
+
+<!-- ===================== 结算 ===================== -->
+<div class="screen" id="results">
+  <div class="rsLeft">
+    <div class="rsHead">
+      <div style="flex:1;min-width:0"><h2 id="rsTitle">胜利</h2><p id="rsSub">团队死斗 · 沙漠小镇 · 老兵</p></div>
+      <div style="text-align:right"><span class="tag or" id="rsMvpTag">MVP</span><div style="font-size:24px;font-weight:900;margin-top:3px" id="rsScore">40 : 32</div></div>
+    </div>
+    <div class="pane rsBoard"><table class="rsTable"><thead><tr><th>作战人员</th><th>击杀</th><th>死亡</th><th>助攻</th><th>爆头</th><th>得分</th></tr></thead><tbody id="rsBoardBody"></tbody></table></div>
+  </div>
+  <div class="rsRight">
+    <div class="pane rsXP">
+      <div class="l"><span>本场经验</span><b id="rsXpTotal">+0 XP</b></div>
+      <div id="rsXPList"></div>
+      <div class="l" style="margin-top:6px"><span id="rsLvText">等级 1</span><span id="rsLvFillTxt">0 / 240</span></div>
+      <div class="bar"><i id="rsLvFill"></i></div>
+      <div class="row" style="margin-top:6px"><span>排位分</span><b id="rsRPText">+0 RP</b></div>
+    </div>
+    <div class="pane rsCard">
+      <div class="nc">
+        <div class="ncBanner" id="rsCardBanner"><b id="rsCardName">玩家</b><em id="rsCardTitle">新兵</em></div>
+        <div style="display:flex;gap:6px;align-items:center;margin-top:5px"><span class="tag or" id="rsCardRank">列兵</span><span class="tag cy" id="rsCardTier">青铜 III</span></div>
+      </div>
+    </div>
+    <div class="pane rsAch"><div class="secTitle" style="margin-bottom:4px">本场成就与任务</div><div id="rsAchList"></div></div>
+    <div class="rsFoot">
+      <button class="btn ghost" id="btnRsCrate">📦 开箱</button>
+      <button class="btn ghost" id="btnHome">返回大厅</button>
+      <button class="btn" id="btnAgain" title="不再重玩当前地图：重新随机匹配（排位）/ 随机新地图（普通模式）">再来一局</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== 对局结束：胜利 / 失败 大横幅 ===================== -->
+<div id="matchEnd" aria-live="assertive">
+  <div class="meRay"></div>
+  <div class="meInner">
+    <span class="meKicker">对局结束</span>
+    <b id="meTitle">胜利</b>
+    <em id="meEng">VICTORY</em>
+    <i class="meLine"></i>
+    <p id="meSub">团队死斗 · 60 : 42</p>
+  </div>
+</div>
+
+<!-- ===================== 通用弹窗 ===================== -->
+<div id="modal">
+  <div class="modalBox">
+    <div class="modalHead"><div><h3 id="modalTitle">标题</h3><p id="modalSub"></p></div><button id="modalClose">✕</button></div>
+    <div class="modalBody" id="modalBody"></div>
+    <div class="modalScroll" id="modalScroll"><button id="modalUp" title="上滑" aria-label="上滑">▲</button><button id="modalDown" title="下滑" aria-label="下滑">▼</button></div>
+    <div class="modalFoot" id="modalFoot"></div>
+  </div>
+</div>
+
+<div id="specBar"><b>👁 观战中</b><span id="specName"></span><span id="specCount"></span><button id="btnSpec">切换队友 F ›</button></div>
+<div id="toast"></div>
+<div id="touchEdit"></div>
+<div id="rotateHint"><i>▯</i><b>横屏游玩更完整</b><span>点下方按钮切换横屏，或把手机横过来</span><button id="btnRotateNow" class="rotBtn">🔄 立即横屏</button></div>
+</div>
+</div>

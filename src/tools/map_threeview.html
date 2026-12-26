@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>《使命行动》地图三视图 · 像素方块材质设计稿（第 13 批）</title>
+<style>
+  html,body{margin:0;background:#0a0e14;color:#dfe9f2;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+  #wrap{width:1680px;margin:0 auto;padding:16px 20px 22px}
+  h1{font-size:22px;margin:0 0 4px;letter-spacing:.06em}
+  .sub{font-size:12px;color:#8fa3b5;margin-bottom:10px;line-height:1.6}
+  .sub b{color:#ffbc6b}
+  canvas{display:block;image-rendering:pixelated;border:1px solid #233041;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+  #dump{display:none}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <h1>使命行动 · 地图三视图（像素方块风）</h1>
+  <div class="sub">设计依据：<b>俯视图（Top）</b>定落位与掩体密度 → <b>正视图（Front）</b>定天际线/高度层次/窗格 → <b>侧视图（Side）</b>定纵深与明暗关系。
+    落地规则：16×16 像素地面 / 8×8 像素材质分区、<b>NearestFilter 硬边</b>、贴图块 2m 平铺（1 像素 ≈ 0.25m）、砖墙 / 铆接板 / 警示斜纹三分法、地平线剪影与方块云天空。</div>
+  <canvas id="cv" width="1640" height="1040"></canvas>
+</div>
+<div id="dump"></div>
+<script>
+'use strict';
+/* ============ 三视图设计数据（4 个代表主题，其余 20 张地图按同主题规则派生） ============ */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const THEMES = [
+  {
+    id:'train', name:'训练基地', kind:'urban / 巷战紧凑', size:58,
+    sky:'#8fa6b8', gnd:'#707a63', accent:'#c9b37a', far:'#6c7f92',
+    blocks:[
+      {x:0,z:0,w:20,d:16,h:5,c:'#555f66',t:'room'},
+      {x:-15,z:-9,w:6,d:3,h:3,c:'#8a4a3a',t:'container'},{x:-15,z:-4,w:6,d:3,h:3,c:'#2f6472',t:'container'},
+      {x:15,z:9,w:6,d:3,h:3,c:'#6d7a41',t:'container'},{x:10,z:-12,w:3,d:6,h:3,c:'#8a6a2f',t:'container'},
+      {x:-8,z:12,w:6,d:3,h:3,c:'#455a6b',t:'container'},{x:18,z:-3,w:3,d:6,h:3,c:'#7a3a4a',t:'container'},
+      {x:-18,z:6,w:7,d:5,h:3.2,c:'#3a4249',t:'plat'},{x:19,z:15,w:7,d:5,h:3.2,c:'#3a4249',t:'plat'},
+      {x:-6,z:-10,w:2,d:2,h:2,c:'#6b5334',t:'crate'},{x:-3,z:-11,w:2,d:2,h:2,c:'#6b5334',t:'crate'},
+      {x:8,z:4,w:2,d:2,h:2,c:'#6b5334',t:'crate'},{x:12,z:6,w:2,d:2,h:2,c:'#6b5334',t:'crate'},
+      {x:-12,z:2,w:2,d:2,h:2,c:'#6b5334',t:'crate'},{x:5,z:-5,w:2,d:2,h:2,c:'#6b5334',t:'crate'},
+      {x:-11,z:10,w:5,d:0.7,h:1.1,c:'#8c7d5c',t:'bag'},{x:11,z:-10,w:0.7,d:5,h:1.1,c:'#8c7d5c',t:'bag'}
+    ],
+    zones:[[-0.28,-0.22,'A'],[0,0.06,'B'],[0.28,-0.22,'C'],[-0.30,0.24,'D'],[0.30,0.24,'E']]
+  },
+  {
+    id:'desert', name:'沙漠小镇', kind:'desert / 中距离对枪', size:78,
+    sky:'#d8b98b', gnd:'#a88f63', accent:'#f0d9a8', far:'#b08e62',
+    blocks:[
+      {x:-14,z:-10,w:16,d:12,h:6,c:'#b89b6e',t:'house'},{x:12,z:-14,w:14,d:12,h:5,c:'#a58458',t:'house'},
+      {x:16,z:8,w:16,d:14,h:6.5,c:'#c2a678',t:'house'},{x:-16,z:12,w:12,d:16,h:5.5,c:'#b0916a',t:'house'},
+      {x:0,z:0,w:7,d:7,h:8,c:'#9c7f58',t:'tower'},
+      {x:-30,z:2,w:2,d:22,h:4,c:'#ad8d62',t:'wall'},{x:30,z:-2,w:2,d:20,h:4,c:'#ad8d62',t:'wall'},
+      {x:-4,z:-24,w:5,d:3,h:2,c:'#8a7350',t:'wall2'},{x:5,z:22,w:6,d:3,h:2,c:'#8a7350',t:'wall2'},
+      {x:-2,z:8,w:2,d:2,h:2,c:'#6b5334',t:'crate'},{x:24,z:-2,w:2,d:2,h:2,c:'#6b5334',t:'crate'},
+      {x:-22,z:-4,w:2,d:2,h:2,c:'#6b5334',t:'crate'},{x:6,z:-4,w:4,d:0.7,h:1,c:'#8c7d5c',t:'bag'}
+    ],
+    zones:[[-0.28,-0.22,'A'],[0,0.06,'B'],[0.28,-0.22,'C'],[-0.32,0.22,'D'],[0.32,0.22,'E']]
+  },
+  {
+    id:'snow', name:'雪域基地', kind:'snow / 开阔视野', size:74,
+    sky:'#b9cbd8', gnd:'#dfe8ee', accent:'#ffffff', far:'#9fb6c6',
+    blocks:[
+      {x:-10,z:-6,w:24,d:18,h:7,c:'#9fb0bb',t:'hangar'},{x:20,z:10,w:14,d:14,h:5.5,c:'#8fa3b0',t:'house'},
+      {x:-22,z:14,w:12,d:12,h:4.5,c:'#a7b6c0',t:'house'},
+      {x:-27,z:-16,w:3,d:7,h:3,c:'#8a4a3a',t:'container'},{x:-22,z:-20,w:7,d:3,h:3,c:'#2f6472',t:'container'},
+      {x:4,z:22,w:7,d:3,h:3,c:'#6d7a41',t:'container'},{x:26,z:-14,w:3,d:7,h:3,c:'#7a3a4a',t:'container'},
+      {x:4,z:-24,w:4,d:4,h:6,c:'#7f95a3',t:'tower'},
+      {x:10,z:4,w:2,d:2,h:2,c:'#6b5334',t:'crate'},{x:13,z:2,w:2,d:2,h:2,c:'#6b5334',t:'crate'},
+      {x:-20,z:2,w:5,d:0.7,h:1.1,c:'#8c7d5c',t:'bag'},{x:24,z:-4,w:0.7,d:5,h:1.1,c:'#8c7d5c',t:'bag'}
+    ],
+    zones:[[-0.28,-0.22,'A'],[0,0.06,'B'],[0.28,-0.22,'C'],[-0.30,0.26,'D'],[0.30,0.26,'E']]
+  },
+  {
+    id:'night', name:'霓虹夜城', kind:'night / 霓虹街巷', size:70,
+    sky:'#0e1320', gnd:'#3b404b', accent:'#ff3da6', far:'#1c2538',
+    blocks:[
+      {x:-16,z:-14,w:16,d:16,h:9,c:'#2a3038',t:'tower2'},{x:14,z:-16,w:16,d:14,h:10,c:'#343b45',t:'tower2'},
+      {x:16,z:12,w:16,d:16,h:8.5,c:'#2a3038',t:'tower2'},{x:-16,z:14,w:16,d:14,h:9.5,c:'#343b45',t:'tower2'},
+      {x:0,z:0,w:9,d:9,h:0.2,c:'#3b424c',t:'plaza'},{x:0,z:0,w:3,d:3,h:1.6,c:'#4a525e',t:'fountain'},
+      {x:0,z:-24,w:8,d:3,h:4,c:'#2f3844',t:'gate'},{x:-30,z:0,w:3,d:8,h:4,c:'#2f3844',t:'gate'},
+      {x:5,z:-4,w:2,d:2,h:2,c:'#6b5334',t:'crate'},{x:-5,z:6,w:2,d:2,h:2,c:'#6b5334',t:'crate'},
+      {x:-6,z:-7,w:4,d:0.7,h:1.1,c:'#8c7d5c',t:'bag'},{x:7,z:7,w:0.7,d:4,h:1.1,c:'#8c7d5c',t:'bag'}
+    ],
+    neon:['#ff3da6','#30e0ff','#ffc040','#4dff9a','#ff5a3c','#b46bff'],
+    zones:[[-0.28,-0.22,'A'],[0,0.06,'B'],[0.28,-0.22,'C'],[-0.28,0.24,'D'],[0.28,0.24,'E']]
+  }
+];
+/* 三视图布局：1640×1040 = 2×2 个主题面板（每块 800×490） */
+const PW = 800, PH = 498, PAD = 12;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+function hex2rgb(h){ const n = parseInt(h.slice(1),16); return [n>>16&255,n>>8&255,n&255]; }
+function rgb2hex(r,g,b){ r=Math.max(0,Math.min(255,Math.round(r))); g=Math.max(0,Math.min(255,Math.round(g))); b=Math.max(0,Math.min(255,Math.round(b))); return '#'+((1<<24)|(r<<16)|(g<<8)|b).toString(16).slice(1); }
+function sh(h,f){ const c=hex2rgb(h); return rgb2hex(c[0]*f,c[1]*f,c[2]*f); }
+function mix(a,b,t){ const A=hex2rgb(a),B=hex2rgb(b); return rgb2hex(A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,A[2]+(B[2]-A[2])*t); }
+function rr(x,y,w,h,c){ ctx.fillStyle=c; ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h)); }
+function px(x,y,c){ ctx.fillStyle=c; ctx.fillRect(Math.round(x),Math.round(y),1,1); }
+function text(s,x,y,size,col,align,bold){ ctx.fillStyle=col||'#dfe9f2'; ctx.font=(bold?'700 ':'')+size+'px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.textAlign=align||'left'; ctx.textBaseline='middle'; ctx.fillText(s,x,y); }
+
+/* 每个方块按类型派生细节色 */
+function blockTones(b){
+  const c=b.c;
+  return { side:sh(c,0.78), top:sh(c,1.18), front:sh(c,0.94), line:sh(c,0.42), hi:sh(c,1.32) };
+}
+function drawTop(ox,oy,size,th){
+  // 俯视图：像素地面 + 块体位 + 阴影 + 据点圆标
+  const N=36, cell=size/N, half=th.size/2, k=size/th.size;
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+    const check=((i>>1)+(j>>1))%2===0;
+    const ed=(i%8===0)||(j%8===0);
+    let col=sh(th.gnd,check?1.0:0.92);
+    if(ed)col=sh(col,0.9);
+    if((i*7+j*13)%17===0)col=mix(col,th.accent,0.28);
+    rr(ox+i*cell,oy+j*cell,cell+.5,cell+.5,col);
+  }
+  // 玩家出生侧标记（A 蓝 / B 红）
+  rr(ox+2,oy+size*0.36,4,size*0.26,'#3ad7ff'); rr(ox+size-6,oy+size*0.36,4,size*0.26,'#ff5560');
+  const list=th.blocks.slice().sort((a,b)=>(b.w*b.d)-(a.w*a.d));
+  for(const b of list){
+    const x=ox+(b.x-b.w/2+half)*k, y=oy+(b.z-b.d/2+half)*k, w=b.w*k, d=b.d*k;
+    const t=blockTones(b);
+    if(b.t==='plaza'){ rr(x,y,w,d,t.front); rr(x+1,y+1,w-2,d-2,sh(b.c,1.08)); continue; }
+    // 投影
+    rr(x+Math.min(4,w*.16),y+Math.min(4,d*.16),w,d,'rgba(0,0,0,.28)');
+    rr(x,y,w,d,t.side);
+    rr(x+1.5,y+1.5,w-3,d-3,b.t==='container'?t.front:t.top);
+    // 像素顶面纹理：砖缝 / 板缝 / 警示条
+    if(b.t==='container'){ for(let s=2;s<w-2;s+=5) rr(x+s,y+2,1,d-4,t.line); }
+    else if(b.t==='crate'){ rr(x+w*0.12,y+d*0.12,w*0.76,d*0.76,'rgba(0,0,0,.08)'); rr(x+w*0.44,y+2,Math.max(1,w*0.12),d-4,t.line); }
+    else if(b.t==='bag'){ for(let s=6;s<Math.max(w,d)-2;s+=7){ if(w>d) rr(x+s,y+2,1,d-4,t.line); else rr(x+2,y+s,w-4,1,t.line); } }
+    else { rr(x+w*0.3,y+3,1,d-6,t.line); rr(x+w*0.7,y+3,1,d-6,t.line); rr(x+3,y+d*0.35,w-6,1,t.hi); }
+    // 霓虹 / 标签
+    if(th.neon&&(b.t==='tower2'||b.t==='gate')){
+      const nc=th.neon[(Math.abs(b.x|0)+Math.abs(b.z|0))%th.neon.length];
+      rr(x+w*0.5-2,y+2,4,d-4,nc); rr(x+2,y+d*0.5-2,w-4,4,nc);
+    }
+    if(b.h>=5){ text(b.h>=8?'H'+b.h.toFixed(0):b.h.toFixed(0),x+w/2,y+d/2,9,'rgba(10,14,20,.72)','center',true); }
+  }
+  // 据点
+  for(const z of th.zones){
+    const zx=ox+(z[0]*th.size+half)*k, zy=oy+(z[1]*th.size+half)*k;
+    ctx.beginPath(); ctx.arc(zx,zy,7,0,6.283); ctx.strokeStyle='#ffd24a'; ctx.lineWidth=1.5; ctx.stroke();
+    ctx.beginPath(); ctx.arc(zx,zy,2,0,6.283); ctx.fillStyle='#ffd24a'; ctx.fill();
+    text(z[2],zx+9,zy-7,10,'#ffe9a8','left',true);
+  }
+  // 网格刻度
+  ctx.strokeStyle='rgba(255,255,255,.12)'; ctx.lineWidth=1; ctx.strokeRect(ox+.5,oy+.5,size-1,size-1);
+}
+function drawElev(ox,oy,w,h,th,axis){
+  // 正/侧视图：远处天空 → 地平线剪影 → 由远及近叠块体（按深度排序），带砖缝与窗格
+  const night=th.sky==='#0e1320';
+  const top=sh(th.sky,night?0.66:0.82), hor=mix(th.sky,night?'#7f8fd0':(th.id==='desert'?'#ffe3b4':'#f3f7ff'),0.42);
+  for(let y=0;y<h;y++){
+    const t=y/h; let col=t<0.5?mix(top,th.sky,t*2):mix(th.sky,hor,(t-0.5)*2);
+    rr(ox,oy+y,w,1,col);
+  }
+  // 色带断层
+  rr(ox,oy+h*0.28,w,1,mix(th.sky,hor,0.25)); rr(ox,oy+h*0.52,w,1,mix(th.sky,hor,0.55));
+  // 星星 / 方块云 / 日
+  const R=mulberry32(th.id.length*131+7);
+  if(night){ for(let i=0;i<42;i++) px(ox+R()*w|0,oy+R()*h*0.4|0,R()<0.8?'#dfe7ff':'#9fb4ff'); }
+  for(let i=0;i<3;i++){ const cx=ox+10+i*w*0.3+(R()*20|0), cy=oy+6+R()*h*0.22|0, cw=26+R()*22|0; rr(cx,cy,cw,4,mix(th.sky,night?'#6f7bb0':'#ffffff',night?0.35:0.62)); rr(cx+3,cy-3,cw-8,3,mix(th.sky,'#ffffff',0.5)); rr(cx+4,cy+4,cw-8,2,sh(mix(th.sky,'#ffffff',0.5),0.82)); }
+  const sunC=night?'#e8eeff':(th.id==='desert'?'#ffe27a':'#fff6c8');
+  rr(ox+w-40,oy+10,12,12,mix(th.sky,sunC,0.35)); rr(ox+w-37,oy+13,7,7,sunC);
+  // 地平线剪影
+  const gy=oy+h-18, sil=mix(th.sky,night?'#141b2c':sh(th.gnd,0.62),night?0.74:0.6);
+  for(let x=0;x<w;x+=14){ const bh=6+((x*13+th.size)%11); rr(ox+x,gy-bh,12,bh+2,sh(sil,0.94+((x>>4)%2)*0.08)); if(night&&(x/14|0)%2===0){ rr(ox+x+3,gy-bh+2,2,2,'#ffd66b'); rr(ox+x+7,gy-bh+5,2,2,'#6fe6ff'); } }
+  // 地面基线（像素地砖）
+  for(let x=0;x<w;x+=8){ rr(ox+x,gy,8.5,18,sh(th.gnd,((x>>3)%2)?1.0:0.9)); if((x>>3)%3===0) rr(ox+x,gy+3,8,1,mix(th.gnd,th.accent,0.4)); }
+  rr(ox,gy+9,w,1,sh(th.gnd,0.82));
+  rr(ox,gy-1,w,1,'rgba(0,0,0,.25)');
+  // 块体数组：轴为 x 时按 z 深度远近排序；轴为 z 时按 x 排序
+  const half=th.size/2, k=w/(th.size*1.16);
+  const depth=b=>axis==='x'?b.z:b.x;
+  const span=(b)=>axis==='x'?b.w:b.d;
+  const list=th.blocks.filter(b=>b.t!=='plaza').slice().sort((a,b)=>depth(a)-depth(b)); // 远 → 近（先画远）
+  for(const b of list){
+    const pos=depth(b), dk=(pos+half)/th.size;                       // 0 远 → 1 近
+    const cx=ox+w*0.5+((axis==='x'?b.x:b.z))*k;
+    const bw=Math.max(4,span(b)*k), bh=b.h*k*(0.62+0.38*dk);
+    const x0=cx-bw/2, y0=gy-bh;
+    const base=b.c, dark=0.62+0.38*dk;
+    const col=sh(base,dark), colS=sh(base,dark*0.82), colL=sh(base,Math.min(1.4,dark*1.2));
+    // 侧面厚度（3/4 面）
+    const sideW=Math.max(2,bw*0.12);
+    rr(x0-sideW,y0+2,sideW,bh+ (gy-gy),colS);
+    // 正面
+    rr(x0,y0,bw,bh,col);
+    // 顶沿高光 / 底沿暗线 / 左右描边
+    rr(x0,y0,bw,1.5,colL); rr(x0,gy-1.5,bw,1.5,sh(base,dark*0.55));
+    rr(x0,y0,1,bh,sh(base,dark*0.45)); rr(x0+bw-1,y0,1,bh,sh(base,dark*0.45));
+    // 像素纹理：砖（4 行错缝）、板（中缝+铆钉）、警示斜纹（bag）、窗格（高楼）
+    let step=Math.max(3,Math.round(bw/9)), rowH=Math.max(4,Math.round(bh/ (b.h>4?5:3)));
+    if(b.t==='container'||b.t==='crate'||b.t==='bag'){ for(let s=3;s<bw-2;s+=Math.max(4,step)) rr(x0+s,y0+2,1,bh-3,sh(base,dark*0.6)); }
+    else {
+      for(let r=0;r<Math.ceil(bh/rowH);r++){ const yy=y0+r*rowH; rr(x0+1,yy,bw-2,1,sh(base,dark*0.62)); }
+      for(let r=0;r<Math.ceil(bh/rowH);r++){ const yy=y0+r*rowH; for(let s=(r%2?Math.round(step/2):0)+1;s<bw-2;s+=step){ if(s+2<bw-2&&yy+2<gy-2) rr(x0+s,yy+2,2,Math.max(1,rowH-3),sh(base,dark*0.72)); } }
+    }
+    if(b.t==='tower2'||b.t==='house'||b.t==='tower'){
+      // 窗格点亮
+      const litC=th.neon?th.neon[(Math.abs(b.x|0)+Math.abs(b.z|0))%th.neon.length]:'#ffe08a';
+      const winRow=Math.max(3,Math.round(rowH)), wstep=Math.max(6,step+2);
+      for(let yy=y0+3; yy<gy-4; yy+=winRow) for(let xx=x0+3; xx<x0+bw-4; xx+=wstep){
+        const on=((xx*7+yy*13+(b.x|0))%5)<(th.neon?2:1.4);
+        rr(xx,yy,Math.min(3,wstep-2),Math.max(2,winRow-3),on?litC:sh(base,dark*0.5));
+      }
+      // 霓虹招牌（夜景）
+      if(th.neon && b.t==='tower2'){ const nc=th.neon[(Math.abs(b.x|0)*3+Math.abs(b.z|0))%th.neon.length]; rr(x0+bw*0.18,y0+Math.max(3,bh*0.1),bw*0.64,3,nc); rr(x0+bw*0.5-2,y0+Math.max(6,bh*0.16),4,bh*0.3,sh(nc,0.85)); }
+      // 屋顶塔 / 烟囱
+      if(b.h>=8){ rr(x0+bw*0.42,y0-6,Math.max(3,bw*0.16),6,colS); rr(x0+bw*0.42,y0-8,Math.max(3,bw*0.16),2,colL); }
+    }
+    if(b.t==='tower'||b.t==='fountain'){ rr(x0+bw*0.3,y0-5,bw*0.4,5,colL); rr(x0+bw*0.2,y0-8,bw*0.6,3,sh(base,dark*0.7)); }
+    if(b.t==='crate'){ rr(x0+bw*0.1,y0+bh*0.46,bw*0.8,1.5,sh(base,dark*0.55)); }
+  }
+  // 视图外框 + 远景雾化带（远处块体整体叠加一层天空色，增强纵深）
+  const fog=ctx.createLinearGradient(ox,0,ox+w,0);
+  if(axis==='x'){ fog.addColorStop(0,mix(th.sky,th.fog||th.sky,0.0)); }
+  ctx.strokeStyle='rgba(255,255,255,.16)'; ctx.lineWidth=1; ctx.strokeRect(ox+.5,oy+.5,w-1,h-1);
+  // 标签
+  const tag=axis==='x'?'正视图 FRONT（沿 X 轴 · 高度 / 天际线）':'侧视图 SIDE（沿 Z 轴 · 纵深 / 明暗）';
+  rr(ox+1,oy+1,Math.min(w-2,tag.length*5.6+14),15,'rgba(8,12,18,.62)');
+  text(tag,ox+7,oy+9,10,'#cfe3f5','left',true);
+}
+function drawPanel(px,py,th){
+  const x=px+PAD,y=py+PAD,w=PW-PAD*2,h=PH-PAD*2;
+  // 面板底
+  rr(x,y,w,h,'#111823'); rr(x,y,w,h,'#111823');
+  ctx.strokeStyle='#26364a'; ctx.lineWidth=1; ctx.strokeRect(x+.5,y+.5,w-1,h-1);
+  // 标题行
+  const opti=th.zones?5:5;
+  text(th.name, x+10, y+15, 16, '#ffffff', 'left', true);
+  text('MAP ' + th.id.toUpperCase() + ' · ' + th.size + '×' + th.size + 'm · ' + th.kind + ' · 据点 ' + th.zones.length + ' 个', x+10+th.name.length*17+8, y+16, 10.5, '#8fa8bd', 'left');
+  // 调色板 chips（主色 / 地面 / 天空 / 强调 / 远景）
+  const chips=[['主色',th.blocks[0].c],['地面',th.gnd],['天空',th.sky],['强调',th.accent],['远景',th.far]];
+  let cx=x+w-10-(10.5*2+18+chips.length*44);
+  for(const c of chips){ rr(cx,y+7,12,12,c[1]); ctx.strokeStyle='rgba(255,255,255,.35)'; ctx.strokeRect(cx+.5,y+7.5,12,12); text(c[0],cx+15,y+14,9.5,'#9fb4c8'); cx+=44; }
+  // 俯视图（左 314×314）
+  const TS=316, tx=x+10, ty=y+34;
+  drawTop(tx,ty,TS,th);
+  rr(tx+1,ty+1,150,15,'rgba(8,12,18,.62)'); text('俯视图 TOP（落位 / 掩体密度 / 据点）', tx+6, ty+9, 10, '#cfe3f5','left',true);
+  text('像素图例：黄圈=据点 A–E · 蓝/红边=双方出生侧', tx, ty+TS+11, 9.5, '#8fa8bd');
+  // 右侧：正视图 + 侧视图 上下叠放
+  const ex=tx+TS+12, ew=w-(TS+12)-20, eh=TS/2-4;
+  drawElev(ex,ty,ew,eh,th,'x');
+  drawElev(ex,ty+eh+8,ew,eh,th,'z');
+  // 材质贴图规则三连（底部小样：砖 / 板 / 斜纹 + 16×16 像素地面）
+  const sy=ty+TS+22, sw=(w-20-8)/4;
+  const swatches=[
+    {lab:'砖墙 · 4 行错缝', draw:(sx,sy,sw,shh)=>{ const base=th.blocks[0].c; for(let yy=0;yy<8;yy++)for(let xx=0;xx<12;xx++){ const row=yy>>1; const mortar=(yy%2===0)||((xx+(row%2)*2)%4===0); rr(sx+xx*(sw/12),sy+yy*(shh/8),sw/12+.6,shh/8+.6, mortar?mix(base,'#11161c',.46):sh(base,((xx*3+yy*5)%7===0)?1.1:(((xx+row)%2)?.98:.89))); } }},
+    {lab:'铆接板 · 描边+铆钉', draw:(sx,sy,sw,shh)=>{ const base=th.blocks[Math.min(2,th.blocks.length-1)].c; for(let yy=0;yy<8;yy++)for(let xx=0;xx<12;xx++){ const edge=xx===0||yy===0||xx===11||yy===7; const rivet=(xx===1||xx===10)&&(yy===1||yy===6); let f=.97-yy/8*.07; if(edge)f=.70; else if(rivet)f=1.18; else if(xx===6&&yy>1&&yy<6)f=.72; rr(sx+xx*(sw/12),sy+yy*(shh/8),sw/12+.6,shh/8+.6,sh(base,f)); } }},
+    {lab:'警示斜纹 · 掩体/沙袋', draw:(sx,sy,sw,shh)=>{ const base=th.accent==='#ffffff'?th.gnd:th.accent; for(let yy=0;yy<8;yy++)for(let xx=0;xx<12;xx++){ const band=((xx+yy)%4)<2; rr(sx+xx*(sw/12),sy+yy*(shh/8),sw/12+.6,shh/8+.6,sh(base,band?.92:.56)); } }},
+    {lab:'像素地面 16×16 · 2m 平铺', draw:(sx,sy,sw,shh)=>{ const R=mulberry32(th.size*31); for(let yy=0;yy<8;yy++)for(let xx=0;xx<16;xx++){ let f=((xx+yy)%2===0)?1:.92; const r=R(); if(r<.1)f-=.16; else if(r>.93)f+=.1; let col=sh(th.gnd,f); if(xx%8===0||yy%4===0)col=sh(col,.88); rr(sx+xx*(sw/16),sy+yy*(shh/8),sw/16+.6,shh/8+.6,col); } }}
+  ];
+  swatches.forEach((sw2,i)=>{ const sx=x+10+i*(sw+2.6); sw2.draw(sx,sy,sw,30); ctx.strokeStyle='rgba(255,255,255,.2)'; ctx.strokeRect(sx+.5,sy+.5,sw-1,30); text(sw2.lab,sx+1,sy+39,9,'#8fa8bd'); });
+}
+/* 渲染 2×2 四张主题面板 */
+THEMES.forEach((th,i)=>{ drawPanel((i%2)*PW+4,(i>>1)*PH+4,th); });
+// 底部页脚
+text('《使命行动》第 13 批 · 像素方块风地图材质设计稿  |  三视图 → 贴图落地：g2_world.js pixelSet / pixelGeo / pixelGround / pixelSky（全部 24 张地图 + 大战场加宽版共用）', 822, 1032, 10.5, '#6f8498', 'center');
+// 供测试读取
+window.THREEVIEW = { themes: THEMES.map(t=>({id:t.id,name:t.name,size:t.size,kind:t.kind,sky:t.sky,gnd:t.gnd,blocks:t.blocks.length,zones:t.zones.length})) };
+document.getElementById('dump').textContent = JSON.stringify(window.THREEVIEW);
+</script>
+</body>
+</html>

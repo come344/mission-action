@@ -1,0 +1,20 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax & hygiene check
+        run: bash scripts/check.sh
+      - name: Build single-file HTML
+        run: bash scripts/build.sh
+      - name: Verify build artifact
+        run: test -s 使命行动.html && ls -lh 使命行动.html
