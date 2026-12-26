@@ -246,7 +246,6 @@ const UI = G.UI = {
     on('btnChar', () => this.openChar());
     on('btnSkins', () => { this.skinTag = '全部'; this._modalKeepScroll = null; this.openSkins(G.S.loadout.primary); });   // 第 16 批：大厅直达枪械皮肤
     on('btnCard', () => this.openCards());
-    on('btnHidden', () => this.openHidden());   // 第 88 批：隐藏发现（未知信号破译档案）
     on('btnGuide', () => this.openGuide(true));   // 第 89 批：新手指引（可随时在侧栏重看）
     on('btnMeta', () => this.openMeta());
     // 第 71 批：btnHex 改为触屏 tapBtn（pointerdown），见 bindTouch
@@ -477,7 +476,6 @@ const UI = G.UI = {
     this.syncMusicLabel(); this.syncViewBtn();
     this.ensureDailyChip();
     this.ensureSignChip();
-    if (G.hiddenRewardStatus) { const _hs = G.hiddenRewardStatus(); this.setText('hiddenBadge', _hs.owned + '/' + _hs.total); const _hb = this.$('btnHidden'); if (_hb) _hb.classList.toggle('hasHidden', _hs.owned < _hs.total); }
   },
 
   /* ============================ 第 14 批：大厅卡片式周榜（100 名人机 + 玩家 · 每周轮换） ============================ */
@@ -1080,7 +1078,7 @@ const UI = G.UI = {
       S.unlockedOutfits = OUTFITS.map((_, i) => i);
       S.unlockedSkins = G.GUN_SKINS.map(x => x.id);
       G.persist(); sfx('rank');
-      this.toast('🔓 一键解锁完成：武器 ' + WEAPONS.length + ' 把 · 名片 ' + (CARDS.length - (G.HIDDEN_CARDS ? G.HIDDEN_CARDS.length : 0)) + ' 张（隐藏专属 ' + (G.HIDDEN_CARDS ? G.HIDDEN_CARDS.length : 0) + ' 张需战场破译）· 角色 ' + OUTFITS.length + ' 名 · 枪皮肤 ' + G.GUN_SKINS.length + ' 款 已全部解锁');
+      this.toast('🔓 一键解锁完成：武器 ' + WEAPONS.length + ' 把 · 名片 ' + CARDS.length + ' 张 · 角色 ' + OUTFITS.length + ' 名 · 枪皮肤 ' + G.GUN_SKINS.length + ' 款 已全部解锁');
       this.keepScroll(() => this.openSettings());
       return;
     }
@@ -2068,7 +2066,7 @@ const UI = G.UI = {
       <div class="achList">
         <div class="it"><i>1️⃣</i><span><b>选模式开打</b>：大厅左下「全部模式」选地图/规则，或直接点「⚡ 快速匹配」；手机可横屏，触屏按键位置/大小/透明度都能在设置里自定义。</span></div>
         <div class="it"><i>2️⃣</i><span><b>配好装备</b>：右侧「背包」编辑四组配装（按 ~ 切换，阵亡后下次复活生效），「🔧 枪械改装」可改瞄准镜/枪口/枪管/握把/弹匣/枪托并 360° 预览模型。</span></div>
-        <div class="it"><i>3️⃣</i><span><b>找隐藏奖励</b>：每局战场随机藏 1 处金色 ❓ 未知信号，走近自动破译隐藏名片；大厅「❓ 隐藏发现」可查看收集进度，赛季通行证奖励优先补发未拥有收藏。</span></div>
+        <div class="it"><i>3️⃣</i><span><b>做任务拿奖励</b>：每天完成每日任务与月签到，打快速匹配 / 排位赛提升赛季通行证等级；抽奖 / 军需箱 / 通行证奖励会优先补发你尚未拥有的收藏。</span></div>
       </div>
       <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><span class="tag or">操作提示</span><span class="tag">左键开火</span><span class="tag">右键/开镜键瞄准</span><span class="tag">G 长按丢雷</span><span class="tag">4 打针</span><span class="tag">空格翻越</span></div>`;
     this.openModal('🧭 新手指引', '3 步快速上手 · ' + (manual ? '随时可从侧栏重新打开' : '首次进入自动提示'), body, [
@@ -2083,31 +2081,6 @@ const UI = G.UI = {
     this.openGuide(false); return true;
   },
 
-  /* ============================ 第 88 批：隐藏发现（未知信号破译档案） ============================ */
-  openHidden() {
-    const S = G.S, hc = G.HIDDEN_CARDS || [], un = cardsUnlocked(S);
-    const st = G.hiddenRewardStatus ? G.hiddenRewardStatus() : { owned: 0, total: hc.length, found: 0 };
-    const cards = hc.map(c => {
-      const ok = un.includes(c.id), on = S.loadout.card === c.id;
-      const thumb = ok ? cardHTML(c, c.name, '', 'mini') : `<div class="bn dynCard mini ${c.cls} locked" style="--c1:${c.c1};--c2:${c.c2};--c3:${c.c3};opacity:.95"><i class="dcFx f1"></i><i class="dcSweep"></i><div class="dcTxt"><b>❓ ？？？</b></div></div>`;
-      return `<div class="cardItem${on ? ' on' : ''}" ${ok ? `data-act="equipCard" data-val="${c.id}"` : ''} style="${ok ? '' : 'cursor:default;'}">
-        ${thumb}
-        <div><b>${ok ? (c.name + ' · ' + c.title) : '？？？ · 未破译'}</b><span>${ok ? (on ? '✓ 当前使用中 · 点击切换' : '点击装备') : (c.tag || '隐藏奖励 · 战场未知信号破译')}</span><em class="cardSig">${ok ? c.sig : '「战场某处，有一道信号在等你。」'}</em></div></div>`;
-    }).join('');
-    const log = (S.hiddenLog || []).map(x => {
-      const d = x.at ? new Date(x.at) : null, ds = d ? (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0') : '';
-      return `<div class="it"><i>${x.hidden ? '❓' : '🎁'}</i><span>${escapeHtml(x.text || '')}</span><em style="font-style:normal;color:var(--dim);font-size:10px">${ds}</em></div>`;
-    }).join('') || '<div class="miniNote">还没有破译记录——战场上的金色 ❓ 正在等你。</div>';
-    const body = `<div class="miniNote">🕵 <b>每局战场都会随机藏有 1 处「未知信号」</b>（金色旋转 ❓ 光柱）——在任意模式对局中<b>步行靠近</b>即可破译，每局限 1 次。破译必得一张<b>隐藏专属名片</b>（共 ${hc.length} 张，不在普通抽奖 / 通行证 / 军需箱 / 一键解锁中出现）；集齐后继续赠送你尚未拥有的随机收藏（枪皮 / 角色 / 武器 / 名片），全部集齐则赠与隐藏馈赠 CP×188 + 强化晶体×88。</div>
-      <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap"><span class="tag or">隐藏名片 ${st.owned}/${st.total}</span><span class="tag cy">已破译 ${st.found || 0} 次</span><span class="tag">每局 1 处未知信号</span></div>
-      ${cards}
-      <div class="miniNote" style="margin-top:12px">破译记录</div><div class="achList">${log}</div>`;
-    this.openModal('❓ 隐藏发现', '隐藏奖励 · 未知信号破译档案 · ' + st.owned + '/' + st.total, body, [
-      { label: '出发寻找', fn: () => this.closeModal() },
-      { label: '查看名片', fn: () => { this.openCards(); } }
-    ]);
-  },
-
   /* ============================ 名片 ============================ */
   openCards() {
     const S = G.S, un = cardsUnlocked(S);
@@ -2118,18 +2091,15 @@ const UI = G.UI = {
       ${cardHTML(cur, S.name, '<span class="tag or">' + cur.name + '</span>', 'big', 'margin-bottom:10px')}
       <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap"><span class="tag or">${r.name}</span><span class="tag cy">${t.name} ${t.div} · ${S.rp} RP</span><span class="tag">已解锁 ${un.length}/${CARDS.length}</span></div>
       ${CARDS.map(c => {
-        const ok = un.includes(c.id), on = S.loadout.card === c.id, hid = !!c.hidden;
-        const hcover = `<div class="bn dynCard mini ${c.cls} locked" style="--c1:${c.c1};--c2:${c.c2};--c3:${c.c3}"><i class="dcFx f1"></i><i class="dcSweep"></i><div class="dcTxt"><b>${hid ? '❓ ？？？' : '🔒 未解锁'}</b></div></div>`;
-        const thumb = ok ? cardHTML(c, c.name, '', 'mini') : hcover;
-        const nm = (hid && !ok) ? '？？？ · 隐藏名片' : (c.name + ' · ' + c.title);
-        const sub = ok ? (on ? '✓ 当前使用中' : '点击装备') : (hid ? '隐藏奖励 · 在战场中寻找金色 ❓ 未知信号破译' : '解锁条件：' + c.tag);
-        const sig = (hid && !ok) ? '「找到它，才能看见它。」' : c.sig;
-        return `<div class="cardItem${on ? ' on' : ''}" ${ok ? `data-act="equipCard" data-val="${c.id}"` : ''} style="${ok ? '' : 'opacity:' + (hid ? '.86' : '.62') + ';cursor:' + (ok ? 'pointer' : 'default') + ';'}">
+        const ok = un.includes(c.id), on = S.loadout.card === c.id;
+        const thumb = ok ? cardHTML(c, c.name, '', 'mini') : `<div class="bn dynCard mini ${c.cls} locked" style="--c1:${c.c1};--c2:${c.c2};--c3:${c.c3}"><i class="dcFx f1"></i><i class="dcSweep"></i><div class="dcTxt"><b>🔒 未解锁</b></div></div>`;
+        const nm = c.name + ' · ' + c.title;
+        const sub = ok ? (on ? '✓ 当前使用中' : '点击装备') : '解锁条件：' + c.tag;
+        return `<div class="cardItem${on ? ' on' : ''}" ${ok ? `data-act="equipCard" data-val="${c.id}"` : ''} style="${ok ? '' : 'opacity:.62;cursor:' + (ok ? 'pointer' : 'default') + ';'}">
           ${thumb}
-          <div><b>${nm}</b><span>${sub}</span><em class="cardSig">${sig}</em></div></div>`;
+          <div><b>${nm}</b><span>${sub}</span><em class="cardSig">${c.sig}</em></div></div>`;
       }).join('')}`;
-    const _hs = G.hiddenRewardStatus ? G.hiddenRewardStatus() : { total: 0, owned: 0 };
-    this.openModal('名片', '静态 + 动态个性名片 · 共 ' + CARDS.length + ' 张（含 ' + _hs.total + ' 张隐藏专属）· ' + (S.unlockAll ? '🔓 已一键解锁全部（隐藏名片需战场破译）' : '已解锁 ' + un.length + '/' + CARDS.length) + ' · 展示你的称号与签名', body, [{ label: '完成', fn: () => this.closeModal() }]);
+    this.openModal('名片', '静态 + 动态个性名片 · 共 ' + CARDS.length + ' 张 · ' + (S.unlockAll ? '🔓 已一键解锁全部' : '已解锁 ' + un.length + '/' + CARDS.length) + ' · 展示你的称号与签名', body, [{ label: '完成', fn: () => this.closeModal() }]);
   },
 
   /* ============================ 局外养成：强化养成（强化晶体） ============================ */

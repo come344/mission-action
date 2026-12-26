@@ -144,11 +144,11 @@
       A.concat(B).forEach(x => { const key = (x && typeof x === 'object') ? JSON.stringify(x) : String(x); if (!seen[key]) { seen[key] = 1; r.push(x); } });
       out[k] = r;
     };
-    ['totalXP', 'matches', 'wins', 'kills', 'deaths', 'headshots', 'bestStreak', 'bestWinStreak', 'bestWave', 'rp', 'rankedWins', 'rankedMatches', 'tokens', 'cp', 'cpTotal', 'boxes', 'cratesTotal', 'credits', 'rank', 'rankedPeak', 'killsTotal', 'hiddenFound'].forEach(k => { if (k in a || k in b) numMax(k); });
+    ['totalXP', 'matches', 'wins', 'kills', 'deaths', 'headshots', 'bestStreak', 'bestWinStreak', 'bestWave', 'rp', 'rankedWins', 'rankedMatches', 'tokens', 'cp', 'cpTotal', 'boxes', 'cratesTotal', 'credits', 'rank', 'rankedPeak', 'killsTotal'].forEach(k => { if (k in a || k in b) numMax(k); });
     if ((a.weekKey || '') === (b.weekKey || '')) numMax('weekKills');
     ['unlockedOutfits', 'unlockedSkins', 'unlockedCards', 'outfits', 'skinsList'].forEach(k => { if (Array.isArray(a[k]) || Array.isArray(b[k])) unionArr(k); });
-    // 第 88 批：隐藏奖励破译次数取最大值、破译记录并集去重并截断 12 条，双端同步不丢隐藏发现
-    if (Array.isArray(a.hiddenLog) || Array.isArray(b.hiddenLog)) { unionArr('hiddenLog'); out.hiddenLog = (out.hiddenLog || []).slice(0, 12); }
+    // 第 93 批：已取消隐藏发现奖励，合并时清理旧存档遗留字段，避免双端继续携带
+    delete out.hiddenFound; delete out.hiddenLog;
     // 逐项最大值：meta / stats 数值 / ach 并集 / bpWeapons 并集
     if (a.meta || b.meta) { out.meta = Object.assign({}, a.meta || {}); Object.keys(b.meta || {}).forEach(k => { out.meta[k] = Math.max(Number(out.meta[k]) || 0, Number(b.meta[k]) || 0); }); }
     if (a.bpWeapons || b.bpWeapons) { out.bpWeapons = Object.assign({}, a.bpWeapons || {}); Object.keys(b.bpWeapons || {}).forEach(k => { if (b.bpWeapons[k]) out.bpWeapons[k] = true; }); }

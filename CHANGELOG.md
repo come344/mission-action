@@ -3,6 +3,13 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v93 — 第 93 批（2026-12-27，取消「未知信号」隐藏发现奖励）
+- **移除隐藏发现玩法**：删除大厅侧栏「❓ 隐藏发现」按钮与角标（`btnHidden`/`hiddenBadge` 及 CSS）、`UI.openHidden()` 弹窗、新手指引第 3 步改为「做任务拿奖励」。
+- **移除战场未知信号**：删除 `spawnHiddenCache/updateHiddenCache/collectHiddenCache`、开局生成与 `updateWorldFx` 提示/旋转逻辑；对局不再出现金色 ❓/光柱，也不再提示或发奖。
+- **移除隐藏专属名片与数据**：删除 `HIDDEN_CARDS` 5 张名片与 `hiddenRewardStatus/grantHiddenReward`；`CARDS` 372 张全部为普通名片（`PUBLIC_CARDS === CARDS`）；`cardsUnlocked` / `openCards` / 人机随机名片简化，不再有隐藏名片 `？？？` 遮罩或「隐藏专属」文案。
+- **旧存档/云同步清理**：`migrateSave`（v2→v3 及各版本规范化）、`loadSave` 删除 `hiddenFound/hiddenLog` 并过滤失效隐藏名片 id；`ACC.mergeSaves` 移除 hiddenFound 数值合并与 hiddenLog 并集，并在合并输出中删除旧字段（旧档 CP 等正常保留）。
+- **测试与交接**：适配 `t139_batch88.mjs`（仍覆盖 3 新图/手枪对决，改为断言隐藏发现全链路已移除）、`t140_batch89.mjs`（指引第 3 步与迁移清理旧字段）；新增/更新文档 ARCHITECTURE/TESTING/AGENTS/HANDOFF；`check.sh`/preflight 通过。
+
 ## v92 — 第 92 批（2026-12-27，载具装甲 ×3 + 武器槽 + 0.5× 变焦 + 地狱火锁定导弹）
 - **地面载具装甲 ×3**：`g1_data.js` `VEHICLES` 中 tank 1600→4800、ifv 1100→3300、mlrs 850→2550（小型突击车 jeep 900 与直升机 heli 900 保持）；`damageVehicle` 伤害倍率不变。实测 120mm 主炮击毁：tank 32 发 / ifv 18 发 / mlrs 13 发（原约 11/6/5 发），jeep 4 发 / heli 5 发。
 - **载具武器槽**：新增 `G.VEH_WEAPONS`：tank/ifv `1 主炮 + 2 同轴机枪`（tank 12.7mm 18 伤害/0.085s；ifv 7.62mm 15 伤害/0.075s）；heli `1 30mm 机炮 + 2 火箭弹 + 3 AGM-114 地狱火导弹`；jeep/mlrs 单武器。`vehicleFire(v,actor,isBot,slot)` 按槽位开火，主炮/机炮 `fireCd`、同轴机枪 `mgCd`、火箭 `mainCd`、地狱火 `hellfireCd` **独立冷却互不阻塞**；人机坦克/步战车近距步兵切机枪，人机直升机保留机炮+火箭连携并偶发锁定地狱火。

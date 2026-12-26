@@ -1,6 +1,6 @@
 // 第 88 批验收：
 // ① 常规/排位新图「星海大学城」campus；② 新增大厅模式「手枪对决」pistol；③ 大战场新图「云港物流城」skyport；
-// ④ 装甲模式新图「曜日光伏站·装甲战场」armorsolar；⑤ 隐藏奖励「未知信号」破译 + 隐藏专属名片 5 张 + 大厅隐藏发现入口
+// ④ 装甲模式新图「曜日光伏站·装甲战场」armorsolar；⑤ 第 93 批验收：隐藏奖励「未知信号」/ 隐藏名片 / 大厅隐藏发现入口已彻底移除
 import { launch } from '../lib/cdp.mjs';
 import { pathToFileURL } from 'node:url';
 import fs from 'node:fs';
@@ -19,8 +19,8 @@ const ev = null;
 
 // ---------- 静态源码检查 ----------
 chk('源码：第 88 批 3 张新地图与手枪模式元数据已注册', /id: 'campus', name: '星海大学城'/.test(HTML) && /id: 'skyport', name: '云港物流城'/.test(HTML) && /id: 'armorsolar', name: '曜日光伏站·装甲战场'/.test(HTML) && /id: 'pistol', name: '手枪对决'/.test(HTML));
-chk('源码：新三图布局函数 + 主题表注册 + 隐藏名片与未知信号实现', /layCampus\s*\(B, S, R\)/.test(HTML) && /laySkyport\s*\(B, S, R\)/.test(HTML) && /layArmorsolar\s*\(B, S, R\)/.test(HTML) && /HIDDEN_CARDS/.test(HTML) && /spawnHiddenCache\s*\(\)/.test(HTML) && /updateHiddenCache\s*\(dt\)/.test(HTML));
-chk('源码：大厅静态文案同步 13 种模式 / 35 张地图 + 隐藏发现按钮', /13 种模式 · 35 张地图/.test(HTML) && /id="quickModeCount">13 种/.test(HTML) && /id="btnHidden"/.test(HTML));
+chk('源码：新三图布局函数 + 主题表注册；隐藏奖励相关实现已从公开产物移除', /layCampus\s*\(B, S, R\)/.test(HTML) && /laySkyport\s*\(B, S, R\)/.test(HTML) && /layArmorsolar\s*\(B, S, R\)/.test(HTML) && !/HIDDEN_CARDS\s*=/.test(HTML) && !/spawnHiddenCache\s*\(/.test(HTML) && !/updateHiddenCache\s*\(/.test(HTML) && !/grantHiddenReward\s*\(/.test(HTML) && !/openHidden\s*\(/.test(HTML));
+chk('源码：大厅静态文案同步 13 种模式 / 35 张地图，且无隐藏发现按钮', /13 种模式 · 35 张地图/.test(HTML) && /id="quickModeCount">13 种/.test(HTML) && !/id="btnHidden"/.test(HTML) && !/hiddenBadge/.test(HTML));
 
 for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 390, m: true, tag: '手机' }]) {
   const b = await launch({ width: cfg.w, height: cfg.h, mobile: cfg.m });
@@ -72,45 +72,36 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
       return { n:G.MODES.length, chips:chips.length, hasPistol:chips.includes('pistol'), hasMelee:chips.includes('melee'), ranked:G.MODES.filter(x=>x.ranked).map(x=>x.id).includes('pistol'),
         name:m.name, team:m.team, time:m.time, target:m.target, sub:G.UI.modeSub(m), hasHidBtn:!!hb, hbVis, badge:document.getElementById('hiddenBadge')?document.getElementById('hiddenBadge').textContent:'' }; })())`));
     chk(tag + ' 大厅 13 种模式（含 new 手枪对决 / 近战对决）且手枪对决可排位', lob.n === 13 && lob.chips === 13 && lob.hasPistol && lob.hasMelee && lob.ranked && lob.name === '手枪对决' && lob.team === 4 && lob.time === 300 && lob.target === 40 && /手枪/.test(lob.sub || ''), lob);
-    chk(tag + ' 大厅「❓ 隐藏发现」按钮可见且角标 0/5', lob.hasHidBtn && lob.hbVis && lob.badge === '0/5', lob);
+    chk(tag + ' 大厅已无「❓ 隐藏发现」按钮与角标，侧栏入口数量正常', !lob.hasHidBtn && !lob.hbVis && lob.badge === '', lob);
 
-    const hidPanel = J(await ev(`JSON.stringify((()=>{ G.UI.openHidden(); const modal=document.getElementById('modalBody')||document.querySelector('.modalBox'); const txt=modal?modal.innerText:''; const titleEl=document.getElementById('modalTitle'); const ttl=titleEl?titleEl.textContent:'';
-      const res={open:!!(modal&&modal.offsetParent!==null), len:txt.length, hasTitle:ttl.includes('隐藏发现'), cards:modal?modal.querySelectorAll('.cardItem').length:0, hasUnknowns:(txt.match(/？？？/g)||[]).length, hasHint:txt.includes('未知信号'), hasZero:txt.includes('隐藏名片 0/5')};
-      if(G.UI.modalClose) G.UI.modalClose(); else { const btn=[...document.querySelectorAll('.modalBox button, #modalWrap button')].find(b=>/出发寻找|完成/.test(b.textContent)); if(btn) btn.click(); }
-      return res; })())`));
-    chk(tag + ' 隐藏发现弹窗可打开：展示 5 张未破译隐藏名片（？？？）、玩法说明与 0/5 进度', hidPanel.open && hidPanel.hasTitle && hidPanel.cards === 5 && hidPanel.hasUnknowns >= 5 && hidPanel.hasHint && hidPanel.hasZero, hidPanel);
-
-    // ---------- ③ 隐藏奖励数据规则 ----------
+    // ---------- ③ 取消隐藏奖励后的数据规则（第 93 批） ----------
     const hd = J(await ev(`JSON.stringify((()=>{
-      const S=G.defaultSave(); S.unlockAll=true; const unAll=G.cardsUnlocked(S); const hidAll=G.HIDDEN_CARDS.filter(c=>unAll.includes(c.id)).length;
-      S.unlockAll=false; const un0=G.cardsUnlocked(S); const hid0=G.HIDDEN_CARDS.filter(c=>un0.includes(c.id)).length;
-      const missAll=G.missingCollectibles(['card']).filter(x=>G.HIDDEN_CARDS.some(c=>c.id===x.id)).length;
-      // 一键解锁状态 + 随机补发（授予 0 时 locked count 排除隐藏）
-      const S2=G.defaultSave(); const pub=G.PUBLIC_CARDS.length, tot=G.CARDS.length, hc=G.HIDDEN_CARDS.length;
-      // 人机随机名片均 < PUBLIC_CARDS.length（连续 200 次统计最大值）
-      const g=G.Game; let maxCard=-1, bad=0; for(let i=0;i<240;i++){ const p=g.makeProfile ? g.makeProfile() : null; }
-      const mm=(typeof G.Acc==='object'&&G.Acc&&G.Acc.mergeSaves)?G.Acc.mergeSaves(Object.assign(G.defaultSave(),{hiddenFound:1,hiddenLog:[{at:1,text:'a',name:'a',hidden:true}]}),Object.assign(G.defaultSave(),{hiddenFound:2,hiddenLog:[{at:2,text:'b',name:'b',hidden:false}]})):null;
-      const r0={total:tot, pub, hc, hidAll, hid0, missAll, mHF:mm?mm.hiddenFound:-1, mHL:mm&&mm.hiddenLog?mm.hiddenLog.length:-1, badge:JSON.stringify(G.hiddenRewardStatus(G.defaultSave()))};
-      return r0; })())`));
-    chk(tag + ' 隐藏规则：5 张隐藏名片不入普通名片池（PUBLIC_CARDS = CARDS-5）、一键解锁不自动包含隐藏、随机补发不产出隐藏', hd.hc === 5 && hd.pub === hd.total - 5 && hd.hidAll === 0 && hd.hid0 === 0 && hd.missAll === 0 && /"owned":0/.test(hd.badge), hd);
-    chk(tag + ' 双端存档合并保留隐藏发现进度：hiddenFound 取最大、hiddenLog 并集', hd.mHF === 2 && hd.mHL === 2, { hf: hd.mHF, hl: hd.mHL });
+      const S=G.defaultSave();
+      const legacy={ v:2, hiddenFound:9, hiddenLog:[{at:1,text:'legacy',name:'x'}], cp:50 };
+      const mig=G.migrateSave(legacy);
+      S.unlockAll=true; const unAll=G.cardsUnlocked(S);
+      const merged=G.Acc.mergeSaves(Object.assign(G.defaultSave(),{hiddenFound:2,hiddenLog:[{at:2,text:'b'}],cp:500}), Object.assign(G.defaultSave(),{hiddenFound:3,hiddenLog:[{at:3,text:'c'}],cp:900}));
+      const legacyHid=G.CARDS.filter(c=>c.hidden||/^hid_/.test(c.id)).length;
+      return { hasHC: 'HIDDEN_CARDS' in G, hasFn: typeof G.grantHiddenReward, hasStatus: typeof G.hiddenRewardStatus,
+        cards:G.CARDS.length, pub:G.PUBLIC_CARDS.length, hidCards:legacyHid, unAll:unAll.length,
+        defKeys:{ hf:'hiddenFound' in S, hl:'hiddenLog' in S },
+        migKeys:{ hf:'hiddenFound' in mig, hl:'hiddenLog' in mig, v:mig.v, cp:mig.cp },
+        mergedKeys:{ hf:'hiddenFound' in merged, hl:'hiddenLog' in merged, v:merged.v, cp:merged.cp } }; })())`));
+    chk(tag + ' 数据清理：G.HIDDEN_CARDS / grantHiddenReward / hiddenRewardStatus 全部移除，G.PUBLIC_CARDS 与 CARDS 一致且无隐藏名片残留', hd.hasHC === false && hd.hasFn === 'undefined' && hd.hasStatus === 'undefined' && hd.pub === hd.cards && hd.cards === 372 && hd.hidCards === 0 && hd.unAll === hd.cards, hd);
+    chk(tag + ' 存档清理：默认存档无 hiddenFound/hiddenLog；v2→v3 迁移与 mergeSaves 会删除旧版隐藏遗留字段并保留 CP', !hd.defKeys.hf && !hd.defKeys.hl && !hd.migKeys.hf && !hd.migKeys.hl && hd.migKeys.cp === 50 && !hd.mergedKeys.hf && !hd.mergedKeys.hl && hd.mergedKeys.cp === 900, hd);
+    chk(tag + ' UI：大厅无 btnHidden/hiddenBadge 节点，UI.openHidden 已移除', await ev(`!document.getElementById('btnHidden') && !document.getElementById('hiddenBadge') && typeof G.UI.openHidden === 'undefined'`));
 
-    // ---------- ④ 战场未知信号 + 破译发奖 ----------
+    // ---------- ④ 战场不再生成未知信号 / 不再发隐藏奖励 ----------
     const hbattle = J(await ev(`JSON.stringify((()=>{
       const g=G.Game; g.startBattle({ mode:'tdm', mapId:'desert', diff:1, ranked:false, training:false }); g.frozenAI=true; g.subState='playing'; g.countdown=0; g.playerLocked=false; g.paused=false;
-      const c0=g.hiddenCache; const exists=!!(c0&&c0.alive&&isFinite(c0.x)&&isFinite(c0.z)); const hasBeam=!!(c0&&c0.beam); const before={found:G.S.hiddenFound||0, unc:(G.S.unlockedCards||[]).length};
-      let r1=null; if(exists){ g.player.pos.x=c0.x; g.player.pos.z=c0.z; g.player.vehicle=null; g.updateHiddenCache(0.016); r1=g._hiddenResult; }
-      const after1={found:G.S.hiddenFound||0, unc:(G.S.unlockedCards||[]).length, cache:g.hiddenCache, log:(G.S.hiddenLog||[]).length};
-      const st1=G.hiddenRewardStatus(G.S);
-      // 连续破译直到隐藏名片集齐并继续（最多 12 次）
-      const kinds=[]; for(let i=0;i<12;i++){ const r=G.grantHiddenReward(); kinds.push(r?r.kind:'null'); }
-      const st2=G.hiddenRewardStatus(G.S); const un2=G.cardsUnlocked(G.S); const hidOwned=G.HIDDEN_CARDS.filter(c=>un2.includes(c.id)).length;
-      const logLen=(G.S.hiddenLog||[]).length;
-      return { exists, hasBeam, before, r1, after1, st1, kinds, st2, hidOwned, logLen }; })())`));
-    chk(tag + ' 开局战场随机生成 1 处未知信号实体（带远距金色信标光柱），靠近 2.2m 内自动破译并弹出奖励', hbattle.exists && hbattle.hasBeam && hbattle.r1 && hbattle.r1.kind === 'hidden_card' && hbattle.r1.hidden === true && hbattle.after1.found === hbattle.before.found + 1 && hbattle.after1.unc === hbattle.before.unc + 1 && hbattle.after1.cache === null, { ex: hbattle.exists, r1: hbattle.r1, a: hbattle.after1 });
-    chk(tag + ' 连续破译：优先发完 5 张不同隐藏名片，之后回落发未拥有收藏/隐藏馈赠，日志截断 ≤12', hbattle.hidOwned === 5 && hbattle.st2.owned === 5 && hbattle.kinds.slice(0, 4).every(k => k === 'hidden_card') && hbattle.kinds.slice(4).every(k => k !== 'hidden_card' && k !== 'null') && hbattle.logLen <= 12, { kinds: hbattle.kinds, owned: hbattle.hidOwned, log: hbattle.logLen });
-    const badge2 = J(await ev(`JSON.stringify((()=>{ G.UI.refreshMenu(); const el=document.getElementById('hiddenBadge'); return { txt:el?el.textContent:'', st:G.hiddenRewardStatus(G.S) }; })())`));
-    chk(tag + ' 大厅隐藏角标同步为 5/5，名片弹窗对隐藏名片展示正常', badge2.txt === '5/5' && badge2.st.owned === 5, badge2);
+      const hasCache='hiddenCache' in g && g.hiddenCache!=null;
+      const hasSpawn=typeof g.spawnHiddenCache, hasCollect=typeof g.collectHiddenCache, hasUpdate=typeof g.updateHiddenCache;
+      let err=''; try { for(let i=0;i<30;i++) g.updateBattle(0.03); g.updateWorldFx(0.03); } catch(e){ err=e.message; }
+      const toastTxt=(document.getElementById('toast')||{}).innerText||'';
+      return { hasCache, hasSpawn, hasCollect, hasUpdate, err, toastHasSignal:/未知信号|隐藏奖励|❓/.test(toastTxt), log:('hiddenLog' in G.S), found:('hiddenFound' in G.S) }; })())`));
+    chk(tag + ' 对局启动/推进不再生成隐藏缓存对象、无隐藏相关方法、无未知信号提示或发奖字段', !hbattle.hasCache && hbattle.hasSpawn === 'undefined' && hbattle.hasCollect === 'undefined' && hbattle.hasUpdate === 'undefined' && hbattle.err === '' && !hbattle.toastHasSignal && !hbattle.log && !hbattle.found, hbattle);
+    const badge2 = J(await ev(`JSON.stringify((()=>{ let err=''; try { G.UI.refreshMenu(); } catch(e){ err=e.message; } return { err, btn:!!document.getElementById('btnHidden'), cardsOpen:(()=>{ try{ G.UI.openCards(); const t=document.getElementById('modalTitle'); const b=document.getElementById('modalBody'); const out={ ttl:(t&&t.textContent)||'', body:(b&&b.innerText)||'' }; G.UI.closeModal(); return out; }catch(e){ return {err:e.message}; } })() }; })())`));
+    chk(tag + ' 大厅刷新/名片弹窗正常：名片数 372、无「隐藏专属/隐藏名片/未知信号」文案', !badge2.err && !badge2.btn && badge2.cardsOpen && badge2.cardsOpen.ttl === '名片' && /共 372 张/.test(badge2.cardsOpen.body || '') && !/隐藏专属|隐藏名片|未知信号|隐藏发现/.test((badge2.cardsOpen.ttl || '') + (badge2.cardsOpen.body || '')), { err: badge2.err, btn: badge2.btn, ttl: badge2.cardsOpen && badge2.cardsOpen.ttl, hit: badge2.cardsOpen && (String(badge2.cardsOpen.body || '').match(/隐藏专属|隐藏名片|未知信号|隐藏发现/g) || null), cnt: badge2.cardsOpen && /共 372 张/.test(badge2.cardsOpen.body || '') });
 
     // ---------- ⑤ 手枪对决全流程 ----------
     const pst = J(await ev(`JSON.stringify((()=>{
@@ -156,8 +147,8 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
 
     if (!cfg.m) await b.shot(DIR + 't139_after_pistol_pc.png');
 
-    const hcs = J(await ev(`JSON.stringify((()=>{ const out={}; for(const q of [['tdm','campus'],['war','skyport'],['armor','armorsolar']]){ const g=G.Game; g.quitBattle(true); g.startBattle({ mode:q[0], mapId:q[1], diff:1, ranked:false, training:false }); g.frozenAI=true; g.subState='playing'; g.countdown=0; g.playerLocked=false; g.paused=false; const c=g.hiddenCache, m=g.map; let free=0, inb=false; if(c){ const r=G.collideStep(m,c.x,c.z,0.7,c.x,c.z); free=Math.hypot(r.x-c.x,r.z-c.z); inb=Math.abs(c.x)<=m.size/2-6&&Math.abs(c.z)<=m.size/2-6; } out[q[1]]={ex:!!(c&&c.alive&&c.beam), inb, free:+free.toFixed(3)}; } return out; })())`));
-    chk(tag + ' 三张新图（含大战场 136m 加宽版 / 200m 装甲图）都能生成可破译的未知信号且落点不卡建筑不出界', ['campus', 'skyport', 'armorsolar'].every(k => hcs[k] && hcs[k].ex && hcs[k].inb && hcs[k].free <= 0.07), hcs);
+    const hcs = J(await ev(`JSON.stringify((()=>{ const out={}; for(const q of [['tdm','campus'],['war','skyport'],['armor','armorsolar']]){ const g=G.Game; g.quitBattle(true); g.startBattle({ mode:q[0], mapId:q[1], diff:1, ranked:false, training:false }); g.frozenAI=true; g.subState='playing'; g.countdown=0; g.playerLocked=false; g.paused=false; let err=''; try{ for(let i=0;i<5;i++) g.updateBattle(0.03); }catch(e){ err=e.message; } out[q[1]]={ err, noCache: !('hiddenCache' in g) || g.hiddenCache==null, noSignal: !g.fxGroup || g.fxGroup.children.every(o=>!o.userData||!o.userData.hiddenSignal) }; } return out; })())`));
+    chk(tag + ' 三张新图（含大战场 136m 加宽版 / 200m 装甲图）正常开战且均不再生成未知信号', ['campus', 'skyport', 'armorsolar'].every(k => hcs[k] && hcs[k].err === '' && hcs[k].noCache && hcs[k].noSignal), hcs);
 
     chk(tag + ' 全程无脚本错误', b.errors.length === 0, b.errors.slice(0, 3));
   } catch (e) {

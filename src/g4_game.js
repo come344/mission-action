@@ -1360,7 +1360,7 @@ const Game = G.Game = {
       else weapon = _pick(WEAPONS.filter(w => w.cls !== '近战' && w.cls !== '手枪')).id;
     }
     const lang = choice(CHAT_LANGS);                       // 先定聊天语言，再按该语言生成昵称
-    const card = rndInt(0, CARDS.length - (G.HIDDEN_CARDS ? G.HIDDEN_CARDS.length : 0) - 1);   // 随机动态名片（第 88 批：排除隐藏专属名片，人机不会提前使用）
+    const card = rndInt(0, Math.max(0, (G.PUBLIC_CARDS || CARDS).length - 1));   // 随机名片（第 93 批：隐藏专属名片取消，全部名片可随机）
     return { name: genBotName(this._nameSet, lang), lang, card, gender, outfit, level: lv, rankIdx, tierLabel, tierColor, tierIdx, rp: rpBot, weapon, feelPref: _fp };
   },
   rollRoster(cfg, force) {
@@ -1494,8 +1494,6 @@ const Game = G.Game = {
     if (this.sunSprite) { try { if (this.sunSprite.parent) this.sunSprite.parent.remove(this.sunSprite); if (this.sunSprite.material) this.sunSprite.material.dispose(); } catch (e) { } this.sunSprite = null; }
     this.sunDir = null; this._lensFlash = 0; this._sunVis = 0; this._night = false;
     if (this.starField && this.starField.parent) { try { this.starField.parent.remove(this.starField); } catch (e) { } }
-    if (this.hiddenCache) { try { if (this.hiddenCache.tex) this.hiddenCache.tex.dispose(); if (this.hiddenCache.beamGeo) this.hiddenCache.beamGeo.dispose(); if (this.hiddenCache.beamMat) this.hiddenCache.beamMat.dispose(); } catch (e) { } }
-    this.hiddenCache = null; this._hiddenHinted = false; this._hiddenResult = null;
     if (this.map && this.map.dir) this.map.dir.castShadow = false;
     if (this.clearLensFx) this.clearLensFx();
     this._rep = null;
@@ -1535,7 +1533,6 @@ const Game = G.Game = {
     if (mode === 'armor' && !ARMOR_MAPS.includes(this.cfg.mapId)) this.cfg.mapId = choice(ARMOR_MAPS);   // 第 86 批：装甲模式在 7 张 200×200 可破坏装甲图中选择/随机（各图载具编成不同）
     const map = this.getMap(this.cfg.mapId, mode === 'war'); const meta = map.meta;   // 大战场模式加载 1.45 倍超宽地图
     this.map = map; this.scene.add(map.group); map.group.visible = true;
-    this.spawnHiddenCache();   // 第 88 批：每局随机藏 1 处「未知信号」隐藏奖励
     this.scene.background = new THREE.Color(meta.sky);
     this.scene.fog = new THREE.Fog(meta.fog, meta.size * 0.6, meta.size * 1.9);
     this.time = 0; this.paused = false; this.frozenAI = true; this.playerLocked = true;
@@ -4161,67 +4158,6 @@ const Game = G.Game = {
     return id;
   },
 
-  /* ============ 第 88 批：隐藏奖励 —— 战场未知信号（金色 ❓ 光柱，步行靠近破译） ============ */
-  spawnHiddenCache() {
-    try {
-      const map = this.map; if (!map) return;
-      const lim = Math.max(8, map.size / 2 - 8);
-      let x = 0, z = 0, ok = false;
-      for (let i = 0; i < 90; i++) {
-        const ax = rnd(-lim, lim), az = rnd(-lim, lim);
-        if (Math.hypot(ax, az) < 11) continue;
-        const rr = G.collideStep(map, ax, az, 0.7, ax, az);
-        if (Math.hypot(rr.x - ax, rr.z - az) > 0.06) continue;
-        if (map.nav && map.nav.clearXZ && !map.nav.clearXZ(ax, az, ax, az)) continue;
-        x = ax; z = az; ok = true; break;
-      }
-      if (!ok) return;
-      const grp = new THREE.Group(); grp.position.set(x, 0, z);
-      const cubeM = new THREE.MeshLambertMaterial({ color: 0xffc94a, emissive: 0xff9a2a, emissiveIntensity: 0.9 });
-      const cube = new THREE.Mesh(UNIT_BOX, cubeM); cube.scale.set(0.7, 0.7, 0.7); cube.position.y = 0.85; grp.add(cube);
-      const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.8, 23), new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false }));
-      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; grp.add(ring);
-      const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64;
-      const ctx = cv.getContext('2d'); ctx.font = 'bold 50px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.lineWidth = 6; ctx.strokeStyle = '#6a3200'; ctx.strokeText('?', 32, 35); ctx.fillStyle = '#fff3b0'; ctx.fillText('?', 32, 35);
-      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false })); sp.scale.set(1.3, 1.3, 1); sp.position.y = 2.1; grp.add(sp);
-      // 远距离可见的淡金色信标光柱（不写深度、不参与碰撞；方便在 136m 大战场里也能远远看到线索）
-      const beamGeo = new THREE.CylinderGeometry(0.14, 0.42, 10, 6, 1, true);
-      const beamMat = new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.26, side: THREE.DoubleSide, depthWrite: false });
-      const beam = new THREE.Mesh(beamGeo, beamMat); beam.position.y = 5.0; grp.add(beam);
-      this.fxGroup.add(grp);
-      this.hiddenCache = { grp, x, z, cube, ring, sprite: sp, tex, beam, beamGeo, beamMat, alive: true };
-    } catch (e) { this.hiddenCache = null; }
-  },
-  updateHiddenCache(dt) {
-    const c = this.hiddenCache; if (!c || !c.alive) return;
-    const tt = this.time || 0;
-    c.cube.rotation.y += dt * 1.6;
-    c.cube.position.y = 0.85 + Math.sin(tt * 2.6) * 0.12;
-    c.sprite.position.y = 2.1 + Math.sin(tt * 2.2) * 0.1;
-    if (c.beamMat) c.beamMat.opacity = 0.22 + 0.08 * Math.sin(tt * 2.4);
-    c.ring.scale.setScalar(1 + Math.sin(tt * 3.0) * 0.08);
-    if (this.subState !== 'playing') return;
-    const p = this.player; if (!p || !p.alive || p.vehicle) return;
-    if (Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 2.2) this.collectHiddenCache();
-  },
-  collectHiddenCache() {
-    const c = this.hiddenCache; if (!c || !c.alive) return null;
-    c.alive = false; try { this.fxGroup.remove(c.grp); if (c.beamGeo) c.beamGeo.dispose(); if (c.beamMat) c.beamMat.dispose(); if (c.tex) c.tex.dispose(); } catch (e) { }
-    try { FX.burst(c.x, 1.05, c.z, 28, 0xffd24a, 2.8, 0.08, 0.6, { up: 1.2 }); } catch (e) { }
-    try { sfx('ui'); } catch (e) { }
-    const res = G.grantHiddenReward ? G.grantHiddenReward() : null;
-    if (res) {
-      this._hiddenResult = res;
-      if (G.UI && G.UI.toast) G.UI.toast('❓ 未知信号已破译：' + res.text);
-      if (G.UI && G.UI.medal) G.UI.medal('❓ 隐藏奖励 · ' + res.name, 'cy');
-      if (G.UI && G.UI.refreshMenu) { try { G.UI.refreshMenu(); } catch (e) { } }
-    }
-    this.hiddenCache = null;
-    return res;
-  },
-
   /* ---------------- 据点 ---------------- */
   buildDomZones() {
     this.map.zones.forEach(z => {
@@ -5510,12 +5446,6 @@ const Game = G.Game = {
   /* ---------------- 环境特效 ---------------- */
   updateWorldFx(dt) {
     this.shake = Math.max(0, this.shake - dt * 2.0);
-    // 第 88 批：隐藏奖励「未知信号」旋转 / 浮动 / 靠近破译 + 开局一次好奇心提示
-    this.updateHiddenCache(dt);
-    if (!this._hiddenHinted && this.subState === 'playing' && this.hiddenCache && this.hiddenCache.alive) {
-      this._hiddenHinted = true;
-      if (G.UI && G.UI.toast) G.UI.toast('❓ 战场藏有 1 处「未知信号」· 找到金色 ❓ 可破译隐藏奖励');
-    }
     // 第 83 批：2D 云片缓慢绕场漂移（只转一个 group，零额外 draw call）
     if (this.map && this.map.clouds) this.map.clouds.rotation.y += dt * 0.0045;
     this.updateEmpRings(dt);

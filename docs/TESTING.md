@@ -133,7 +133,7 @@ g.playerLocked = false; g.paused = false;
    - **地图连通性**：`G.validateMapConnectivity(G.buildMap(id, big))` 返回 `{ok, issues, reachRatio, fairness, spawnDist}`；全量 35 图 + 7 大战场加宽版在 t140 中校验。
    - **性能**：`G.Perf.marks`（`lobbyReady` / `mapBuild:<id>` / `battleStart:<mode>`）、`G.Perf.snapshot()`、`window.COD_DEBUG=true; G.Perf.initOverlay()` 后检查 `#perfOverlayDebug`。
    - **新手指引**：`#btnGuide` 可见、`G.UI.openGuide(true)` 弹窗 3 步、`localStorage['cod_op_guide_seen_v1']==='1'`、webdriver 下 `G.UI.maybeShowGuide()` 返回 false 不自动弹窗。
-   - 其它：`G.MAPS/G.STD_MAPS/G.ARMOR_MAPS/G.WAR_MAPS/G.MODES/G.HIDDEN_CARDS/G.PUBLIC_CARDS`、`G.Game.startBattle/onKill/applyGunDrop/updateBattle/updateWorldFx/hiddenCache`、`G.UI.openHidden/openCards/closeModal/refreshMenu`。
+   - 其它：`G.MAPS/G.STD_MAPS/G.ARMOR_MAPS/G.WAR_MAPS/G.MODES/G.PUBLIC_CARDS`（= CARDS，第 93 批取消 HIDDEN_CARDS）、`G.Game.startBattle/onKill/applyGunDrop/updateBattle/updateWorldFx`（无 hiddenCache）、`G.UI.openCards/closeModal/refreshMenu`。
 6. 断言与输出：沿用 `chk(name, ok, info)`，末尾 `X 通过 / Y 失败`，失败 `process.exitCode=1`；断言信息带数据便于诊断。
 7. 源码静态断言：`fs.readFileSync(FILE,'utf8')` 后 `chk('源码：...', /正则/.test(HTML))`；注意模板字符串内嵌套正则的 `/` 转义，必要时 `.includes()`。
 8. 写完先 `bash scripts/check.sh` → `bash scripts/build.sh` → `bash scripts/test_one.sh tNNN_batchXX.mjs`；再按影响面跑旧测试；提交前跑 `bash scripts/test_smoke.sh` / `bash scripts/test_full.sh`。

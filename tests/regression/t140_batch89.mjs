@@ -55,7 +55,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
       const btn = document.getElementById('btnGuide'); const vis = !!(btn && btn.offsetParent !== null);
       G.UI.openGuide(true); const title = (document.getElementById('modalTitle') || {}).textContent || ''; const body = (document.getElementById('modalBody') || {}).innerText || '';
       const opened = !!(document.getElementById('modal') && document.getElementById('modal').offsetParent !== null);
-      const steps = ['选模式开打','配好装备','找隐藏奖励'].filter(t => body.includes(t)).length;
+      const steps = ['选模式开打','配好装备','做任务拿奖励'].filter(t => body.includes(t)).length;
       const seen1 = localStorage.getItem('cod_op_guide_seen_v1');
       G.UI.closeModal();
       return { seen0, autoSkipped, btnVis: vis, opened, title, steps, seen1, manual: G.UI.maybeShowGuide(true), bodyNoBot: !body.includes('人机') };
@@ -74,10 +74,10 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
       const d = G.defaultSave();
       const merged = G.Acc.mergeSaves({ v:1, cp:500, settings:{ smart:true, autoPath:true, autoBattle:true }, hiddenFound:1, hiddenLog:[{at:1,text:'a',name:'a'}] }, { v:3, cp:900, hiddenFound:3, hiddenLog:[{at:2,text:'b',name:'b'}] });
       return { sv:G.SAVE_VERSION, defV:d.v, m1v:m1.v, assistsOff:m1.settings.smart===false&&m1.settings.autoPath===false&&m1.settings.autoBattle===false&&m1.settings.smartFire===false&&m1.settings.autoLoot===false&&m1.settings.smartADS===false,
-        idem:m1.hiddenFound===0&&Array.isArray(m1.hiddenLog)&&idem.v===3, m2v:m2.v, m2hf:m2.hiddenFound, m2log:m2.hiddenLog.length, m2clean:m2.hiddenLog.every(x=>x&&typeof x==='object'),
-        mergedV:merged.v, mergedHF:merged.hiddenFound, mergedLog:merged.hiddenLog.length, mergedAssist:merged.settings&&merged.settings.smart===false };
+        idem:v1.hiddenFound===undefined&&!('hiddenLog' in v1)&&idem.v===3&&idem.hiddenFound===undefined, m2v:m2.v, m2Has:{ hf:'hiddenFound' in m2, hl:'hiddenLog' in m2 },
+        mergedV:merged.v, mergedHas:{ hf:'hiddenFound' in merged, hl:'hiddenLog' in merged }, mergedCp:merged.cp, mergedAssist:merged.settings&&merged.settings.smart===false };
     })())`));
-    chk(tag + ' 存档迁移框架：v1→v3 关闭旧辅助、v2→v3 清洗 hiddenLog 并保留 ≤12 条、默认 v3、幂等且 mergeSaves 产出已迁移', mig.sv === 3 && mig.defV === 3 && mig.m1v === 3 && mig.assistsOff && mig.idem && mig.m2v === 3 && mig.m2hf === 0 && mig.m2log === 12 && mig.m2clean && mig.mergedV === 3 && mig.mergedHF === 3 && mig.mergedLog === 2 && mig.mergedAssist, mig);
+    chk(tag + ' 存档迁移框架：v1→v3 关闭旧辅助、v2→v3 清理旧隐藏奖励遗留字段（hiddenFound/hiddenLog 删除）、默认 v3、幂等且 mergeSaves 清理旧字段并迁移', mig.sv === 3 && mig.defV === 3 && mig.m1v === 3 && mig.assistsOff && mig.idem && mig.m2v === 3 && !mig.m2Has.hf && !mig.m2Has.hl && mig.mergedV === 3 && !mig.mergedHas.hf && !mig.mergedHas.hl && mig.mergedCp === 900 && mig.mergedAssist, mig);
 
     // -------- 持久化云存档（本机后端，AES-GCM 密文） --------
     const cu = 't' + (cfg.m ? 'mb' : 'pc') + '_u';

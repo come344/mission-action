@@ -35,16 +35,16 @@ three.min.js  (r157，内联为独立 <script>)
 ## 2. 模块职责与常用改动入口
 
 ### `src/01_head.html` / `src/02_ui.html`
-- 全部 CSS 与静态 DOM；`btnQuick` 文案「13 种模式 · 35 张地图」、`quickModeCount`、侧边菜单（`btnCard` / `btnHidden` / `btnGuide` 等）、弹窗骨架、触屏按钮。
+- 全部 CSS 与静态 DOM；`btnQuick` 文案「13 种模式 · 35 张地图」、`quickModeCount`、侧边菜单（`btnCard` / `btnGuide` 等；第 93 批已删除 `btnHidden`）、弹窗骨架、触屏按钮。
 - **静态计数文案不随 MODES/MAPS 自动更新**，改数量时必须同步，旧测试会断言。
 
 ### `src/g1_data.js`（约 5440 行）
 | 内容 | 关键符号 |
 | --- | --- |
-| 武器/配件/投掷物/被动/角色/名片/皮肤 | `WEAPONS`, `WMAP`, `ATTS`, `CARDS`, `CARDS_B31`, `HIDDEN_CARDS`, `PUBLIC_CARDS`, `GUN_SKINS`, `OUTFITS` |
-| 隐藏奖励 | `hiddenRewardStatus`, `grantHiddenReward`（5 张专属隐藏名片，普通池/一键解锁/补发均排除） |
+| 武器/配件/投掷物/被动/角色/名片/皮肤 | `WEAPONS`, `WMAP`, `ATTS`, `CARDS`, `CARDS_B31`, `PUBLIC_CARDS`（= `CARDS`，372 张均为普通名片）, `GUN_SKINS`, `OUTFITS` |
+| 隐藏奖励 | 第 93 批已取消（无隐藏发现入口/未知信号/隐藏专属名片；旧存档 legacy 字段在迁移与合并时删除） |
 | 地图/模式元数据 | `MAPS`(35), `STD_MAPS`(27), `ARMOR_MAPS`(8), `WAR_MAPS`(7), `MMAPD`, `MODES`(13), `MODE_WEAPON`, `NO_SKILL_MODES`, `skillsOff()` |
-| 存档与迁移 | `defaultSave()`(v3), `loadSave()`, `migrateSave()`, `G.SAVE_VERSION=3`, `SAVE_MIGRATIONS`（v1→v2 关闭辅助，v2→v3 规范化 hiddenFound/hiddenLog；新字段必须追加迁移） |
+| 存档与迁移 | `defaultSave()`(v3), `loadSave()`, `migrateSave()`, `G.SAVE_VERSION=3`, `SAVE_MIGRATIONS`（v1→v2 关闭辅助，v2→v3 删除旧隐藏奖励遗留字段 hiddenFound/hiddenLog；新字段必须追加迁移） |
 | 通行证/签到/抽奖/军需箱 | `bpRewardsFor`, `claimMonthlySign`, `doDraw`, `openCrate`, `_bpCache`, `_seasonGen` |
 | 音频 | `audioInit()`, `sfx()`, `G.VEH_SFX` |
 
@@ -68,10 +68,9 @@ three.min.js  (r157，内联为独立 <script>)
 | 系统 | 关键符号/说明 |
 | --- | --- |
 | 主循环/初始化 | `init()`（rAF `step` 中先 `G.Perf.frame(now)` 再 `this.loop(now)`；`G.UI.init()` 后 `G.Perf.initOverlay()`）、`updateBattle(dt)` |
-| 开局/清理 | `startBattle(cfg)`（先 `Perf.mark('battleStart:...')`，选图→`spawnHiddenCache()`→规则/配装）、`cleanupBattle()` |
+| 开局/清理 | `startBattle(cfg)`（先 `Perf.mark('battleStart:...')`，选图→规则/配装；第 93 批取消 `spawnHiddenCache()`）、`cleanupBattle()` |
 | 模式规则 | `makeProfile`、`rollRoster`、`onKill`、`checkMatchEnd`、`getHudScore`、`scoreText`、`canZone`、`cycleLoadoutGroup`、`doRespawn`、`tryPickupGun`、`applyGunDrop` |
 | 手枪对决 | `mode === 'pistol'`：主副=背包副手枪（默认 glock）、人机随机手枪、`noHex`、禁切配装/禁拾非手枪/禁占点；计分/结算/HUD 同步 |
-| 隐藏信号 | `spawnHiddenCache/updateHiddenCache/collectHiddenCache`：每局 1 处金色 ❓+光柱，2.2m 破译→`G.grantHiddenReward()`；cleanup 释放资源 |
 | 霜冻弹修复 | `cryoAt(x,z,owner)` 使用 `owner`（第 89 批 ESLint no-undef 修复了原 `o` 未定义） |
 | 智能战斗/载具/拾取 | `updateBot`/`updatePlayerAI`/`updatePlayerVehicleScan`/`updatePlayerVehicleAI`、`enterVehicle/exitVehicle/vehicleFire`、`gunScore/takePickedWeapon/applyGunDrop` |
 
@@ -90,11 +89,11 @@ three.min.js  (r157，内联为独立 <script>)
 ### `src/g5_defs.js` / `src/g5_ui.js` / `src/g5_art.js` / `src/g5_boot.js`
 - `g5_defs`：`cardHTML`、`G.SKULL_SVG`、`ASSIST_KEYS/NAMES`、`TOUCH_BTN_DEFS`（含 `chatBar`）。
 - `g5_ui` 枪械改装（第 91 批）：`openGunsmith()` 固定当前背包主武器 `this.gsWid`（无选择枪械列表），左栏 `.gsSlotTabs` 六类标签（`data-act="gsSlot"`：optic/muzzle/barrel/grip/mag/stock）→ 下方 `.gsOptList`（`data-act="gsPick"`，仅显示当前槽位配件）→ 属性；右栏模型预览 `#gsPv` / `_gsPv` 保留。`gsPick` 用 `G.gunsmithFor(wid)` 取默认配置，点选即保存并重建预览。
-- `g5_ui`：`const UI = G.UI`；`refreshMenu()`、`openModal`、`openCards`、`openHidden`、`openPass`、`openGuide/maybeShowGuide`（第 89 批 3 步新手指引，`navigator.webdriver` 下不自动弹窗）、`modeSub`、匹配/部署/触屏/设置（含账号设置）。
+- `g5_ui`：`const UI = G.UI`；`refreshMenu()`、`openModal`、`openCards`、`openPass`（第 93 批删除 `openHidden`）、`openGuide/maybeShowGuide`（第 89 批 3 步新手指引，`navigator.webdriver` 下不自动弹窗）、`modeSub`、匹配/部署/触屏/设置（含账号设置）。
 - `g5_art`：`escapeHtml`、`operatorSVG`；`g5_boot`：`load` 时 `Game.init()`。
 
 ### `src/g6_account.js`（约 730 行）+ `server/cloud-sync.mjs`
-- 客户端：本地 AES-GCM 加密账号记录、`AUTOSYNC_KEY='cod_op_autosync_v1'`、`mergeSaves(a,b)`（数值 max / 数组并集 / 隐藏发现字段 / 合并前 `migrateSave`）、`ACC.cloudMode()` 返回 `{mode:'persistent'|'legacy', api}`。
+- 客户端：本地 AES-GCM 加密账号记录、`AUTOSYNC_KEY='cod_op_autosync_v1'`、`mergeSaves(a,b)`（数值 max / 数组并集 / 清理旧隐藏字段 / 合并前 `migrateSave`）、`ACC.cloudMode()` 返回 `{mode:'persistent'|'legacy', api}`。
 - **云同步读取优先级**：若 `window.COD_CLOUD_API` 或 `<meta name="cod-cloud-api">` 配置了 URL → 走持久化后端 `GET/PUT /api/records/:topic`（无过期）；否则回退旧版多节点公共 ntfy 中转（`X-Message-Expire: 7d`，仅兼容）。`login()` 新设备仅云端有存档时无条件恢复云端存档。
 - `server/cloud-sync.mjs`：零依赖 Node 22 文件持久化服务（原子写入、2MiB 上限、topic 校验、按 IP 限流、CORS、`/api/health`）；Dockerfile 已提供；`server/cloud-sync.test.mjs` 自测。
 - 永久备份码（`recCode`）仍可在设置中使用；账号相关测试见 `t137_batch86.mjs`、`t140_batch89.mjs`。
@@ -104,7 +103,7 @@ three.min.js  (r157，内联为独立 <script>)
 - **新增模式**：`g1_data.js` 的 `MODES`/`MODE_WEAPON`/`NO_SKILL_MODES` → `g4_game.js` 的 `makeProfile/rollRoster/startBattle/noHex/onKill/checkMatchEnd/getHudScore/scoreText/canZone/拾取/切配装` → `g5_ui.js` 的 `modeSub/deploy` → `02_ui.html` 静态计数 + `01_head.html` 高亮 → 更新模式数断言测试。
 - **新增地图**：`g1_data.js` 的 `MAPS`（+池数组）→ `g2_world.js` 的 `BLD_STYLE/DOM_EXTRA/theme` + `layXxx` → 跑 `G.validateMapConnectivity` + `t107/t108/t137/t140`；大战场加宽布局必须按 `S` 缩放或使用 `armorVariantLayout`。
 - **新增存档字段**：`defaultSave` 默认值 → `loadSave` 规范化 → `G.SAVE_VERSION++` + `SAVE_MIGRATIONS[旧版本]` → `mergeSaves` 合并规则 → fixtures 测试。
-- **新增隐藏/稀有奖励**：数据表 + 普通池隔离（`PUBLIC_CARDS`/`!c.hidden`）+ 发奖入口 + 持久化字段 + `mergeSaves` + 弹窗入口 + 测试。
+- **新增稀有奖励（第 93 批后）**：数据表 + 发奖入口 + 持久化字段 + `mergeSaves` + 弹窗入口 + 测试；不要再恢复「未知信号/隐藏发现」这类局内隐藏奖励。
 - **新音效**：`g1_data.js` `sfx(name)` 的 `case`；载具专属 `G.VEH_SFX`；`sfx('med')` 已删除勿加回。
 - **云存档部署**：`npm run server` 或 Docker；客户端 `bash scripts/build.sh --cloud-api https://your-server`。
 - **平衡/地图体检**：`node scripts/balance_report.mjs [--no-match] [--json] [--out=...]`（数据结构/武器 DPS/TTK 分系/13 模式 roster/42 地图连通性/可选 30s 确定性自动对局）。
@@ -128,7 +127,7 @@ three.min.js  (r157，内联为独立 <script>)
 6. **内存释放**：独占几何/材质/贴图用完即释放；共享资源标 `__shared`；地图缓存单图 LRU；`cleanupBattle` 重置隐藏信号/太阳/星空/载具状态。
 7. **贴图滤镜**：`pixelSky` `_noAniso` 不进 8x 各向异性；2D 云/天空不要加各向异性。
 8. **`grantRandomMissing` 本身不 `persist()`**：由调用方统一持久化。
-9. **隐藏名片**：`cardsUnlocked` 的 `unlockAll` 也不返回未拥有隐藏名片；`missingCollectibles` 排除 `hidden`；人机随机名片用 `PUBLIC_CARDS.length`。
+9. **名片池**：第 93 批已取消隐藏专属名片，`CARDS` 372 张全部可解锁/随机；`PUBLIC_CARDS` 与 `CARDS` 相同；不要重新引入 `hidden` 字段或 `HIDDEN_CARDS`。
 10. **存档迁移**：`migrateSave` 在 `loadSave`、`mergeSaves`、`applySave` 都会运行；旧档字段缺失除迁移外仍由 `loadSave` 深合并兜底。新增字段要同步三处与 fixtures。
 11. **测试随机源**：默认固定种子后，新测试不要依赖 `Date.now()` 做唯一命名（用 tag/索引）；需要变化的随机分布测试显式 `b.resetRandom(seed)`。
 12. **新手指引自动弹窗**：仅在非 webdriver 环境自动出现；测试通过 `G.UI.openGuide(true)` 显式验证。
