@@ -7,7 +7,7 @@
 | 项目 | 值 |
 | --- | --- |
 | 当前批次 / 版本 | **第 92 批（载具装甲 ×3 + 坦克/步战车/直升机武器槽 + 0.5× 变焦 + 地狱火锁定导弹）/ v92** |
-| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；tag `v92` = `待提交（v92 提交后回填）`；上一 tag `v91` = `1dcfb80` |
+| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；tag `v92` = `b04c6ad`；上一 tag `v91` = `1dcfb80` |
 | 线上应用 | `app_17mdm67kryn`（https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn） |
 | 当前线上 release | **v92：`7723673048683400413`（finished）**；上一版 v91：`7723644227334654945` |
 | 构建产物 | 仓库根 `使命行动.html`（Git 忽略；`bash scripts/build.sh` 生成） |
@@ -54,8 +54,8 @@
 - `bash scripts/test_smoke.sh`（t143/t142/t141/t140/t139/t107/t137）：**7/7 全部通过**（t143 69/0、t142 36/0、t141 33/0、t140 21/0、t139 45/0、t107 31/0、t137 49/0）。
 - 全量回归 `t102–t143`（42 个，最终版构建）：`tests/logs/full_20261227_011052.log` 全量 **42/42 全部通过**（0 失败）。
 - 发布：v92 覆盖发布到线上 `app_17mdm67kryn`，release `7723673048683400413` status **finished**；`docs/RELEASES.md` 已同步。
-- GitHub Actions `ci`：待推送后由 GitHub Actions 运行（push + tag v92 触发 check-and-build / smoke 7 项）。
-- GitHub Release：待执行 `bash scripts/release_github.sh v92 "使命行动 v92"`（资产 `mission-action-v92.html` + `.sha256`）。
+- GitHub Actions `ci`：v92（commit `b04c6ad` / tag `v92`）两次触发（push + tag）均 **success**：run `51986151084`、run `51986151280`（`check-and-build` + `smoke` 7 项：t143/t142/t141/t140/t139/t107/t137）。
+- GitHub Release：已创建 `v92`（https://github.com/come344/mission-action/releases/tag/v92），资产 `mission-action-v92.html`（2,813,871 字节）+ `mission-action-v92.sha256`。。
 
 ### 第 91 批（2026-12-26）
 - `tests/regression/t142_batch91.mjs`：**36/0 双端通过**（pc 1280×680 + mobile 844×390）。
@@ -182,12 +182,12 @@
 ## 8. 交接更新日志
 
 ### 第 92 批（2026-12-27，载具装甲 ×3 + 武器槽 + 0.5× 变焦 + 地狱火锁定）
-- 版本 / tag：v92（`待提交（v92 提交后回填）`；上一 tag `v91` = `1dcfb80`）
+- 版本 / tag：v92（`b04c6ad`；上一 tag `v91` = `1dcfb80`）
 - 需求摘要：① 地面载具除小型车外装甲强度 ×3；② 坦克/步战车 1 主炮 2 同轴机枪，鼠标右键 0.5× 变焦；③ 武装直升机 1 机炮 2 火箭弹 3 可锁定目标的地狱火导弹。
 - 源码改动：`src/g1_data.js`（HP ×3、VEH_WEAPONS、mg/hellfire 参数、VEH_SFX 3 个新音效 + sfx case）、`src/g4_vehicles.js`（武器槽/冷却/开火/地狱火模型与追踪/锁定/变焦镜头/HUD 依赖方法）、`src/g4_game.js`（载具内 1/2/3 键与右键变焦）、`src/g5_ui.js`（HUD 武器槽/变焦/锁定 + 按钮事件 + btnADS 车内变焦）、`src/01_head.html` + `src/02_ui.html`（vehHint 样式、vehLock、防遮挡）。
 - 新增/更新测试：新增 `t143_batch92.mjs`（69 项）；更新 `t133_batch82.mjs`（40 项）、`t136_batch85.mjs`（38 项）；`test_smoke.sh` 加入 t143。
-- 验证结果：专项 69/0 双端；受影响 6 个旧测试全过；冒烟 7/7；全量 `t102–t143` **42/42 全部通过**（`full_20261227_011052.log`）；CI 待推送后运行。
-- 构建与发布：2,813,871 字节；sha256 `8693c19f0cdf3536d77ef75dd56ec2990f3746437d7fea721f4049359539d633`；release `7723673048683400413`（finished）；GitHub Release 待创建（v92 资产 mission-action-v92.html + .sha256）。
+- 验证结果：专项 69/0 双端；受影响 6 个旧测试全过；冒烟 7/7；全量 `t102–t143` **42/42 全部通过**（`full_20261227_011052.log`）；CI 两次触发均 success（run 51986151084 / 51986151280）。
+- 构建与发布：2,813,871 字节；sha256 `8693c19f0cdf3536d77ef75dd56ec2990f3746437d7fea721f4049359539d633`；release `7723673048683400413`（finished）；GitHub Release 已创建 v92（资产 mission-action-v92.html 2,813,871 字节 + .sha256）。
 - 已知问题 / 下一步：见 §6/§7。
 
 ### 第 91 批（2026-12-26，奖励上限 + 枪械改装新左栏 + 冲刺键位与滑铲）
