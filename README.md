@@ -42,6 +42,25 @@ node scripts/balance_report.mjs --no-match
 
 也可以使用 `npm run check` / `npm run build` / `npm run test:smoke` / `npm run test:full` / `npm run lint` / `npm run preflight` / `npm run test:server` / `npm run balance`。
 
+### 本地 TaCZ 枪械资源（第三方资源不入公开仓库）
+
+TaCZ 官方默认包资源为 CC BY-NC-ND 4.0，**不提交、不内嵌到公开构建/线上发布**。需要本地体验真实模型/动画/音效时：
+
+```bash
+# 1) 将 TaCZ 1.20.1 官方源缓存到本机（例如 ~/.cache/tacz/TACZ，已 gitignore 的 .tacz-cache/ 亦可）
+# 2) 生成离线 bundle（仅本机）
+node tools/tacz/build-bundle.mjs --pack <TACZ>/src/main/resources/assets/tacz/custom/tacz_default_gun \
+  --defaults <TACZ>/src/main/resources/assets/tacz/animations \
+  --guns m4a1,ak47,glock_17,ai_awp --out .tacz-cache/bundles/multi4.bundle.json
+# 3) 构建本地带资源版本（输出到 dist-local/，不入库）
+python3 src/build.py --out dist-local/tacz-acceptance.html --tacz-bundle .tacz-cache/bundles/multi4.bundle.json
+# 4) 跑专项（桌面+手机；无本地 bundle 时自动跳过真资源段，仅测公开回退与合成 ZIP 导入）
+node tests/regression/t144_batch93.mjs
+node --test tests/tacz/tacz_core.test.mjs
+```
+
+运行游戏后可在「设置 → 🔫 TaCZ 枪械资源」直接导入本地枪包 ZIP（仅保存在本机浏览器内存）。详细设计/兼容矩阵/未完成项见 `docs/TECHNICAL_DECISIONS.md`、`docs/TA_CZ_COMPAT_MATRIX.md`、`docs/TASK_STATUS.md`。
+
 ## 云存档后端
 
 客户端默认仍兼容旧版公共 ntfy 中转，但**正式云存档**使用 [`server/cloud-sync.mjs`](server/cloud-sync.mjs)（零依赖 Node 22，Dockerfile 已就绪）：

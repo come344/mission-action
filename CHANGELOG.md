@@ -3,6 +3,13 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v93 — 第 93 批（2026-12-27，渲染架构 + TaCZ 移植第一阶段，开发分支 / PR 待合并）
+- **P0/P1 渲染基础**：新增 `src/g8_render.js`（`G.RenderCore`：WebGL2 后端/能力探测/上下文丢失恢复/整帧 Draw+Triangle 统计/画质建议），接入 `Game.init/loop`；沿用既有动态分辨率与画质分级；WebGPU 仅探测上报不启用（D-001）。
+- **P2 通用枪包层**：新增 `src/g8_tacz_core.js`（宽容 JSON、Bedrock geometry 归一、TaCZ 等价骨骼/旋转/UV、Bedrock 动画归一/采样/play/loop/fade/事件、`validateGun`）与 `src/g8_tacz.js`（第一人称独立视模、第三人称 LOD 挂枪、声明式 FSM、本地 ZIP 导入、`G.TaczAudio` 原始 OGG 解码/3D 衰减/低通/声像/节流/声部池/压缩限幅、设置面板导入入口）；`sfx()` 顶部接入原始枪声优先，未映射回退合成；`quitBattle` 释放视模。
+- **P3 批量工具**：新增 `tools/tacz/build-bundle.mjs` 与 `src/build.py --tacz-bundle`；官方默认包映射 30/30 枪通过校验（`docs/TA_CZ_COMPAT_MATRIX.md`），本地 4 枪 bundle 在桌面/手机实跑 m4a1 闭环（81 骨骼/9490 三角形/36 clips/95 样本预解码/换弹动画+事件音/切枪/配件/第三人称 LOD）。
+- **合规**：公开构建不含 TaCZ 资源（仍 ~2.9MiB），资源仅本机缓存/`dist-local/`（gitignore）；CC BY-NC-ND 4.0 记录在 `docs/ASSET_SOURCES.md`。
+- **测试**：新增 `tests/tacz/tacz_core.test.mjs` 5/5；`tests/regression/t144_batch93.mjs` 本地带 bundle 双端 35/0（公开无 bundle 段与合成 ZIP 导入也通过）；`scripts/check.sh` 通过；真实第三方包与真机性能/30 分钟压力未完成（见 `docs/TASK_STATUS.md`）。
+
 ## v92 — 第 92 批（2026-12-27，载具装甲 ×3 + 武器槽 + 0.5× 变焦 + 地狱火锁定导弹）
 - **地面载具装甲 ×3**：`g1_data.js` `VEHICLES` 中 tank 1600→4800、ifv 1100→3300、mlrs 850→2550（小型突击车 jeep 900 与直升机 heli 900 保持）；`damageVehicle` 伤害倍率不变。实测 120mm 主炮击毁：tank 32 发 / ifv 18 发 / mlrs 13 发（原约 11/6/5 发），jeep 4 发 / heli 5 发。
 - **载具武器槽**：新增 `G.VEH_WEAPONS`：tank/ifv `1 主炮 + 2 同轴机枪`（tank 12.7mm 18 伤害/0.085s；ifv 7.62mm 15 伤害/0.075s）；heli `1 30mm 机炮 + 2 火箭弹 + 3 AGM-114 地狱火导弹`；jeep/mlrs 单武器。`vehicleFire(v,actor,isBot,slot)` 按槽位开火，主炮/机炮 `fireCd`、同轴机枪 `mgCd`、火箭 `mainCd`、地狱火 `hellfireCd` **独立冷却互不阻塞**；人机坦克/步战车近距步兵切机枪，人机直升机保留机炮+火箭连携并偶发锁定地狱火。

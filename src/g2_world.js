@@ -3148,7 +3148,8 @@ function buildOperator(opt) {
     group.add(sh); parts.arms.push(sh);
   }
   // 枪（贴在右胸前，枪托抵肩）
-  const gun = buildGun(opt.weapon || 'm4a1', opt.skin, opt.optic, opt.atts);
+  // 第 93 批：优先 TaCZ LOD 挂枪（本地导入/离线 bundle 命中时）；否则回退原程序化枪模
+  const gun = (G.TaczRuntime && G.TaczRuntime.buildActorGun && G.TaczRuntime.buildActorGun(opt.weapon || 'm4a1', { optic: opt.optic })) || buildGun(opt.weapon || 'm4a1', opt.skin, opt.optic, opt.atts);
   gun.position.set(0.17, 1.2, -0.24);
   gun.rotation.y = 0.02;
   group.add(gun);

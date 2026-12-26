@@ -2,7 +2,19 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
-## 1. 当前快照
+## 0. 第 93 批 overhaul 进行中（先读这里）
+
+| 项目 | 值 |
+| --- | --- |
+| 当前分支 | **`feature/rendering-tacz-overhaul`**（从 main `07c64ad` 切出；基线文档 commit `14ae103`） |
+| 任务书 | 用户附件《游戏架构与TaCZ全面升级任务.md》；实施状态见 **`docs/TASK_STATUS.md`**，兼容矩阵见 **`docs/TA_CZ_COMPAT_MATRIX.md`** |
+| 已完成 | P0；P1 RenderCore（WebGL2 主后端 + WebGPU 仅探测上报，D-001）；P2 自适应枪包层/第一人称视模/动画/音效/第三人称 LOD/本地 ZIP 导入/m4a1 闭环；P3 CLI 批量转换 + 官方默认包 30 把映射校验（30/30）+ 4 把代表枪双端实跑；P4 合成 ZIP 导入链路（真实第三方包未测）；P5 双端 SwiftShader 实跑与退出释放，测试/文档已更新 |
+| 关键新增文件 | `src/g8_render.js`、`src/g8_tacz_core.js`、`src/g8_tacz.js`、`tools/tacz/build-bundle.mjs`、`tests/tacz/tacz_core.test.mjs`、`tests/regression/t144_batch93.mjs` |
+| 本地资源/构建（不入库） | `~/.cache/tacz/TACZ`（TaCZ 1.20.1 HEAD `b971bad7ea7d61c7b9b2b8d3a5ab28b058e9eb2a`）；`node tools/tacz/build-bundle.mjs --pack ~/.cache/tacz/TACZ/src/main/resources/assets/tacz/custom/tacz_default_gun --defaults ~/.cache/tacz/TACZ/src/main/resources/assets/tacz/animations --guns m4a1,ak47,glock_17,ai_awp --out .tacz-cache/bundles/multi4.bundle.json`；`python3 src/build.py --out dist-local/tacz-acceptance.html --tacz-bundle .tacz-cache/bundles/multi4.bundle.json`；公开构建 `bash scripts/build.sh` 永远不含 TaCZ 资源 |
+| 已跑验证 | `check.sh` OK；`tacz_core.test.mjs` 5/5；`t144_batch93.mjs`（带本地 4 枪 bundle）双端 **35/0**；公开构建 2,897,696 字节 sha `c051ef4d...`，启动无错；未跑原 42 个全量回归/冒烟（时间所限，PR CI 会跑 smoke，合并前需补全量） |
+| 交接注意 | ① TaCZ 资源 CC BY-NC-ND 4.0，绝不 commit/公开部署 `.tacz-cache/` 与 `dist-local/`；② `G.RenderCore` 接管 renderer.info.autoReset=false，`frame()` 在帧首结算上一帧 draw/tri 并 reset；③ `g8_tacz_core.js` cube 旋转按 TaCZ Y-up 等价公式（D-006），不要改回朴素 Z→Y→X；④ `audioInit` 会调用 `TaczAudio.onAudioReady()` 预解码；⑤ `quitBattle` 调 `releaseFirstPerson()`；⑥ 未完成项在 TASK_STATUS 中如实标 `[ ]`（P4 真实第三方包、其余 26 把枪逐把实跑、非映射武器、真机性能/30 分钟压力、全量回归） |
+
+## 1. 当前快照（v92 基线）
 
 | 项目 | 值 |
 | --- | --- |

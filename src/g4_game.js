@@ -14,7 +14,9 @@ const Game = G.Game = {
   init() {
     G.ensureDaily(); syncRank();
     this.canvas = document.getElementById('scene');
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: ['high', 'ultra', 'cinematic'].indexOf(G.S.settings.quality || 'mid') >= 0, powerPreference: 'high-performance' });   // 第 68 批：高 / 极致 / 电影档开启 MSAA，配合 FXAA 后处理
+    // 第 93 批（P1）：统一通过 G.RenderCore 创建渲染器（能力探测 / 后端抽象 / 上下文丢失恢复）；无 RenderCore 时回退原逻辑
+    const r = this.renderer = (G.RenderCore && G.RenderCore.createRenderer) ? G.RenderCore.createRenderer(this.canvas, { quality: G.S.settings.quality || 'mid', antialias: ['high', 'ultra', 'cinematic'].indexOf(G.S.settings.quality || 'mid') >= 0 }) : new THREE.WebGLRenderer({ canvas: this.canvas, antialias: ['high', 'ultra', 'cinematic'].indexOf(G.S.settings.quality || 'mid') >= 0, powerPreference: 'high-performance' });   // 第 68 批：高 / 极致 / 电影档开启 MSAA，配合 FXAA 后处理
+    if (G.RenderCore && G.RenderCore.attach) G.RenderCore.attach(this, r);
     try { r.useLegacyLights = true; } catch (e) {}
     r.setClearColor(0x070a0d, 1);
     this.camera = new THREE.PerspectiveCamera(76, 16 / 9, 0.06, 520);
@@ -965,6 +967,7 @@ const Game = G.Game = {
     const hidden = typeof document !== 'undefined' && document.hidden;
     // 第 69 批：切后台 / 锁屏时整帧跳过（不推进对局、不跑特效与界面动画），回到前台再继续，降低熄屏耗电
     if (hidden) return;
+    if (G.RenderCore && G.RenderCore.frame) G.RenderCore.frame(raw);   // 第 93 批：统一帧时间/渲染统计（后端无关）
     if (G.tickDynSkins) G.tickDynSkins(now / 1000);   // 第 25 批：动态皮肤（极光 / 呼吸 / 流光 / 频闪）逐帧动画
     if (state === 'battle') {
       if (!this.paused) {
@@ -5715,6 +5718,8 @@ const Game = G.Game = {
       if (p.flash) p.flash.visible = false;
       if (this._nadeHand) this._nadeHand.visible = false;
       this.hideFpMed();   // 第 47 批：第三人称下同时隐藏打针手臂与针管手模（第三人称动作由角色模型播放）
+      // 第 93 批：第三人称隐藏 TaCZ 第一人称视模（角色模型使用 TACZ LOD 挂枪）
+      if (G.TaczRuntime && G.TaczRuntime.active) { try { G.TaczRuntime.updateFirstPerson(this, dt, p, vm, scoped, true); } catch (e) {} }
       return;
     }
     if (p.mesh) p.mesh.visible = false;
@@ -5929,6 +5934,12 @@ const Game = G.Game = {
     // 第 62 批：机械瞄具（含高倍狙击枪装回机瞄）开镜保持枪模可见，仅靠机械瞄具瞄准
     const _ironVm = !w.optic || w.optic === 'iron';
     vm.visible = !(scoped && ads > 0.78 && !_ironVm);
+    // 第 93 批：TaCZ 第一人称视模覆盖层（原始模型/骨骼动画/换弹/拉栓/事件音效）；接管时隐藏旧的程序化枪模，保留手雷/打针手模
+    if (G.TaczRuntime && G.TaczRuntime.active) {
+      let taczOn = false;
+      try { taczOn = G.TaczRuntime.updateFirstPerson(this, dt, p, vm, scoped, false); } catch (e) { if (G.TaczRuntime.errors) G.TaczRuntime.errors.push('fp: ' + String(e && e.message || e)); }
+      if (taczOn) vm.visible = false;
+    }
   },
 
   /* ---------------- 人机目标（导航） ---------------- */
@@ -6881,6 +6892,8 @@ const Game = G.Game = {
       this.cleanupBattle();
       this.player = null; this.actors = [];
     }
+    // 第 93 批：退出战斗时释放 TaCZ 第一人称视模挂点，避免大厅/下一局残留
+    if (G.TaczRuntime && G.TaczRuntime.releaseFirstPerson) { try { G.TaczRuntime.releaseFirstPerson(); } catch (e) {} }
     this.state = 'menu'; this.subState = '';
     this.applyDpr();
     G.UI.hideKillcam(); G.UI.showSpawnOv(null); G.UI.showCountdown(0); G.UI.setScope(false); G.UI.setSpectate(null);

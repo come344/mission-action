@@ -817,7 +817,7 @@ class Actor {
     this.mag = w.mag; this.res = w.res; this.reloading = false; this.reloadT = 0;
     if (this.mesh) {
       if (this.gun) this.mesh.remove(this.gun);
-      const gun = buildGun(id, this.isBot ? this.skin : (G.equippedGunSkin(id) || null), this.optic, this.atts);
+      const gun = (G.TaczRuntime && G.TaczRuntime.buildActorGun && G.TaczRuntime.buildActorGun(id, { optic: this.optic })) || buildGun(id, this.isBot ? this.skin : (G.equippedGunSkin(id) || null), this.optic, this.atts);
       gun.position.set(0.17, 1.2, -0.24); gun.rotation.y = 0.02;
       const _hi = this.mesh.userData && this.mesh.userData.hi;
       if (_hi) { const oi = _hi.indexOf(this.gun); if (oi >= 0) _hi.splice(oi, 1); _hi.push(gun); gun.visible = !this._lodFar; }

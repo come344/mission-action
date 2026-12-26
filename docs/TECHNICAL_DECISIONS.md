@@ -25,3 +25,14 @@
 
 ## D-005 第三人称与移动端性能
 - 第一人称：完整网格 + 原始动画（60Hz 视模）；第三人称/敌方：优先 LOD 模型、序列帧或低频动画更新（15–20Hz），共享几何/贴图缓存，按需懒加载；手机端默认关闭高模或降级 LOD，动态分辨率守护帧率。
+
+## D-006 Cube 旋转与坐标等价（第 93 批实测修正）
+- 现象：最初把 Bedrock cube 旋转简单当作 Y-up 下绕 cube.pivot 的 Z→Y→X 旋转，导致 m4a1 `handguard_tactical` 310 个带旋转的细长立方体炸开（模型世界包围盒 6×10×10m，第一人称几乎不可见）。
+- 根因：TaCZ `BedrockModel` 的 Bedrock→Java 模型空间转换对 Y 轴翻转（`y = pivotY - originY - sizeY`），cube 旋转矩阵为 `T(pivot)-Rz-Ry-Rx`，经 Y 翻转共轭后在 Y-up 空间等价于 `Rx(-θx)` 先、`Ry(θy)` 次、`Rz(-θz)` 后，再平移 `(cube.pivot - bone.pivot)`。
+- 修正：`g8_tacz_core.js` `_rotator` 与 `buildGeometry` 按上述公式逐 cube 烘焙；世界包围盒改用 `Box3.setFromObject(root)` 作为自动缩放基准（m4a1 恢复到 1.0×1.32×2.48m，第一人称 autoScale≈0.25）。
+- 验证：m4a1 截图 `tests/screenshots/tacz_fp_idle.png` / `tacz_fp_reload.png` / `tacz_tp_actor.png`；t144 双端 35/0。
+
+## D-007 第一人称视模居中与释放（第 93 批实测修正）
+- 居中位移必须放在被 `fit.scale` 缩放的子组内（Three.js position 不受自身 scale 影响），否则视模中心偏移到相机后方/出画。
+- 退出战斗 `Game.quitBattle` 调用 `G.TaczRuntime.releaseFirstPerson()` 移除并释放相机挂点；切枪由 `lastWid` 检测重建；未映射/近战武器直接 `_destroyVm` 回退原程序化枪模。
+- `G.TaczAudio.onAudioReady` 由 `audioInit` 在 WebAudio 就绪后触发预解码（bundle 脚本加载早于首次手势时不会漏预载）。
