@@ -77,6 +77,11 @@ three.min.js  (r157，内联为独立 <script>)
 
 ### `src/g4_vehicles.js` / `src/g4_util.js`
 - 载具系统（`G.rayVehicle` 爆反装甲、`G.VEH_SFX` 五类专属音效、`G.disposeMapGroup`、`armorVariantLayout` 等）与 `addVehicleDetails` 细节；`G.setDailyMax`、`makeLetterSprite`。
+- **载具装甲 / 武器槽 / 变焦 / 地狱火（第 92 批）**：
+  - `g1_data.js`：`VEHICLES` 中 tank 4800 / ifv 3300 / mlrs 2550（×3），jeep 900、heli 900 不变；新增 `G.VEH_WEAPONS`（tank/ifv：1 主炮 + 2 同轴机枪；heli：1 机炮 + 2 火箭弹 + 3 地狱火导弹 lock；jeep/mlrs 仅 1 号）；`G.VEH_SFX` 新增 `tank.mg='vehTankMg'`、`ifv.mg='vehIfvMg'`、`heli.missile='vehHeliMissile'`，sfx 中各有独立 case；heli 新增 `hellfireDmg 340 / hellfireSplash 5.4 / hellfireCd 4.2 / hellfireSpeed 48 / hellfireRange 170 / hellfireLockT 0.55`，tank/ifv 新增 `mgName/mgDmg/mgCd/mgSpeed`。
+  - `g4_vehicles.js`：`vehicleWeapons / selectVehicleWeapon / toggleVehicleZoom / heliLockInfo / updateHeliLock`；`vehicleFire(v,actor,isBot,slot)` 分派 `_vehFireSlot`（独立冷却：slot1 `fireCd`、同轴机枪 `mgCd`、直升机火箭 `mainCd`、地狱火 `hellfireCd`）；`spawnVehShot(...,opts)` 支持 `hellfire` 专用模型（橄榄绿弹体+黄环+尾翼+蓝白尾焰）、`homing` 追踪转向（turnRate 2.9 rad/s，24→48m/s）、`vehMul 1.5`；`updateHeliLock` 在 0.17 rad 锁定锥内优先敌方载具，0.55s 锁定，保持锥 0.4 rad / 1.25× 距离，LOS 校验，切出 3 号/目标被毁自动解锁；玩家每帧更新，bot 仍走自动机炮+火箭连携（对敌方载具偶尔地狱火）。
+  - `g4_game.js`：载具内 `1/2/3` 键调用 `selectVehicleWeapon`（不再切换人物武器槽）；载具中右键调用 `toggleVehicleZoom`（FOV ×0.5，不再触发人物 ADS）；`updatePlayerVehicle` 用 `v.zoomK` 平滑变焦；下车/上车重置 `selWeapon/zoomOn/zoomK/锁定`。
+  - `g5_ui.js` + `02_ui.html` + `01_head.html`：`frameHud` 载具 HUD 显示武器槽按钮（`data-vslot`，激活高亮 / 地狱火锁定 🔒）、`🔭 0.5×` 按钮（`data-vzoom`）、当前槽位装填与提示；`#vehLock` 显示「锁定中 x% / 🔒 已锁定：目标名 · 左键发射地狱火」；点击委派调用 `selectVehicleWeapon / toggleVehicleZoom`，触屏「开镜」按钮在车内同效；`#vehHint` 用 `width:max-content` 单行自适应，`#hud:has(#vehHint.ride)` 时上移 `#protHint` 并隐藏 `#streakBtn` 防重叠。
 - **驾驶控制（第 90 批）**：玩家手动驾驶走 `v.pManual=true` + `v.pThrottle / v.pSteer`；`updatePlayerVehicle` 把 W/↑、S/↓ 映射为油门 ±1，把 A/D、←/→ 及触屏 `joyX` 映射为纯转向（`v.yaw` 与 `p.yaw` 同步旋转，`pSteer` 不产生平移），`driveVehicle(v,dt,mx,mz,{heading:true})` 沿车头方向加减速并衰减横向速度、不再让地面车头自动追速度方向；倒车保持车头朝前（负油门）。人机/自动战斗/旧测试仍走 `driveVehicle(v,dt,mx,mz)` 世界方向向量分支（`pManual=false`，`pMoveX/pMoveZ`）。车轮滚动方向按 `vel · fwd(yaw)` 有符号计算，倒车反转。
 - **冲刺 / 滑铲键位（第 91 批）**：`g4_game.js` `input.sprintShift/sprintCtrl/sprintStyle`——`ShiftLeft` → `sprintStyle=1`（双手抱枪），`ControlLeft` → `sprintStyle=0`（单手举枪），keyup 按仍按住的键重算；`updatePlayer` 设 `p._sprintFixedStyle`，`g3_actors.syncSprintStyle()` 有固定值时不再交替；`KeyC` 在 `input.sprintHeld` 为真时触发滑铲（否则仍蹲下/起身），`ControlLeft` 不再直接滑铲；触屏/双击 W/自动冲刺仍走两套交替（`sprintStyle=null`）。
 - **经济上限（第 91 批）**：`g1_data.js` `DRAW_CP_MAX=80 / DRAW_CREDITS_MAX=50 / MATCH_CREDITS_MAX=25`；`doDraw` CP 与强化晶体奖池取 `Math.min`；`MONTH_SIGN_REWARDS` 第 7/14/21 天追加 `{kind:'credits',amount:50/100/150}`（保留原角色/枪皮首项）；`g4_game.endMatch` 的 `creditsGain` 封顶 25 并写入 `G.UI.res.credits`。
@@ -107,10 +112,10 @@ three.min.js  (r157，内联为独立 <script>)
 ## 4. 测试与工具架构
 
 - `tests/lib/cdp.mjs`：零依赖 CDP 驱动；**默认固定 `Math.random` 种子 0x88C0FFEE**（mulberry32，可由 `launch({seed})` 覆盖、`seed:false` 关闭）并标记 `navigator.webdriver=true`（自动化环境跳过新手引导自动弹窗，避免阻塞既有测试）；`shot()` 自动 `mkdir -p`；返回 `seed/resetRandom`。
-- `tests/regression/t102–t142`：41 个双端批次验收，各自解析 `ROOT/FILE/DIR`，不硬编码机器路径。
+- `tests/regression/t102–t143`：42 个双端批次验收，各自解析 `ROOT/FILE/DIR`，不硬编码机器路径。
 - `scripts/check.sh`：node syntax + python syntax + 测试语法 + 跨文件顶层声明冲突 + ESLint（`no-redeclare/no-undef/no-dupe-keys/no-unreachable/no-constant-condition/no-func-assign/no-obj-calls/no-unsafe-negation/valid-typeof`）+ 硬编码路径检查。
 - `scripts/preflight.sh`：改动 `src/` 时强制同一批修改 `docs/HANDOFF.md / CHANGELOG.md / docs/RELEASES.md / package.json / tests/regression/*`，并阻止构建产物/归档/截图日志进入暂存区。
-- `scripts/test_smoke.sh`：默认 `t142_batch91 + t141_batch90 + t140_batch89 + t139_batch88 + t107_clip_fix + t137_batch86`（6 个核心测试，约 9–12 分钟）；GitHub Actions `smoke` job 使用 Chromium 执行。
+- `scripts/test_smoke.sh`：默认 `t143_batch92 + t142_batch91 + t141_batch90 + t140_batch89 + t139_batch88 + t107_clip_fix + t137_batch86`（7 个核心测试，约 10–13 分钟）；GitHub Actions `smoke` job 使用 Chromium 执行。
 - `scripts/balance_report.mjs`：本地无头体检（`--no-match` 不跑自动对局，默认跑 30s TDM 模拟）；不发送遥测。
 
 ## 5. 历史坑点（改动前必读）

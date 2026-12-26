@@ -5,7 +5,7 @@
 ```text
 tests/
 ├── lib/cdp.mjs          # 零依赖 CDP 驱动（Chromium + WebSocket；默认固定随机种子）
-├── regression/          # 活跃回归测试 t102–t142（41 个 .mjs）
+├── regression/          # 活跃回归测试 t102–t143（42 个 .mjs）
 ├── screenshots/         # 测试输出截图（Git 忽略；保留 .gitkeep）
 └── logs/                # test_full/test_one/balance 输出（Git 忽略；保留 .gitkeep）
 server/cloud-sync.test.mjs   # 云后端 Node 内置测试（无需浏览器）
@@ -27,19 +27,19 @@ bash scripts/check.sh                        # 语法 + ESLint + 跨文件声明
 bash scripts/preflight.sh                    # AI 交接门禁（改 src/ 必须同步文档/版本/测试）
 bash scripts/build.sh                        # 构建仓库根 使命行动.html（可加 --out / --cloud-api）
 bash scripts/test_one.sh t140_batch89.mjs    # 单跑（双端；日志写入 tests/logs/）
-bash scripts/test_smoke.sh                   # check+build+t142+t141+t140+t139+t107+t137（约 9–12 分钟）
-bash scripts/test_full.sh                    # 全量 t102–t142（顺序，约 40–60 分钟）
-bash scripts/test_full.sh t142_batch91.mjs t141_batch90.mjs
+bash scripts/test_smoke.sh                   # check+build+t143+t142+t141+t140+t139+t107+t137（约 10–13 分钟）
+bash scripts/test_full.sh                    # 全量 t102–t143（顺序，约 45–65 分钟）
+bash scripts/test_full.sh t143_batch92.mjs t142_batch91.mjs
 node --test server/cloud-sync.test.mjs       # 云后端自测
 node scripts/balance_report.mjs              # 平衡/地图体检（--no-match 跳过 30s 自动对局；--json）
 TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 ```
 
 - `scripts/test_full.sh` 不因单个失败中止，会把每个日志写入 `tests/logs/full_<时间>.log` 与 `.summary.txt`；失败退出码非 0。
-- 不要并行跑多个浏览器测试（机器负载高会拖慢并放大超时）；CI 的 `smoke` job 顺序跑 6 个核心测试（t142/t141/t140/t139/t107/t137）。
+- 不要并行跑多个浏览器测试（机器负载高会拖慢并放大超时）；CI 的 `smoke` job 顺序跑 7 个核心测试（t143/t142/t141/t140/t139/t107/t137）。
 - `scripts/balance_report.mjs` 输出写入 `tests/logs/balance_report.json`，不发送遥测；`--no-match` 仅做数据/地图检查（约 10 秒）。
 
-## 3. 活跃回归清单（t102–t142）
+## 3. 活跃回归清单（t102–t143）
 
 | 测试文件 | 验收主题（取自文件头注释） |
 | --- | --- |
@@ -84,6 +84,7 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 | `t140_batch89.mjs` | 第 89 批验收（工程优化批次）： |
 | `t141_batch90.mjs` | 第 90 批验收：① 玩家载具改为车体朝向驾驶——W/↑ 前进、S/↓ 自由后退（不掉头）；左右方向键（A/D、←/→）只转向不驱动车辆；触屏摇杆上下油门/左右转向；② 击杀骷髅图标两个眼凹稍微… |
 | `t142_batch91.mjs` | 第 91 批验收：① 抽奖 CP ≤80、抽奖强化晶体 ≤50（400 次抽奖统计）；签到第 7/14/21 天强化晶体到账 +50/+100/+150（保留原角色/枪皮）；单场结算 `G.UI.res.credits` 封顶 25；② 枪械改装无选择枪械，左栏六类标签 + 下方选项列表（默认 ≥20 项），点枪口→消音器持久化且预览重建；③ 左 Shift 双手抱枪冲刺（style=1）/ 左 Ctrl 单手举枪冲刺（style=0），左 Ctrl 不直接滑铲，按住任一冲刺键 + C 滑铲、单独 C 仍蹲下/起身；双端 36 项。 |
+| `t143_batch92.mjs` | 第 92 批验收：① 地面非小型载具装甲 ×3（tank 4800/ifv 3300/mlrs 2550；jeep/heli 900 不变），实测 120mm 主炮需 32/18/13/4/5 发；② 坦克/步战车 1 主炮 2 同轴机枪（独立冷却+专属音效），直升机 1 机炮 2 火箭弹 3 地狱火（自动锁定敌方载具/步兵、追踪转向加速、命中爆炸、解锁/拒绝身后目标、直射）；③ 载具右键 0.5× 变焦 FOV×0.5、HUD 武器/变焦按钮点选、下车复位与步行 ADS 回归；双端 69 项。 |
 
 ## 4. 已知偶发失败与处理
 
@@ -100,7 +101,7 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 
 ## 5. 如何为新批次写验收测试
 
-1. 命名：当前最后是 `t142_batch91.mjs`，第 92 批用 `tests/regression/t143_batch92.mjs`，依次递增。
+1. 命名：当前最后是 `t143_batch92.mjs`，第 93 批用 `tests/regression/t144_batch93.mjs`，依次递增。
 2. 文件头统一路径头（复制即可，禁止写绝对路径）：
 
 ```js

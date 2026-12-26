@@ -6,46 +6,56 @@
 
 | 项目 | 值 |
 | --- | --- |
-| 当前批次 / 版本 | **第 91 批（抽奖/结算/签到奖励上限 + 枪械改装新左栏 + 冲刺键位与滑铲）/ v91** |
-| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；tag `v91` = `1dcfb80`；上一 tag `v90` = `bd6eb64` |
+| 当前批次 / 版本 | **第 92 批（载具装甲 ×3 + 坦克/步战车/直升机武器槽 + 0.5× 变焦 + 地狱火锁定导弹）/ v92** |
+| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；tag `v92` = `待提交（v92 提交后回填）`；上一 tag `v91` = `1dcfb80` |
 | 线上应用 | `app_17mdm67kryn`（https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn） |
-| 当前线上 release | **v91：`7723644227334654945`（finished）**；上一版 v90：`7723601065568668904` |
+| 当前线上 release | **v92：`7723673048683400413`（finished）**；上一版 v91：`7723644227334654945` |
 | 构建产物 | 仓库根 `使命行动.html`（Git 忽略；`bash scripts/build.sh` 生成） |
-| 产物大小 / sha256（v91） | **2,791,818 字节** / `bb2e05727a89f2a8b65bc17f7222318f038fb7926232454ddc92ab73a59ea605` |
-| 更新时间 | 2026-12-26（UTC+8） |
-| 当前工作区 | v91 提交并推送后保持干净（含交接文档） |
+| 产物大小 / sha256（v92） | **2,813,871 字节** / `8693c19f0cdf3536d77ef75dd56ec2990f3746437d7fea721f4049359539d633` |
+| 更新时间 | 2026-12-27（UTC+8） |
+| 当前工作区 | v92 提交并推送后保持干净（含交接文档） |
 
-## 2. 当前游戏规模（未变，已验证）
+## 2. 当前游戏规模（未变）
 
 - 地图 **35** 张：`G.STD_MAPS = 27`、`G.ARMOR_MAPS = 8`、`G.WAR_MAPS = 7`；42 项连通性（35 图 + 7 大战场加宽版）通过。
 - 模式 **13** 种：`tdm, dom, sd, koth, kc, ffa, gg, sniper, melee, pistol, surv, war, armor`。
 - 数据池：武器 **328**、名片 **377**（公开 372 + 隐藏 5）、枪皮肤 **320**、角色/服装 **386**；存档版本 `G.SAVE_VERSION = 3`。
-- 源码：`build.manifest.json` 6 组共 12 个 JS 文件 + 2 个 HTML + build.py；`g4_game` 拆为 4 段、`g5_ui` 拆为 4 段；活跃回归 **41 个（t102–t142）**。
+- 源码：`build.manifest.json` 6 组共 12 个 JS 文件 + 2 个 HTML + build.py；`g4_game` 拆为 4 段、`g5_ui` 拆为 4 段；活跃回归 **42 个（t102–t143）**。
 
-## 3. 第 91 批（v91）完成内容
+## 3. 第 92 批（v92）完成内容
 
-1. **奖励上限（抽奖 / 单场结算 / 每月签到）**
-   - `g1_data.js`：新增 `DRAW_CP_MAX = 80, DRAW_CREDITS_MAX = 50, MATCH_CREDITS_MAX = 25` 并导出 `G.DRAW_CP_MAX / G.DRAW_CREDITS_MAX / G.MATCH_CREDITS_MAX`。
-   - `doDraw`：CP 奖池 `Math.min(DRAW_CP_MAX, rndInt(30, 80))`（抽奖 CP 最多 80）；强化晶体奖池 `Math.min(DRAW_CREDITS_MAX, rndInt(20, 50))`（抽奖强化晶体最多 50）。
-   - `MONTH_SIGN_REWARDS` 第 7 / 14 / 21 天（索引 6 / 13 / 20）：保留原角色/枪皮首项并追加第二项 `{kind:'credits', amount:50 / 100 / 150}`，`desc` 同步「+ 强化晶体 +50/+100/+150」；其他天数未动（t115 仍依赖第 2 天 +28 等）。
-   - `g4_game.endMatch` 结算：`creditsGain = Math.min(G.MATCH_CREDITS_MAX || 25, Math.max(5, Math.round(...)))`，写入 `G.UI.res.credits`（单场最多 25）。
-2. **枪械改装 UI 改版（左栏配件类型 → 下方配件列表）**
-   - `g5_ui.openGunsmith()` 删除「选择枪械」板块与旧横向配件条（`.gsChips/.gsArrow`）；固定改装当前背包装备主武器 `this.gsWid`（无效/近战回退 `m4a1`），要换枪去背包更换主武器。
-   - 左栏 `.gsColL` 自上而下：`.catTabs.gsSlotTabs` 六个配件类型按钮（`data-act="gsSlot"`：optic/muzzle/barrel/grip/mag/stock，含当前配件名）→ `.secTitle gsSecTitle`（当前槽位/当前配件/提示）→ `.gsOptList` 选项列表（`data-act="gsPick"`，只列当前槽位的配件，选中带 ✓/`.on`，含说明）→ 原属性对比（`statsHtml`）。
-   - 右栏 `.gsColR` 保留 360° 模型预览 `#gsPv` / `_gsPv`（4 个操作按钮、拖拽旋转、自动旋转）与随机改装/恢复原厂；`gsPick` 改用 `G.gunsmithFor(wid) || normGunsmith(...)` 防未保存配置时把 optic 存成空（保留默认 iron/sniper）；`btnGunsmith` 打开时 `gsSlot='optic'`；`gsSlot` 点击切换并 `keepScroll(openGunsmith)`。
-   - `01_head.html` 新增 `.gsOptList/.gsOptBtn/.gsSlotTabs` CSS（移动端列表 `max-height:150px`）；帮助/提示文案同步（左栏点配件类型→下方选配件；换枪去背包）。
-3. **冲刺键位与滑铲**
-   - `g4_game.js` `input` 新增 `sprintStyle:null, sprintShift:false, sprintCtrl:false`（`startBattle`/`blur` 重置）；keydown：`ShiftLeft` → 冲刺 + `sprintStyle=1`（双手抱枪）；`ControlLeft` → `preventDefault` + 冲刺 + `sprintStyle=0`（单手举枪）；`keyup` 分别复位并按仍按住的键重算 `sprintHeld/sprintStyle`（全松为 null）。
-   - `KeyC`：若 `input.sprintHeld` → 触发滑铲（仅地面/无滑铲中/冷却结束/站立；空格可滑铲跳）；否则沿用蹲下/站起切换；原 `ControlLeft` 直接滑铲已删除，单独 C 仍蹲下。
-   - `updatePlayer`：`p._sprintFixedStyle = (sprintStyle===0||1) ? sprintStyle : null` → `p.syncSprintStyle()`；`g3_actors.js` 固定 0/1 时不再交替，第一/第三人称共用；触屏 / 双击 W / 自动冲刺（style=null）仍两套交替，保持旧测试兼容。
-   - 帮助文案同步：设置操作说明 / 姿态行 / 底部 miniNote PC 文案改为「左 Shift 双手抱枪冲刺 / 左 Ctrl 单手举枪冲刺 · 按住任一冲刺键 + C 滑铲（滑铲中按空格可滑铲跳）· 单独 C 蹲下 · Z 趴下」，删除残留「左 Ctrl 滑铲」旧句。
-4. **测试**
-   - 新增 `tests/regression/t142_batch91.mjs`（双端 36 项）：静态常量/上限/UI/键位文案；400 次抽奖统计 CP≤80、强化晶体≤50；签到第 7/14/21 天实际到账 +50/+100/+150；高战绩 `endMatch` mock 验证 `G.UI.res.credits===25`；枪械改装六标签/无选枪/默认瞄准镜列表≥20/点枪口→消音器持久化且 optic 保 iron/预览重建；真实 KeyboardEvent 验证 Shift 双手（two 权重高）、Ctrl 单手（one 权重高）、Ctrl 不再直接滑铲、Ctrl+C / Shift+C 滑铲、单独 C 蹲/起、松键复位；`isTouch` 双配置均跑；全程零脚本错误。
-   - 重写 `tests/regression/t113_batch63.mjs`（双端 28/0）：新枪械改装 UI 真实入口/无选枪无旧横条/左栏六类标签+选项列表+属性/右栏 640×340 预览与 4 控件/切换主武器后重开自动跟随 AWM/恢复原厂/关闭释放 `_gsPv`/无横向溢出。
-   - 旧测试适配：`t106_gunsmith_scope.mjs`（37/0，改为先点槽位标签再点配件，移动端先点 stock）、`t109_batch59.mjs`（36/0，第 4 节固定 `loadout.primary` + 新 UI/预览断言）、`t112_batch62.mjs`（52/0，六类标签+每类选项去重总数≥60）、`t124_batch74.mjs`（28/0，左栏 gsSlotTabs/gsOptList、无 gsChips、无选枪）。
-   - `scripts/test_smoke.sh` 默认加入 `t142_batch91.mjs`（现 6 项：t142/t141/t140/t139/t107/t137）。
+1. **地面载具装甲 ×3（小型突击车除外）**
+   - `src/g1_data.js` `VEHICLES`：`tank` 1600→**4800**、`ifv` 1100→**3300**、`mlrs` 850→**2550**；小型车 `jeep` 保持 **900**、空中载具 `heli` 保持 **900**。描述同步「第 92 批装甲 ×3」。
+   - 120mm 主炮（210 伤害、爆炸倍率 tank 0.72 / ifv 0.9 / mlrs 1.0 / jeep 1.15 / heli 1.0）实测击毁所需：tank **32 发**、ifv **18 发**、mlrs **13 发**、jeep **4 发**、heli **5 发**；前 3 发后血量 4346.4 / 2733 / 1920 / 175.5 / 270。
+2. **载具武器槽：坦克 / 步战车 1 主炮 2 同轴机枪；武装直升机 1 机炮 2 火箭弹 3 地狱火导弹**
+   - `G.VEH_WEAPONS`（`g1_data.js`）：tank `[1 120mm 主炮, 2 12.7mm 同轴机枪]`；ifv `[1 40mm 主炮, 2 7.62mm 同轴机枪]`；heli `[1 30mm 机炮, 2 火箭弹, 3 AGM-114 地狱火导弹 (lock:true)]`；jeep/mlrs 仅 1 号。
+   - 参数：tank `mgDmg 18 / mgCd 0.085 / mgSpeed 150`；ifv `mgDmg 15 / mgCd 0.075 / mgSpeed 160`；heli `hellfireDmg 340 / hellfireSplash 5.4 / hellfireCd 4.2 / hellfireSpeed 48 / hellfireRange 170 / hellfireLockT 0.55`。
+   - `g4_vehicles.js`：新增 `vehicleWeapons / selectVehicleWeapon / toggleVehicleZoom / heliLockInfo / updateHeliLock`；`vehicleFire(v,actor,isBot,slot)` → `_vehFireSlot` 按槽位开火，**每槽独立冷却**：主炮/机炮 `fireCd`、同轴机枪 `mgCd`、直升机火箭 `mainCd`、地狱火 `hellfireCd`。坦克/步战车 2 号发射 `racer` 同轴机枪（不耗主炮冷却）；直升机 1 号 `racer` 机炮、2 号 `rocket` 火箭弹（左右挂架交替）、3 号 `hellfire` 导弹。
+   - 自动战斗/人机：地面载具主炮优先、近距步兵且机枪就绪时用机枪；人机直升机保持旧版「机炮 + 火箭弹」自动连携，并对敌方载具有概率用锁定地狱火；玩家自动接管（智能战斗）使用当前槽位。
+   - 新音效：`G.VEH_SFX` 新增 `tank.mg='vehTankMg'`、`ifv.mg='vehIfvMg'`、`heli.missile='vehHeliMissile'`；`sfx` 新增 3 个独立 case（15 个载具专属音效名互不相同）。
+3. **地狱火锁定导弹（3 号）**
+   - `updateHeliLock`：仅玩家在直升机且 `selWeapon===3` 时生效；锁定锥 0.17 rad、最大 170m、LOS 可见、优先敌方载具（`team>=0 && team!==p.team`），其次敌方步兵；0.55s 进度满锁定；已锁定后保持锥 0.4 rad、1.25× 距离；切出 3 号 / 目标被毁 / 丢失 → 自动解锁；车身身后不锁定。
+   - 发射：锁定后 `spawnVehShot(..., 'hellfire', opts{homing,turnRate 2.9,speed 24,maxSpeed 48,accel 36,vehMul 1.5,life 8})`，未锁定可直射（无追踪）；独立模型（橄榄绿弹体 + 导引头 + 黄环 + 4 尾翼 + 蓝白尾焰 + 灰烟/火尾迹），`updateVehShots` 每帧向目标 hitC/胸口位置转向插值并加速，命中 `explodeAt` 340 伤害 / 5.4 溅射 / vehMul 1.5 / destructMul 2.4。
+4. **鼠标右键 0.5× 变焦 + 载具 HUD**
+   - `g4_game.js` 载具中右键 → `toggleVehicleZoom(v)`（`v.zoomOn` 切换）；`updatePlayerVehicle` 用 `v.zoomK` 平滑，`cam.fov = lerp(cam.fov, baseFov * (1 - zoomK*0.5), dt*14)`（FOV ×0.5）；不再触发人物 ADS。上车/下车重置 `selWeapon=1 / zoomOn=false / zoomK=0 / 锁定`。
+   - `1/2/3` 键在载具内路由 `selectVehicleWeapon`（不切人物武器槽；无对应槽位的 3 号被拒绝并 toast 可用武器列表）；步行为原人物切枪。
+   - HUD（`g5_ui.frameHud` + `01_head.html` + `02_ui.html`）：`#vehHint` 显示耐久/当前槽位装填 + 可点击武器槽按钮（`data-vslot`，激活高亮，地狱火锁定带 🔒）+ `🔭 0.5×` 按钮（`data-vzoom`）+ 操作提示；`#vehLock` 显示「🎯 锁定中：目标 xx% / 🔒 已锁定：目标 · 左键发射地狱火」；触屏 `btnADS` 在载具中同效切换 0.5× 变焦；`#vehHint` 改 `width:max-content` 单行自适应，`#hud:has(#vehHint.ride)` 上移 `#protHint` 并隐藏 `#streakBtn` 防遮挡。
+5. **测试**
+   - 新增 `tests/regression/t143_batch92.mjs`（双端 **69/0**）：装甲数据与 120mm 实测击毁发数、tank/ifv 主炮+同轴机枪（独立冷却、键位、fireHeld 真实帧、HUD 按钮）、jeep/mlrs 单武器、右键 0.5× 变焦 FOV=基准×0.5（开/关/下车复位/步行 ADS 回归）、HUD 槽位/变焦按钮点选、直升机 1/2/3 槽弹种与冷却、地狱火锁定进度（0.36→未锁定→锁定）、heliLockInfo/HUD、发射冷却、追踪转向/加速/命中爆炸伤害、切枪解锁、无锁直射、身后拒锁、步兵锁定、目标消失解锁；双端截图 `t143_pc/mb_tank.png` / `t143_pc/mb_heli_lock.png` 已人工核对 HUD 不遮挡。
+   - 适配 `t133_batch82.mjs`（装甲 ×3 后主炮击毁循环上限 16→80；**40/0**）；`t136_batch85.mjs`（15 个专属音效名、逐槽实跑采集；等待引擎日志更稳健；**38/0**）。
+   - 回归受影响：`t141` **33/0**、`t137` **49/0**、`t130` **22/0**、`t132` **31/0**；`test_smoke.sh` 默认加入 `t143_batch92`（现 7 项：t143/t142/t141/t140/t139/t107/t137）。
 
 ## 4. 验证记录
+
+### 第 92 批（2026-12-27）
+- `tests/regression/t143_batch92.mjs`：**69/0 双端通过**（pc 1280×680 + mobile 844×390）。
+- 受影响旧测试：`t133` **40/0**、`t136` **38/0**、`t141` **33/0**、`t137` **49/0**、`t130` **22/0**、`t132` **31/0**；`node scripts/balance_report.mjs --no-match` 问题数 0。
+- `bash scripts/check.sh` / `bash scripts/build.sh`：通过；构建 **2,813,871 字节**，sha256 `8693c19f0cdf3536d77ef75dd56ec2990f3746437d7fea721f4049359539d633`。
+- `bash scripts/test_smoke.sh`（t143/t142/t141/t140/t139/t107/t137）：**7/7 全部通过**（t143 69/0、t142 36/0、t141 33/0、t140 21/0、t139 45/0、t107 31/0、t137 49/0）。
+- 全量回归 `t102–t143`（42 个，最终版构建）：`tests/logs/full_20261227_011052.log` 全量 **42/42 全部通过**（0 失败）。
+- 发布：v92 覆盖发布到线上 `app_17mdm67kryn`，release `7723673048683400413` status **finished**；`docs/RELEASES.md` 已同步。
+- GitHub Actions `ci`：待推送后由 GitHub Actions 运行（push + tag v92 触发 check-and-build / smoke 7 项）。
+- GitHub Release：待执行 `bash scripts/release_github.sh v92 "使命行动 v92"`（资产 `mission-action-v92.html` + `.sha256`）。
 
 ### 第 91 批（2026-12-26）
 - `tests/regression/t142_batch91.mjs`：**36/0 双端通过**（pc 1280×680 + mobile 844×390）。
@@ -104,6 +114,81 @@
 ---
 
 ## 8. 交接更新日志
+
+### 第 91 批（2026-12-26，奖励上限 + 枪械改装新左栏 + 冲刺键位与滑铲）
+- 版本 / tag：v91（`1dcfb80`；上一 tag `v90` = `bd6eb64`）
+- 需求摘要：① 抽奖强化晶体≤50、单场结算强化晶体≤25、签到第 7/14/21 天 50/100/150；② 抽奖 CP≤80；③ 枪械改装删除「选择枪械」，配件板块移到原左栏，点配件类型标签→下方列表选配件；④ 左 Shift 双手抱枪冲刺、左 Ctrl 单手举枪冲刺、按住任一冲刺键 + C 滑铲（单独 C 蹲下）。
+- 源码改动：`src/g1_data.js`（上限常量/doDraw/签到）、`src/g4_game.js`（结算封顶、冲刺/滑铲键位）、`src/g3_actors.js`（`_sprintFixedStyle` 固定姿态）、`src/g5_ui.js`（openGunsmith 重写、gsSlot/gsPick、帮助文案）、`src/01_head.html`（gsOptList 等 CSS）。
+- 新增/更新测试：新增 `t142_batch91.mjs`（36 项）；重写 `t113`（28 项）；适配 `t106`（37）、`t109`（36）、`t112`（52）、`t124`（28）；`test_smoke.sh` 加入 t142。
+- 验证结果：专项 36/0 双端；受影响 5 个旧测试全过；全量 `t102–t142` 40/41（仅 t134 手机云漂移时序抖动，已加固轮询并单跑 36/0）；冒烟 6/6（t142/t141/t140/t139/t107/t137）。
+- 构建与发布：2,791,818 字节；sha256 `bb2e05727a89f2a8b65bc17f7222318f038fb7926232454ddc92ab73a59ea605`；release `7723644227334654945`（finished）；GitHub Release 已创建 v91（资产 mission-action-v91.html 2,791,818 字节 + .sha256）。
+- 已知问题 / 下一步：见 §6/§7。
+
+### 仓库同步（2026-12-26）
+- GitHub 仓库 `come344/mission-action`（Public）；`main` 已包含 v88 基线 `25db469`、CI workflow、公开可见性文档同步、v89 工程优化（`b5904e1` / tag v89）及 v89 文档补充 `a42c43d`。
+
+### 第 90 批（2026-12-26，载具驾驶 + 骷髅眼窝）
+- 版本 / tag：v90（`bd6eb64`；上一 tag `v89` = `b5904e1`）
+- 需求摘要：① 载具可自由前进/后退，不用前进方式转弯后退，左右方向键只控制方向不驱动车辆；② 骷髅头两个眼凹稍微分开。
+- 源码改动：`src/g4_vehicles.js`（pManual/pThrottle/pSteer、heading 驾驶分支、转向同步镜头、车轮倒车反转、登车提示）；`src/g5_defs.js`（SKULL_SVG 眼窝中心 9.2/14.8，间距 0.6）。
+- 新增/更新测试：新增 `tests/regression/t141_batch90.mjs`（33 项）；文档更新 AGENTS/README/ARCHITECTURE/TESTING/RELEASES/CHANGELOG/HANDOFF。
+- 验证结果：专项 33/0 双端；受影响 t130 22/0、t132 31/0、t133 40/0、t136 38/0；冒烟 5/5（t141/t140/t139/t107/t137）；全量 40/40 全部通过；CI 两次运行 success。
+- 构建与发布：2,789,359 字节；sha256 `de4ed94832a36a0f5aff756888cab0d31aa857890d3a6926d6a6dd6aac1ffd1b`；线上 release `7723601065568668904` finished；GitHub Release v90 资产齐全。
+- 已知问题 / 下一步：见 §6/§7。
+
+### 第 89 批（2026-12-26，工程优化）
+- 版本 / tag：v89（`b5904e1`；docs `a42c43d`）
+- 需求摘要：P0–P2 全量优化（持久化云存档、存档迁移 v3、固定种子+CI smoke、preflight、ESLint+模块拆分、地图连通性、Perf、平衡体检、新手指引、GitHub Release）。
+- 验证结果：专项 21/0 双端；smoke 4/4；全量 37/39 一次通过 + t108 29/0、t121 30/0 单跑通过；CI 全部 success。发布 `7723584393596767530` finished，产物 2,786,520 字节，GitHub Release v89 已创建。
+
+## 5. 环境与发布要点
+
+- 测试环境：Node ≥ 22、Python 3.9+、Chromium/Chrome（`CHROME_PATH`）；首次 `npm install`（ESLint/globals）。
+- 构建：`bash scripts/build.sh [--out <path>] [--cloud-api <url>]` → 仓库根 `使命行动.html`（Git 忽略，禁止手改/提交）。
+- 发布：`bash scripts/deploy.sh`（先 `--dry-run`）；App ID `app_17mdm67kryn`。成功后仅 `present_files` 交付 `online_url`，正文不贴链接、不再访问链接；把 release/字节/sha256 写入本文件与 `docs/RELEASES.md`。
+- GitHub：每批 `git push origin main --tags`；`bash scripts/release_github.sh vNN "使命行动 vNN"` 在 Releases 附 `mission-action-vNN.html` + `.sha256`（资产名必须 ASCII；gh 2.4 无 release edit，脚本用 REST API 同步说明）。
+- 本地 `archive/`（旧游戏/早期原型/历史探针/旧截图日志）被 `.gitignore` 排除，不推送。
+- 测试注意：`scripts/test_one.sh` 默认 420s 超时；**不要并行跑多个浏览器测试**；若测试长时间无输出，检查是否有孤儿测试 Chromium（`ps -eo pid,args | awk '$2=="/usr/local/bin/chromium" {print $1}'`，仅杀这些测试进程，勿杀 `/runtime/aio/app-data/browser` 的桌面 Chrome），清理后再单跑。
+
+## 6. 已知问题 / 注意
+
+- **公网持久化云后端未部署**：仓库已提供服务端代码/镜像/本地测试，客户端支持 `--cloud-api`；线上当前仍可用旧版 ntfy 兼容回退。下一步部署后端后重新构建即可。
+- **第 92 批设计取舍**：
+  - 「装甲强度 ×3」实现为载具 HP ×3（tank 4800 / ifv 3300 / mlrs 2550），小型车 jeep 与直升机 heli 保持 900；`damageVehicle` 的子弹/爆炸减伤倍率未改。若后续要改为「减伤倍率」实现，需要同步 `t133/t143`。
+  - 载具武器槽为“按键切换 + 左键开火”（与人物 1/2/3 切枪一致），不是按一下键直接开火；HUD 有可点击武器按钮供触屏点选。
+  - 右键 0.5× 变焦按「FOV ×0.5」实现（视野放大 2 倍），与人物 ADS 独立；载具中不再修改人物 `p.adsHeld`；触屏 `btnADS` 与 HUD `🔭 0.5×` 同效。
+  - 直升机地狱火仅玩家走锁定流程；人机直升机仍自动机炮+火箭连携，对敌方载具有概率发锁定地狱火；锁定优先敌方载具（-8 分权重），其次步兵；0.17 rad 锁定锥 / 0.4 rad 保持锥，LOS 阻挡会丢锁。
+  - 新增音效 `vehTankMg / vehIfvMg / vehHeliMissile` 已写独立合成 case；t136 已适配 15 个音效名。
+- **HUD 防遮挡约束**：`#vehHint` 依赖 `width:max-content` + `left:50% translateX(-50%)` 单行居中；`#hud:has(#vehHint.ride)` 时 `#protHint` 上移、`#streakBtn` 隐藏；若改 HUD 布局需重跑 `t143` 并查看 `tests/screenshots/t143_pc/mb_*.png`。
+- 历史偶发：`t108_home_avoid`（实时自动战斗受调度影响，单跑 29/0）、`t123/t128`（已固定种子）、`t134_batch83`（云片漂移时序，已改轮询等待）、`t136_batch85`（首帧慢时引擎音未及时进日志，已改为轮询等待入场+引擎音，最多 ~2s）。
+- 全量回归较长（42 个测试约 45–65 分钟）；单跑前先确认无孤儿测试 Chromium 占用资源。
+
+## 7. 下一步建议（给下一位 AI）
+
+1. 按 `AGENTS.md` §0 恢复上下文，`git status` 确认干净；先读本文件 §3/§6 了解第 92 批载具约束。
+2. 本地验证：
+   ```bash
+   npm install
+   bash scripts/check.sh
+   bash scripts/build.sh
+   bash scripts/test_one.sh t143_batch92.mjs
+   ```
+3. 若要让线上云存档真正持久化：把 `server/cloud-sync.mjs`（或 Docker 镜像）部署到公网 HTTPS，按 `server/README.md` 配置持久卷；然后 `bash scripts/build.sh --cloud-api https://...` → `bash scripts/deploy.sh`，更新 HANDOFF。
+4. 新批次按 `AGENTS.md` §2 流程：新增 `tests/regression/t144_batch93.mjs`、跑 smoke/full、更新交接文档、`bash scripts/preflight.sh`、commit + tag vNN + push + GitHub Release。
+5. 用 `node scripts/balance_report.mjs` 做每次涉及武器/模式/地图/载具/经济改动后的体检。
+
+---
+
+## 8. 交接更新日志
+
+### 第 92 批（2026-12-27，载具装甲 ×3 + 武器槽 + 0.5× 变焦 + 地狱火锁定）
+- 版本 / tag：v92（`待提交（v92 提交后回填）`；上一 tag `v91` = `1dcfb80`）
+- 需求摘要：① 地面载具除小型车外装甲强度 ×3；② 坦克/步战车 1 主炮 2 同轴机枪，鼠标右键 0.5× 变焦；③ 武装直升机 1 机炮 2 火箭弹 3 可锁定目标的地狱火导弹。
+- 源码改动：`src/g1_data.js`（HP ×3、VEH_WEAPONS、mg/hellfire 参数、VEH_SFX 3 个新音效 + sfx case）、`src/g4_vehicles.js`（武器槽/冷却/开火/地狱火模型与追踪/锁定/变焦镜头/HUD 依赖方法）、`src/g4_game.js`（载具内 1/2/3 键与右键变焦）、`src/g5_ui.js`（HUD 武器槽/变焦/锁定 + 按钮事件 + btnADS 车内变焦）、`src/01_head.html` + `src/02_ui.html`（vehHint 样式、vehLock、防遮挡）。
+- 新增/更新测试：新增 `t143_batch92.mjs`（69 项）；更新 `t133_batch82.mjs`（40 项）、`t136_batch85.mjs`（38 项）；`test_smoke.sh` 加入 t143。
+- 验证结果：专项 69/0 双端；受影响 6 个旧测试全过；冒烟 7/7；全量 `t102–t143` **42/42 全部通过**（`full_20261227_011052.log`）；CI 待推送后运行。
+- 构建与发布：2,813,871 字节；sha256 `8693c19f0cdf3536d77ef75dd56ec2990f3746437d7fea721f4049359539d633`；release `7723673048683400413`（finished）；GitHub Release 待创建（v92 资产 mission-action-v92.html + .sha256）。
+- 已知问题 / 下一步：见 §6/§7。
 
 ### 第 91 批（2026-12-26，奖励上限 + 枪械改装新左栏 + 冲刺键位与滑铲）
 - 版本 / tag：v91（`1dcfb80`；上一 tag `v90` = `bd6eb64`）

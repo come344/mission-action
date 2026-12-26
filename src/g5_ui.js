@@ -357,6 +357,14 @@ const UI = G.UI = {
     // 第 71 批：btnVeh / streakBtn 改为触屏 tapBtn（pointerdown），多指移动中也能触发
     this.$('kcSkip').addEventListener('click', () => { if (Game.subState === 'killcam') Game.endKillcam(); });
     on('btnSpec', () => { if (Game.subState === 'spectate') Game.spectateNext(); });
+    // 第 92 批：载具 HUD 武器槽 / 0.5× 变焦按钮（触屏点选；PC 也可点击）
+    { const vhEl = this.$('vehHint'); if (vhEl) vhEl.addEventListener('click', (e) => {
+        const b = e.target && e.target.closest ? e.target.closest('[data-vslot],[data-vzoom]') : null; if (!b) return;
+        const p = Game.player; if (!p || !p.vehicle) return;
+        e.preventDefault(); e.stopPropagation(); audioInit();
+        if (b.dataset.vzoom != null) Game.toggleVehicleZoom(p.vehicle);
+        else Game.selectVehicleWeapon(p.vehicle, parseInt(b.dataset.vslot, 10));
+      }); }
     // 触屏
     this.bindTouch();
     // 第 25 批：所有可滚动区域（弹窗 / 背包 / 大厅侧栏 / 模式面板 / 部署列表 / 结算 / 榜单）统一支持触屏与电脑鼠标拖动、上下左右滑动
@@ -3377,6 +3385,8 @@ const UI = G.UI = {
     });
     tapBtn('btnADS', () => {
       const p = G_.player; if (!p || G_.playerLocked || !p.alive) return;
+      // 第 92 批：载具中「开镜」按钮 = 0.5× 变焦开关（与鼠标右键一致）
+      if (p.vehicle) { G_.toggleVehicleZoom(p.vehicle); return; }
       p.adsHeld = !p.adsHeld; this.$('btnADS').classList.toggle('on', p.adsHeld); sfx('ui');
     });
     tapBtn('btnReload', () => { const p = G_.player; if (!p || G_.playerLocked || !p.alive) return; if (p.mag < p.wdef.mag && !p.reloading) p.startReload(); });
@@ -3997,9 +4007,9 @@ const UI = G.UI = {
       if (skb._t !== stxt) { skb._t = stxt; skb.textContent = stxt; }
       if (skb._rd !== ready) { skb._rd = ready; skb.classList.toggle('on', ready); }
     }
-    // 第 15 批：载具 HUD 提示（车内：名称 / 耐久 / 装填；车旁：上车提示；触屏「上车/下车」按钮）
+    // 第 15/92 批：载具 HUD 提示（名称 / 耐久 / 当前槽位装填 / 武器槽按钮 / 0.5× 变焦 / 地狱火锁定状态；车旁上车提示）
     {
-      const vh = this.$('vehHint'), vb = this.$('btnVeh'), ph = this.$('protHint');
+      const vh = this.$('vehHint'), vl = this.$('vehLock'), vb = this.$('btnVeh'), ph = this.$('protHint');
       const mv = p.vehicle, touchUI = this.isTouch || (navigator.maxTouchPoints || 0) > 0;
       let near = null, nd = 6.8;
       if (G_.vehicles && p.alive && !mv) {
@@ -4013,8 +4023,18 @@ const UI = G.UI = {
         let html = '', cls = '';
         if (mv && p.alive) {
           const pct = clamp(mv.hp / mv.maxHp, 0, 1) * 100;
-          const cd = mv.def.id === 'mlrs' ? (mv.burstLeft > 0 ? '发射中 ' + mv.burstLeft : '齐射就绪') : (mv.fireCd > 0.05 ? '装填 ' + mv.fireCd.toFixed(1) + 's' : '就绪');
-          html = '<b>' + mv.def.icon + ' ' + mv.def.name + '</b><i class="' + (pct < 35 ? 'low' : '') + '"><u style="width:' + pct.toFixed(0) + '%"></u></i><span>' + Math.max(0, Math.round(mv.hp)) + ' / ' + mv.maxHp + ' · ' + cd + ' · ' + (touchUI ? '点「下车」离开' : '左键开火 · F 下车') + '</span>';
+          const sel = mv.selWeapon || 1;
+          const ws = G_.vehicleWeapons ? G_.vehicleWeapons(mv) : [{ slot: 1, name: mv.def.wName, short: '主武器' }];
+          let cd = '就绪';
+          if (mv.def.id === 'mlrs') cd = mv.burstLeft > 0 ? '发射中 ' + mv.burstLeft : '齐射就绪';
+          else {
+            const cdv = sel === 2 && mv.def.mgCd ? (mv.mgCd || 0) : (sel === 3 ? (mv.hellfireCd || 0) : (mv.def.id === 'heli' && sel === 2 ? (mv.mainCd || 0) : (mv.fireCd || 0)));
+            cd = cdv > 0.05 ? '装填 ' + cdv.toFixed(1) + 's' : '就绪';
+          }
+          const slotsHtml = ws.map(w => `<button type="button" class="vSlot${sel === w.slot ? ' on' : ''}" data-vslot="${w.slot}">${w.slot} ${w.short}${w.lock && mv.locked ? ' 🔒' : ''}</button>`).join('');
+          const zoomBtn = `<button type="button" class="vSlot vZoom${mv.zoomOn ? ' on' : ''}" data-vzoom="1">🔭 0.5×${mv.zoomOn ? ' ✓' : ''}</button>`;
+          const tip = mv.def.id === 'heli' && sel === 3 ? (mv.locked ? '已锁定 · 左键发射' : '自动锁定中…') : (touchUI ? '点武器键切换' : '左键开火 · 1/2/3 切武器 · 右键变焦 · F 下车');
+          html = '<b>' + mv.def.icon + ' ' + mv.def.name + '</b><i class="' + (pct < 35 ? 'low' : '') + '"><u style="width:' + pct.toFixed(0) + '%"></u></i><span>' + Math.max(0, Math.round(mv.hp)) + ' / ' + mv.maxHp + ' · ' + cd + '</span><span class="vSlots">' + slotsHtml + zoomBtn + '</span><span>' + tip + '</span>';
           cls = 'on ride';
         } else if (near && p.alive && G_.subState === 'playing') {
           html = '🚗 「' + near.def.icon + ' ' + near.def.name + '」' + (touchUI ? '点「上车」' : '按 F / 点「上车」') + '驾驶 · ' + near.def.desc;
@@ -4025,6 +4045,19 @@ const UI = G.UI = {
         }
         if (vh._cls !== cls) { vh._cls = cls; vh.className = cls; }
         if (vh._html !== html) { vh._html = html; vh.innerHTML = html; }
+      }
+      if (vl) {
+        // 第 92 批：武装直升机 3 号地狱火锁定进度条（未选 3 号或非直升机时不显示）
+        let txt = '', cls = '';
+        if (mv && p.alive && mv.def.id === 'heli' && (mv.selWeapon || 1) === 3) {
+          const info = G_.heliLockInfo ? G_.heliLockInfo(mv) : null;
+          if (info && info.target) {
+            if (info.locked) { txt = '🔒 已锁定：' + info.name + ' · 左键发射地狱火'; cls = 'on locked'; }
+            else { txt = '🎯 锁定中：' + info.name + ' ' + Math.round(info.prog * 100) + '%'; cls = 'on'; }
+          } else { txt = '🎯 地狱火：将准星对准敌方目标自动锁定'; cls = 'on'; }
+        }
+        if (vl._cls !== cls) { vl._cls = cls; vl.className = cls; }
+        if (vl._txt !== txt) { vl._txt = txt; vl.textContent = txt; }
       }
       if (vb) {
         const show = p.alive && G_.subState === 'playing' && !!(mv || near);

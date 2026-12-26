@@ -1251,10 +1251,18 @@ html.forceLand #stage{position:fixed;inset:auto;left:0;top:0;width:100vh;height:
 }
 
 /* ============ 第 15 批：装甲模式载具 HUD / 复活保护 / 上下车按钮 ============ */
-#vehHint{position:absolute;left:50%;bottom:calc(46px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;align-items:center;gap:8px;padding:4px 12px;background:rgba(8,14,18,.82);border:1px solid rgba(255,196,107,.55);border-left:3px solid #ffc46b;color:#ffe9c9;font-size:10.5px;font-weight:700;letter-spacing:.03em;white-space:nowrap;pointer-events:none;z-index:30;max-width:76vw;overflow:hidden;text-overflow:ellipsis}
+#vehHint{position:absolute;left:50%;bottom:calc(46px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;display:none;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px 8px;padding:4px 12px;background:rgba(8,14,18,.82);border:1px solid rgba(255,196,107,.55);border-left:3px solid #ffc46b;color:#ffe9c9;font-size:10.5px;font-weight:700;letter-spacing:.03em;white-space:normal;pointer-events:none;z-index:30;max-width:92vw}
 #vehHint.on{display:flex}
-#vehHint b{color:#ffd88a;font-size:11px}
+#vehHint b{color:#ffd88a;font-size:11px;white-space:nowrap}
 #vehHint span{color:#dff6ff;font-variant-numeric:tabular-nums}
+#vehHint .vSlots{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:center}
+#vehHint .vSlot{pointer-events:auto;cursor:pointer;font-family:inherit;font-size:9.5px;font-weight:800;letter-spacing:.02em;padding:2px 7px;border-radius:6px;border:1px solid rgba(255,255,255,.24);background:rgba(255,255,255,.08);color:#cfe8f5;line-height:1.25;white-space:nowrap}
+#vehHint .vSlot.on{background:linear-gradient(180deg,#ffc46b,#ff9a3c);color:#1a1208;border-color:#ffd88a;box-shadow:0 0 8px rgba(255,180,90,.45)}
+#vehHint .vSlot.vZoom.on{background:linear-gradient(180deg,#63e2ff,#2cabe0);color:#03141c;border-color:#a7efff;box-shadow:0 0 8px rgba(99,226,255,.45)}
+#vehLock{position:absolute;left:50%;top:57%;transform:translateX(-50%);display:none;padding:3px 12px;border-radius:10px;background:rgba(8,14,18,.84);border:1px solid rgba(255,196,107,.65);color:#ffe9c9;font-size:10px;font-weight:800;letter-spacing:.04em;z-index:31;pointer-events:none;white-space:nowrap;text-shadow:0 1px 3px #000;max-width:86vw;overflow:hidden;text-overflow:ellipsis}
+#vehLock.on{display:block}
+#vehLock.locked{border-color:#ff5f6d;color:#fff;background:rgba(70,8,12,.86);box-shadow:0 0 14px rgba(255,70,80,.5);animation:vehLockPulse .55s ease-in-out infinite alternate}
+@keyframes vehLockPulse{from{box-shadow:0 0 4px rgba(255,70,80,.3)}to{box-shadow:0 0 16px rgba(255,70,80,.8)}}
 #vehHint i{display:inline-block;width:86px;height:6px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);overflow:hidden}
 #vehHint i u{display:block;height:100%;background:linear-gradient(90deg,#63e2ff,#3ad7ff);text-decoration:none}
 #vehHint i.low u{background:linear-gradient(90deg,#ff8a4a,#ff4b55)}
@@ -1262,21 +1270,26 @@ html.forceLand #stage{position:fixed;inset:auto;left:0;top:0;width:100vh;height:
 #vehHint.ride b{color:#8fe9ff}
 #protHint{position:absolute;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;padding:2px 12px;background:rgba(10,26,34,.82);border:1px solid rgba(99,226,255,.75);border-radius:11px;color:#bff3ff;font-size:10px;font-weight:800;letter-spacing:.04em;white-space:nowrap;pointer-events:none;z-index:30;text-shadow:0 0 8px rgba(99,226,255,.5)}
 #protHint.on{display:block;animation:protPulse .7s ease-in-out infinite alternate}
+#hud:has(#vehHint.ride) #protHint{bottom:calc(104px + env(safe-area-inset-bottom))}
+#hud:has(#vehHint.ride) #streakBtn{display:none}
 @keyframes protPulse{from{box-shadow:0 0 0 rgba(99,226,255,.0)}to{box-shadow:0 0 14px rgba(99,226,255,.55)}}
 #btnVeh{display:none;right:calc(168px + env(safe-area-inset-right));bottom:calc(262px + env(safe-area-inset-bottom));width:46px;height:46px;border-radius:50%;font-size:9px;border-color:rgba(255,196,107,.75);color:#ffe9c9;background:rgba(60,38,12,.55);z-index:28}
 #btnVeh.on{display:block;box-shadow:0 0 12px rgba(255,196,107,.4)}
 #btnVeh.ride{background:rgba(58,215,255,.32);border-color:#63e2ff;color:#e6fbff}
 #btnVeh:active{background:rgba(255,160,90,.5)}
 @media (pointer:coarse) and (max-height:420px){
-  #vehHint{font-size:9px;padding:2px 9px;bottom:calc(36px + env(safe-area-inset-bottom))}
+  #vehHint{font-size:9px;padding:2px 8px;bottom:calc(34px + env(safe-area-inset-bottom));gap:3px 6px;max-width:88vw}
   #vehHint b{font-size:9.5px}
-  #vehHint i{width:62px;height:5px}
+  #vehHint i{width:56px;height:5px}
+  #vehHint .vSlot{font-size:8.5px;padding:2px 5px}
+  #vehLock{top:54%;font-size:9px;padding:2px 9px}
+  #hud:has(#vehHint.ride) #protHint{bottom:calc(104px + env(safe-area-inset-bottom))}
   #protHint{bottom:calc(64px + env(safe-area-inset-bottom));font-size:9px}
   #btnVeh{right:calc(168px + env(safe-area-inset-right));bottom:calc(256px + env(safe-area-inset-bottom));width:44px;height:44px}
   #btnSprint{right:calc(168px + env(safe-area-inset-right));bottom:calc(206px + env(safe-area-inset-bottom));width:44px;height:44px}
 }
 @media (max-width:760px){
-  #vehHint{max-width:64vw}
+  #vehHint{max-width:86vw}
 }
 
 /* ===================== 第 16 批：枪械皮肤弹窗 / 角色标签 ===================== */

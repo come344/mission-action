@@ -67,10 +67,12 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
     // ---------- ① 载具专属音效 ----------
     const vfx = J(await ev(`JSON.stringify((()=>{ const src=G.sfx.toString(); const T=G.VEH_SFX; const ids=['tank','heli','ifv','jeep','mlrs'];
       const missingIds=ids.filter(id=>!T[id]); const engines=ids.map(id=>T[id]&&T[id].engine), fires=ids.map(id=>T[id]&&T[id].fire), rockets=['heli','mlrs'].map(id=>T[id]&&T[id].rocket);
-      const allNames=engines.concat(fires, rockets); const noCase=allNames.filter(n=>!n||src.indexOf("case '"+n+"'")<0);
-      return { missingIds, eng:engines, fire:fires, rocket:rockets, distinctEng:new Set(engines).size, distinctFire:new Set(fires).size, distinctAll:new Set(allNames).size, noCase, n:allNames.length }; })())`));
-    chk(tag + ' G.VEH_SFX：五类载具各配独立 engine / fire 音效名（5 引擎互不相同、5 开火互不相同、直升机与火箭炮各有专属 rocket 音）', vfx.missingIds.length === 0 && vfx.distinctEng === 5 && vfx.distinctFire === 5 && vfx.distinctAll === vfx.n && vfx.n === 12, vfx);
-    chk(tag + ' 12 个载具专属音效名在 sfx 合成库里都有独立 case（专属音色）', vfx.noCase.length === 0, vfx.noCase);
+      // 第 92 批：新增坦克 / 步战车同轴机枪 mg 与直升机地狱火 missile 专属音效
+      const extra=['tank','ifv'].map(id=>T[id]&&T[id].mg).concat([T.heli&&T.heli.missile]);
+      const allNames=engines.concat(fires, rockets, extra); const noCase=allNames.filter(n=>!n||src.indexOf("case '"+n+"'")<0);
+      return { missingIds, eng:engines, fire:fires, rocket:rockets, extra, distinctEng:new Set(engines).size, distinctFire:new Set(fires).size, distinctAll:new Set(allNames).size, noCase, n:allNames.length }; })())`));
+    chk(tag + ' G.VEH_SFX：五类载具各配独立 engine / fire（5+5 互不相同）+ 直升机/火箭炮 rocket + 坦克/步战车机枪 mg + 地狱火 missile（共 15 个音效名全不同）', vfx.missingIds.length === 0 && vfx.distinctEng === 5 && vfx.distinctFire === 5 && vfx.distinctAll === vfx.n && vfx.n === 15, vfx);
+    chk(tag + ' 15 个载具专属音效名在 sfx 合成库里都有独立 case（专属音色）', vfx.noCase.length === 0, vfx.noCase);
 
     // 实跑装甲模式：逐类载具上车 → 引擎音；开火 → 专属开火音；下车 → 专属下车音；并采集 sfx 日志
     await ev(`(()=>{ const g=G.Game; G.audioInit && G.audioInit(); G.S.settings.sfx = true; g.startBattle({mode:'armor',mapId:'armorfield',diff:1,ranked:false,training:false}); g.frozenAI=true; g.subState='playing'; g.countdown=0; g.playerLocked=false; g.paused=false; return 1; })()`);
@@ -81,21 +83,28 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
       const r1 = J(await ev(`JSON.stringify((()=>{ const g=G.Game,p=g.player; const v=g.vehicles.find(x=>x.def.id==='${id}'&&x.alive); if(!v) return {missing:true}; p.alive=true; p.hp=p.maxHp; window.__sfxLog.length=0; const okIn=g.enterVehicle(p,v); if(!okIn) return {okIn:false}; v.engineT=0; return {okIn:true}; })())`));
       if (r1.missing || !r1.okIn) { run[id] = { missing: true }; continue; }
       await wait(450);
-      const r2 = J(await ev(`JSON.stringify((()=>{ const g=G.Game,p=g.player; const v=g.vehicles.find(x=>x.def.id==='${id}'&&x.alive); const enterLog=window.__sfxLog.slice(); window.__sfxLog.length=0; v.fireCd=0; v.mainCd=0; const fired=g.vehicleFire(v,p,false); const fireLog=window.__sfxLog.slice(); return {enterLog, fired, fireLog}; })())`));
+      // 第 92 批测试稳健性：等待入场音 + 引擎循环音都写入日志（headless 偶发首帧延迟；最多等待 ~2s）
+      for (let k = 0; k < 12; k++) { const n = await ev('window.__sfxLog ? window.__sfxLog.length : 0'); if (n >= 2) break; await wait(150); }
+      const r2 = J(await ev(`JSON.stringify((()=>{ const g=G.Game,p=g.player; const v=g.vehicles.find(x=>x.def.id==='${id}'&&x.alive); const enterLog=window.__sfxLog.slice(); const slotLogs={};
+        // 第 92 批：按武器槽逐把实跑采集专属音效（坦克/步战车 1 主炮 2 同轴机枪；直升机 1 机炮 2 火箭弹 3 地狱火）
+        const slots = '${id}'==='tank'||'${id}'==='ifv' ? [1,2] : ('${id}'==='heli' ? [1,2,3] : [1]);
+        for(const sl of slots){ g.selectVehicleWeapon(v,sl,true); v.fireCd=0; v.mainCd=0; v.mgCd=0; v.hellfireCd=0; window.__sfxLog.length=0; const ok=g.vehicleFire(v,p,false); slotLogs[sl]={ok, log:window.__sfxLog.slice()}; }
+        window.__sfxLog.length=0; if('${id}'==='mlrs'){ v.fireCd=0; g.vehicleFire(v,p,false); }
+        return {enterLog, slotLogs}; })())`));
       if (id === 'mlrs') await wait(650);
       const r3 = J(await ev(`JSON.stringify((()=>{ const g=G.Game,p=g.player; const v=g.vehicles.find(x=>x.def.id==='${id}'&&x.alive); const burstLog=window.__sfxLog.slice(); g.exitVehicle(p,false); return {burstLog, exitLog:window.__sfxLog.slice()}; })())`));
       await wait(120);
-      run[id] = { okIn: true, enterLog: r2.enterLog, fired: r2.fired, fireLog: r2.fireLog, burstLog: r3.burstLog, exitLog: r3.exitLog };
+      run[id] = { okIn: true, enterLog: r2.enterLog, slotLogs: r2.slotLogs, burstLog: r3.burstLog, exitLog: r3.exitLog };
     }
     await ev(`(()=>{ window.sfx=window.__origSfx; return 1; })()`);
     for (const id of ['tank', 'heli', 'ifv', 'jeep', 'mlrs']) {
       const o = run[id] || {};
-      const T = { tank: ['vehEngineTank', 'vehTankFire'], heli: ['vehHeliRotor', 'vehHeliGun', 'vehHeliRocket'], ifv: ['vehEngineIfv', 'vehIfvFire'], jeep: ['vehEngineJeep', 'vehJeepFire'], mlrs: ['vehEngineMlrs', 'vehMlrsFire', 'vehMlrsRocket'] }[id];
+      const T = { tank: ['vehEngineTank', { 1: 'vehTankFire', 2: 'vehTankMg' }], heli: ['vehHeliRotor', { 1: 'vehHeliGun', 2: 'vehHeliRocket', 3: 'vehHeliMissile' }], ifv: ['vehEngineIfv', { 1: 'vehIfvFire', 2: 'vehIfvMg' }], jeep: ['vehEngineJeep', { 1: 'vehJeepFire' }], mlrs: ['vehEngineMlrs', { 1: 'vehMlrsFire' }] }[id];
       const enterOk = o.enterLog && o.enterLog.includes('vehEnter:' + id) && o.enterLog.includes(T[0]);
-      const fireOk = o.fired === true && o.fireLog && o.fireLog.includes(T[1]) && (id !== 'heli' || o.fireLog.includes('vehHeliRocket'));
+      const slots = o.slotLogs || {}; const fireOk = Object.keys(T[1]).every(sl => slots[sl] && slots[sl].ok === true && slots[sl].log && slots[sl].log.includes(T[1][sl]));
       const rocketOk = id === 'mlrs' ? (o.burstLog || []).includes('vehMlrsRocket') : true;
       const exitOk = o.exitLog && o.exitLog.includes('vehExit:' + id);
-      chk(tag + ` ${id} 实跑：上车播放专属入场音 + 专属引擎循环音(${T[0]})、开火播放专属开火音(${T[1]})${id === 'heli' ? ' + 专属火箭音' : ''}${id === 'mlrs' ? ' + 齐射专属离架音' : ''}、下车专属音`, o.okIn && enterOk && fireOk && rocketOk && exitOk, { enter: o.enterLog && o.enterLog.slice(0, 8), fire: o.fireLog && o.fireLog.slice(-6), burst: o.burstLog && o.burstLog.slice(-6), exit: o.exitLog && o.exitLog.slice(-5) });
+      chk(tag + ` ${id} 实跑：入场音 + 引擎(${T[0]}) + 各武器槽专属开火音(${Object.values(T[1]).join('/')})${id === 'mlrs' ? ' + 齐射专属离架音' : ''} + 下车专属音`, o.okIn && enterOk && fireOk && rocketOk && exitOk, { enter: o.enterLog && o.enterLog.slice(0, 8), slots: Object.fromEntries(Object.entries(slots).map(([k,v])=>[k, v && v.log && v.log.slice(-4)])), burst: o.burstLog && o.burstLog.slice(-6), exit: o.exitLog && o.exitLog.slice(-5) });
     }
     chk(tag + ' 全程无脚本错误', b.errors.length === 0, b.errors.slice(0, 3));
   } catch (e) { chk(tag + ' 执行异常', false, String(e && e.stack || e)); }

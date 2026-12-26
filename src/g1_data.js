@@ -3589,20 +3589,28 @@ G.MODE_WEAPON = MODE_WEAPON;
  * 第 15 批：5 种可驾驶载具（玩家与人机共用；车头/炮口朝 -Z，与干员模型一致）
  * ============================================================ */
 const VEHICLES = [
-  { id: 'tank', name: 'M1 主战坦克', icon: '🛡', cls: '主战坦克', hp: 1600, speed: 6.6, turn: 2.3, accel: 6, radius: 2.35, weapon: 'cannon', wName: '120mm 主炮', dmg: 210, splash: 6.2, fireCd: 2.35, projSpeed: 54, zoom: 1.35, camDist: 11.5, camH: 5.4, botRange: 58, desc: '重装甲主战坦克：120mm 主炮范围爆炸，慢但硬，正面推进的核心。' },
-  { id: 'heli', name: 'AH-64 武装直升机', icon: '🚁', cls: '武装直升机', hp: 900, speed: 15.5, turn: 2.8, accel: 8, radius: 2.15, fly: true, alt: 10.5, weapon: 'heli', wName: '30mm 机炮 + 火箭巢', dmg: 22, splash: 0.9, fireCd: 0.11, rocketCd: 2.7, rocketDmg: 95, rocketSplash: 4.6, projSpeed: 115, zoom: 1.25, camDist: 13.5, camH: 5.2, botRange: 52, desc: '空中霸主：机炮扫射 + 追踪火箭弹，可越障飞行，机头朝向即射界。' },
-  { id: 'ifv', name: 'CV-90 步战车', icon: '⚔', cls: '步兵战车', hp: 1100, speed: 10.2, turn: 2.5, accel: 7, radius: 2.0, weapon: 'autocannon', wName: '40mm 机关炮', dmg: 40, splash: 1.9, fireCd: 0.24, projSpeed: 95, zoom: 1.4, camDist: 10.2, camH: 4.6, botRange: 46, desc: '40mm 机关炮连发并带小范围爆炸，攻守兼备的中型步战车。' },
+  { id: 'tank', name: 'M1 主战坦克', icon: '🛡', cls: '主战坦克', hp: 4800, speed: 6.6, turn: 2.3, accel: 6, radius: 2.35, weapon: 'cannon', wName: '120mm 主炮', dmg: 210, splash: 6.2, fireCd: 2.35, projSpeed: 54, mgName: '12.7mm 同轴机枪', mgDmg: 18, mgCd: 0.085, mgSpeed: 150, zoom: 1.35, camDist: 11.5, camH: 5.4, botRange: 58, desc: '重装甲主战坦克（第 92 批装甲 ×3）：120mm 主炮范围爆炸 + 同轴机枪，慢但硬，正面推进的核心。' },
+  { id: 'heli', name: 'AH-64 武装直升机', icon: '🚁', cls: '武装直升机', hp: 900, speed: 15.5, turn: 2.8, accel: 8, radius: 2.15, fly: true, alt: 10.5, weapon: 'heli', wName: '30mm 机炮 / 火箭弹 / 地狱火导弹', dmg: 22, splash: 0.9, fireCd: 0.11, rocketCd: 2.7, rocketDmg: 95, rocketSplash: 4.6, hellfireName: 'AGM-114 地狱火导弹', hellfireDmg: 340, hellfireSplash: 5.4, hellfireCd: 4.2, hellfireSpeed: 48, hellfireRange: 170, hellfireLockT: 0.55, projSpeed: 115, zoom: 1.25, camDist: 13.5, camH: 5.2, botRange: 52, desc: '空中霸主：1 号 30mm 机炮 / 2 号火箭弹 / 3 号可锁定目标的 AGM-114 地狱火导弹，可越障飞行。' },
+  { id: 'ifv', name: 'CV-90 步战车', icon: '⚔', cls: '步兵战车', hp: 3300, speed: 10.2, turn: 2.5, accel: 7, radius: 2.0, weapon: 'autocannon', wName: '40mm 主炮', dmg: 40, splash: 1.9, fireCd: 0.24, mgName: '7.62mm 同轴机枪', mgDmg: 15, mgCd: 0.075, mgSpeed: 160, projSpeed: 95, zoom: 1.4, camDist: 10.2, camH: 4.6, botRange: 46, desc: '40mm 主炮连发并带小范围爆炸 + 7.62mm 同轴机枪，攻守兼备的中型步战车（第 92 批装甲 ×3）。' },
   { id: 'jeep', name: '猛士突击车', icon: '🚙', cls: '突击车', hp: 900, speed: 17.8, turn: 3.0, accel: 10, radius: 1.75, weapon: 'mg', wName: '12.7mm 重机枪', dmg: 26, splash: 0, fireCd: 0.085, projSpeed: 135, zoom: 1.2, camDist: 8.8, camH: 3.9, botRange: 40, desc: '高速轻型突击车：12.7mm 重机枪弹雨压制步兵，机动性最强。' },
-  { id: 'mlrs', name: 'M270 火箭炮车', icon: '🚀', cls: '火箭炮车', hp: 850, speed: 8.6, turn: 1.9, accel: 5, radius: 2.25, weapon: 'rockets', wName: '多管火箭齐射', dmg: 125, splash: 5.2, fireCd: 2.2, salvo: 4, projSpeed: 38, zoom: 1.3, camDist: 11.2, camH: 5.0, botRange: 62, desc: '远程火箭炮：每轮齐射 4 发火箭弹覆盖大片区域，适合火力覆盖与拆楼。' }
+  { id: 'mlrs', name: 'M270 火箭炮车', icon: '🚀', cls: '火箭炮车', hp: 2550, speed: 8.6, turn: 1.9, accel: 5, radius: 2.25, weapon: 'rockets', wName: '多管火箭齐射', dmg: 125, splash: 5.2, fireCd: 2.2, salvo: 4, projSpeed: 38, zoom: 1.3, camDist: 11.2, camH: 5.0, botRange: 62, desc: '远程火箭炮：每轮齐射 4 发火箭弹覆盖大片区域，适合火力覆盖与拆楼（第 92 批装甲 ×3）。' }
 ];
 const VMAP = {}; VEHICLES.forEach(v => VMAP[v.id] = v);
 G.VEHICLES = VEHICLES; G.VMAP = VMAP;
+/* 第 92 批：载具武器槽位（玩家按 1/2/3 切换，左键发射；触屏点 HUD 武器键） */
+G.VEH_WEAPONS = {
+  tank: [{ slot: 1, name: '120mm 主炮', short: '主炮' }, { slot: 2, name: '12.7mm 同轴机枪', short: '机枪' }],
+  ifv:  [{ slot: 1, name: '40mm 主炮', short: '主炮' }, { slot: 2, name: '7.62mm 同轴机枪', short: '机枪' }],
+  heli: [{ slot: 1, name: '30mm 机炮', short: '机炮' }, { slot: 2, name: '火箭弹', short: '火箭弹' }, { slot: 3, name: 'AGM-114 地狱火导弹', short: '地狱火', lock: true }],
+  jeep: [{ slot: 1, name: '12.7mm 重机枪', short: '机枪' }],
+  mlrs: [{ slot: 1, name: '多管火箭齐射', short: '火箭齐射' }]
+};
 /* 第 85 批：五类载具各自的引擎循环 / 开火 / 火箭音效表（每个载具的音效名互不相同，sfx 内为它们写了专属合成音色） */
 G.VEH_SFX = {
-  tank: { engine: 'vehEngineTank', engineT: 0.34, fire: 'vehTankFire' },
-  ifv:  { engine: 'vehEngineIfv',  engineT: 0.26, fire: 'vehIfvFire' },
+  tank: { engine: 'vehEngineTank', engineT: 0.34, fire: 'vehTankFire', mg: 'vehTankMg' },
+  ifv:  { engine: 'vehEngineIfv',  engineT: 0.26, fire: 'vehIfvFire', mg: 'vehIfvMg' },
   jeep: { engine: 'vehEngineJeep', engineT: 0.20, fire: 'vehJeepFire' },
-  heli: { engine: 'vehHeliRotor',  engineT: 0.52, fire: 'vehHeliGun',  rocket: 'vehHeliRocket' },
+  heli: { engine: 'vehHeliRotor',  engineT: 0.52, fire: 'vehHeliGun',  rocket: 'vehHeliRocket', missile: 'vehHeliMissile' },
   mlrs: { engine: 'vehEngineMlrs', engineT: 0.36, fire: 'vehMlrsFire', rocket: 'vehMlrsRocket' }
 };
 /* 载具被摧毁后原地刷新秒数 */
@@ -5217,6 +5225,16 @@ function sfx(name, opt) {
       break;
     case 'vehMlrsRocket': // 火箭炮单发离架：低沉拖尾呼啸（与直升机火箭的高频不同）
       nz(t, 0.5, 0.2, 480, 'bandpass', 1100); tone(t, 290, 105, 0.44, 'sawtooth', 0.075); noiseBurst(0.24, 0.46, 140, 0, 'lowpass', 60);
+      break;
+    /* ---------- 第 92 批：同轴机枪 / 地狱火导弹专属音效（与主炮 / 火箭弹区分） ---------- */
+    case 'vehTankMg': // M1 12.7mm 同轴机枪：厚重金属连点 + 低频枪膛回响
+      nz(t, 0.035, 0.18, 2800, 'bandpass', 850); tone(t, 296, 124, 0.052, 'square', 0.13); noiseBurst(0.14, 0.06, 720, 200, 'lowpass'); nz(t, 0.024, 0.06, 5200, 'highpass');
+      break;
+    case 'vehIfvMg': // CV-90 7.62mm 同轴机枪：更快更脆的连点
+      nz(t, 0.028, 0.15, 3500, 'bandpass', 1350); tone(t, 380, 168, 0.044, 'square', 0.115); noiseBurst(0.11, 0.05, 610, 140, 'lowpass'); nz(t, 0.018, 0.07, 4600, 'highpass');
+      break;
+    case 'vehHeliMissile': // AGM-114 地狱火：点火闷响 + 长尾高速啸叫
+      noiseBurst(0.55, 0.36, 180, 0, 'lowpass', 60); tone(t, 120, 46, 0.38, 'sawtooth', 0.16); nz(t, 0.75, 0.18, 900, 'bandpass', 2600); tone(t, 520, 980, 0.5, 'triangle', 0.045);
       break;
     case 'break':
       nz(t, 0.45, 0.34, 420, 'bandpass', 0.8); noiseBurst(0.5, 0.3, 150, 0, 'lowpass', 90); tone(t, 120, 45, 0.25, 'square', 0.12);

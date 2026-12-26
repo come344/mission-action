@@ -58,7 +58,8 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
         v.alive = true; v.hp = v.maxHp;
         g.damageVehicle(v, 210, foe, { explosive: true }); g.damageVehicle(v, 210, foe, { explosive: true }); g.damageVehicle(v, 210, foe, { explosive: true });
         const survived3 = v.alive; const hpAfter3 = Math.round(v.hp);
-        let n = 4; while (v.alive && n < 16) { g.damageVehicle(v, 210, foe, { explosive: true }); n++; }
+        // 第 92 批：tank/ifv/mlrs 装甲 ×3 后需 30+ 发，循环上限放宽到 80 发（仍验证 ≥3 发存活）
+        let n = 4; while (v.alive && n < 80) { g.damageVehicle(v, 210, foe, { explosive: true }); n++; }
         hits[id] = { survived3, hpAfter3, downAt: v.alive ? -1 : n };
       }
       return { actors: g.actors.length, teams, enemies: g.actors.filter(a => g.isEnemy(p, a)).length, allies: g.actors.filter(a => a !== p && a.team === 0).length,

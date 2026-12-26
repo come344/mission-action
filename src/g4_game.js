@@ -1924,9 +1924,15 @@ const Game = G.Game = {
       if (e.code === 'Escape' && ui && ui.modalOpen) { ui.closeModal(); return; }
       if (!p || this.paused) return;
       if (e.code === 'KeyR' && !this.playerLocked && p.alive) { if (p.mag < p.wdef.mag && !p.reloading) p.startReload(); }
-      if (e.code === 'Digit1') p.switchWeapon(0);
-      if (e.code === 'Digit2') p.switchWeapon(1);
-      if (e.code === 'Digit3') p.switchWeapon(2);
+      // 第 92 批：载具内 1/2/3 切换载具武器槽（坦克/步战车：1 主炮、2 同轴机枪；武装直升机：1 机炮、2 火箭弹、3 地狱火导弹）；步行仍为人物切枪
+      if (p.alive && p.vehicle) {
+        const vslot = /^(?:Digit|Numpad)([123])$/.exec(e.code);
+        if (vslot) { e.preventDefault(); this.selectVehicleWeapon(p.vehicle, parseInt(vslot[1], 10)); return; }
+      } else {
+        if (e.code === 'Digit1') p.switchWeapon(0);
+        if (e.code === 'Digit2') p.switchWeapon(1);
+        if (e.code === 'Digit3') p.switchWeapon(2);
+      }
       // 第 41/42 批：打针回血仅 4 号键（含小键盘 4），5 键已取消；每次复活刷新 3 次，与 1/2/3 切枪、Q/G 投掷、E/X 技能、V/F/C/Z 等无冲突
       if (e.code === 'Digit4' || e.code === 'Numpad4') {
         e.preventDefault();
@@ -2021,11 +2027,14 @@ const Game = G.Game = {
       // 第 24 批：右键「单击切换开镜」—— 按一下开镜、再按一下收镜（不再需要按住鼠标右键）；开火 / 切枪 / 重生 / 死亡会自动收镜
       if (e.button === 2) {
         this.mouseRight = true;
-        if (p.alive && !this.playerLocked && !p.vehicle && !p.wdef.melee && !p.reloading) {
+        if (p.alive && !this.playerLocked && p.vehicle) {
+          // 第 92 批：载具中右键 = 切换 0.5× 变焦（FOV ×0.5）；不改变人物 ADS 状态
+          this.toggleVehicleZoom(p.vehicle);
+        } else if (p.alive && !this.playerLocked && !p.wdef.melee && !p.reloading) {
           p.adsHeld = !p.adsHeld;
           if (G.UI && G.UI.toast) G.UI.toast(p.adsHeld ? '🔭 开镜' : '开镜关闭');
           sfx('ui');
-        } else if (!p.alive || p.vehicle) { /* 死亡 / 载具中忽略 */ }
+        }
       }
     });
     window.addEventListener('mouseup', e => {

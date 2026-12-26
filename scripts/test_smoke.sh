@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# 冒烟/快速验收：check + build + 核心 6 个双端测试（t142 第91批奖励上限/枪械改装/冲刺键位 / t141 第90批载具驾驶/骷髅 / t140 第89批工程优化 / t139 第88批 / t107 碰撞地图 / t137 地图池与账号同步）
-# 可用 SMOKE_TESTS 覆盖测试列表；CI 与本地提交通用，默认约 9–12 分钟。
+# 冒烟/快速验收：check + build + 核心 7 个双端测试（t143 第92批载具装甲/武器槽/变焦/地狱火 / t142 第91批奖励上限/枪械改装/冲刺键位 / t141 第90批载具驾驶/骷髅 / t140 第89批工程优化 / t139 第88批 / t107 碰撞地图 / t137 地图池与账号同步）
+# 可用 SMOKE_TESTS 覆盖测试列表；CI 与本地提交通用，默认约 10–13 分钟。
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 bash scripts/check.sh
 bash scripts/build.sh
-TESTS="${SMOKE_TESTS:-t142_batch91.mjs t141_batch90.mjs t140_batch89.mjs t139_batch88.mjs t107_clip_fix.mjs t137_batch86.mjs}"
+TESTS="${SMOKE_TESTS:-t143_batch92.mjs t142_batch91.mjs t141_batch90.mjs t140_batch89.mjs t139_batch88.mjs t107_clip_fix.mjs t137_batch86.mjs}"
 ok=0; fail=0; TOTAL=0
 for t in $TESTS; do
   TOTAL=$((TOTAL+1))

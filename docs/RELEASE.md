@@ -7,7 +7,7 @@ npm install
 bash scripts/check.sh
 bash scripts/build.sh                       # 默认输出仓库根 使命行动.html
 bash scripts/test_one.sh tNNN_batchXX.mjs   # 新批次专项（双端）
-bash scripts/test_smoke.sh                  # 6 个核心测试（约 9–12 分钟）
+bash scripts/test_smoke.sh                  # 7 个核心测试（约 10–13 分钟）
 bash scripts/test_full.sh                    # 全量回归 t102–当前（约 40–60 分钟）
 bash scripts/preflight.sh                    # AI 交接门禁
 git add -A && git commit -m "..." && git tag -a vNN -m "..." && git push origin main --tags

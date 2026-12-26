@@ -3,6 +3,16 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v92 — 第 92 批（2026-12-27，载具装甲 ×3 + 武器槽 + 0.5× 变焦 + 地狱火锁定导弹）
+- **地面载具装甲 ×3**：`g1_data.js` `VEHICLES` 中 tank 1600→4800、ifv 1100→3300、mlrs 850→2550（小型突击车 jeep 900 与直升机 heli 900 保持）；`damageVehicle` 伤害倍率不变。实测 120mm 主炮击毁：tank 32 发 / ifv 18 发 / mlrs 13 发（原约 11/6/5 发），jeep 4 发 / heli 5 发。
+- **载具武器槽**：新增 `G.VEH_WEAPONS`：tank/ifv `1 主炮 + 2 同轴机枪`（tank 12.7mm 18 伤害/0.085s；ifv 7.62mm 15 伤害/0.075s）；heli `1 30mm 机炮 + 2 火箭弹 + 3 AGM-114 地狱火导弹`；jeep/mlrs 单武器。`vehicleFire(v,actor,isBot,slot)` 按槽位开火，主炮/机炮 `fireCd`、同轴机枪 `mgCd`、火箭 `mainCd`、地狱火 `hellfireCd` **独立冷却互不阻塞**；人机坦克/步战车近距步兵切机枪，人机直升机保留机炮+火箭连携并偶发锁定地狱火。
+- **专属音效**：`G.VEH_SFX` 新增 `vehTankMg`（12.7mm 同轴机枪）、`vehIfvMg`（7.62mm 同轴机枪）、`vehHeliMissile`（地狱火点火+长尾啸叫），`sfx` 各写独立合成 case；载具专属音效名共 15 个互不相同。
+- **地狱火锁定导弹**：直升机 3 号键 `AGM-114 地狱火导弹`（340 伤害 / 5.4 溅射 / 4.2s 冷却 / 初速 24→48m/s / 转向率 2.9 rad/s / vehMul 1.5）；`updateHeliLock` 自动锁定 0.17 rad 锥内 170m LOS 可见目标（优先敌方载具，其次敌方步兵），0.55s 进度满（HUD `#vehLock` 显示进度/已锁定目标名），锁定后保持锥 0.4 rad / 1.25× 距离，切出 3 号/目标被毁/丢失自动解锁；未锁定可直射；`spawnVehShot` 新增 hellfire 专用模型与 `updateVehShots` 追踪转向/加速/尾迹/爆炸。
+- **载具内键位与 0.5× 变焦**：载具中 `1/2/3` 键切武器槽（不再切人物背包；无对应槽被拒绝并提示可用武器）；鼠标右键切换 `0.5× 变焦`（`v.zoomK` 平滑，FOV ×0.5，不改变人物 ADS）；上车/下车重置武器槽/变焦/锁定；下车后步行右键仍为人物单击开镜切换；触屏 `btnADS`/HUD `🔭 0.5×` 在车内同效。
+- **载具 HUD**：`#vehHint` 增加可点击武器槽按钮（`data-vslot`，激活高亮，地狱火锁定 🔒）、`🔭 0.5×` 按钮（`data-vzoom`）、当前槽位装填与操作提示；`#vehLock` 居中显示锁定进度/锁定结果；`#vehHint` 用 `width:max-content` 自适应单行，`#hud:has(#vehHint.ride)` 上移 `#protHint` 并隐藏 `#streakBtn`，PC 与手机横屏均不遮挡。
+- **测试**：新增 `tests/regression/t143_batch92.mjs`（双端 69 项）；适配 `t133_batch82.mjs`（击毁循环上限 16→80，40/0）；适配 `t136_batch85.mjs`（15 个音效名、逐槽实跑、引擎日志轮询等待，38/0）；`scripts/test_smoke.sh` 默认加入 t143（7 项）；`t141 33/0、t137 49/0、t130 22/0、t132 31/0`；`balance_report --no-match` 0 问题；截图 `t143_pc/mb_tank.png`、`t143_pc/mb_heli_lock.png` 已核对布局。
+- 验证与发布：专项 69/0 双端；冒烟 **7/7**；全量 `t102–t143` 全量 `t102–t143` **42/42 全部通过**（`full_20261227_011052.log`）；产物 2,813,871 字节；sha256 `8693c19f0cdf3536d77ef75dd56ec2990f3746437d7fea721f4049359539d633`；线上 release `7723673048683400413`（finished）；tag v92。
+
 ## v91 — 第 91 批（2026-12-26，奖励上限 + 枪械改装新左栏 + 冲刺键位与滑铲）
 - **抽奖 CP / 强化晶体上限**：`g1_data.js` 新增 `DRAW_CP_MAX=80`、`DRAW_CREDITS_MAX=50`、`MATCH_CREDITS_MAX=25`；`doDraw` 的 CP 奖池改为 `Math.min(DRAW_CP_MAX, rndInt(30,80))`，强化晶体奖池改为 `Math.min(DRAW_CREDITS_MAX, rndInt(20,50))`。
 - **单场结算强化晶体上限 25**：`g4_game.endMatch` 的 `creditsGain` 取 `Math.min(G.MATCH_CREDITS_MAX || 25, Math.max(5, ...))`，写入 `G.UI.res.credits`；胜利/失败/平局及模式加成后仍不越界。

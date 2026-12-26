@@ -2,7 +2,7 @@
 
 > 基于 Three.js 的程序化 3D 射击游戏，最终产物是**单个自包含 HTML 文件** `使命行动.html`，支持电脑端与手机横屏游玩。
 >
-> 当前基线：**v91（第 91 批：奖励上限 + 枪械改装新左栏 + 冲刺键位与滑铲）** · 35 张地图 · 13 种模式 · 线上应用 `app_17mdm67kryn`
+> 当前基线：**v92（第 92 批：载具装甲 ×3 + 坦克/步战车/直升机武器槽 + 0.5× 变焦 + 地狱火锁定导弹）** · 35 张地图 · 13 种模式 · 线上应用 `app_17mdm67kryn`
 
 ## 🤖 给下一次接手的 AI
 
@@ -30,9 +30,9 @@ npm install                              # 安装 ESLint 开发依赖（唯一�
 bash scripts/check.sh                    # 静态检查：JS/Python/测试语法 + ESLint + 跨文件声明冲突 + 无硬编码路径
 bash scripts/build.sh                    # 构建单文件 HTML → 仓库根 使命行动.html
 
-bash scripts/test_one.sh t142_batch91.mjs   # 单跑新批次专项（双端）
-bash scripts/test_smoke.sh               # 冒烟：check+build+ t142/t141/t140/t139/t107/t137（约 9–12 分钟）
-bash scripts/test_full.sh                # 全量回归 t102–t142（约 40–60 分钟，顺序执行）
+bash scripts/test_one.sh t143_batch92.mjs   # 单跑新批次专项（双端）
+bash scripts/test_smoke.sh               # 冒烟：check+build+ t143/t142/t141/t140/t139/t107/t137（约 10–13 分钟）
+bash scripts/test_full.sh                # 全量回归 t102–t143（约 45–65 分钟，顺序执行）
 bash scripts/preflight.sh                # AI 交接门禁：改 src/ 时必须同步交接文档/版本/测试
 
 node --test server/cloud-sync.test.mjs   # 云存档后端单元/接口自测
@@ -84,7 +84,7 @@ docker build -t mission-action-cloud . && docker run -d -p 8787:8787 -v mission_
 ├── server/                    # 持久化云存档后端 + 测试 + 部署说明
 ├── tests/
 │   ├── lib/cdp.mjs            # 零依赖 CDP 驱动（固定随机种子、截图目录自动创建）
-│   ├── regression/            # 活跃回归测试 t102–t142（41 个文件）
+│   ├── regression/            # 活跃回归测试 t102–t143（42 个文件）
 │   ├── screenshots/           # 测试截图输出（Git 忽略）
 │   └── logs/                  # 测试/平衡报告输出（Git 忽略）
 ├── scripts/                   # check / preflight / build / test_one / test_smoke / test_full / deploy / balance_report / release_github
