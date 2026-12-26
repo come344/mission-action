@@ -6,7 +6,7 @@
 
 | 项目 | 值 |
 | --- | --- |
-| 当前分支 | **`feature/rendering-tacz-overhaul`**（从 main `07c64ad` 切出；基线文档 commit `14ae103`） |
+| 当前分支 / PR | **`feature/rendering-tacz-overhaul`**（从 main `07c64ad` 切出；基线 `14ae103`，实现提交 `49dd4f7`）；**PR #1** https://github.com/come344/mission-action/pull/1 |
 | 任务书 | 用户附件《游戏架构与TaCZ全面升级任务.md》；实施状态见 **`docs/TASK_STATUS.md`**，兼容矩阵见 **`docs/TA_CZ_COMPAT_MATRIX.md`** |
 | 已完成 | P0；P1 RenderCore（WebGL2 主后端 + WebGPU 仅探测上报，D-001）；P2 自适应枪包层/第一人称视模/动画/音效/第三人称 LOD/本地 ZIP 导入/m4a1 闭环；P3 CLI 批量转换 + 官方默认包 30 把映射校验（30/30）+ 4 把代表枪双端实跑；P4 合成 ZIP 导入链路（真实第三方包未测）；P5 双端 SwiftShader 实跑与退出释放，测试/文档已更新 |
 | 关键新增文件 | `src/g8_render.js`、`src/g8_tacz_core.js`、`src/g8_tacz.js`、`tools/tacz/build-bundle.mjs`、`tests/tacz/tacz_core.test.mjs`、`tests/regression/t144_batch93.mjs` |
