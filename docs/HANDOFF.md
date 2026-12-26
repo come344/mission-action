@@ -8,7 +8,8 @@
 | --- | --- |
 | 批次 / 版本 | **第 93 批：取消「未知信号」隐藏发现奖励 / v93**（基于 v92 `07c64ad`，分支 `feat/remove-hidden-discovery`） |
 | 改动 | 删除大厅 `btnHidden`/`hiddenBadge`、`UI.openHidden`、指引第 3 步改写；删除 `spawnHiddenCache/updateHiddenCache/collectHiddenCache` 及 `updateWorldFx` 提示；删除 `HIDDEN_CARDS` 5 张与 `hiddenRewardStatus/grantHiddenReward`；`CARDS`=372 且 `PUBLIC_CARDS===CARDS`；`cardsUnlocked/openCards/人机随机名片` 去除 hidden 分支；`migrateSave/loadSave/mergeSaves` 删除 `hiddenFound/hiddenLog` 并过滤失效 `hid_*` 名片引用（CP 等正常保留） |
-| 测试 | `tests/regression/t139_batch88.mjs` 已适配（隐藏全链路移除断言，3 新图/手枪对决保留）；`t140_batch89.mjs` 指引第 3 步 + 迁移清理旧字段；`check.sh`/preflight 通过 |
+| 测试 | `t139_batch88.mjs` 43/0 双端；`t140_batch89.mjs` 21/0（指引第 3 步 + 迁移清理旧字段）；`balance_report --no-match` issues=0（cards 372 / hiddenCards 0）；smoke **7/7**（t143 69/0、t142 36/0、t141 33/0、t140 21/0、t139 43/0、t107 31/0、t137 49/0）；`check.sh`/preflight 通过 |
+| 构建 / 发布 | 产物 **2,801,132 字节**，sha256 `f7774bc2f29f804954a94df78974ce2ad92d5da25cc5a7788d9cf432afb77b12`；tag `v93` = `33423e1`（已推 main）；线上 app `app_17mdm67kryn` release `7723763086020955351` finished |
 | 交接注意 | 不要恢复 `/未知信号`、`HIDDEN_CARDS`、`btnHidden`、`hiddenCache`、`hiddenFound/hiddenLog`（旧存档字段只做删除清理）；一键解锁（`hiddenUnlockAll` 设置项）保留，与本轮取消的「隐藏发现」无关；overhaul 分支 `feature/rendering-tacz-overhaul`（PR #1）在其自身分支继续，合并时注意 package.json 版本与 g4/g5/g1 小冲突 |
 
 ## 1. 当前快照（v92 基线）

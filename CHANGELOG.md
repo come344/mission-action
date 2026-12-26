@@ -8,7 +8,7 @@
 - **移除战场未知信号**：删除 `spawnHiddenCache/updateHiddenCache/collectHiddenCache`、开局生成与 `updateWorldFx` 提示/旋转逻辑；对局不再出现金色 ❓/光柱，也不再提示或发奖。
 - **移除隐藏专属名片与数据**：删除 `HIDDEN_CARDS` 5 张名片与 `hiddenRewardStatus/grantHiddenReward`；`CARDS` 372 张全部为普通名片（`PUBLIC_CARDS === CARDS`）；`cardsUnlocked` / `openCards` / 人机随机名片简化，不再有隐藏名片 `？？？` 遮罩或「隐藏专属」文案。
 - **旧存档/云同步清理**：`migrateSave`（v2→v3 及各版本规范化）、`loadSave` 删除 `hiddenFound/hiddenLog` 并过滤失效隐藏名片 id；`ACC.mergeSaves` 移除 hiddenFound 数值合并与 hiddenLog 并集，并在合并输出中删除旧字段（旧档 CP 等正常保留）。
-- **测试与交接**：适配 `t139_batch88.mjs`（仍覆盖 3 新图/手枪对决，改为断言隐藏发现全链路已移除）、`t140_batch89.mjs`（指引第 3 步与迁移清理旧字段）；新增/更新文档 ARCHITECTURE/TESTING/AGENTS/HANDOFF；`check.sh`/preflight 通过。
+- **测试与交接**：适配 `t139_batch88.mjs`（43/0 双端；仍覆盖 3 新图/手枪对决，改为断言隐藏发现全链路已移除）、`t140_batch89.mjs`（21/0；指引第 3 步与迁移清理旧字段）、`scripts/balance_report.mjs`（`hiddenCards:0`、cards 372/ publicCards 372）；更新 ARCHITECTURE/TESTING/AGENTS/HANDOFF；`test_smoke.sh` **7/7** 通过；产物 2,801,132 字节，sha256 `f7774bc2f29f804954a94df78974ce2ad92d5da25cc5a7788d9cf432afb77b12`；线上 release `7723763086020955351` finished；tag `v93`。
 
 ## v92 — 第 92 批（2026-12-27，载具装甲 ×3 + 武器槽 + 0.5× 变焦 + 地狱火锁定导弹）
 - **地面载具装甲 ×3**：`g1_data.js` `VEHICLES` 中 tank 1600→4800、ifv 1100→3300、mlrs 850→2550（小型突击车 jeep 900 与直升机 heli 900 保持）；`damageVehicle` 伤害倍率不变。实测 120mm 主炮击毁：tank 32 发 / ifv 18 发 / mlrs 13 发（原约 11/6/5 发），jeep 4 发 / heli 5 发。

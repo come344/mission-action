@@ -5,7 +5,7 @@
 
 | 批次 / tag | 主要主题 | 产物字节数 | release_id | 状态 |
 | --- | --- | ---: | --- | --- |
-| v93 | 第 93 批：取消「未知信号」隐藏发现奖励（删除大厅隐藏发现入口、战场未知信号与 5 张隐藏专属名片；旧存档/云合并清理 hiddenFound/hiddenLog；CARDS 372 张全部为普通名片） | 待构建 | 待发布 | 待发布 |
+| v93 | 第 93 批：取消「未知信号」隐藏发现奖励（删除大厅隐藏发现入口、战场未知信号与 5 张隐藏专属名片；旧存档/云合并清理 hiddenFound/hiddenLog；CARDS 372 张全部为普通名片） | 2,801,132 | `7723763086020955351` | finished |
 | v92 | 第 92 批：地面载具除小型车外装甲 ×3（tank 4800 / ifv 3300 / mlrs 2550）；坦克/步战车 1 主炮 2 同轴机枪；武装直升机 1 机炮 2 火箭弹 3 可锁定地狱火导弹；载具右键 0.5× 变焦 + HUD 武器槽/锁定显示 + 3 个新专属音效 | 2,813,871 | `7723673048683400413` | finished |
 | v91 | 第 91 批：抽奖 CP ≤80 / 抽奖强化晶体 ≤50 / 单场结算强化晶体 ≤25；签到第 7/14/21 天 +50/+100/+150；枪械改装删选择枪械（左栏六类标签 + 向下选配件）；左 Shift 双手抱枪冲刺 / 左 Ctrl 单手举枪冲刺 / 冲刺键 + C 滑铲（单独 C 蹲下） | 2,791,818 | `7723644227334654945` | finished |
 | v90 | 第 90 批：载具改为车体朝向驾驶（W/S 前进/自由倒车、左右只转向不驱动、触屏摇杆上下油门/左右转向）；骷髅眼窝分开 0.6 | 2,789,359 | `7723601065568668904` | finished |
@@ -29,3 +29,12 @@
 - 变更：地面载具除小型突击车外装甲强度 ×3（tank 4800 / ifv 3300 / mlrs 2550；jeep 900、heli 900 不变）；坦克/步战车 1 号主炮、2 号同轴机枪；武装直升机 1 号机炮、2 号火箭弹、3 号可锁定敌方目标的地狱火导弹；载具内鼠标右键 0.5× 变焦（FOV ×0.5）；新增 vehTankMg / vehIfvMg / vehHeliMissile 专属音效与 HUD 武器槽/锁定状态。
 - 验证：`t143_batch92.mjs` 69/69 双端；`t133` 40/0、`t136` 38/0、`t141` 33/0、`t137` 49/0、`t130` 22/0、`t132` 31/0；`test_smoke.sh` **7/7 通过**；`check.sh` / `preflight.sh` 通过；全量 `t102–t143` 全量 `t102–t143` **42/42 全部通过**（`full_20261227_011052.log`）。
 - Git：tag `v92`（见 HANDOFF）；GitHub Release v92 资产 `mission-action-v92.html` / `.sha256`；线上 release `7723673048683400413`（finished）。
+
+## 当前基线校验值（v93）
+
+- 源码构建产物：`使命行动.html`
+- 大小：**2,801,132** 字节
+- sha256：`f7774bc2f29f804954a94df78974ce2ad92d5da25cc5a7788d9cf432afb77b12`
+- Git tag：`v93`（commit `33423e1`，见 `docs/HANDOFF.md`）
+- 变更：取消「未知信号」隐藏发现奖励 + 5 张隐藏专属名片（CARDS 372 张全部为普通名片）；删除大厅 `btnHidden`/`hiddenBadge`、`UI.openHidden`、`spawnHiddenCache/updateHiddenCache/collectHiddenCache`、`HIDDEN_CARDS/grantHiddenReward/hiddenRewardStatus`；`migrateSave/loadSave/mergeSaves` 清理旧版 `hiddenFound/hiddenLog` 遗留字段；新手指引第 3 步改为任务/通行证。
+- 验证：`t139_batch88.mjs` 43/0 双端；`t140_batch89.mjs` 21/0；`balance_report --no-match` issues=0（cards 372 / publicCards 372 / hiddenCards 0）；`test_smoke.sh` **7/7 通过**（t143/t142/t141/t140/t139/t107/t137）；`check.sh`/`preflight.sh` 通过；线上 release `7723763086020955351`（finished）。
