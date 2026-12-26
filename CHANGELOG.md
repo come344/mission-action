@@ -3,6 +3,13 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v90 — 第 90 批（2026-12-26，载具驾驶方式 + 骷髅眼窝间距）
+- **载具驾驶改为车体朝向控制**：玩家手动驾驶新增 `v.pManual / v.pThrottle / v.pSteer` 与 `driveVehicle(..., {heading:true})` 分支——`W/↑` 沿车头前进、`S/↓` 直接向车尾自由倒车（车头保持朝前，不再自动掉头 180° 用前进方式后退）；`A/D` 与 `←/→` 只旋转车头方向（同时带动追尾镜头与炮塔朝向），不产生任何平移；转向后松开方向键按住 W 沿新车头方向行驶；倒车+转向仍保持倒车。触屏摇杆上下控制油门（前进/后退）、左右只控制转向。车轮滚动方向按车体有符号前向速度计算，倒车反转。
+- **兼容人机 / 自动战斗**：`updatePlayerVehicleAI` 明确 `pManual=false`，人机与智能战斗仍走 `driveVehicle(v,dt,mx,mz)` 世界方向向量分支，行为不变；`enterVehicle` 重置手动输入残留。
+- **击杀骷髅眼窝分开**：`G.SKULL_SVG` 两个眼窝各向外移 0.35（中心 9.2 / 14.8，原 9.55 / 14.45 内缘相交 0.1），内缘间距 0.6，头骨轮廓/鼻孔/牙缝/evenodd 镂空保持不变。
+- **测试**：新增 `tests/regression/t141_batch90.mjs`（双端 33 项：骷髅路径几何与渲染、键盘/方向键/触屏驾驶、前进/倒车/弧线/组合、人机兼容、步战车通用逻辑），新增预览截图 `t141_skull_pc.png` / `t141_skull_mb.png`；活跃回归共 40 个。
+- 验证与发布：专项 33/0 双端；t130 22/0、t132 31/0、t133 40/0、t136 38/0；冒烟 4/4；线上 release `7723601065568668904` finished（2,789,359 字节，sha256 `de4ed948...1ffd1b`）；全量/CI 见 `docs/HANDOFF.md`。
+
 ## v89 — 第 89 批（2026-12-26，工程优化批次：P0–P2 全量落地）
 - **P0 持久化云存档**：新增零依赖 Node 后端 `server/cloud-sync.mjs`（文件原子落盘、2MiB 上限、topic 校验、IP 限流、CORS、`/api/health`）与 `Dockerfile`；客户端 `g6_account.js` 优先走 `cod-cloud-api`（`build.py --cloud-api` / `window.COD_CLOUD_API`），不再依赖会过期/限流的公共 ntfy；未配置时保留旧 ntfy 兼容回退。修复新设备仅云端有档时因 `saveScore` 不含 CP 漏恢复（`login` 无条件恢复云端存档）。
 - **P0 存档版本迁移**：`G.SAVE_VERSION=3` + `SAVE_MIGRATIONS` + `migrateSave()`（v1→v2 关闭旧战斗辅助；v2→v3 规范化 `hiddenFound/hiddenLog`）；`loadSave` / `mergeSaves` / `applySave` 统一迁移，旧档 fixtures 双端测试。

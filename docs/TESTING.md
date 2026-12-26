@@ -5,7 +5,7 @@
 ```text
 tests/
 ├── lib/cdp.mjs          # 零依赖 CDP 驱动（Chromium + WebSocket；默认固定随机种子）
-├── regression/          # 活跃回归测试 t102–t140（39 个 .mjs）
+├── regression/          # 活跃回归测试 t102–t141（40 个 .mjs）
 ├── screenshots/         # 测试输出截图（Git 忽略；保留 .gitkeep）
 └── logs/                # test_full/test_one/balance 输出（Git 忽略；保留 .gitkeep）
 server/cloud-sync.test.mjs   # 云后端 Node 内置测试（无需浏览器）
@@ -27,9 +27,9 @@ bash scripts/check.sh                        # 语法 + ESLint + 跨文件声明
 bash scripts/preflight.sh                    # AI 交接门禁（改 src/ 必须同步文档/版本/测试）
 bash scripts/build.sh                        # 构建仓库根 使命行动.html（可加 --out / --cloud-api）
 bash scripts/test_one.sh t140_batch89.mjs    # 单跑（双端；日志写入 tests/logs/）
-bash scripts/test_smoke.sh                   # check+build+t140+t139+t107+t137（约 6–10 分钟）
-bash scripts/test_full.sh                    # 全量 t102–t140（顺序，约 40–60 分钟）
-bash scripts/test_full.sh t140_batch89.mjs t139_batch88.mjs
+bash scripts/test_smoke.sh                   # check+build+t141+t140+t139+t107+t137（约 7–10 分钟）
+bash scripts/test_full.sh                    # 全量 t102–t141（顺序，约 40–60 分钟）
+bash scripts/test_full.sh t141_batch90.mjs t140_batch89.mjs
 node --test server/cloud-sync.test.mjs       # 云后端自测
 node scripts/balance_report.mjs              # 平衡/地图体检（--no-match 跳过 30s 自动对局；--json）
 TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
@@ -39,7 +39,7 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 - 不要并行跑多个浏览器测试（机器负载高会拖慢并放大超时）；CI 的 `smoke` job 顺序跑 4 个核心测试。
 - `scripts/balance_report.mjs` 输出写入 `tests/logs/balance_report.json`，不发送遥测；`--no-match` 仅做数据/地图检查（约 10 秒）。
 
-## 3. 活跃回归清单（t102–t140）
+## 3. 活跃回归清单（t102–t141）
 
 | 测试文件 | 验收主题（取自文件头注释） |
 | --- | --- |
@@ -57,7 +57,7 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 | `t113_batch63.mjs` | 第 63 批验收：枪械改装「配件」全部改为横向预览（槽位单行横向条 + 卡片内名称/说明横向排布 + 可拖动/滑动/箭头/Shift 滚轮），枪械模型预览板块保持不变 |
 | `t114_batch64.mjs` | 第 64 批验收：人机随机强化养成 v2 |
 | `t115_batch65.mjs` | 第 65 批验收：大厅每月签到（31 天奖励各不相同） |
-| `t116_batch66.mjs` | 第 66 批验收：体验与画质综合升级（10 项：音频空间化 / 8x 各向异性 / 基础光影 / FXAA / 手机 HUD 自定义+简化 / 音效区分度 / 敌方三点 LED / 消… |
+| `t116_batch66.mjs` | 第 66 批验收：体验与画质综合升级（10 项：音频空间化 / 8x 各向异性 / 基础光影 / FXAA / 手机 HUD 自定义+简化 / 音效区分度 / 敌方三点 LED / 消息横幅 /… |
 | `t117_board_surv.mjs` | 第 67 批验收：生存模式战况只显示玩家与队友，不显示敌方名字；其他模式记分板保持完整 |
 | `t118_batch68.mjs` | 第 68 批验收：① 夜晚地图太阳换月亮（天空/天象/灯光/镜头耀斑联动）② 五档可调画质（阴影/后处理/光效/星空逐级增强） |
 | `t119_batch69.mjs` | 第 69 批验收：手机端降温省电（省电模式默认开启：60 帧上限 / 渲染精度 1.0× / 精简后处理 / 镜头画布降采样+静止不重绘 / 大厅 3D 30 帧 / 切后台暂停） |
@@ -82,6 +82,7 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 | `t138_batch87.mjs` | 第 87 批验收： |
 | `t139_batch88.mjs` | 第 88 批验收： |
 | `t140_batch89.mjs` | 第 89 批验收（工程优化批次）： |
+| `t141_batch90.mjs` | 第 90 批验收：① 玩家载具改为车体朝向驾驶——W/↑ 前进、S/↓ 自由后退（不掉头）；左右方向键（A/D、←/→）只转向不驱动车辆；触屏摇杆上下油门/左右转向；② 击杀骷髅图标两个眼凹稍微… |
 
 ## 4. 已知偶发失败与处理
 
@@ -97,7 +98,7 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 
 ## 5. 如何为新批次写验收测试
 
-1. 命名：当前最后是 `t140_batch89.mjs`，第 90 批用 `tests/regression/t141_batch90.mjs`，依次递增。
+1. 命名：当前最后是 `t141_batch90.mjs`，第 91 批用 `tests/regression/t142_batch91.mjs`，依次递增。
 2. 文件头统一路径头（复制即可，禁止写绝对路径）：
 
 ```js

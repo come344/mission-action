@@ -334,7 +334,7 @@ Object.assign(Game, {
         group: grp, parts: built, ring, vel: { x: 0, z: 0 }, speedNow: 0,
         fireCd: rnd(0.2, 0.8), mainCd: rnd(1.0, 2.0), burstLeft: 0, burstT: 0,
         respawnT: 0, hitFlash: 0, engineT: rnd(0, 0.3), stuckT: 0, aiT: rnd(0.1, 0.5),
-        pMoveX: 0, pMoveZ: 0, ctrlX: 0, ctrlZ: 0, dmgFxT: 0, lastAttacker: null, lastHitT: -99,
+        pMoveX: 0, pMoveZ: 0, pManual: false, pThrottle: 0, pSteer: 0, ctrlX: 0, ctrlZ: 0, dmgFxT: 0, lastAttacker: null, lastHitT: -99,
         hitC() { return { x: v.pos.x, y: v.pos.y + (def.fly ? 1.1 : 1.25), z: v.pos.z }; },
         dist2D(x, z) { return Math.hypot(v.pos.x - x, v.pos.z - z); }
       };
@@ -373,6 +373,7 @@ Object.assign(Game, {
     if (actor.medT > 0) { actor.medT = 0; if (actor._medProp) actor._medProp.visible = false; if (actor.isPlayer) this.hideFpMed(); }
     v.team = actor.team;
     v.fireCd = Math.max(v.fireCd, 0.3);
+    v.pManual = false; v.pThrottle = 0; v.pSteer = 0; v.pMoveX = 0; v.pMoveZ = 0;   // 第 90 批：每次上车从静止重新接管，避免残留旧输入
     v.bound = true;
     actor.pos.set(v.pos.x, v.def.fly ? v.pos.y : 0, v.pos.z);
     actor.vel.x = 0; actor.vel.z = 0; actor.stance = 'stand'; actor.slideT = 0;
@@ -385,7 +386,7 @@ Object.assign(Game, {
       if (this.viewRoot) this.viewRoot.visible = false;
       if (actor.mesh) actor.mesh.visible = false;
       this.camSnap = true;
-      G.UI.toast('🚗 已登上「' + v.def.name + '」 · ' + v.def.desc + ' · 左键开火 / F 或「下车」离开');
+      G.UI.toast('🚗 已登上「' + v.def.name + '」 · ' + (this.isTouch ? '摇杆上下前进/后退、左右转向' : 'W/S 前进/后退 · A/D 或 ←/→ 只转向') + ' · 左键开火 / F 下车');
       G.UI.medal(v.def.icon + ' 登上 ' + v.def.name, 'cy');
     }
     sfx('vehEnter', v.def && v.def.id ? { veh: v.def.id } : undefined);   // 第 85 批：上下车音按载具类型叠加专属音色
@@ -567,21 +568,43 @@ Object.assign(Game, {
   },
 
   /* ---------------- 驾驶物理（玩家与人机共用） ---------------- */
-  driveVehicle(v, dt, mx, mz) {
+  driveVehicle(v, dt, mx, mz, opt) {
     const def = v.def, map = this.map;
-    const len = Math.hypot(mx, mz);
-    let tvx = 0, tvz = 0;
-    if (len > 0.06) { const k = Math.min(1, len) / len; tvx = mx * k * def.speed; tvz = mz * k * def.speed; }
-    const acc = def.accel * (len > 0.06 ? 1 : 1.8);
-    v.vel.x += clamp(tvx - v.vel.x, -acc * dt, acc * dt);
-    v.vel.z += clamp(tvz - v.vel.z, -acc * dt, acc * dt);
-    const sp = Math.hypot(v.vel.x, v.vel.z);
-    if (sp < 0.05) { v.vel.x = 0; v.vel.z = 0; }
-    // 车体朝向：直升机用 faceYaw（机头对准镜头 / 目标）；地面载具朝行进方向缓慢转身
-    let wantYaw = v.yaw;
-    if (def.fly) { if (v.faceYaw != null) wantYaw = v.faceYaw; }
-    else if (sp > 1.1) wantYaw = Math.atan2(-v.vel.x, -v.vel.z);
-    v.yaw += clamp(angDiff(v.yaw, wantYaw), -def.turn * dt, def.turn * dt);
+    let sp = 0;
+    if (opt && opt.heading) {
+      /* 第 90 批：玩家载具改为车体朝向驾驶（坦克式）——
+         参数 mx 为油门（W/↑ = +1 前进，S/↓ = -1 后退，摇杆上下支持模拟量）；
+         车头 yaw 只由左右方向输入在 updatePlayerVehicle 中旋转，这里不再让车头自动追速度方向，
+         所以倒车保持车头方向、不会掉头「用前进的方式后退」，左右转向也不会产生任何平移。 */
+      const thr = clamp(Number(mx) || 0, -1, 1);
+      const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+      const cur = v.vel.x * fx + v.vel.z * fz;                 // 沿车头的有符号速度（负值 = 倒车）
+      const target = thr * def.speed;
+      const acc = def.accel * (Math.abs(thr) > 0.05 ? 1 : 1.8);
+      const nsp = cur + clamp(target - cur, -acc * dt, acc * dt);
+      const latX = v.vel.x - fx * cur, latZ = v.vel.z - fz * cur;   // 转向残留的横向速度快速收敛，避免侧滑
+      const latK = Math.max(0, 1 - Math.min(1, dt * 9));
+      v.vel.x = fx * nsp + latX * latK; v.vel.z = fz * nsp + latZ * latK;
+      sp = Math.hypot(v.vel.x, v.vel.z);
+      if (sp < 0.05) { v.vel.x = 0; v.vel.z = 0; sp = 0; }
+      // 直升机仅平滑机头到 p.yaw / faceYaw（转向与镜头同步），不做地面那套自动朝速度方向转身
+      if (def.fly && v.faceYaw != null) v.yaw += clamp(angDiff(v.yaw, v.faceYaw), -def.turn * dt, def.turn * dt);
+    } else {
+      // 人机 / 自动战斗 / 历史测试接口：mx,mz 仍是世界空间方向向量（行为不变）
+      const len = Math.hypot(mx, mz);
+      let tvx = 0, tvz = 0;
+      if (len > 0.06) { const k = Math.min(1, len) / len; tvx = mx * k * def.speed; tvz = mz * k * def.speed; }
+      const acc = def.accel * (len > 0.06 ? 1 : 1.8);
+      v.vel.x += clamp(tvx - v.vel.x, -acc * dt, acc * dt);
+      v.vel.z += clamp(tvz - v.vel.z, -acc * dt, acc * dt);
+      sp = Math.hypot(v.vel.x, v.vel.z);
+      if (sp < 0.05) { v.vel.x = 0; v.vel.z = 0; }
+      // 车体朝向：直升机用 faceYaw（机头对准镜头 / 目标）；地面载具朝行进方向缓慢转身
+      let wantYaw = v.yaw;
+      if (def.fly) { if (v.faceYaw != null) wantYaw = v.faceYaw; }
+      else if (sp > 1.1) wantYaw = Math.atan2(-v.vel.x, -v.vel.z);
+      v.yaw += clamp(angDiff(v.yaw, wantYaw), -def.turn * dt, def.turn * dt);
+    }
     const ox = v.pos.x, oz = v.pos.z;
     let nx = ox + v.vel.x * dt, nz = oz + v.vel.z * dt;
     if (def.fly) {
@@ -737,6 +760,7 @@ Object.assign(Game, {
     p.pitch = lerp(p.pitch, aimP, Math.min(1, dt * 2.4));
     p.adsHeld = false;
     v.aimYaw = p.yaw; v.aimPitch = p.pitch;
+    v.pManual = false; v.pThrottle = 0; v.pSteer = 0;   // 第 90 批：AI 接管时走世界方向驱动，不套用玩家车体朝向逻辑
     v.pMoveX = mx; v.pMoveZ = mz;
     if (def.fly) v.faceYaw = p.yaw;
   },
@@ -749,22 +773,30 @@ Object.assign(Game, {
     // 第 86 批：装甲模式智能战斗 —— AI 接管载具驾驶 / 瞄准 / 开火，并在危险时自动下车躲避
     const autoAI = this.playerAutoVehicleOn(p) && !locked;
     if (autoAI) { this.updatePlayerVehicleAI(dt, p, v); if (!p.vehicle || !v.alive) return; }
-    // 输入 → 世界方向（相对相机朝向）
+    // 第 90 批：玩家载具输入 —— 车体朝向驾驶（W/↑ 前进、S/↓ 后退、A/D 与 ←/→ 只旋转方向，不产生位移）
     let mx = 0, mz = 0;
     if (!autoAI) {
-      if (this.isTouch) { mx = this.input.joyX; mz = this.input.joyY; }
-      else {
-        mx = ((this.keys['KeyD'] || this.keys['ArrowRight']) ? 1 : 0) - ((this.keys['KeyA'] || this.keys['ArrowLeft']) ? 1 : 0);
-        mz = ((this.keys['KeyW'] || this.keys['ArrowUp']) ? 1 : 0) - ((this.keys['KeyS'] || this.keys['ArrowDown']) ? 1 : 0);
+      let th = 0, st = 0;
+      if (this.isTouch) {
+        // 触屏：左摇杆上下控制前进/后退，左右只控制车头转向（轻推死区 12%）
+        const jx = this.input.joyX || 0, jy = this.input.joyY || 0;
+        st = Math.abs(jx) > 0.12 ? clamp(jx, -1, 1) : 0;
+        th = Math.abs(jy) > 0.12 ? clamp(jy, -1, 1) : 0;
+      } else {
+        th = ((this.keys['KeyW'] || this.keys['ArrowUp']) ? 1 : 0) - ((this.keys['KeyS'] || this.keys['ArrowDown']) ? 1 : 0);
+        st = ((this.keys['KeyD'] || this.keys['ArrowRight']) ? 1 : 0) - ((this.keys['KeyA'] || this.keys['ArrowLeft']) ? 1 : 0);
       }
-      if (locked) { v.pMoveX = 0; v.pMoveZ = 0; p.fireHeld = false; p.adsHeld = false; }
-      else if (mx !== 0 || mz !== 0) {
-        const lx = mx, lz = mz, len = Math.hypot(lx, lz) || 1;
-        const fwdX = -Math.sin(p.yaw), fwdZ = -Math.cos(p.yaw), rX = Math.cos(p.yaw), rZ = -Math.sin(p.yaw);
-        v.pMoveX = (fwdX * lz + rX * lx) / Math.max(1, len);
-        v.pMoveZ = (fwdZ * lz + rZ * lx) / Math.max(1, len);
-      } else { v.pMoveX = 0; v.pMoveZ = 0; }
-    }
+      if (locked) { th = 0; st = 0; p.fireHeld = false; p.adsHeld = false; }
+      // 转向只改变车头与追尾镜头/炮塔朝向；即使原地按左右也只转身不移动
+      if (st) {
+        const dyaw = st * def.turn * dt;
+        v.yaw -= dyaw; p.yaw -= dyaw;
+        if (def.fly) { v.faceYaw = p.yaw; }
+      }
+      v.pManual = true; v.pThrottle = th; v.pSteer = st;
+      v.pMoveX = 0; v.pMoveZ = 0;
+      mx = th; mz = 0;   // 仅用于下方调试/行为保持（driveVehicle 的 heading 分支只看 mx 油门）
+    } else { v.pManual = false; v.pThrottle = 0; v.pSteer = 0; }
     // ADS 平滑 + 面板同步（每帧在 updateVehicles 里再同步开火）
     p.adsK = lerp(p.adsK, p.adsHeld && !locked && !autoAI ? 1 : 0, Math.min(1, dt * 12));
     // 追尾镜头
@@ -1141,7 +1173,8 @@ Object.assign(Game, {
         if (drv.isPlayer) {
           v.aimYaw = drv.yaw; v.aimPitch = drv.pitch;
           if (def.fly) v.faceYaw = drv.yaw;
-          this.driveVehicle(v, dt, v.pMoveX || 0, v.pMoveZ || 0);
+          if (v.pManual) this.driveVehicle(v, dt, v.pThrottle || 0, 0, { heading: true });
+          else this.driveVehicle(v, dt, v.pMoveX || 0, v.pMoveZ || 0);
           if (drv.fireHeld && !this.playerLocked) this.vehicleFire(v, drv, false);
         } else {
           this.updateBotVehicle(v, dt);
@@ -1181,7 +1214,7 @@ Object.assign(Game, {
       if (v.parts) {
         if (v.parts.rotor) v.parts.rotor.rotation.y += dt * 27;
         if (v.parts.rotor2) v.parts.rotor2.rotation.x += dt * 36;
-        if (v.parts.wheels && v.parts.wheels.length) for (const wm of v.parts.wheels) wm.rotation.x -= v.speedNow * dt * 1.9;
+        if (v.parts.wheels && v.parts.wheels.length) { const roll = v.vel.x * (-Math.sin(v.yaw)) + v.vel.z * (-Math.cos(v.yaw)); for (const wm of v.parts.wheels) wm.rotation.x -= roll * dt * 1.9; }
         if (v.parts.turret) {
           const ty = clamp(angDiff(v.yaw, v.aimYaw), -Math.PI, Math.PI);
           if (def.id === 'heli') { v.parts.turret.rotation.y = clamp(ty, -1.15, 1.15); v.parts.turret.rotation.x = clamp(-v.aimPitch, -0.45, 0.45); }
