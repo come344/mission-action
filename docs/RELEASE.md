@@ -96,7 +96,7 @@ DRY_RUN=1 bash scripts/release_github.sh vNN "使命行动 vNN"   # 预览
 bash scripts/release_github.sh vNN "使命行动 vNN"             # 正式创建/更新 GitHub Release
 ```
 
-- 脚本生成并上传 `使命行动-vNN.html` 与 `使命行动-vNN.sha256`，notes 写明字节数、sha256、对应 tag。
+- 脚本生成并上传 `mission-action-vNN.html` 与 `mission-action-vNN.sha256`，notes 写明字节数、sha256、对应 tag。
 - 发布前建议先在 tag 提交上跑过 smoke（CI 也会跑）；tag 与线上 release_id 的映射仍需写入 `docs/RELEASES.md` 与 `docs/HANDOFF.md`。
 - 已推送的 tag 不要强制移动；若需重新构建同一版本，优先发新批次号。
 
@@ -123,7 +123,7 @@ bash scripts/test_one.sh t139_batch88.mjs   # 用对应版本专项复核
 2. 跑对应专项测试确认；
 3. `bash scripts/deploy.sh` 覆盖发布到同一 `app_17mdm67kryn`；
 4. 记录新 `release_id` 到 `docs/HANDOFF.md` / `docs/RELEASES.md`，CHANGELOG 记录回滚原因；
-5. 或直接从 GitHub Release 下载对应 `使命行动-vNN.html` 核对 sha256 备用。
+5. 或直接从 GitHub Release 下载对应 `mission-action-vNN.html` 核对 sha256 备用。
 
 ## 7. 提交与 tag 规范
 

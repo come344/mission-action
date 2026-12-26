@@ -42,7 +42,7 @@
 
 ### P2
 11. **新手指引**：`02_ui.html` 侧栏 `btnGuide`；`g5_ui.js` `openGuide/maybeShowGuide` 三步指引（模式开打/配装/隐藏奖励），首次进入自动弹（webdriver 自动化环境跳过），`localStorage['cod_op_guide_seen_v1']` 记忆；t140 双端验证并截图。
-12. **GitHub Release / 交付**：`scripts/release_github.sh <tag> [标题]` 生成 `使命行动-<tag>.html` + `.sha256` 并创建/更新 Release（`DRY_RUN=1` 可预览）；`Dockerfile`/`.dockerignore`/`server/README.md`；`package.json` 新增 lint/preflight/server/test:server/balance/release:github 脚本。
+12. **GitHub Release / 交付**：`scripts/release_github.sh <tag> [标题]` 生成 `mission-action-<tag>.html` + `.sha256` 并创建/更新 Release（`DRY_RUN=1` 可预览）；`Dockerfile`/`.dockerignore`/`server/README.md`；`package.json` 新增 lint/preflight/server/test:server/balance/release:github 脚本。
 13. **测试**：新增 `tests/regression/t140_batch89.mjs`（21 项，双端）；活跃回归共 39 个（t102–t140）。
 
 ## 4. 验证记录
@@ -56,7 +56,8 @@
 - `bash scripts/test_smoke.sh`：**4/4 通过**（`t140_batch89`、`t139_batch88`、`t107_clip_fix`、`t137_batch86`）。
 - 全量回归 `t102–t140`（39 个，最终版构建）：**37/39 一次通过**（`tests/logs/full_20261226_192616.log`）；未通过的两项为既有时序型波动：`t108_home_avoid`（桌面实时自动战斗 12.8s 偶发走入敌方基地 0.08m）单跑 **29/0**；`t121_batch71`（桌面右键开镜 350ms 等待时 adsK=0.49 卡在 >0.5 临界值）单跑 **30/0**，并将该测试等待调整为 550ms 消除临界误报。其余 37 项（含修复后的 `t128_batch78` 50/0、`t123_batch73`、`t140_batch89` 21/0）全部通过。
 - 发布：v89 已覆盖发布到线上 `app_17mdm67kryn`，release `7723584393596767530` status **finished**（2,786,520 字节，sha256 `fc72da1d...4ddb`）；`docs/RELEASES.md` 已同步。
-- GitHub Actions `ci`：待推送 v89 后确认（`check-and-build` + `smoke`），结果补记于 `docs/HANDOFF.md` 文末更新日志。
+- GitHub Actions `ci`：v89（commit `b5904e1` / tag `v89`）两次触发运行（push + tag）均 **success**：run `51946076190`（`check-and-build` ✓ + `smoke` ✓，约 9 分钟，含 chrome 安装与 4 个双端核心测试）、run `51946076130` ✓。
+- GitHub Release：[v89](https://github.com/come344/mission-action/releases/tag/v89) 已创建并附加 `mission-action-v89.html`（2,786,520 字节）+ `mission-action-v89.sha256`（资产名必须 ASCII，旧版 gh 不支持 release edit/delete-asset，脚本已改用 REST API 更新说明）。
 
 > 说明：v89 新增了持久化云后端代码与客户端切换能力，但**尚未部署公网后端 URL**；因此线上构建若不带 `--cloud-api` 仍回退旧版公共 ntfy（客户端会标记 legacy）。要彻底关闭旧中转：部署 `server/cloud-sync.mjs`，用 `bash scripts/build.sh --cloud-api https://你的地址` 重建后发布。详见 `server/README.md` / `docs/RELEASE.md`。
 
@@ -113,7 +114,8 @@
 - 新增/更新测试：新增 `t140_batch89.mjs`（21 项）；`cdp.mjs` 固定种子；`test_smoke.sh` 4 项；`ci.yml` 增 smoke job。
 - 验证结果：专项 21/0 双端；smoke 4/4；check 通过；server 1/1；balance 0 issues；全量/CI 见上方补充。
 - 验证补充：全量 37/39 一次通过 + t108 单跑 29/0、t121 单跑 30/0；t128 修复后 50/0；t121 测试等待 350ms→550ms。
-- 构建与发布：2,786,520 字节；sha256 `fc72da1ddd98a8494f908c51109be451b50ae6ec45acf43398544b81a8724ddb`；线上 release `7723584393596767530` finished。
+- 构建与发布：2,786,520 字节；sha256 `fc72da1ddd98a8494f908c51109be451b50ae6ec45acf43398544b81a8724ddb`；线上 release `7723584393596767530` finished；GitHub Release v89 资产 `mission-action-v89.html` / `.sha256`。
+- CI：run `51946076190`、`51946076130` 均 success（check-and-build + smoke）。
 - 已知问题 / 下一步：公网持久化云后端需部署后用 `--cloud-api` 重建；其余见 §6/§7。
 
 > 下次在此表格上方按相同格式追加新批次；旧的条目保留即可（太长时压缩早期条目，但保留每批 tag/release/测试结论）。

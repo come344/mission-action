@@ -13,7 +13,7 @@
 - **P1 性能可观测性**：新增 `G.Perf`（`lobbyReady` / `mapBuild:<id>` / `battleStart:<mode>` 标记、帧时间采样、`snapshot()` 输出 FPS/帧均/P95/Draw/Tri/Heap）；`?debug=1` 或 `window.COD_DEBUG=true` 显示左下角 `#perfOverlayDebug` 面板。
 - **P1 平衡/数据体检**：新增 `scripts/balance_report.mjs`（固定种子的武器分系 DPS/极差、13 模式 rollRoster 有效性、42 地图连通性、奖励池统计、30s 确定性 TDM 自动对局摘要；支持 `--no-match` / `--json` / `--out`；不发送遥测）；报告当前 328 武器 / 13 模式 / 42 地图 0 问题，明确“控制堆量、以数据驱动平衡”。
 - **P2 新手指引**：大厅侧栏新增「🧭 新手指引」`btnGuide`，`openGuide/maybeShowGuide` 提供 3 步上手（模式/配装/隐藏奖励）；首次进入自动展示（`navigator.webdriver` 自动化环境跳过，避免打断回归），`localStorage['cod_op_guide_seen_v1']` 记录。
-- **P2 GitHub Release / 交付**：新增 `scripts/release_github.sh`（生成 `使命行动-vNN.html` + `.sha256` 并创建/更新 GitHub Release）；新增 `Dockerfile`、`.dockerignore`、`server/README.md`；`package.json` 升至 `89.0.0` 并补 lint/preflight/server/test:server/balance/release 脚本。
+- **P2 GitHub Release / 交付**：新增 `scripts/release_github.sh`（生成 `mission-action-vNN.html` + `.sha256` 并创建/更新 GitHub Release）；新增 `Dockerfile`、`.dockerignore`、`server/README.md`；`package.json` 升至 `89.0.0` 并补 lint/preflight/server/test:server/balance/release 脚本。
 - **测试**：新增 `tests/regression/t140_batch89.mjs`（双端 21 项：云后端注册/上传/跨设备恢复、存档迁移、Perf、指引、全地图连通性、平衡脚本）；`tests/regression` 共 39 个。
 - 产物：见 `docs/RELEASES.md` / `docs/HANDOFF.md`。
 
