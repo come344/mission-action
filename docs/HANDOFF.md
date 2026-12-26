@@ -7,7 +7,7 @@
 | 项目 | 值 |
 | --- | --- |
 | 当前批次 / 版本 | **第 88 批 / v88** |
-| Git 基线 | `main` 分支，注解 tag `v88`（仓库初始化基线；此前历史见 `docs/RELEASES.md`） |
+| Git 基线 | `main` 分支，已关联 `origin` = `https://github.com/come344/mission-action`（Private）；基线提交 `25db469`，注解 tag `v88` 已推送（此前历史见 `docs/RELEASES.md`） |
 | 线上应用 | `app_17mdm67kryn`（https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn） |
 | 当前线上 release | `7723529237920369951` · status `finished` |
 | 构建产物 | 仓库根 `使命行动.html`（Git 忽略；`bash scripts/build.sh` 生成） |
@@ -61,7 +61,8 @@
 - 构建：`bash scripts/build.sh` → 仓库根 `使命行动.html`（Git 忽略，禁止直接手改或提交）。
 - 发布：`bash scripts/deploy.sh`（先 `--dry-run` 检查；需已登录 `lark-cli`），App ID `app_17mdm67kryn`；完整规则/失败降级见 `docs/RELEASE.md`。
 - 发布后：仅用 `present_files` 交付 `online_url`；正文不要输出链接、不要访问链接做检查；把 release/字节/sha256 写入本文件与 `docs/RELEASES.md`。
-- 本仓库已初始化 Git，但尚未配置远程 `origin`；推到 GitHub 时执行 `git remote add origin <url> && git push -u origin main --tags`。
+- GitHub 远程 `origin` 已配置并完成首次推送：`https://github.com/come344/mission-action`（Private）；已推送 `main` 与 tag `v88`。后续每批：`git push origin main --tags`。
+- 当前 `gh` 登录 token 没有 `workflow` scope，所以 GitHub Actions CI 模板暂存在 `scripts/ci-github-workflow.yml`（未放入 `.github/workflows/`）；需要时先 `gh auth refresh -s workflow` 授权，再复制为 `.github/workflows/ci.yml` 提交。
 
 ## 6. 已知问题 / 注意
 
@@ -97,5 +98,9 @@
 - 验证结果：专项 45/0 双端；全量 35/38（`t123`/`t128` 偶发单跑通过）；详见 §4。
 - 构建与发布：2,771,146 字节；release `7723529237920369951` finished；online_url 已交付。
 - 已知问题 / 下一步：见 §6/§7；随后完成仓库结构整理（本文件、AGENTS、docs、scripts、tests 路径相对化、Git 基线 v88）。
+
+### 仓库同步（2026-12-26）
+- 已创建 GitHub 私有仓库 `come344/mission-action` 并推送 `main` + tag `v88`；基线提交 `25db469`。
+- CI workflow 因 OAuth token 缺 `workflow` scope 暂存为 `scripts/ci-github-workflow.yml` 模板；后续需要时重新授权后启用。
 
 > 下次在此表格上方按相同格式追加新批次；旧的条目保留即可（太长时压缩早期条目，但保留每批 tag/release/测试结论）。
