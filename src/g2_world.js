@@ -4630,8 +4630,10 @@ function laySkyport(B, S, R) {
     B.tryCrate(-25.4, -23.2, 1.3, 1.2, 0x3c4854); B.tryCrate(-20.6, -23.2, 1.3, 1.2, 0x3c4854);
   }
   // 地面导流线 / 分拣传送带（装饰）
-  for (let i = 0; i < 5; i++) B.addBox(0, -4 + i * 4.4, 6.2, 0.5, 0.08, yellow, { kind: 'floor', noCollide: true });
-  B.addBox(0, -9, 1.2, 20, 0.09, steelD, { kind: 'floor', noCollide: true });
+  // 第 94 批：修复云港物流城黄色横条闪烁 —— 原先横条高 0.08 与中央混凝土地台顶面 y=0.08 完全共面导致 Z-fighting；
+  // 抬高成独立贴地层（底 > 地台顶 0.02m，灰色传送带更低一层，互不共面），大战场 1.45× 缩放后间距同步放大。
+  for (let i = 0; i < 5; i++) B.addBox(0, -4 + i * 4.4, 6.2, 0.5, 0.025, yellow, { y: 0.10, kind: 'floor', noCollide: true });
+  B.addBox(0, -9, 1.2, 20, 0.015, steelD, { y: 0.10, kind: 'floor', noCollide: true });
   // 集装箱 / 沙袋 / 木箱 / 油桶 / 树
   [[-14, 10, 6.4, 3.0, 2.7, 0], [-14, 14.5, 6.4, 3.0, 2.7, 2], [14, 10, 6.4, 3.0, 2.7, 1], [14, 14.5, 6.4, 3.0, 2.7, 3], [-34, -4, 3.0, 6.4, 2.7, 1], [34, -4, 3.0, 6.4, 2.7, 0]].forEach(q => B.addBox(q[0], q[1], q[2], q[3], q[4], q[5] === 0 ? 0x2a5c9a : q[5] === 1 ? 0x9a3a30 : q[5] === 2 ? 0x3a7a5a : 0x8a6a2a, { kind: 'crate' }));
   [[-8, 15, 4.6, false], [8, 15, 4.6, false], [-10, -8, 4.4, true], [10, -8, 4.4, true], [-18, 0, 4.6, true], [18, 0, 4.6, true]].forEach(b => B.trySandbag(b[0], b[1], b[2], 1.15, b[3]));

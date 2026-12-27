@@ -1681,7 +1681,7 @@ function missingCollectibles(kinds, S) {
   const out = [];
   if (kinds.indexOf('card') >= 0) {
     const owned = (typeof cardsUnlocked === 'function') ? cardsUnlocked(S) : [];
-    for (const c of CARDS) if (!c.hidden && owned.indexOf(c.id) < 0 && !(Array.isArray(S.unlockedCards) && S.unlockedCards.indexOf(c.id) >= 0) && !(S.unlockAll)) out.push({ kind: 'card', id: c.id, name: c.name, sub: (c.static ? '静态名片' : '动态名片'), icon: '🖼' });
+    for (const c of CARDS) if (owned.indexOf(c.id) < 0 && !(Array.isArray(S.unlockedCards) && S.unlockedCards.indexOf(c.id) >= 0) && !(S.unlockAll)) out.push({ kind: 'card', id: c.id, name: c.name, sub: (c.static ? '静态名片' : '动态名片'), icon: '🖼' });
   }
   if (kinds.indexOf('skin') >= 0) for (const sk of GUN_SKINS) if (!skinUnlocked(sk.id, S)) out.push({ kind: 'skin', id: sk.id, name: sk.name, rarity: sk.rarity || 'rare', dyn: !!sk.dyn, sub: (sk.dyn ? '动态' : '静态') + '枪皮', icon: '🎨' });
   if (kinds.indexOf('char') >= 0) for (let i = 0; i < OUTFITS.length; i++) if (!outfitUnlocked(i, S)) out.push({ kind: 'char', idx: i, name: OUTFITS[i].name, anime: !!OUTFITS[i].anime, sub: (OUTFITS[i].anime ? '二次元' : '战术') + '角色', icon: '🎭' });
@@ -1705,40 +1705,7 @@ function grantRandomMissing(kinds, rng) {
 }
 G._grantCard = _grantCard; G._grantWeapon = _grantWeapon;
 G.missingCollectibles = missingCollectibles; G.grantRandomMissing = grantRandomMissing;
-/* ============ 第 88 批：隐藏奖励 —— 战场「未知信号」破译 ============ */
-function hiddenRewardStatus(S) {
-  S = S || G.S; const ownedArr = (S && typeof cardsUnlocked === 'function') ? cardsUnlocked(S) : [];
-  const owned = HIDDEN_CARDS.filter(c => ownedArr.indexOf(c.id) >= 0).length;
-  return { total: HIDDEN_CARDS.length, owned, found: (S && S.hiddenFound) || 0 };
-}
-function grantHiddenReward() {
-  const S = G.S; if (!S) return null;
-  S.hiddenFound = (S.hiddenFound || 0) + 1;
-  S.hiddenLog = Array.isArray(S.hiddenLog) ? S.hiddenLog : [];
-  let res = null;
-  // ① 首先发放尚未获得的隐藏专属名片（??? → 破译揭晓）
-  const ownedArr = cardsUnlocked(S);
-  const hc = HIDDEN_CARDS.filter(c => ownedArr.indexOf(c.id) < 0);
-  if (hc.length) {
-    const c = hc[Math.floor(Math.random() * hc.length)];
-    _grantCard(c.id);
-    res = { kind: 'hidden_card', id: c.id, name: c.name, title: c.title || '', hidden: true, text: '隐藏名片「' + c.name + '」' };
-  } else {
-    // ② 隐藏名片集齐后，继续赠送玩家尚未拥有的任意收藏（随机种类优先）
-    const kinds = ['skin', 'char', 'weapon', 'card'];
-    for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = kinds[i]; kinds[i] = kinds[j]; kinds[j] = t; }
-    for (const k of kinds) { const g = grantRandomMissing([k]); if (g) { res = { kind: g.kind, id: g.id, name: g.name, text: g.text, hidden: false }; break; } }
-    if (!res) {
-      S.cp = (S.cp || 0) + 188; S.credits = (S.credits || 0) + 88;
-      res = { kind: 'bonus', name: '隐藏馈赠', text: '隐藏馈赠 · CP ×188 + 强化晶体 ×88', hidden: false };
-    }
-  }
-  S.hiddenLog.unshift({ at: Date.now(), text: res.text, name: res.name, hidden: !!res.hidden });
-  S.hiddenLog = S.hiddenLog.slice(0, 12);
-  try { G.persist(); } catch (e) { }
-  return res;
-}
-G.hiddenRewardStatus = hiddenRewardStatus; G.grantHiddenReward = grantHiddenReward;
+/* 第 93 批：已取消「未知信号」隐藏奖励与隐藏专属名片（大厅隐藏发现入口一并移除）。 */
 G.outfitUnlockText = outfitUnlockText; G.skinUnlockText = skinUnlockText;
 G.unlockRandomChar = unlockRandomChar; G.unlockRandomSkin = unlockRandomSkin;
 function normalizeUnlockSave(s) {
@@ -1810,7 +1777,7 @@ const STREAKS = [
 ];
 G.STREAKS = STREAKS;
 /* 爆破 / 军备 / 狙击 三类竞技模式禁用全部主动技能（连杀奖励 / 脉冲扫描 / 投掷物） */
-G.NO_SKILL_MODES = ['sd', 'gg', 'sniper', 'melee', 'pistol'];   // 第 88 批：手枪对决同样禁用全部技能 / 投掷物 / 连杀
+G.NO_SKILL_MODES = ['sd', 'gg', 'sniper', 'melee', 'pistol', 'shotgun'];   // 第 94 批：霰弹对决同样禁用全部技能 / 投掷物 / 连杀
 G.skillsOff = function (mode) { return G.NO_SKILL_MODES.indexOf(mode) >= 0; };
 
 /* ============ 第 12 批：海克斯强化 —— 取消银/金/彩分级，统一配色，全部改为「机制」而非数值 ============ */
@@ -2967,12 +2934,10 @@ function cardsUnlocked(st) {
     if (Array.isArray(st && st.unlockedCards)) for (const id of st.unlockedCards) if (ex.indexOf(id) < 0) ex.push(id);
     if (st && st.bp && st.bp.coll && Array.isArray(st.bp.coll.cards)) for (const id of st.bp.coll.cards) if (ex.indexOf(id) < 0) ex.push(id);
   } catch (e) { }
-  const hidOwned = id => ex.indexOf(id) >= 0;
-  // 第 88 批：隐藏专属名片只能通过「未知信号」破译（显式解锁），一键解锁 / 条件解锁都不包含未获得的隐藏名片
-  if (st && st.unlockAll) return CARDS.filter(c => !c.hidden || hidOwned(c.id)).map(c => c.id);
+  // 第 93 批：全部名片均为普通名片（隐藏专属名片已取消）；一键解锁直接返回全部
+  if (st && st.unlockAll) return CARDS.map(c => c.id);
   const base = CARDS.filter(c => {
-    if (c.hidden) return hidOwned(c.id);
-    const u = c.unlock;
+    const u = c.unlock || {};
     if (u.rank && st.rank < u.rank) return false;
     if (u.kills && st.kills < u.kills) return false;
     if (u.wave && st.bestWave < u.wave) return false;
@@ -3296,19 +3261,9 @@ const CARDS_B31 = [
 ];
 CARDS_B31.forEach(c => { CARDS.push(c); });
 G.CARDS_B31 = CARDS_B31;
-/* ============ 第 88 批：隐藏专属名片（仅能通过战场「未知信号」破译获得，不进入普通奖励池 / 人机随机 / 一键解锁） ============ */
-const HIDDEN_CARDS = [
-  { id: 'hid_signal', hidden: true, name: '未知信号', title: '未解之谜', sig: '「它一直在等你发现。」', c1: '#0c1e34', c2: '#04070f', c3: '#63e2ff', cls: 'cd-cyber9', em: '❓', tag: '隐藏奖励 · 战场未知信号破译' },
-  { id: 'hid_starlight', hidden: true, name: '逆光星轨', title: '追光者的暗面', sig: '「光越亮，影子越长。」', c1: '#1a1046', c2: '#060418', c3: '#ff8fd0', cls: 'cd-aurora', em: '🌠', tag: '隐藏奖励 · 战场未知信号破译' },
-  { id: 'hid_dossier', hidden: true, name: '零号密档', title: '被抹去的行动', sig: '「档案第 0 页，从未存在。」', c1: '#2c2418', c2: '#0b0905', c3: '#ffcf6b', cls: 'cd-legend', em: '🗂', tag: '隐藏奖励 · 战场未知信号破译' },
-  { id: 'hid_beacon', hidden: true, name: '夜航信标', title: '黑暗中唯一的光', sig: '「循着它，就能回家。」', c1: '#062a3a', c2: '#020c14', c3: '#7dffe6', cls: 'cd-ocean', em: '🔦', tag: '隐藏奖励 · 战场未知信号破译' },
-  { id: 'hid_observer', hidden: true, name: '暗影观测者', title: '它也在看着你', sig: '「你在找奖励，它在看你。」', c1: '#30143c', c2: '#0d0514', c3: '#d08aff', cls: 'cd-ghost9', em: '👁', tag: '隐藏奖励 · 战场未知信号破译' }
-];
-HIDDEN_CARDS.forEach(c => { c.unlock = {}; CARDS.push(c); });
-G.HIDDEN_CARDS = HIDDEN_CARDS;
-const PUBLIC_CARDS = CARDS.filter(c => !c.hidden);   // 人机随机 / 普通名片池不包含隐藏专属名片
+/* 第 93 批：隐藏专属名片已随「未知信号」奖励一并取消；普通名片池 = 全部 CARDS。 */
+const PUBLIC_CARDS = CARDS;
 G.PUBLIC_CARDS = PUBLIC_CARDS;
-
 
 /* ============================================================
  * 第 24 批：大厅赛季通行证（Battle Pass）
@@ -3548,6 +3503,7 @@ const MODES = [
   { id: 'sniper', name: '狙击对决', short: 'SNIPER', team: 4, time: 420, target: 30, ranked: true, desc: '只准使用狙击枪，先到 30 击杀获胜，考验一枪定胜负的手法。' },
   { id: 'melee', name: '近战对决', short: 'MELEE', team: 4, time: 300, target: 40, ranked: true, desc: '4v4 纯近战对决：禁用枪械、投掷物、技能与海克斯，全员每局随机近战武器（每局/每次复活重新随机），先到 40 击杀获胜。' },
   { id: 'pistol', name: '手枪对决', short: 'PISTOL', team: 4, time: 300, target: 40, ranked: true, desc: '4v4 手枪对决：只准使用手枪（玩家使用背包副武器手枪，人机随机手枪），禁用技能与海克斯，先到 40 击杀获胜。' },
+  { id: 'shotgun', name: '霰弹对决', short: 'SHOTGUN', team: 4, time: 300, target: 40, ranked: true, desc: '4v4 霰弹枪对决：全员仅使用霰弹枪（玩家优先使用背包主武器中的霰弹枪，否则随机霰弹枪；人机随机霰弹枪），禁用技能/海克斯/被动，统一 100 生命，禁切配装与拾取非霰弹枪，先到 40 击杀获胜。' },
   { id: 'surv', name: '生存模式', short: 'SURVIVAL', team: 1, time: 0, target: 0, ranked: false, desc: '单人迎战一波波敌人围剿，撑得越久奖励越丰厚（娱乐模式，不参与排位）。' },
   { id: 'war', name: '大战场', short: 'WAR', team: 8, time: 480, target: 90, ranked: true, desc: '三方阵营 24 人混战：蓝隼特遣队（我方）／赤焰军团／沙暴佣兵 互相厮杀；战场散落武器与装备，靠近即可智能拾取越战越强；先到 90 杀获胜。排位赛胜利 RP 与经验双倍。' }
 ,
@@ -3581,7 +3537,9 @@ const MODE_WEAPON = {
   // 第 87 批：近战对决 —— 全员从 50 把近战武器池中随机抽取（玩家与人机共用同一池，每次复活重新随机）
   melee: WEAPONS.filter(w => w.melee).map(w => w.id),
   // 第 88 批：手枪对决 —— 全员从全部手枪中抽取/携带（玩家优先使用背包副武器手枪）
-  pistol: WEAPONS.filter(w => w.cls === '手枪').map(w => w.id)
+  pistol: WEAPONS.filter(w => w.cls === '手枪').map(w => w.id),
+  // 第 94 批：霰弹对决 —— 全员从全部霰弹枪中抽取/携带（玩家优先使用背包主武器霰弹枪）
+  shotgun: WEAPONS.filter(w => w.cls === '霰弹枪').map(w => w.id)
 };
 G.MODE_WEAPON = MODE_WEAPON;
 
@@ -3891,10 +3849,8 @@ const SAVE_MIGRATIONS = {
     if (s.settings) ['smart', 'smartADS', 'smartFire', 'autoPath', 'autoBattle', 'autoLoot'].forEach(k => { s.settings[k] = false; });
   },
   2: s => {
-    // v2 → v3：隐藏奖励字段规范化（hiddenFound 非负整数、hiddenLog 数组 ≤12 条）
-    s.hiddenFound = Math.max(0, Math.floor(Number(s.hiddenFound) || 0));
-    if (!Array.isArray(s.hiddenLog)) s.hiddenLog = [];
-    s.hiddenLog = s.hiddenLog.filter(x => x && typeof x === 'object').slice(0, 12);
+    // v2 → v3：第 93 批取消「未知信号」隐藏奖励，清理旧版遗留字段（幂等）
+    delete s.hiddenFound; delete s.hiddenLog;
   }
 };
 function migrateSave(s) {
@@ -3906,10 +3862,8 @@ function migrateSave(s) {
     if (typeof fn === 'function') { try { fn(s); } catch (e) { } }
     v++; s.v = v;
   }
-  // 即使版本号已是最新，也做一次轻量规范化（防止云存档字段缺失/非法）
-  s.hiddenFound = Math.max(0, Math.floor(Number(s.hiddenFound) || 0));
-  if (!Array.isArray(s.hiddenLog)) s.hiddenLog = [];
-  s.hiddenLog = s.hiddenLog.filter(x => x && typeof x === 'object').slice(0, 12);
+  // 即使版本号已是最新，也清理旧版隐藏奖励遗留字段（第 93 批取消该奖励）
+  delete s.hiddenFound; delete s.hiddenLog;
   return s;
 }
 G.migrateSave = migrateSave; G.SAVE_MIGRATIONS = SAVE_MIGRATIONS;
@@ -3926,6 +3880,9 @@ function loadSave() {
       for (const k2 in d[k]) if (s[k][k2] === undefined) s[k][k2] = d[k][k2];
     }
   }
+  // 第 93 批：取消隐藏发现后清理旧存档遗留字段与失效隐藏名片引用
+  delete s.hiddenFound; delete s.hiddenLog;
+  if (Array.isArray(s.unlockedCards)) s.unlockedCards = s.unlockedCards.filter(id => CARDS.some(c => c.id === id));
   if (s.loadout && !CARDS.some(c => c.id === s.loadout.card)) s.loadout.card = CARDS[0].id;
   // 第 60 批：击杀分数跳动提示默认开启；触屏按键自定义布局（缺省空对象）
   if (!s.settings) s.settings = {};

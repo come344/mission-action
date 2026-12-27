@@ -47,7 +47,7 @@ try {
     }
     // 2) 数据池
     out.pools = { maps:G.MAPS.length, std:G.STD_MAPS.length, armor:G.ARMOR_MAPS.length, war:G.WAR_MAPS.length, modes:G.MODES.length,
-      cards:G.CARDS.length, publicCards:G.PUBLIC_CARDS.length, hiddenCards:G.HIDDEN_CARDS.length, skins:G.GUN_SKINS.length, outfits:OUTFITS.length, weapons:WEAPONS.length };
+      cards:G.CARDS.length, publicCards:G.PUBLIC_CARDS.length, hiddenCards:0, skins:G.GUN_SKINS.length, outfits:OUTFITS.length, weapons:WEAPONS.length };
     // 3) rollRoster：每个模式固定种子 3 次，检查全员武器均合法
     for (const m of G.MODES) {
       const mid = m.id === 'armor' ? G.ARMOR_MAPS[0] : (m.id === 'war' ? G.WAR_MAPS[0] : G.STD_MAPS[0].id);

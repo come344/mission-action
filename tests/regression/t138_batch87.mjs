@@ -18,7 +18,7 @@ const chk = (n, ok, info) => { console.log((ok ? '  PASS ' : '  FAIL ') + n + (o
 const J = s => JSON.parse(s);
 
 // ---------- 静态源码检查（两套模型都改到） ----------
-chk('源码：近战对决已注册进 MODES / MODE_WEAPON.melee / NO_SKILL_MODES', /id: 'melee', name: '近战对决'/.test(HTML) && /melee: WEAPONS\.filter\(w => w\.melee\)/.test(HTML) && /NO_SKILL_MODES = \['sd', 'gg', 'sniper', 'melee', 'pistol'\]/.test(HTML));
+chk('源码：近战对决已注册进 MODES / MODE_WEAPON.melee / NO_SKILL_MODES', /id: 'melee', name: '近战对决'/.test(HTML) && /melee: WEAPONS\.filter\(w => w\.melee\)/.test(HTML) && /NO_SKILL_MODES = \[[^\]]*'melee'[^\]]*\]/.test(HTML));
 chk('源码：高模背心前沿 = -Z / 背包背后 = +Z，重型背心改用下压肩轭(1.505)+后颈护领，不再有 1.6 高整片领板', /前 = -Z/.test(HTML) && /战术背包（背后 \+Z）/.test(HTML) && /0\.5 \* s, 0\.07, 0\.25, strapM, 0, 1\.505, 0\.0/.test(HTML) && /后颈护领/.test(HTML) && !/0\.44, 0\.1, 0\.32, strapM, 0, 1\.6, 0\.0/.test(HTML));
 chk('源码：低模骨架同步（前板 -0.17 / 背包 +0.22~+0.26 / 重甲肩轭 0.065 高压到 1.51）', /box\(root, 0\.5 \* s, 0\.065, 0\.26, mGear, 0, 1\.51, 0\)/.test(HTML) && /0\.46 \* s, 0\.28, 0\.07, mGear, 0, 1\.32, -0\.17/.test(HTML) && /0\.28 \* s, 0\.32, 0\.12, mPack, 0, 1\.36, 0\.22/.test(HTML));
 chk('源码：sfx(\'med\') 与 voiceSay(..., \'med\') 调用全部删除；白色圆贴 padM 与红十字 crH/crV 已删除', !/sfx\('med'/.test(HTML) && !/voiceSay\([^)]*'med'/.test(HTML) && !/padM/.test(HTML) && !/const crH|const crV/.test(HTML) && /第 87 批：去掉注射器使用音效与人声/.test(HTML));
@@ -143,7 +143,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
         pool: pool.length, allMelee: pool.length > 0 && pool.every(id => !!(WMAP[id] && WMAP[id].melee)), skillsOff: G.skillsOff('melee'),
         sub: G.UI.modeSub(m), hasChip: chips.includes('melee'), chips: chips.length, inRanked: ranked.includes('melee'), cnt: document.getElementById('quickModeCount') ? document.getElementById('quickModeCount').textContent : '',
         allyWeapons: (r.allies || []).map(p => p.weapon), foeWeapons: (r.foes || []).map(p => p.weapon), allRosterMelee: [].concat(r.allies || [], r.foes || []).every(p => WMAP[p.weapon] && WMAP[p.weapon].melee) }; })())`));
-    chk(tag + ' 模式元数据：近战对决 / MELEE / 4v4 / 5 分钟 / 40 杀 / 排位可用，大厅模式格与计数同步（13 种）', mp.id === 'melee' && mp.name === '近战对决' && mp.short === 'MELEE' && mp.team === 4 && mp.time === 300 && mp.target === 40 && mp.ranked && mp.n === 13 && mp.hasChip && mp.chips === 13 && /13 种/.test(mp.cnt || '') && mp.sub.includes('近战') && mp.inRanked, mp);
+    chk(tag + ' 模式元数据：近战对决 / MELEE / 4v4 / 5 分钟 / 40 杀 / 排位可用，大厅模式格与计数同步（14 种）', mp.id === 'melee' && mp.name === '近战对决' && mp.short === 'MELEE' && mp.team === 4 && mp.time === 300 && mp.target === 40 && mp.ranked && mp.n === 14 && mp.hasChip && mp.chips === 14 && /14 种/.test(mp.cnt || '') && mp.sub.includes('近战') && mp.inRanked, mp);
     chk(tag + ' 近战武器池：全部为近战武器（' + mp.pool + ' 把）、技能关闭、部署预览玩家/人机武器全为近战', mp.pool >= 30 && mp.allMelee && mp.skillsOff && mp.allRosterMelee && mp.allyWeapons.length === 3 && mp.foeWeapons.length === 4, { pool: mp.pool, all: mp.allMelee, ally: mp.allyWeapons, foe: mp.foeWeapons });
 
     await ev(`(()=>{ const g = G.Game; g.startBattle({ mode: 'melee', mapId: 'desert', diff: 1, ranked: false, training: false }); g.frozenAI = true; g.subState = 'playing'; g.countdown = 0; g.playerLocked = false; g.paused = false; return 1; })()`);
