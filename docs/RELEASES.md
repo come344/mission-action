@@ -5,7 +5,7 @@
 
 | 批次 / tag | 主要主题 | 产物字节数 | release_id | 状态 |
 | --- | --- | ---: | --- | --- |
-| v96-M7.1 checkpoint（分支 `feature/v96-core-modernization`，未发布） | 小范围收尾：`_texCache` 有界/防碰撞/owner 安全释放/统计；真实官方 TaCZ JAR 导入/重复导入/刷新恢复/清除/内存验证（修复 activeMissing 恢复崩溃）；全 14 模式轻量 Smoke；报告 M1 四枪与 D5 表述修正；新增 31 枪私有本地构建脚本 `scripts/build_local.sh`；t158 18/18、t159 8/8、核心单测 8/8；未改白名单/平衡/单机化、未线上发布 | 2,868,458 | — | 未发布（dev） |
+| v96-M7.1 checkpoint（分支 `feature/v96-core-modernization`，未发布；commit `3509420`） | 小范围收尾：`_texCache` 有界/防碰撞/owner 安全释放/统计；真实官方 TaCZ JAR 导入/重复导入/刷新恢复/清除/内存验证（修复 activeMissing 恢复崩溃）；全 14 模式轻量 Smoke；报告 M1 四枪与 D5 表述修正；新增 31 枪私有本地构建脚本 `scripts/build_local.sh`；t158 18/18、t159 8/8、核心单测 8/8；未改白名单/平衡/单机化、未线上发布；本地全量/冒烟 7/7，CI run `52133143177` PASS | 2,868,458 | — | 未发布（dev） |
 | v96-M7 checkpoint（分支 `feature/v96-core-modernization`，未发布；commit `33399a1`） | 最终集成验收：test_full 收敛 v96 t153–t157 并 5/5 通过（38/40/27/36/35）、smoke 5/5；t156 无本地原型自动 SKIP（修 CI）；t157 三轮进退固定随机隔离有界懒加载；docs/TESTING 重写、V96_FINAL_REPORT 与 V96_REAL_DEVICE_CHECKLIST（D1–D8 待实机）；CI run `52114355633` PASS；公开零受限资源、未发布 | 2,861,480 | — | 未发布（dev） |
 | v96-M6 checkpoint（分支 `feature/v96-core-modernization`，未发布） | 31 把官方 TaCZ 精选枪逐枪深验（移出无常用配件 `doublebarrel→db_long` 并迁移 `aa12`）；第三人称 LOD 通用挂点/全模型回退；5 手枪 ADS 状态修复；t157 双端 35/35，test_full 收敛 v96 t153–t157；公开零受限资源 | 2,861,480 | — | 未发布（dev） |
 | v96-M5 checkpoint（分支 `feature/v96-core-modernization`，未发布） | M5 WebGPU 最小真实原型（Three r180 官方 WebGPURenderer + 真实 TaCZ m4a1/Bot/沙漠小镇片段 + WebGL2 forceWebGL 同场景对照 + benchmark + device lost/失败回退）+ RenderCore 可选后端/状态/重建（默认 WebGL2 稳定，公开版不内嵌 WebGPU/TaCZ）；原型独立 `dist-local` 不入库 | 2,859,930 | — | 未发布（dev） |

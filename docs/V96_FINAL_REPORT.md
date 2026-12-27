@@ -4,7 +4,7 @@
 - **任务书**：《使命行动_v96_云电脑连续开发执行版_终审.md》（附件）
 - **分支**：`feature/v96-core-modernization`（唯一 v96 工作分支；`origin/main` 与旧 `v96` tag 均未移动）
 - **基线 commit**：`b9cafdb`（`origin/main`，含第 96 批「战地 V 骷髅」；`v96` 轻量 tag 指向它）
-- **最终 commit**：M7 功能与验收提交 `33399a1`；M7.1 小范围收尾提交见 `git log --oneline -3`（含缓存加固、真实官方 JAR 导入验证、全模式 Smoke、报告 M1/D5 修正与私有本地构建脚本）；本报告已回填 M7.1 结果，分支 tip 以 `git log -1 feature/v96-core-modernization` 为准
+- **最终 commit**：M7 功能与验收提交 `33399a1`；M7.1 小范围收尾提交 `3509420`（`v96 M7.1: bound TaCZ texture cache, verify official JAR import and all-mode smoke`，含缓存加固、真实官方 JAR 导入验证、全模式 Smoke、报告 M1/D5 修正、私有本地构建脚本与测试；其后的 docs-only 提交回填本报告 CI 结果，分支 tip 以 `git log -1 feature/v96-core-modernization` 为准）
 - **线上状态**：**未发布、未覆盖** `app_17mdm67kryn`（`https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn`），未建 Release，未移动 `v96` tag（本轮无线上发布授权）
 
 ## 1. 里程碑与提交
@@ -17,7 +17,7 @@
 | M5 | `02a4927` | WebGPU 最小真实原型（Three r180 `WebGPURenderer`）+ `G.RenderCore` 可选后端 |
 | M6 | `7ecb8b9` | 31 枪官方 TaCZ 白名单逐枪深验、第三人称 LOD 挂枪通用修复、5 手枪 ADS 状态修复 |
 | M7 | `33399a1` | 旧回归收敛为 v96 套件、CI 无本地资源兼容（t156 原型段 `SKIP`）、最终离线/双端/全量验收、真实设备清单与最终报告 |
-| M7.1 | 收尾提交（见 `git log`） | `_texCache` 有界/防碰撞/owner 安全释放/统计；真实官方 JAR 浏览器导入全流程（修复 activeMissing 恢复崩溃）；全 14 模式轻量 Smoke；修正 M1 四枪与 D5；新增 `scripts/build_local.sh` 私有本地构建流程；不改变 31 枪白名单/平衡/单机化 |
+| M7.1 | `3509420` | `_texCache` 有界/防碰撞/owner 安全释放/统计；真实官方 JAR 浏览器导入全流程（修复 activeMissing 恢复崩溃）；全 14 模式轻量 Smoke；修正 M1 四枪与 D5；新增 `scripts/build_local.sh` 私有本地构建流程；不改变 31 枪白名单/平衡/单机化 |
 
 ## 2. 构建产物、大小与 SHA-256
 
@@ -146,7 +146,7 @@
 | `t159_v96_m71_modes.mjs`（全 14 模式轻量 Smoke） | **8/8 PASS** | `tests/logs/v96_m71_t159.log`（并由 M7.1 全量/冒烟日志收录） |
 | `bash scripts/preflight.sh` | PASS（M7.1 src 改动已同步 HANDOFF/CHANGELOG/RELEASES/package 版本与 t158/t159 回归；check OK） | 2026-12-27 M7.1 提交前执行 |
 | GitHub Actions `ci`（M7 commit `33399a1`） | 历史 **PASS**（run `52114355633`：check-and-build + smoke 5/5；公开环境自动 SKIP 本地段） | GitHub Actions run 52114355633 |
-| GitHub Actions `ci`（M7.1 提交） | 推送后由 CI 自动运行（公开环境 t158 跳过真实 JAR 段、t159 跳过本地 14 模式段；不伪造结果，以 Actions 实际状态为准） | 待 push 后确认 |
+| GitHub Actions `ci`（M7.1 提交 `3509420`） | **PASS**（run `52133143177`：check-and-build 17s + smoke 4m3s；check/preflight/build/server 1/1/核心单测 8/8 通过；公开环境 smoke 7/7：t153 14/14+1 SKIP、t154 29/29+1 SKIP、t155 22/22+1 SKIP、t156 20/20+2 SKIP、t157 5/5、t158 5/5+1 SKIP、t159 3/3+1 SKIP；`[smoke] 7/7 通过`，公开仓库无受限资源自动跳过本地段，不伪造通过） | GitHub Actions run 52133143177 |
 | 旧 t102–t151 | 不默认执行、不伪造通过；针对 v95 已删除行为，由 v96 t153–t157 替换覆盖 | `docs/TESTING.md` |
 
 - 测试覆盖双端：桌面 `1280×680` 与手机横屏 `844×390` 在 t153–t157 中均执行；自动化测试**串行**运行，不并行开浏览器。
