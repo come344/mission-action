@@ -2,7 +2,7 @@
 
 > 基于 Three.js 的程序化 3D 射击游戏，最终产物是**单个自包含 HTML 文件** `使命行动.html`，支持电脑端与手机横屏游玩。
 >
-> 当前基线：**v94（第 94 批：新增「霰弹对决」模式 + 修复云港物流城地面黄色横条闪烁）** · 35 张地图 · 14 种模式 · 线上应用 `app_17mdm67kryn`
+> 当前开发候选：**v95（渲染架构与 TaCZ 资源基础统一升级）** · 35 张地图 · 14 种模式 · 线上稳定版仍为 v94（v95 合并/发布后更新） · 线上应用 `app_17mdm67kryn`
 
 ## 🤖 给下一次接手的 AI
 
@@ -32,7 +32,7 @@ bash scripts/build.sh                    # 构建单文件 HTML → 仓库根 �
 
 bash scripts/test_one.sh t143_batch92.mjs   # 单跑新批次专项（双端）
 bash scripts/test_smoke.sh               # 冒烟：check+build+ t143/t142/t141/t140/t139/t107/t137（约 10–13 分钟）
-bash scripts/test_full.sh                # 全量回归 t102–t143（约 45–65 分钟，顺序执行）
+bash scripts/test_full.sh                # 全量回归 t102–t150（约 45–75 分钟，顺序执行）
 bash scripts/preflight.sh                # AI 交接门禁：改 src/ 时必须同步交接文档/版本/测试
 
 node --test server/cloud-sync.test.mjs   # 云存档后端单元/接口自测
@@ -41,6 +41,45 @@ node scripts/balance_report.mjs --no-match
 ```
 
 也可以使用 `npm run check` / `npm run build` / `npm run test:smoke` / `npm run test:full` / `npm run lint` / `npm run preflight` / `npm run test:server` / `npm run balance`。
+
+### 本地 TaCZ 枪械资源（第三方资源不入公开仓库）
+
+TaCZ 官方默认包资源为 CC BY-NC-ND 4.0，**不提交、不内嵌到公开构建/线上发布**。需要本地体验真实模型/动画/音效时：
+
+```bash
+# 1) 将 TaCZ 1.20.1 官方源缓存到本机（例如 ~/.cache/tacz/TACZ，已 gitignore 的 .tacz-cache/ 亦可）
+# 2) 生成离线 bundle（仅本机）
+node tools/tacz/build-bundle.mjs --pack <TACZ>/src/main/resources/assets/tacz/custom/tacz_default_gun \
+  --defaults <TACZ>/src/main/resources/assets/tacz/animations \
+  --guns m4a1,ak47,glock_17,ai_awp --out .tacz-cache/bundles/multi4.bundle.json
+# 3) 构建本地带资源版本（输出到 dist-local/，不入库）
+python3 src/build.py --out dist-local/tacz-acceptance.html --tacz-bundle .tacz-cache/bundles/multi4.bundle.json
+# 4) 跑四枪专项（桌面+手机；无本地 bundle 时自动跳过真资源段，仅测公开回退与合成 ZIP 导入）
+node tests/regression/t144_batch93.mjs
+node --test tests/tacz/tacz_core.test.mjs
+
+# 5) 可选：生成并验收当前 76 配置 / 42 官方模型整包
+node tools/tacz/build-bundle.mjs --pack <TACZ>/src/main/resources/assets/tacz/custom/tacz_default_gun \
+  --defaults <TACZ>/src/main/resources/assets/tacz/animations --guns all --out .tacz-cache/bundles/all-mapped.bundle.json
+python3 src/build.py --out dist-local/tacz-all-mapped.html --tacz-bundle .tacz-cache/bundles/all-mapped.bundle.json
+node tests/regression/t146_tacz_expansion.mjs
+node tests/regression/t148_tacz_stress.mjs   # 快速切枪/并发音频/后台与 WebGL 恢复/反复进退
+node tools/tacz/render-matrix.mjs           # 从 t146 实测 JSON 重建 42 枪 Markdown 矩阵
+
+# 6) 可选：真实第三方 JAR/ZIP 验收（ARR，仅本地；需先准备对应文件）
+# .tacz-cache/third-party/lradd-1.20.1-0.3.0.jar
+# .tacz-cache/third-party/mw19_guns_addon_v200.zip（Modern Warfare v2.0.0 / File ID 6505302）
+node tests/regression/t147_lradd_import.mjs
+node tests/regression/t149_modern_warfare_import.mjs
+
+# 7) 可选：v94 → v95 同环境大战场性能对照（基线 HTML 仅本机）
+mkdir -p .tacz-cache/v94-baseline-src
+git archive v94 | tar -x -C .tacz-cache/v94-baseline-src
+(cd .tacz-cache/v94-baseline-src && python3 src/build.py --out ../../dist-local/v94-baseline.html)
+node tests/regression/t150_render_perf_comparison.mjs
+```
+
+运行游戏后可在「设置 → 🔫 TaCZ 枪械资源」直接导入本地枪包 ZIP/JAR（仅保存在本机浏览器内存）。支持同一包内多个 namespace；引用其他包的音效/动画时，只有对应资源已经加载才会复用并记录依赖。glTF 动画、Lua、复杂 Molang、粒子时间轴与瞄镜折射的边界见兼容矩阵。详细设计/兼容矩阵/未完成项见 `docs/TECHNICAL_DECISIONS.md`、`docs/TA_CZ_COMPAT_MATRIX.md`、`docs/TASK_STATUS.md`。
 
 ## 云存档后端
 
@@ -84,7 +123,7 @@ docker build -t mission-action-cloud . && docker run -d -p 8787:8787 -v mission_
 ├── server/                    # 持久化云存档后端 + 测试 + 部署说明
 ├── tests/
 │   ├── lib/cdp.mjs            # 零依赖 CDP 驱动（固定随机种子、截图目录自动创建）
-│   ├── regression/            # 活跃回归测试 t102–t143（42 个文件）
+│   ├── regression/            # 活跃回归测试 t102–t150（49 个文件）
 │   ├── screenshots/           # 测试截图输出（Git 忽略）
 │   └── logs/                  # 测试/平衡报告输出（Git 忽略）
 ├── scripts/                   # check / preflight / build / test_one / test_smoke / test_full / deploy / balance_report / release_github

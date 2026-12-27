@@ -257,7 +257,13 @@ function mergeStaticMeshes(root, opt) {
     g2.userData.mergedStatic = true;   // 第 49 批：标记为合批新建几何体（大厅换人时可直接 dispose，不影响共享缓存几何体）
     root.add(m);
   }
-  for (const o of taken) { const par = o.parent; if (par) par.remove(o); }
+  const doneOrig = new Set();
+  for (const o of taken) {
+    const par = o.parent; if (par) par.remove(o);
+    // 第 95 批：合批后原零件从树上摘除 —— 独占几何体（瞄镜筒/环/掉落物等）立即释放，缓存几何体（__shared）保留
+    const og = o.geometry;
+    if (og && !og.__shared && !doneOrig.has(og)) { doneOrig.add(og); try { og.dispose(); } catch (e) { } }
+  }
   if (opt.stats) { opt.stats.merged = (opt.stats.merged || 0) + taken.length; opt.stats.into = (opt.stats.into || 0) + buckets.size; }
   return taken.length;
 }
@@ -266,12 +272,17 @@ G.mergeStaticMeshes = mergeStaticMeshes;
 G.disposeMenuOperator = function (group) {
   if (!group || !group.traverse) return;
   group.traverse(o => {
+    // 第 95 批：名牌等独占贴图（__owned）随角色一起释放；muzzle/LED 等共享贴图不释放（Sprite 不是 Mesh，必须先于下面的 Mesh 过滤处理）
+    if (o.isSprite && o.material) {
+      const sm = o.material;
+      if (sm.map && sm.map.__owned) { try { sm.map.dispose(); } catch (e) {} }
+      if (!sm.__shared) { try { sm.dispose(); } catch (e) {} }
+    }
     if (!o.isMesh || !o.geometry) return;
     const g = o.geometry;
-    const ownMerged = g.userData && g.userData.mergedStatic;
-    const ownShadow = g.isPlaneGeometry && g.parameters && Math.abs((g.parameters.width || 0) - 1.3) < 0.01;
-    const ownLod = o.name === 'actorLod' || o.name === 'actorLodBak';
-    if (ownMerged || ownShadow || ownLod) { try { g.dispose(); } catch (e) {} }
+    // 第 95 批：任何非共享（!__shared）几何体都随角色/枪械/载具释放 —— 含透明瞄镜片（跳过合批、留在枪身内）与 1.3×1.3 阴影面片；
+    // 共享缓存（UNIT_* / skinGeo 等 __shared）保留。three 的几何体没有 isPlaneGeometry 标志，旧判定恒为 false 导致阴影面片一直未释放
+    if (!g.__shared) { try { g.dispose(); } catch (e) {} }
   });
 };
 G.disposeOwnedGeometry = G.disposeMenuOperator;   // 战斗实体（干员 / 枪械 / 载具）退出时释放独占几何体；共享 UNIT_BOX / 皮肤缓存不释放
@@ -351,7 +362,7 @@ function buildOperatorLOD(group) {
   g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
   g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
   g.computeBoundingSphere();
-  if (!_lodMat) _lodMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x101418 });   // 第 75 批：低模补一点环境自发光，远处不糊成黑影
+  if (!_lodMat) { _lodMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x101418 }); _lodMat.__shared = true; }   // 第 75 批：低模补一点环境自发光，远处不糊成黑影；全局共享材质不随单个 LOD 释放
   const m = new THREE.Mesh(g, _lodMat);
   m.visible = false; m.name = 'actorLod';
   return m;
@@ -2642,6 +2653,8 @@ G.losClear = losClear;
 
 /* ------------------------------ 第 14 批：像素方块干员模型（与像素地图同画风） ------------------------------ */
 const OP_TEX_CACHE = new Map(), OP_MAT_CACHE = new Map();
+/* 第 95 批：干员像素贴图/材质 LRU 上限 —— 250 套角色随机登场时缓存原本无上限增长；超出上限淘汰最久未用项并释放 GPU 纹理/材质 */
+const OP_PIX_MAX = 512;
 function opShade(hex, f) {
   hex = (hex >>> 0) & 0xffffff;
   const r = (hex >> 16) & 255, g = (hex >> 8) & 255, b = hex & 255;
@@ -2651,7 +2664,13 @@ function opShade(hex, f) {
 /* 16×16 硬边像素贴图（NearestFilter）：迷彩军服 / 战术背心 / 头盔 / 二次元正脸 / 护目镜等 */
 function opPixelTex(kind, a, b, seed) {
   const key = kind + '|' + a + '|' + b + '|' + (seed || 0);
-  let t = OP_TEX_CACHE.get(key); if (t) return t;
+  let t = OP_TEX_CACHE.get(key);
+  if (t) { OP_TEX_CACHE.delete(key); OP_TEX_CACHE.set(key, t); return t; }
+  while (OP_TEX_CACHE.size >= OP_PIX_MAX + 96) {
+    const oldKey = OP_TEX_CACHE.keys().next().value, old = OP_TEX_CACHE.get(oldKey);
+    OP_TEX_CACHE.delete(oldKey);
+    if (old) { try { old.dispose(); } catch (e) { } }
+  }
   const cv = document.createElement('canvas'); cv.width = cv.height = 16;
   const c = cv.getContext('2d');
   const rng = mulberry32((a * 131 + b * 17 + (seed || 1) * 997) | 0);
@@ -2699,10 +2718,22 @@ function opPixelTex(kind, a, b, seed) {
 }
 function opMat(kind, a, b, seed, emissive) {
   const key = kind + '|' + a + '|' + b + '|' + (seed || 0) + '|' + (emissive != null ? 1 : 0);
-  let m = OP_MAT_CACHE.get(key); if (m) return m;
+  let m = OP_MAT_CACHE.get(key);
+  if (m) { OP_MAT_CACHE.delete(key); OP_MAT_CACHE.set(key, m); return m; }
+  const texKey = kind + '|' + a + '|' + b + '|' + (seed || 0);
   const opt = { map: opPixelTex(kind, a, b, seed) };
   if (emissive != null) { opt.emissive = new THREE.Color(emissive); opt.emissiveIntensity = 0.55; }
   m = new THREE.MeshLambertMaterial(opt);
+  while (OP_MAT_CACHE.size >= OP_PIX_MAX) {
+    const oldKey = OP_MAT_CACHE.keys().next().value, old = OP_MAT_CACHE.get(oldKey);
+    OP_MAT_CACHE.delete(oldKey);
+    if (old) {
+      if (old.__tk) { OP_TEX_CACHE.delete(old.__tk); }
+      try { old.dispose(); } catch (e) { }
+      if (old.map) { try { old.map.dispose(); } catch (e) { } }
+    }
+  }
+  m.__tk = texKey;
   OP_MAT_CACHE.set(key, m); return m;
 }
 G.opPixelTex = opPixelTex;
@@ -3148,7 +3179,8 @@ function buildOperator(opt) {
     group.add(sh); parts.arms.push(sh);
   }
   // 枪（贴在右胸前，枪托抵肩）
-  const gun = buildGun(opt.weapon || 'm4a1', opt.skin, opt.optic, opt.atts);
+  // 第 93 批：优先 TaCZ LOD 挂枪（本地导入/离线 bundle 命中时）；否则回退原程序化枪模
+  const gun = (G.TaczRuntime && G.TaczRuntime.buildActorGun && G.TaczRuntime.buildActorGun(opt.weapon || 'm4a1', { optic: opt.optic })) || buildGun(opt.weapon || 'm4a1', opt.skin, opt.optic, opt.atts);
   gun.position.set(0.17, 1.2, -0.24);
   gun.rotation.y = 0.02;
   group.add(gun);
@@ -3367,6 +3399,7 @@ function skinMats(sk) {
     glow: new THREE.MeshBasicMaterial({ color: sk.d })
   };
   if (sk.dyn) SKIN_ANIMS.push({ sk, m });
+  m.body.__shared = true; m.sec.__shared = true; m.metal.__shared = true; m.acc.__shared = true; m.glow.__shared = true;   // 第 95 批：全局皮肤材质缓存，不随单个枪械释放
   SKIN_MATS.set(sk.id, m); return m;
 }
 const _dynTmpC = new THREE.Color();
@@ -3392,7 +3425,7 @@ function skinGeo(w, h, d) {
   const rep = n => Math.max(1, Math.min(10, Math.round(n / 0.19)));
   const reps = [[rep(d), rep(h)], [rep(d), rep(h)], [rep(w), rep(d)], [rep(w), rep(d)], [rep(w), rep(h)], [rep(w), rep(h)]];
   for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) { const idx = f * 4 + i; uv.setXY(idx, uv.getX(idx) * reps[f][0], uv.getY(idx) * reps[f][1]); }
-  uv.needsUpdate = true; SGEO_CACHE[k] = g; return g;
+  uv.needsUpdate = true; g.__shared = true; SGEO_CACHE[k] = g; return g;
 }
 function resolveGunSkin(arg, w) {
   if (arg && typeof arg === 'object' && arg.pat) return arg;

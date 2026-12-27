@@ -11,7 +11,7 @@ python3 - "$ROOT/src/build.py" <<'PY'
 import ast, sys
 ast.parse(open(sys.argv[1], encoding='utf-8').read(), filename=sys.argv[1])
 PY
-for f in tests/regression/*.mjs tests/lib/*.mjs server/*.mjs scripts/*.mjs tests/*.mjs; do
+for f in tests/regression/*.mjs tests/tacz/*.mjs tests/lib/*.mjs server/*.mjs scripts/*.mjs tools/tacz/*.mjs tests/*.mjs; do
   [ -f "$f" ] && node --check "$f"
 done
 for f in scripts/*.sh; do bash -n "$f"; done

@@ -13,7 +13,7 @@
 ## 1. 不可破坏的项目约束
 
 - **单文件交付**：最终用户使用的是仓库根的 `使命行动.html`，它由 `bash scripts/build.sh` 按 `src/build.manifest.json` 从 `src/` 生成；**永远不要直接手改 `使命行动.html`**，也不要把它提交进 Git。
-- **只改 `src/` 源码**：当前源码拆分为 `g1_data.js`、`g2_world.js`、`g3_actors.js`、`g4_setup.js`、`g4_game.js`、`g4_vehicles.js`、`g4_util.js`、`g6_account.js`、`g5_defs.js`、`g5_ui.js`、`g5_art.js`、`g5_boot.js`、`01_head.html`、`02_ui.html`；新增/移动文件必须同步 `src/build.manifest.json`（同组碎片会拼进同一个 `<script>`，共享严格模式/作用域）。加载顺序：`g1→g2→g3→g4→g6→g5`。
+- **只改 `src/` 源码**：当前源码拆分为 `g1_data.js`、`g2_world.js`、`g3_actors.js`、`g8_render.js`、`g8_tacz_core.js`、`g8_tacz.js`、`g4_setup.js`、`g4_game.js`、`g4_vehicles.js`、`g4_util.js`、`g6_account.js`、`g5_defs.js`、`g5_ui.js`、`g5_art.js`、`g5_boot.js`、`01_head.html`、`02_ui.html`；新增/移动文件必须同步 `src/build.manifest.json`（同组碎片会拼进同一个 `<script>`，共享严格模式/作用域）。加载顺序：`g1→g2→g3→g8→g4→g6→g5`。
 - **测试必须双端**：新批次验收覆盖桌面 `1280×680` 与手机横屏 `844×390`；改 UI/触屏/布局必须看截图（输出 `tests/screenshots/`）。`tests/lib/cdp.mjs` 默认固定 `Math.random` 种子（`0x88C0FFEE`），消除偶发波动；需要非默认种子时 `launch({ seed })`，`seed:false` 可关闭。
 - **用户可见文案禁止暴露“人机”**：界面、聊天、排行榜、档案、结算、说明文字中一律不能出现“人机 / 随机档案 / 随机记录”等字样。
 - **保持既有玩家体验约束**：手机省电降温、可自定义触屏按键、一键开镜开火默认关、PC 端无游戏内奔跑/开镜提示文字、排位禁用海克斯/技能按既有模式规则、拾取/背心/打针/复活保护/骷髅提示等历史特性不可回退（详见 `docs/ARCHITECTURE.md` 与 `CHANGELOG.md`）。
@@ -22,6 +22,7 @@
 - **存档兼容**：新增/修改存档字段时递增 `G.SAVE_VERSION` 并在 `SAVE_MIGRATIONS` 加幂等迁移；旧档 fixtures 测试在 `t140_batch89.mjs`。验收必须保证回退/跨端合并安全。
 - **云存档**：正式环境用 `server/cloud-sync.mjs` 持久化后端（`--cloud-api` 写入 meta）；客户端保持端到端 AES-GCM 加密，不存明文密码/明文存档；未配置时才回退旧版公共 ntfy 中转（不得把正式功能重新绑死到公共中转）。
 - **性能可观测性**：保留 `?debug=1` 的 `G.Perf` 面板、`lobbyReady/mapBuild/battleStart` 标记与 `scripts/balance_report.mjs`；不要提交性能退化而不记录数据。
+- **TaCZ 资源许可**：官方资源 CC BY-NC-ND 4.0，LesRaisins/Modern Warfare 为 ARR；原始包、OGG/Base64、bundle 和带资源 HTML 只能留在本机 `.tacz-cache/` / `dist-local/`，公开仓库与公开 HTML 不得内嵌。转换成功不等于实跑通过，必须以 t144/t146/t147/t148/t149 报告为准。
 - **新手指引**：`btnGuide` / `openGuide` / `maybeShowGuide`；自动化环境（`navigator.webdriver`）不自动弹窗，避免打断回归，手动按钮与 `openGuide(true)` 仍可用。
 - **不修改 `archive/`**：本地历史归档且 Git 忽略；不要把旧原型或探针脚本重新混入活跃目录。
 - **不要手写硬编码本机绝对路径**：源码/测试/脚本必须相对仓库根解析（`scripts/check.sh` 会检查）。
@@ -37,7 +38,7 @@
    bash scripts/build.sh
    ```
 5. **写/更新测试**：
-   - 新批次新增 `tests/regression/tNNN_batchXX.mjs`，编号从当前最大号递增：当前最后是 `t143_batch92.mjs`，第 93 批用 `t144_batch93.mjs`。
+   - 新批次新增 `tests/regression/tNNN_batchXX.mjs`，编号从当前最大号递增：当前最后是 `t150_render_perf_comparison.mjs`；其中 t144/t146/t147/t148/t149 是本地 TaCZ 专项，t150 需要本地 v94 基线，常规批次仍需新增自己的双端回归。
    - 若改了地图数/模式数/静态文案/资源共享/存档版本等，同步更新既有断言（常见 `t107/t108/t137/t138/t139/t140`）。
    - 用 `bash scripts/test_one.sh tNNN_batchXX.mjs` 双端跑通；再跑 `bash scripts/test_smoke.sh`（当前含 `t143/t142/t141/t140/t139/t107/t137` 共 7 项）。
 6. **全量回归**：`bash scripts/test_full.sh`（约 40–60 分钟；偶发先读日志单跑复核，已知偶发见 `docs/TESTING.md`）。

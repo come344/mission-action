@@ -3,17 +3,23 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
-## v94 — 第 94 批（2026-12-27，新增「霰弹对决」模式 + 修复云港物流城地面黄色横条闪烁）
-- **新增模式「霰弹对决」shotgun**（MODES 共 14 种）：4v4 / 300 秒 / 40 杀 / 可排位；全员仅使用霰弹枪（36 把霰弹枪池）。玩家优先使用背包主武器中的霰弹枪，否则开局随机一把霰弹枪（三槽统一，复活沿用并优先背包霰弹枪）；人机每局随机霰弹枪、复活重新随机。统一规则：`ggFair`（无局外养成/无被动/无配件/无随机瞄具）、`noSkills`、`noHex`、100 生命；禁止切换配装组、禁止拾取非霰弹枪（手动/自动拾取与武器箱）、禁用占点与海克斯提示；HUD 目标「🔫 霰弹对决 · 仅霰弹枪 · 目标 40 击杀」并纳入结算/排行榜比分/计分；大厅模式格高亮（橙红）、`modeSub`「4v4 · 霰弹 40 杀」、静态计数更新 14 种模式。
-- **修复云港物流城（skyport）地面黄色横条闪烁**：根因是 5 条黄色导流线 `addBox(..., 6.2, 0.5, 0.08, yellow)` 顶面 y=0.08 与中央混凝土地台（22×30×0.08，顶面 y=0.08）完全共面，WebGL 深度精度不足导致 Z-fighting 闪烁；改为独立抬高贴地层：黄色横条 `h=0.025, y=0.10`（底距地台 0.02m，顶 0.125），灰色分拣传送带 `h=0.015, y=0.10`（顶 0.115，低于黄条 0.01m，互不共面）。大战场 1.45× 缩放版同步放大间距（底距 0.029m）。
-- **测试**：新增 `tests/regression/t145_batch94.mjs`（双端 28 项：模式元数据/大厅 14 格/36 把霰弹池/玩家与人机统一规则/背包霰弹优先/禁切配装/禁拾取非霰弹/复活/击杀计分/HUD/普通 94m 与加宽 136m 导流线几何高度防共面）；适配 `t138_batch87.mjs`、`t139_batch88.mjs`、`t140_batch89.mjs` 的模式数断言 13→14；截图 `t145_shotgun_pc.png`、`t145_skyport_ground_pc.png`。
+## v95 — 第 95 批（2026-12-27，渲染与 TaCZ 资源基础统一升级）
+- **渲染与恢复**：`G.RenderCore` 统一 WebGL2 能力探测、整帧统计、动态分辨率协作及上下文丢失/恢复；WebGPU 只探测不启用。新增双端 WebGL 恢复压力验收。
+- **官方模型精确映射**：真实武器库 **76 个配置 → 42 把不同官方 TaCZ 模型**，同族变体共享正确型号；排除 TAC-50→timeless50、M200→mrad 等错误凑数。共享声音/附件池避免逐枪重复 Base64，全量本地 bundle 约 54 MiB。
+- **模型与动画**：第一/第三人称接入原始 Bedrock 几何、枢轴、贴图、LOD/muzzle 和动画；六槽配件映射、内嵌弹匣/枪托骨骼显隐、xmag 换弹、H 检视、run/walk/ADS/draw 完整接线。ACOG 分划辅助网格与 `*_pos` 等定位 cube 不再误入普通外观，骨骼挂点保留。
+- **原始音频**：按实际取用枪械预解码，其余事件懒解码；PCM LRU 桌面 192 MiB / 触屏 96 MiB。玩家枪声优先级高于其他角色与展示音，高优先级可抢占低声部，解决手机快速切枪时 M249 等枪声被展示音挤掉的问题。
+- **真实第三方兼容**：浏览器直接导入 LesRaisins Append Pack 原始 JAR，逐索引识别 `lradd/lrl` 多命名空间；独立环境 76 个条目、37 个可用 shoot 实测；官方预载环境验证跨包声音/动画复用。Modern Warfare Gun Pack v2.0.0 真实 ZIP 已下载校验，CLI **31/31** 转换，t149 浏览器 **24/24**：独立导入 31/31 条目模型/贴图/双视角通过、3 把包内可用 shoot 全解码（其余 28 把缺官方依赖、265 条缺失引用如实登记）；预载官方 42 枪后 31/31 全部取得音源、8/8 代表条目双视角与 shoot 实跑通过，复用官方声音 94 / 动画 6。ARR 资源仅本机验收，不提交、不公开内嵌。
+- **资源释放与性能对照**：t150 发现并修复既有实战进退资源泄漏（合批原零件/瞄镜透明片/阴影片/名牌 Sprite 贴图/换枪旧枪/掉落物/空投/补给箱清理，角色像素材质 LRU 上限 512；见 D-013）。8 次进退：桌面几何 214→212、纹理 236→426 收敛（v94 为 298→795 / 258→808）；手机几何 212→220、纹理 225→410（v94 为 294→801 / 257→793）；70 帧采样加载/帧均与 v94 同量级（SwiftShader 单次采样，不宣称真机提速）。
+- **工具与交接**：转换器支持通用 namespace、共享池、glTF/缺失音效诊断及 `--report` 轻量报告；新增 `render-matrix.mjs` 从实测 JSON 生成 42 枪矩阵；设置界面可直接选择 ZIP/JAR。持久化任务、技术决策、资源许可、逐枪矩阵、压力报告与 `RENDER_PERF_COMPARISON.json` 均入库。
+- **兼容边界**：不执行 Lua；复杂 Molang/粒子时间轴不完整；glTF 动画未支持（含 MW 2 个）；瞄镜折射未实现；长/重枪管为参数化 proxy；第三人称沿用现有角色姿态而非完整 TaCZ 第三人称动画系统；真实硬件 GPU/手机发热续航/30 分钟真机压力未验证。
+- **已完成的专项与回归**：核心单测 **5/5**；t144 **35/35**；t146 双端 **24/24**；t147 **24/24**；t148 双端 **16/16**；t149 **24/24**；t150 **26/26**；最终源码全量 **t102–t150 49/49 全部通过，0 失败**（`full_20261227_121128.log`）。公开构建 **2,916,133 字节**，SHA-256 `2f9ec801c01e1b236603c39e1e89d4b0e5be9265000993d867823dec2178ac90`；CI、v95 tag/Release 与线上发布见 `docs/HANDOFF.md`、`docs/RELEASES.md`。
 
-## v93 — 第 93 批（2026-12-27，取消「未知信号」隐藏发现奖励）
-- **移除隐藏发现玩法**：删除大厅侧栏「❓ 隐藏发现」按钮与角标（`btnHidden`/`hiddenBadge` 及 CSS）、`UI.openHidden()` 弹窗、新手指引第 3 步改为「做任务拿奖励」。
-- **移除战场未知信号**：删除 `spawnHiddenCache/updateHiddenCache/collectHiddenCache`、开局生成与 `updateWorldFx` 提示/旋转逻辑；对局不再出现金色 ❓/光柱，也不再提示或发奖。
-- **移除隐藏专属名片与数据**：删除 `HIDDEN_CARDS` 5 张名片与 `hiddenRewardStatus/grantHiddenReward`；`CARDS` 372 张全部为普通名片（`PUBLIC_CARDS === CARDS`）；`cardsUnlocked` / `openCards` / 人机随机名片简化，不再有隐藏名片 `？？？` 遮罩或「隐藏专属」文案。
-- **旧存档/云同步清理**：`migrateSave`（v2→v3 及各版本规范化）、`loadSave` 删除 `hiddenFound/hiddenLog` 并过滤失效隐藏名片 id；`ACC.mergeSaves` 移除 hiddenFound 数值合并与 hiddenLog 并集，并在合并输出中删除旧字段（旧档 CP 等正常保留）。
-- **测试与交接**：适配 `t139_batch88.mjs`（43/0 双端；仍覆盖 3 新图/手枪对决，改为断言隐藏发现全链路已移除）、`t140_batch89.mjs`（21/0；指引第 3 步与迁移清理旧字段）、`scripts/balance_report.mjs`（`hiddenCards:0`、cards 372/ publicCards 372）；更新 ARCHITECTURE/TESTING/AGENTS/HANDOFF；`test_smoke.sh` **7/7** 通过；产物 2,801,132 字节，sha256 `f7774bc2f29f804954a94df78974ce2ad92d5da25cc5a7788d9cf432afb77b12`；线上 release `7723763086020955351` finished；tag `v93`。
+## v93 — 第 93 批（2026-12-27，渲染架构 + TaCZ 移植第一阶段，开发分支 / PR 待合并）
+- **P0/P1 渲染基础**：新增 `src/g8_render.js`（`G.RenderCore`：WebGL2 后端/能力探测/上下文丢失恢复/整帧 Draw+Triangle 统计/画质建议），接入 `Game.init/loop`；沿用既有动态分辨率与画质分级；WebGPU 仅探测上报不启用（D-001）。
+- **P2 通用枪包层**：新增 `src/g8_tacz_core.js`（宽容 JSON、Bedrock geometry 归一、TaCZ 等价骨骼/旋转/UV、Bedrock 动画归一/采样/play/loop/fade/事件、`validateGun`）与 `src/g8_tacz.js`（第一人称独立视模、第三人称 LOD 挂枪、声明式 FSM、本地 ZIP 导入、`G.TaczAudio` 原始 OGG 解码/3D 衰减/低通/声像/节流/声部池/压缩限幅、设置面板导入入口）；`sfx()` 顶部接入原始枪声优先，未映射回退合成；`quitBattle` 释放视模。
+- **P3 批量工具**：新增 `tools/tacz/build-bundle.mjs` 与 `src/build.py --tacz-bundle`；官方默认包映射 30/30 枪通过校验（`docs/TA_CZ_COMPAT_MATRIX.md`），本地 4 枪 bundle 在桌面/手机实跑 m4a1 闭环（81 骨骼/9490 三角形/36 clips/95 样本预解码/换弹动画+事件音/切枪/配件/第三人称 LOD）。
+- **合规**：公开构建不含 TaCZ 资源（仍 ~2.9MiB），资源仅本机缓存/`dist-local/`（gitignore）；CC BY-NC-ND 4.0 记录在 `docs/ASSET_SOURCES.md`。
+- **测试**：新增 `tests/tacz/tacz_core.test.mjs` 5/5；`tests/regression/t144_batch93.mjs` 本地带 bundle 双端 35/0（公开无 bundle 段与合成 ZIP 导入也通过）；`scripts/check.sh` 通过；真实第三方包与真机性能/30 分钟压力未完成（见 `docs/TASK_STATUS.md`）。
 
 ## v92 — 第 92 批（2026-12-27，载具装甲 ×3 + 武器槽 + 0.5× 变焦 + 地狱火锁定导弹）
 - **地面载具装甲 ×3**：`g1_data.js` `VEHICLES` 中 tank 1600→4800、ifv 1100→3300、mlrs 850→2550（小型突击车 jeep 900 与直升机 heli 900 保持）；`damageVehicle` 伤害倍率不变。实测 120mm 主炮击毁：tank 32 发 / ifv 18 发 / mlrs 13 发（原约 11/6/5 发），jeep 4 发 / heli 5 发。

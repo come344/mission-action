@@ -1,0 +1,828 @@
+{
+  "generatedAt": "2026-12-27T05:05:17.414Z",
+  "environment": "Linux headless Chromium / SwiftShader; not hardware performance evidence",
+  "reports": [
+    {
+      "viewport": [
+        1280,
+        680
+      ],
+      "rapid": {
+        "models": 42,
+        "maxAnchors": 1,
+        "minAnchors": 1,
+        "bad": [],
+        "cache": 0,
+        "errors": [],
+        "audio": {
+          "buffers": 753,
+          "loading": 4,
+          "failed": 0,
+          "voices": 11,
+          "played": 84,
+          "dropped": 65,
+          "preempted": 0,
+          "decoded": 753,
+          "failedCount": 0,
+          "bytes": 195229948,
+          "maxBytes": 201326592,
+          "evictions": 0
+        }
+      },
+      "concurrent": {
+        "before": 88,
+        "immediate": {
+          "buffers": 757,
+          "loading": 0,
+          "failed": 0,
+          "voices": 24,
+          "played": 112,
+          "dropped": 141,
+          "preempted": 15,
+          "decoded": 757,
+          "failedCount": 0,
+          "bytes": 195507452,
+          "maxBytes": 201326592,
+          "evictions": 0
+        },
+        "after": {
+          "buffers": 757,
+          "loading": 0,
+          "failed": 0,
+          "voices": 0,
+          "played": 112,
+          "dropped": 141,
+          "preempted": 15,
+          "decoded": 757,
+          "failedCount": 0,
+          "bytes": 195507452,
+          "maxBytes": 201326592,
+          "evictions": 0
+        },
+        "cap": 24
+      },
+      "background": {
+        "state": "running",
+        "audio": {
+          "buffers": 757,
+          "loading": 0,
+          "failed": 0,
+          "voices": 0,
+          "played": 112,
+          "dropped": 141,
+          "preempted": 15,
+          "decoded": 757,
+          "failedCount": 0,
+          "bytes": 195507452,
+          "maxBytes": 201326592,
+          "evictions": 0
+        }
+      },
+      "restored": {
+        "before": {
+          "backend": "webgl2",
+          "reason": "webgl2 (Three.js r157 WebGLRenderer)",
+          "contextLost": false,
+          "contextLostCount": 0,
+          "contextRestoredCount": 0,
+          "frame": 43,
+          "avgFrameMs": 281.77,
+          "maxFrameMs": 3466.6,
+          "drawCalls": 448,
+          "triangles": 24840,
+          "geometries": 433,
+          "textures": 179,
+          "programs": 23,
+          "dpr": 0.5,
+          "renderScale": 0.5,
+          "canvas": [
+            640,
+            340
+          ],
+          "capabilities": {
+            "webgl2": true,
+            "webgl1": false,
+            "webgpuApi": true,
+            "webgpuAdapter": false,
+            "maxTextureSize": 8192,
+            "maxAnisotropy": 16,
+            "maxTextures": 32,
+            "deviceMemory": 8,
+            "hardwareConcurrency": 4,
+            "touch": false,
+            "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/146.0.0.0 Safari/537.36",
+            "probed": true,
+            "gpuRenderer": "WebKit WebGL"
+          }
+        },
+        "lost": {
+          "backend": "webgl2",
+          "reason": "webgl2 (Three.js r157 WebGLRenderer)",
+          "contextLost": true,
+          "contextLostCount": 1,
+          "contextRestoredCount": 0,
+          "frame": 46,
+          "avgFrameMs": 268.47,
+          "maxFrameMs": 3466.6,
+          "drawCalls": 0,
+          "triangles": 0,
+          "geometries": 433,
+          "textures": 179,
+          "programs": 23,
+          "dpr": 0.5,
+          "renderScale": 0.5,
+          "canvas": [
+            640,
+            340
+          ],
+          "capabilities": {
+            "webgl2": true,
+            "webgl1": false,
+            "webgpuApi": true,
+            "webgpuAdapter": false,
+            "maxTextureSize": 8192,
+            "maxAnisotropy": 16,
+            "maxTextures": 32,
+            "deviceMemory": 8,
+            "hardwareConcurrency": 4,
+            "touch": false,
+            "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/146.0.0.0 Safari/537.36",
+            "probed": true,
+            "gpuRenderer": "WebKit WebGL"
+          }
+        },
+        "after": {
+          "backend": "webgl2",
+          "reason": "webgl2 (Three.js r157 WebGLRenderer)",
+          "contextLost": false,
+          "contextLostCount": 1,
+          "contextRestoredCount": 1,
+          "frame": 47,
+          "avgFrameMs": 264.88,
+          "maxFrameMs": 3466.6,
+          "drawCalls": 0,
+          "triangles": 0,
+          "geometries": 328,
+          "textures": 123,
+          "programs": 15,
+          "dpr": 0.5,
+          "renderScale": 0.5,
+          "canvas": [
+            640,
+            340
+          ],
+          "capabilities": {
+            "webgl2": true,
+            "webgl1": false,
+            "webgpuApi": true,
+            "webgpuAdapter": false,
+            "maxTextureSize": 8192,
+            "maxAnisotropy": 16,
+            "maxTextures": 32,
+            "deviceMemory": 8,
+            "hardwareConcurrency": 4,
+            "touch": false,
+            "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/146.0.0.0 Safari/537.36",
+            "probed": true,
+            "gpuRenderer": "WebKit WebGL"
+          }
+        },
+        "anchors": 1,
+        "vm": true
+      },
+      "cycles": [
+        {
+          "entered": 1,
+          "after": 0,
+          "vm": false,
+          "render": {
+            "backend": "webgl2",
+            "reason": "webgl2 (Three.js r157 WebGLRenderer)",
+            "contextLost": false,
+            "contextLostCount": 1,
+            "contextRestoredCount": 1,
+            "frame": 50,
+            "avgFrameMs": 277.65,
+            "maxFrameMs": 3466.6,
+            "drawCalls": 117,
+            "triangles": 5774,
+            "geometries": 186,
+            "textures": 178,
+            "programs": 21,
+            "dpr": 1,
+            "renderScale": 1,
+            "canvas": [
+              1280,
+              680
+            ],
+            "capabilities": {
+              "webgl2": true,
+              "webgl1": false,
+              "webgpuApi": true,
+              "webgpuAdapter": false,
+              "maxTextureSize": 8192,
+              "maxAnisotropy": 16,
+              "maxTextures": 32,
+              "deviceMemory": 8,
+              "hardwareConcurrency": 4,
+              "touch": false,
+              "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/146.0.0.0 Safari/537.36",
+              "probed": true,
+              "gpuRenderer": "WebKit WebGL"
+            }
+          },
+          "audio": {
+            "buffers": 757,
+            "loading": 0,
+            "failed": 0,
+            "voices": 0,
+            "played": 112,
+            "dropped": 141,
+            "preempted": 15,
+            "decoded": 757,
+            "failedCount": 0,
+            "bytes": 195507452,
+            "maxBytes": 201326592,
+            "evictions": 0
+          }
+        },
+        {
+          "entered": 1,
+          "after": 0,
+          "vm": false,
+          "render": {
+            "backend": "webgl2",
+            "reason": "webgl2 (Three.js r157 WebGLRenderer)",
+            "contextLost": false,
+            "contextLostCount": 1,
+            "contextRestoredCount": 1,
+            "frame": 52,
+            "avgFrameMs": 288.45,
+            "maxFrameMs": 3466.6,
+            "drawCalls": 116,
+            "triangles": 7022,
+            "geometries": 195,
+            "textures": 216,
+            "programs": 22,
+            "dpr": 1,
+            "renderScale": 1,
+            "canvas": [
+              1280,
+              680
+            ],
+            "capabilities": {
+              "webgl2": true,
+              "webgl1": false,
+              "webgpuApi": true,
+              "webgpuAdapter": false,
+              "maxTextureSize": 8192,
+              "maxAnisotropy": 16,
+              "maxTextures": 32,
+              "deviceMemory": 8,
+              "hardwareConcurrency": 4,
+              "touch": false,
+              "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/146.0.0.0 Safari/537.36",
+              "probed": true,
+              "gpuRenderer": "WebKit WebGL"
+            }
+          },
+          "audio": {
+            "buffers": 757,
+            "loading": 0,
+            "failed": 0,
+            "voices": 6,
+            "played": 118,
+            "dropped": 141,
+            "preempted": 15,
+            "decoded": 757,
+            "failedCount": 0,
+            "bytes": 195507452,
+            "maxBytes": 201326592,
+            "evictions": 0
+          }
+        },
+        {
+          "entered": 1,
+          "after": 0,
+          "vm": false,
+          "render": {
+            "backend": "webgl2",
+            "reason": "webgl2 (Three.js r157 WebGLRenderer)",
+            "contextLost": false,
+            "contextLostCount": 1,
+            "contextRestoredCount": 1,
+            "frame": 54,
+            "avgFrameMs": 294.74,
+            "maxFrameMs": 3466.6,
+            "drawCalls": 115,
+            "triangles": 7916,
+            "geometries": 188,
+            "textures": 265,
+            "programs": 22,
+            "dpr": 1,
+            "renderScale": 1,
+            "canvas": [
+              1280,
+              680
+            ],
+            "capabilities": {
+              "webgl2": true,
+              "webgl1": false,
+              "webgpuApi": true,
+              "webgpuAdapter": false,
+              "maxTextureSize": 8192,
+              "maxAnisotropy": 16,
+              "maxTextures": 32,
+              "deviceMemory": 8,
+              "hardwareConcurrency": 4,
+              "touch": false,
+              "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/146.0.0.0 Safari/537.36",
+              "probed": true,
+              "gpuRenderer": "WebKit WebGL"
+            }
+          },
+          "audio": {
+            "buffers": 757,
+            "loading": 0,
+            "failed": 0,
+            "voices": 6,
+            "played": 124,
+            "dropped": 141,
+            "preempted": 15,
+            "decoded": 757,
+            "failedCount": 0,
+            "bytes": 195507452,
+            "maxBytes": 201326592,
+            "evictions": 0
+          }
+        },
+        {
+          "entered": 1,
+          "after": 0,
+          "vm": false,
+          "render": {
+            "backend": "webgl2",
+            "reason": "webgl2 (Three.js r157 WebGLRenderer)",
+            "contextLost": false,
+            "contextLostCount": 1,
+            "contextRestoredCount": 1,
+            "frame": 57,
+            "avgFrameMs": 299.99,
+            "maxFrameMs": 3466.6,
+            "drawCalls": 112,
+            "triangles": 7052,
+            "geometries": 202,
+            "textures": 305,
+            "programs": 22,
+            "dpr": 1,
+            "renderScale": 1,
+            "canvas": [
+              1280,
+              680
+            ],
+            "capabilities": {
+              "webgl2": true,
+              "webgl1": false,
+              "webgpuApi": true,
+              "webgpuAdapter": false,
+              "maxTextureSize": 8192,
+              "maxAnisotropy": 16,
+              "maxTextures": 32,
+              "deviceMemory": 8,
+              "hardwareConcurrency": 4,
+              "touch": false,
+              "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/146.0.0.0 Safari/537.36",
+              "probed": true,
+              "gpuRenderer": "WebKit WebGL"
+            }
+          },
+          "audio": {
+            "buffers": 757,
+            "loading": 0,
+            "failed": 0,
+            "voices": 6,
+            "played": 132,
+            "dropped": 141,
+            "preempted": 15,
+            "decoded": 757,
+            "failedCount": 0,
+            "bytes": 195507452,
+            "maxBytes": 201326592,
+            "evictions": 0
+          }
+        }
+      ]
+    },
+    {
+      "viewport": [
+        844,
+        390
+      ],
+      "rapid": {
+        "models": 42,
+        "maxAnchors": 1,
+        "minAnchors": 1,
+        "bad": [],
+        "cache": 0,
+        "errors": [],
+        "audio": {
+          "buffers": 353,
+          "loading": 92,
+          "failed": 0,
+          "voices": 8,
+          "played": 90,
+          "dropped": 55,
+          "preempted": 0,
+          "decoded": 1442,
+          "failedCount": 0,
+          "bytes": 100614052,
+          "maxBytes": 100663296,
+          "evictions": 1089
+        }
+      },
+      "concurrent": {
+        "before": 100,
+        "immediate": {
+          "buffers": 298,
+          "loading": 0,
+          "failed": 0,
+          "voices": 16,
+          "played": 116,
+          "dropped": 141,
+          "preempted": 16,
+          "decoded": 1534,
+          "failedCount": 0,
+          "bytes": 100120128,
+          "maxBytes": 100663296,
+          "evictions": 1236
+        },
+        "after": {
+          "buffers": 298,
+          "loading": 0,
+          "failed": 0,
+          "voices": 0,
+          "played": 116,
+          "dropped": 141,
+          "preempted": 16,
+          "decoded": 1534,
+          "failedCount": 0,
+          "bytes": 100120128,
+          "maxBytes": 100663296,
+          "evictions": 1236
+        },
+        "cap": 16
+      },
+      "background": {
+        "state": "running",
+        "audio": {
+          "buffers": 298,
+          "loading": 0,
+          "failed": 0,
+          "voices": 0,
+          "played": 116,
+          "dropped": 141,
+          "preempted": 16,
+          "decoded": 1534,
+          "failedCount": 0,
+          "bytes": 100120128,
+          "maxBytes": 100663296,
+          "evictions": 1236
+        }
+      },
+      "restored": {
+        "before": {
+          "backend": "webgl2",
+          "reason": "webgl2 (Three.js r157 WebGLRenderer)",
+          "contextLost": false,
+          "contextLostCount": 0,
+          "contextRestoredCount": 0,
+          "frame": 175,
+          "avgFrameMs": 71.62,
+          "maxFrameMs": 1516.7,
+          "drawCalls": 242,
+          "triangles": 22570,
+          "geometries": 419,
+          "textures": 196,
+          "programs": 15,
+          "dpr": 0.5,
+          "renderScale": 0.5,
+          "canvas": [
+            422,
+            195
+          ],
+          "capabilities": {
+            "webgl2": true,
+            "webgl1": false,
+            "webgpuApi": true,
+            "webgpuAdapter": false,
+            "maxTextureSize": 8192,
+            "maxAnisotropy": 16,
+            "maxTextures": 32,
+            "deviceMemory": 8,
+            "hardwareConcurrency": 4,
+            "touch": true,
+            "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/146.0.0.0 Safari/537.36",
+            "probed": true,
+            "gpuRenderer": "WebKit WebGL"
+          }
+        },
+        "lost": {
+          "backend": "webgl2",
+          "reason": "webgl2 (Three.js r157 WebGLRenderer)",
+          "contextLost": true,
+          "contextLostCount": 1,
+          "contextRestoredCount": 0,
+          "frame": 178,
+          "avgFrameMs": 70.69,
+          "maxFrameMs": 1516.7,
+          "drawCalls": 0,
+          "triangles": 0,
+          "geometries": 419,
+          "textures": 196,
+          "programs": 15,
+          "dpr": 0.5,
+          "renderScale": 0.5,
+          "canvas": [
+            422,
+            195
+          ],
+          "capabilities": {
+            "webgl2": true,
+            "webgl1": false,
+            "webgpuApi": true,
+            "webgpuAdapter": false,
+            "maxTextureSize": 8192,
+            "maxAnisotropy": 16,
+            "maxTextures": 32,
+            "deviceMemory": 8,
+            "hardwareConcurrency": 4,
+            "touch": true,
+            "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/146.0.0.0 Safari/537.36",
+            "probed": true,
+            "gpuRenderer": "WebKit WebGL"
+          }
+        },
+        "after": {
+          "backend": "webgl2",
+          "reason": "webgl2 (Three.js r157 WebGLRenderer)",
+          "contextLost": false,
+          "contextLostCount": 1,
+          "contextRestoredCount": 1,
+          "frame": 179,
+          "avgFrameMs": 70.39,
+          "maxFrameMs": 1516.7,
+          "drawCalls": 0,
+          "triangles": 0,
+          "geometries": 164,
+          "textures": 46,
+          "programs": 13,
+          "dpr": 0.5,
+          "renderScale": 0.5,
+          "canvas": [
+            422,
+            195
+          ],
+          "capabilities": {
+            "webgl2": true,
+            "webgl1": false,
+            "webgpuApi": true,
+            "webgpuAdapter": false,
+            "maxTextureSize": 8192,
+            "maxAnisotropy": 16,
+            "maxTextures": 32,
+            "deviceMemory": 8,
+            "hardwareConcurrency": 4,
+            "touch": true,
+            "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/146.0.0.0 Safari/537.36",
+            "probed": true,
+            "gpuRenderer": "WebKit WebGL"
+          }
+        },
+        "anchors": 1,
+        "vm": true
+      },
+      "cycles": [
+        {
+          "entered": 1,
+          "after": 0,
+          "vm": false,
+          "render": {
+            "backend": "webgl2",
+            "reason": "webgl2 (Three.js r157 WebGLRenderer)",
+            "contextLost": false,
+            "contextLostCount": 1,
+            "contextRestoredCount": 1,
+            "frame": 182,
+            "avgFrameMs": 75.18,
+            "maxFrameMs": 1516.7,
+            "drawCalls": 108,
+            "triangles": 12788,
+            "geometries": 169,
+            "textures": 102,
+            "programs": 13,
+            "dpr": 1,
+            "renderScale": 1,
+            "canvas": [
+              844,
+              390
+            ],
+            "capabilities": {
+              "webgl2": true,
+              "webgl1": false,
+              "webgpuApi": true,
+              "webgpuAdapter": false,
+              "maxTextureSize": 8192,
+              "maxAnisotropy": 16,
+              "maxTextures": 32,
+              "deviceMemory": 8,
+              "hardwareConcurrency": 4,
+              "touch": true,
+              "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/146.0.0.0 Safari/537.36",
+              "probed": true,
+              "gpuRenderer": "WebKit WebGL"
+            }
+          },
+          "audio": {
+            "buffers": 298,
+            "loading": 63,
+            "failed": 0,
+            "voices": 0,
+            "played": 116,
+            "dropped": 141,
+            "preempted": 16,
+            "decoded": 1534,
+            "failedCount": 0,
+            "bytes": 100120128,
+            "maxBytes": 100663296,
+            "evictions": 1236
+          }
+        },
+        {
+          "entered": 1,
+          "after": 0,
+          "vm": false,
+          "render": {
+            "backend": "webgl2",
+            "reason": "webgl2 (Three.js r157 WebGLRenderer)",
+            "contextLost": false,
+            "contextLostCount": 1,
+            "contextRestoredCount": 1,
+            "frame": 185,
+            "avgFrameMs": 77.38,
+            "maxFrameMs": 1516.7,
+            "drawCalls": 123,
+            "triangles": 6346,
+            "geometries": 178,
+            "textures": 148,
+            "programs": 13,
+            "dpr": 1,
+            "renderScale": 1,
+            "canvas": [
+              844,
+              390
+            ],
+            "capabilities": {
+              "webgl2": true,
+              "webgl1": false,
+              "webgpuApi": true,
+              "webgpuAdapter": false,
+              "maxTextureSize": 8192,
+              "maxAnisotropy": 16,
+              "maxTextures": 32,
+              "deviceMemory": 8,
+              "hardwareConcurrency": 4,
+              "touch": true,
+              "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/146.0.0.0 Safari/537.36",
+              "probed": true,
+              "gpuRenderer": "WebKit WebGL"
+            }
+          },
+          "audio": {
+            "buffers": 302,
+            "loading": 79,
+            "failed": 0,
+            "voices": 6,
+            "played": 122,
+            "dropped": 141,
+            "preempted": 16,
+            "decoded": 1541,
+            "failedCount": 0,
+            "bytes": 100475876,
+            "maxBytes": 100663296,
+            "evictions": 1239
+          }
+        },
+        {
+          "entered": 1,
+          "after": 0,
+          "vm": false,
+          "render": {
+            "backend": "webgl2",
+            "reason": "webgl2 (Three.js r157 WebGLRenderer)",
+            "contextLost": false,
+            "contextLostCount": 1,
+            "contextRestoredCount": 1,
+            "frame": 187,
+            "avgFrameMs": 79.5,
+            "maxFrameMs": 1516.7,
+            "drawCalls": 108,
+            "triangles": 6240,
+            "geometries": 186,
+            "textures": 191,
+            "programs": 13,
+            "dpr": 1,
+            "renderScale": 1,
+            "canvas": [
+              844,
+              390
+            ],
+            "capabilities": {
+              "webgl2": true,
+              "webgl1": false,
+              "webgpuApi": true,
+              "webgpuAdapter": false,
+              "maxTextureSize": 8192,
+              "maxAnisotropy": 16,
+              "maxTextures": 32,
+              "deviceMemory": 8,
+              "hardwareConcurrency": 4,
+              "touch": true,
+              "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/146.0.0.0 Safari/537.36",
+              "probed": true,
+              "gpuRenderer": "WebKit WebGL"
+            }
+          },
+          "audio": {
+            "buffers": 324,
+            "loading": 21,
+            "failed": 0,
+            "voices": 10,
+            "played": 130,
+            "dropped": 141,
+            "preempted": 16,
+            "decoded": 1620,
+            "failedCount": 0,
+            "bytes": 100233420,
+            "maxBytes": 100663296,
+            "evictions": 1296
+          }
+        },
+        {
+          "entered": 1,
+          "after": 0,
+          "vm": false,
+          "render": {
+            "backend": "webgl2",
+            "reason": "webgl2 (Three.js r157 WebGLRenderer)",
+            "contextLost": false,
+            "contextLostCount": 1,
+            "contextRestoredCount": 1,
+            "frame": 188,
+            "avgFrameMs": 79.87,
+            "maxFrameMs": 1516.7,
+            "drawCalls": 108,
+            "triangles": 6240,
+            "geometries": 188,
+            "textures": 238,
+            "programs": 13,
+            "dpr": 1,
+            "renderScale": 1,
+            "canvas": [
+              844,
+              390
+            ],
+            "capabilities": {
+              "webgl2": true,
+              "webgl1": false,
+              "webgpuApi": true,
+              "webgpuAdapter": false,
+              "maxTextureSize": 8192,
+              "maxAnisotropy": 16,
+              "maxTextures": 32,
+              "deviceMemory": 8,
+              "hardwareConcurrency": 4,
+              "touch": true,
+              "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/146.0.0.0 Safari/537.36",
+              "probed": true,
+              "gpuRenderer": "WebKit WebGL"
+            }
+          },
+          "audio": {
+            "buffers": 324,
+            "loading": 69,
+            "failed": 0,
+            "voices": 8,
+            "played": 136,
+            "dropped": 141,
+            "preempted": 16,
+            "decoded": 1620,
+            "failedCount": 0,
+            "bytes": 100233420,
+            "maxBytes": 100663296,
+            "evictions": 1296
+          }
+        }
+      ]
+    }
+  ]
+}

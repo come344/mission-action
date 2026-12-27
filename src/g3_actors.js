@@ -562,6 +562,7 @@ function makeNameplate(name, sub, color, tierLabel, tierColor) {
     c.lineWidth = 5; c.strokeText(tierLabel, cx, 82); c.fillStyle = tierColor || '#ffd24a'; c.fillText(tierLabel, cx, 82);
   }
   const tex = new THREE.CanvasTexture(cv);
+  tex.__owned = true;   // 第 95 批：每个角色独立名牌贴图，退出/换人时随角色释放
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
   if (ranked) { sp.scale.set(2.56, 0.74, 1); sp.position.y = 2.34; }
   else { sp.scale.set(1.9, 0.54, 1); sp.position.y = 2.22; }
@@ -816,8 +817,15 @@ class Actor {
     this.wdef = w;
     this.mag = w.mag; this.res = w.res; this.reloading = false; this.reloadT = 0;
     if (this.mesh) {
-      if (this.gun) this.mesh.remove(this.gun);
-      const gun = buildGun(id, this.isBot ? this.skin : (G.equippedGunSkin(id) || null), this.optic, this.atts);
+      if (this.gun) {
+        this.mesh.remove(this.gun);
+        // TaCZ 每把角色挂枪都是独立 BufferGeometry；换枪时立即释放，贴图仍由 TaczCore 缓存共享。
+        if (this.gun.userData && this.gun.userData.tacz) this.gun.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+        // 第 95 批：程序化枪身合批几何体（mergedStatic）与枪口火光 Sprite 材质在换枪时同样释放，避免每场战斗累积
+        if (G.disposeOwnedGeometry) G.disposeOwnedGeometry(this.gun);
+        this.gun.traverse(o => { if (o.isSprite && o.material) { try { o.material.dispose(); } catch (e) {} } });
+      }
+      const gun = (G.TaczRuntime && G.TaczRuntime.buildActorGun && G.TaczRuntime.buildActorGun(id, { optic: this.optic, atts: this.atts || [] })) || buildGun(id, this.isBot ? this.skin : (G.equippedGunSkin(id) || null), this.optic, this.atts);
       gun.position.set(0.17, 1.2, -0.24); gun.rotation.y = 0.02;
       const _hi = this.mesh.userData && this.mesh.userData.hi;
       if (_hi) { const oi = _hi.indexOf(this.gun); if (oi >= 0) _hi.splice(oi, 1); _hi.push(gun); gun.visible = !this._lodFar; }
@@ -1155,7 +1163,7 @@ class Actor {
     }
     const pd = dist2(g.player.pos.x, g.player.pos.z, this.pos.x, this.pos.z);
     // 第 66 批：枪声 3D 空间化 —— 不再 30m 硬截断，95m 内按距离平滑衰减 / 低通闷化 / 左右定位
-    if (pd < 95) sfx('gunshot', { wid: this.weapon, spatial: { x: this.pos.x, z: this.pos.z, y: 1.45, maxDist: 95 } });
+    if (pd < 95) sfx('gunshot', { wid: this.weapon, atts: this.atts || [], spatial: { x: this.pos.x, z: this.pos.z, y: 1.45, maxDist: 95 } });
     this.lastFireT = g.time;
     if (this.mag <= 0) this.startReload();
   }
@@ -2317,7 +2325,7 @@ class Player extends Actor {
     this.shotsHeat = Math.min(10, this.shotsHeat + 1); this.heatT = 0.35;
     const _flF = (G.weaponFeel ? G.weaponFeel(w) : null);
     const kk = (w.recoil || 1) * (this.adsK > 0.5 ? 0.82 : 1) * (this.perks.includes('marksman') ? 0.75 : 1) * (this.perks.includes('stabilizer') ? 0.82 : 1) * ((_trF.id === 'steady') ? 0.78 : 1) * (_flF ? _flF.kick : 1);
-    sfx('gunshot', { wid: this.weapon });   // 第 39 批：每把武器独立枪声
+    sfx('gunshot', { wid: this.weapon, atts: this.atts || [] });   // 第 39 批：每把武器独立枪声
     // 第 25 批修复：先以「当前准星方向」结算这一发子弹（playerShoot 读 p.kick / p.kickYaw），
     // 之后才叠加后坐力给下一发；原先先加后坐力导致每一发第一帧就上抬 ~0.77°，狙击枪远距离直接越过头部判空。
     this.game.playerShoot();

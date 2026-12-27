@@ -14,7 +14,9 @@ const Game = G.Game = {
   init() {
     G.ensureDaily(); syncRank();
     this.canvas = document.getElementById('scene');
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: ['high', 'ultra', 'cinematic'].indexOf(G.S.settings.quality || 'mid') >= 0, powerPreference: 'high-performance' });   // 第 68 批：高 / 极致 / 电影档开启 MSAA，配合 FXAA 后处理
+    // 第 93 批（P1）：统一通过 G.RenderCore 创建渲染器（能力探测 / 后端抽象 / 上下文丢失恢复）；无 RenderCore 时回退原逻辑
+    const r = this.renderer = (G.RenderCore && G.RenderCore.createRenderer) ? G.RenderCore.createRenderer(this.canvas, { quality: G.S.settings.quality || 'mid', antialias: ['high', 'ultra', 'cinematic'].indexOf(G.S.settings.quality || 'mid') >= 0 }) : new THREE.WebGLRenderer({ canvas: this.canvas, antialias: ['high', 'ultra', 'cinematic'].indexOf(G.S.settings.quality || 'mid') >= 0, powerPreference: 'high-performance' });   // 第 68 批：高 / 极致 / 电影档开启 MSAA，配合 FXAA 后处理
+    if (G.RenderCore && G.RenderCore.attach) G.RenderCore.attach(this, r);
     try { r.useLegacyLights = true; } catch (e) {}
     r.setClearColor(0x070a0d, 1);
     this.camera = new THREE.PerspectiveCamera(76, 16 / 9, 0.06, 520);
@@ -965,6 +967,7 @@ const Game = G.Game = {
     const hidden = typeof document !== 'undefined' && document.hidden;
     // 第 69 批：切后台 / 锁屏时整帧跳过（不推进对局、不跑特效与界面动画），回到前台再继续，降低熄屏耗电
     if (hidden) return;
+    if (G.RenderCore && G.RenderCore.frame) G.RenderCore.frame(raw);   // 第 93 批：统一帧时间/渲染统计（后端无关）
     if (G.tickDynSkins) G.tickDynSkins(now / 1000);   // 第 25 批：动态皮肤（极光 / 呼吸 / 流光 / 频闪）逐帧动画
     if (state === 'battle') {
       if (!this.paused) {
@@ -1454,9 +1457,12 @@ const Game = G.Game = {
   cleanupBattle() {
     this.clearProtectRings();   // 第 77 批：退出 / 重开战斗时销毁光圈对象池
     const _free = (g) => { if (g && G.disposeOwnedGeometry) G.disposeOwnedGeometry(g); };
+    // 第 95 批：掉落物/补给箱等每局重建的临时场景组 —— 释放全部非共享几何体/材质/独占贴图（UNIT_BOX 与缓存材质 __shared 保留）
+    const _freeGrp = (g) => { if (!g) return; if (G.disposeMapGroup) G.disposeMapGroup(g); _free(g); };
     if (this.playerMesh) { _free(this.playerMesh); this.scene.remove(this.playerMesh); this.playerMesh = null; }
-    if (this.player) { this.player.mesh = null; this.player.parts = null; this.player.gun = null; this.player.flash = null; }
+    // 第 95 批：先释放所有角色网格再清空 player 引用（原先先置空 player.mesh 导致玩家网格被跳过泄漏）
     for (const a of this.actors || []) if (a.mesh) { _free(a.mesh); this.scene.remove(a.mesh); }
+    if (this.player) { this.player.mesh = null; this.player.parts = null; this.player.gun = null; this.player.flash = null; }
     if (this.map) {
       if (this.map.dir && this.map.dir.target && this.map.dir.target.parent === this.scene) this.scene.remove(this.map.dir.target);
       if (this.map.dir) this.map.dir.castShadow = false;
@@ -1473,18 +1479,18 @@ const Game = G.Game = {
     this.hideFpMed();   // 第 47 批：退出战斗时清理第一人称打针/投掷手模
     this.actors = []; this.projectiles = []; this.helis = []; this.artillery = []; this.fxZones = [];
     this.rockets = []; this.drones = []; this.turrets = []; this.jets = []; this.empRings = [];
-    for (const d of (this.ammoDrops || [])) if (d.grp && d.grp.parent) d.grp.parent.remove(d.grp);
+    for (const d of (this.ammoDrops || [])) if (d.grp) { _freeGrp(d.grp); if (d.grp.parent) d.grp.parent.remove(d.grp); }
     this.ammoDrops = [];
-    for (const gd of (this.gunDrops || [])) { if (gd.grp) { _free(gd.grp); if (gd.grp.parent) gd.grp.parent.remove(gd.grp); } }
+    for (const gd of (this.gunDrops || [])) { if (gd.grp) { if (gd.grp.parent) gd.grp.parent.remove(gd.grp); _freeGrp(gd.grp); } }
     this.gunDrops = []; this.nearGunDrop = null; if (G.UI && G.UI.hidePickupTip) G.UI.hidePickupTip();
-    for (const sd of (this.supplyDrops || [])) { if (sd.grp) { _free(sd.grp); if (sd.grp.parent) sd.grp.parent.remove(sd.grp); } }
+    for (const sd of (this.supplyDrops || [])) { if (sd.grp) { if (sd.grp.parent) sd.grp.parent.remove(sd.grp); _freeGrp(sd.grp); } }
     this.supplyDrops = [];
     this.clusterBombs = []; this.revealZones = [];
     this.kcTags = []; this.kothZone = null; this._mk = null;
     if (this.bombMesh) { this.bombMesh = null; }
-    if (this.airdrop) { this.fxGroup.remove(this.airdrop.grp); }
+    if (this.airdrop) { if (this.airdrop.grp) { if (this.airdrop.grp.parent) this.airdrop.grp.parent.remove(this.airdrop.grp); _freeGrp(this.airdrop.grp); } }
     this.airdrop = null; this.nextAirdropT = 40;
-    for (const lt of (this.loots || [])) if (lt.grp) this.fxGroup.remove(lt.grp);
+    for (const lt of (this.loots || [])) if (lt.grp) { if (lt.grp.parent) lt.grp.parent.remove(lt.grp); _freeGrp(lt.grp); }
     this.loots = []; this.lootRespawnT = 3;
     // 第 15 批：清理载具与载具弹道
     for (const v of (this.vehicles || [])) { if (v.group) { _free(v.group); if (v.group.parent) v.group.parent.remove(v.group); } if (v.ring && v.ring.parent) v.ring.parent.remove(v.ring); }
@@ -1975,6 +1981,8 @@ const Game = G.Game = {
       if (e.code === 'ControlLeft' && !this.playerLocked && p.alive && !p.vehicle) { e.preventDefault(); this.input.sprintCtrl = true; this.input.sprintHeld = true; this.input.sprintStyle = 0; return; }
       // 第 12 批：海克斯三选一改为 Alt 键呼出（原 H 键位偏远）；呼出时主动释放鼠标指针
       if (isAlt) { if (!ui.modalOpen && !this.playerLocked) { if (this.noHex) G.UI.toast('⛔ ' + (this.cfg.ranked ? '排位赛' : (this.mode === 'melee' ? '近战对决' : this.mode === 'pistol' ? '手枪对决' : this.mode === 'shotgun' ? '霰弹对决' : '爆破 / 军备竞赛模式')) + '已禁用海克斯强化'); else ui.openHexChoice(); } return; }
+      // TaCZ 本地资源启用时：H 检视（仅表现层；无原始动画/资源的武器不触发、不改变数值与其他键位）
+      if (e.code === 'KeyH' && !this.playerLocked && p.alive && !p.vehicle && !p.reloading && p.switchT <= 0 && G.TaczRuntime && G.TaczRuntime.requestInspect) G.TaczRuntime.requestInspect(p.weapon, p.mag);
       if (e.code === 'KeyV') this.toggleView();
       if (e.code === 'KeyF') {
         if (this.subState === 'spectate') this.spectateNext();
@@ -3214,7 +3222,7 @@ const Game = G.Game = {
     try { mergeStaticMeshes(grp, { skipGroups: [glow, ring] }); } catch (e) {}   // 第 19 批：弹药盒合批
     grp.position.set(px, 0, pz); this.fxGroup.add(grp);
     this.ammoDrops.push({ x: px, z: pz, grp, glow, ring, t: 0, life: 30 });
-    while (this.ammoDrops.length > 12) { const old = this.ammoDrops.shift(); if (old.grp && old.grp.parent) old.grp.parent.remove(old.grp); }
+    while (this.ammoDrops.length > 12) { const old = this.ammoDrops.shift(); if (old.grp) { if (old.grp.parent) old.grp.parent.remove(old.grp); if (G.disposeMapGroup) G.disposeMapGroup(old.grp); } }
   },
   updateAmmoDrops(dt) {
     const ds = this.ammoDrops; if (!ds || !ds.length) return;
@@ -3226,7 +3234,7 @@ const Game = G.Game = {
       const k = 1 + (d.t % 1.1) * 0.95; d.ring.scale.set(k, k, 1); d.ring.material.opacity = Math.max(0.05, 0.65 - (d.t % 1.1) * 0.52);
       let done = d.t > d.life;
       if (!done && p && p.alive && !this.playerLocked && dist2(p.pos.x, p.pos.z, d.x, d.z) < 2.1) done = this.takeAmmoDrop(d);
-      if (done) { if (d.grp && d.grp.parent) d.grp.parent.remove(d.grp); ds.splice(i, 1); }
+      if (done) { if (d.grp) { if (d.grp.parent) d.grp.parent.remove(d.grp); if (G.disposeMapGroup) G.disposeMapGroup(d.grp); } ds.splice(i, 1); }
     }
   },
   takeAmmoDrop(d) {
@@ -3262,7 +3270,7 @@ const Game = G.Game = {
       const gm = buildGun(wid, skin || (G.randomGunSkin ? G.randomGunSkin(wid) : null), o);
       gm.position.set(0, 0.46, 0); gm.rotation.set(0.18, 0.55, 0); gm.scale.multiplyScalar(0.92);
       let shown = null;
-      try { shown = buildOperatorLOD(gm); shown.position.copy(gm.position); shown.rotation.copy(gm.rotation); shown.scale.copy(gm.scale); shown.visible = true; } catch (e2) { shown = gm; }
+      try { shown = buildOperatorLOD(gm); shown.position.copy(gm.position); shown.rotation.copy(gm.rotation); shown.scale.copy(gm.scale); shown.visible = true; if (G.disposeOwnedGeometry) G.disposeOwnedGeometry(gm); } catch (e2) { shown = gm; }   // 第 95 批：烘焙 LOD 后释放临时枪模合批几何体
       grp.add(shown);
     } catch (e) {}
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.72, 22), new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false }));
@@ -3270,12 +3278,12 @@ const Game = G.Game = {
     grp.position.set(px, 0, pz); this.fxGroup.add(grp);
     const d = { x: px, z: pz, wid, atts: (atts || []).slice(), optic: o, skin: skin || null, grp, glow, ring, t: 0, life: 50, alive: true };
     this.gunDrops.push(d);
-    while (this.gunDrops.length > 16) { const old = this.gunDrops.shift(); if (old.grp && old.grp.parent) old.grp.parent.remove(old.grp); if (this.nearGunDrop === old) this.nearGunDrop = null; }
+    while (this.gunDrops.length > 16) { const old = this.gunDrops.shift(); if (old.grp) { if (old.grp.parent) old.grp.parent.remove(old.grp); if (G.disposeMapGroup) G.disposeMapGroup(old.grp); } if (this.nearGunDrop === old) this.nearGunDrop = null; }
     return d;
   },
   removeGunDrop(d) {
     if (!d) return; d.alive = false;
-    if (d.grp && d.grp.parent) d.grp.parent.remove(d.grp);
+    if (d.grp) { if (d.grp.parent) d.grp.parent.remove(d.grp); if (G.disposeMapGroup) G.disposeMapGroup(d.grp); }   // 第 95 批：移除掉落枪时释放 LOD/光环几何体
     const i = (this.gunDrops || []).indexOf(d); if (i >= 0) this.gunDrops.splice(i, 1);
     if (this.nearGunDrop === d) { this.nearGunDrop = null; if (G.UI && G.UI.hidePickupTip) G.UI.hidePickupTip(); }
   },
@@ -4555,7 +4563,7 @@ const Game = G.Game = {
   },
   removeSupplyDrop(d) {
     if (!d || !d.alive) return; d.alive = false;
-    if (d.grp && d.grp.parent) d.grp.parent.remove(d.grp);
+    if (d.grp) { if (d.grp.parent) d.grp.parent.remove(d.grp); if (G.disposeMapGroup) G.disposeMapGroup(d.grp); }   // 第 95 批：移除补给箱时释放光环/模型几何体
     const i = (this.supplyDrops || []).indexOf(d); if (i >= 0) this.supplyDrops.splice(i, 1);
   },
   takeSupplyDrop(a, d) {
@@ -5678,6 +5686,8 @@ const Game = G.Game = {
       if (p.flash) p.flash.visible = false;
       if (this._nadeHand) this._nadeHand.visible = false;
       this.hideFpMed();   // 第 47 批：第三人称下同时隐藏打针手臂与针管手模（第三人称动作由角色模型播放）
+      // 第 93 批：第三人称隐藏 TaCZ 第一人称视模（角色模型使用 TACZ LOD 挂枪）
+      if (G.TaczRuntime && G.TaczRuntime.active) { try { G.TaczRuntime.updateFirstPerson(this, dt, p, vm, scoped, true); } catch (e) {} }
       return;
     }
     if (p.mesh) p.mesh.visible = false;
@@ -5892,6 +5902,12 @@ const Game = G.Game = {
     // 第 62 批：机械瞄具（含高倍狙击枪装回机瞄）开镜保持枪模可见，仅靠机械瞄具瞄准
     const _ironVm = !w.optic || w.optic === 'iron';
     vm.visible = !(scoped && ads > 0.78 && !_ironVm);
+    // 第 93 批：TaCZ 第一人称视模覆盖层（原始模型/骨骼动画/换弹/拉栓/事件音效）；接管时隐藏旧的程序化枪模，保留手雷/打针手模
+    if (G.TaczRuntime && G.TaczRuntime.active) {
+      let taczOn = false;
+      try { taczOn = G.TaczRuntime.updateFirstPerson(this, dt, p, vm, scoped, false); } catch (e) { if (G.TaczRuntime.errors) G.TaczRuntime.errors.push('fp: ' + String(e && e.message || e)); }
+      if (taczOn) vm.visible = false;
+    }
   },
 
   /* ---------------- 人机目标（导航） ---------------- */
@@ -5953,6 +5969,7 @@ const Game = G.Game = {
           shown = buildOperatorLOD(gm);
           shown.position.copy(gm.position); shown.rotation.copy(gm.rotation); shown.scale.copy(gm.scale);
           shown.visible = true;
+          if (G.disposeOwnedGeometry) G.disposeOwnedGeometry(gm);   // 第 95 批：源枪仅用于烘焙 LOD，烘焙后立即释放其合批几何体
         } catch (e2) { shown = gm; }
         grp.add(shown); glow.position.y = gy;
       } catch (e) { glow.position.y = 0.62; }
@@ -5963,7 +5980,14 @@ const Game = G.Game = {
     const lt = { kind, x, z, wid: kind === 'weapon' ? wid : null, atts: kind === 'weapon' ? G.rollAtts(wid, rndInt(1, 2)) : [], optic: lOptic, skin: lSkin, grp, glow, ring, col, gy, t: rnd(0, 6), alive: true };
     this.loots.push(lt); return lt;
   },
-  removeLoot(lt) { lt.alive = false; if (lt.grp) this.fxGroup.remove(lt.grp); const i = this.loots.indexOf(lt); if (i >= 0) this.loots.splice(i, 1); },
+  removeLoot(lt) {
+    lt.alive = false;
+    if (lt.grp) {
+      if (lt.grp.parent) lt.grp.parent.remove(lt.grp);
+      if (G.disposeMapGroup) G.disposeMapGroup(lt.grp);   // 第 95 批：拾取/刷新移除掉落物时释放光环/基座/LOD 几何体
+    }
+    const i = this.loots.indexOf(lt); if (i >= 0) this.loots.splice(i, 1);
+  },
   lootUseful(a, lt) {
     if (!lt.alive) return false;
     if (lt.kind === 'weapon') { const w = WMAP[lt.wid]; if (!w) return false; const nv = this.gunScore(w); if (a.isPlayer) { const s0 = this.gunScore(a.defForSlot(0)), s1 = this.gunScore(a.defForSlot(1)); return nv > Math.min(s0, s1) * 1.02; } return nv > this.gunScore(a.wdef) * 1.04; }
@@ -6845,6 +6869,8 @@ const Game = G.Game = {
       this.cleanupBattle();
       this.player = null; this.actors = [];
     }
+    // 第 93 批：退出战斗时释放 TaCZ 第一人称视模挂点，避免大厅/下一局残留
+    if (G.TaczRuntime && G.TaczRuntime.releaseFirstPerson) { try { G.TaczRuntime.releaseFirstPerson(); } catch (e) {} }
     this.state = 'menu'; this.subState = '';
     this.applyDpr();
     G.UI.hideKillcam(); G.UI.showSpawnOv(null); G.UI.showCountdown(0); G.UI.setScope(false); G.UI.setSpectate(null);

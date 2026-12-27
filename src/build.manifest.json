@@ -20,6 +20,24 @@
       ]
     },
     {
+      "name": "g8_render.js",
+      "files": [
+        "g8_render.js"
+      ]
+    },
+    {
+      "name": "g8_tacz_core.js",
+      "files": [
+        "g8_tacz_core.js"
+      ]
+    },
+    {
+      "name": "g8_tacz.js",
+      "files": [
+        "g8_tacz.js"
+      ]
+    },
+    {
       "name": "g4_game.js",
       "files": [
         "g4_setup.js",

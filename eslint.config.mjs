@@ -4,7 +4,7 @@
 import globals from 'globals';
 import fs from 'node:fs';
 
-const SRC = ['g1_data.js', 'g2_world.js', 'g3_actors.js', 'g4_setup.js', 'g4_game.js', 'g4_vehicles.js', 'g4_util.js', 'g6_account.js', 'g5_defs.js', 'g5_ui.js', 'g5_art.js', 'g5_boot.js'];
+const SRC = ['g1_data.js', 'g2_world.js', 'g3_actors.js', 'g8_render.js', 'g8_tacz_core.js', 'g8_tacz.js', 'g4_setup.js', 'g4_game.js', 'g4_vehicles.js', 'g4_util.js', 'g6_account.js', 'g5_defs.js', 'g5_ui.js', 'g5_art.js', 'g5_boot.js'];
 const own = new Map();
 const all = new Set(['THREE', '_e2', '_e3']);
 const re = /^(?:async\s+)?(?:function|class|const|let|var)\s+([A-Za-z_$][\w$]*)/gm;

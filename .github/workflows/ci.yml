@@ -26,6 +26,8 @@ jobs:
         run: test -s 使命行动.html && ls -lh 使命行动.html
       - name: Cloud sync server unit tests
         run: node --test server/cloud-sync.test.mjs
+      - name: TaCZ parser, animation and CLI unit tests
+        run: node --test tests/tacz/tacz_core.test.mjs
 
   smoke:
     runs-on: ubuntu-latest

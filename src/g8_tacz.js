@@ -1,0 +1,807 @@
+/* ============================================================
+ * g8_tacz.js — 第 93 批：TaCZ 运行时（第一人称视模 / 第三人称 LOD / 原始音效 / 状态机 / 本地 ZIP 导入 / 空间音频）
+ *   - 依赖 G.TaczCore（g8_tacz_core.js）；不依赖具体图形后端
+ *   - 公开仓库/线上构建默认不含任何 TaCZ 资源；资源通过 --tacz-bundle 本地构建或设置内本地 ZIP 导入
+ * ============================================================ */
+'use strict';
+(function () {
+  const CORE = G.TaczCore;
+  /* 游戏武器 id → TaCZ 枪 id（精确同名自动匹配；仅记录语义等价别名，避免错配） */
+  const ALIAS = {
+    glock: 'glock_17', mp5: 'hk_mp5a5', scarl: 'scar_h', awm: 'ai_awp', barrett: 'm107',
+    revolver: 'rhino357', vector: 'vector45', hk416: 'hk416d', scar: 'scar_h', scarh: 'scar_h', scarl_: 'scar_l',
+    qbz191: 'qbz_191', ak74: 'ak74m', m16: 'm16a4', m4: 'm4a1', p320_: 'p320',
+    m24: 'm700', m40: 'm700', spas12: 'spas_12', m4s90: 'm1014', raffica: 'b93r', bizon: 'pp19',
+    scarssr: 'scar_mk20', doublebarrel: 'db_long',
+    'w31_sg01': 'spas_12', 'w31_sg02': 'm1897', 'w31_sg08': 'm1014', 'w31_sg10': 'm870', 'w31_smg08': 'tec_9',
+    'w31_dmr10': 'scar_mk20', 'w31_pistol03': 'p320', 'w31_pistol06': 'm1911', 'w31_pistol04': 'm9a4',
+    ump: 'ump45', g3: 'hk_g3', mk23: 'hk_mk23', rpg: 'rpg7', pkm: 'pkm', rpk: 'rpk',
+    svd: 'svd', sks: 'sks_tactical', m1014_: 'm1014', m870_: 'm870', m249_: 'm249', deagle_: 'deagle',
+    m9: 'm9a4', beretta: 'm9a4', m1911_: 'm1911', tec9: 'tec_9', cz75_: 'cz75', b93r_: 'b93r', m95_: 'm95', qbz95: 'qbz_95', mp7: 'hk_mp7a1'
+  };
+  // 去重后保留的枪族变体（w31/w59 等）不再靠猜测 id：只按“原厂基础型号”精确归一映射。
+  // 不把外形/机构不同的武器互套：例如 TAC-50≠timeless50、CheyTac M200≠Barrett MRAD、PP-19≠官方默认包其他 SMG。
+  const normWeaponName = s => String(s || '').split(' / ')[0].toUpperCase().replace(/[\s\-_.]/g, '').trim();
+  const NAME_ALIAS = {};
+  const NAME_ALIAS_RAW = {
+    'M4A1': 'm4a1', 'AK-47': 'ak47', 'AK47': 'ak47', 'AK-74M': 'ak74m', 'AK12': 'ak12',
+    'M16': 'm16a4', 'M16A4': 'm16a4', 'M16A1': 'm16a1', 'MK18': 'mk18', 'TYPE 81': 'type_81',
+    'SCAR-H': 'scar_h', 'SCAR-L': 'scar_l', 'SCAR SSR 精确型': 'scar_mk20', 'SCAR-20 赤隼': 'scar_mk20', 'SCAR-20': 'scar_mk20',
+    'HK416': 'hk416d', 'AUG A3': 'aug', 'AUG HBAR': 'aug', 'SIG MCX': 'mcx_spear_lt', 'QBZ-95': 'qbz_95', 'QBZ191': 'qbz_191',
+    'MP5': 'hk_mp5a5', 'UZI': 'uzi', 'P90': 'p90', 'VECTOR': 'vector45', 'KRISS S10': 'vector45',
+    'MP7': 'hk_mp7a1', 'MP7 蜂鸟': 'hk_mp7a1', 'UMP45': 'ump45', 'UMP45 战狼': 'ump45', 'TEC-9 游侠': 'tec_9',
+    'M870': 'm870', 'R-870 猎人': 'm870', 'M1897': 'm1897', 'S1897 雷鸣': 'm1897',
+    'SPAS-12': 'spas_12', 'SPAS-12 破门': 'spas_12', 'M1014': 'm1014', 'M1014 铁壁': 'm1014', '贝内利 M4 战术': 'm1014', '雷明顿 R1014': 'm1014',
+    'AA12': 'aa12', '双管猎枪': 'db_long', '双管短猎枪': 'db_short',
+    'M24': 'm700', 'M40': 'm700', 'M40 狙击步枪': 'm700', 'AWM': 'ai_awp', 'L115A3 精确狙击': 'ai_awp', 'L115A3 星陨': 'ai_awp',
+    'BARRETT': 'm107', 'M82A1': 'm107', 'M82A1 裁决': 'm107', 'M95': 'm95', 'KAR98K': 'kar98',
+    'SKS': 'sks_tactical', 'SVD': 'svd', 'MK14 EBR': 'mk14', 'M14 EBR 战歌': 'mk14',
+    'M249': 'm249', 'M134': 'minigun', 'PKM': 'pkm', 'RPK-74': 'rpk', 'RPG-7': 'rpg7',
+    'GLOCK': 'glock_17', '格洛克 18C 全自动': 'glock_17', 'GLOCK 19X 沙暴': 'glock_17',
+    'P320': 'p320', 'SIG M17 制式': 'p320', 'CZ 75': 'cz75', '贝雷塔 93R 连发': 'b93r',
+    'M1911': 'm1911', 'M1911A1': 'm1911', 'COLT 1911 黑曜': 'm1911',
+    'M9': 'm9a4', 'M9A3': 'm9a4', 'BERETTA 92X 银星': 'm9a4',
+    'DESERT EAGLE': 'deagle', 'DESERT EAGLE L5': 'deagle', 'TAC-357 左轮': 'rhino357'
+  };
+  for (const [n, id] of Object.entries(NAME_ALIAS_RAW)) NAME_ALIAS[normWeaponName(n)] = id;
+
+  const RT = G.TaczRuntime = {
+    ready: false, guns: {}, bundles: [], events: {}, warnings: [], errors: [],
+    active: false, imported: 0, _vmRec: null, _actorCache: new Map(), _models: new Map(),
+    anchor: { pos: [0.17, -0.15, -0.40], rot: [0.02, -0.055, 0.015], ads: [-0.012, -0.105, -0.34] },
+
+    init() {
+      if (this.ready) return this;
+      this.ready = true;
+      try {
+        const el = document.getElementById('tacz-bundle');
+        if (el && el.textContent && el.textContent.trim().length > 10) {
+          const b = JSON.parse(el.textContent);
+          this.registerBundle(b, { source: 'inline-bundle' });
+        }
+      } catch (e) { this.errors.push('bundle: ' + String(e && e.message || e)); }
+      return this;
+    },
+
+    registerBundle(bundle, info) {
+      if (!bundle || bundle.format !== CORE.FORMAT || !bundle.guns) { this.errors.push('registerBundle: 格式不是 ' + CORE.FORMAT); return { ok: false, guns: 0 }; }
+      this.bundles.push({ ...info, source: (info && info.source) || bundle.source || 'bundle' });
+      let n = 0;
+      const soundPool = bundle.soundData || {}, attachmentPool = bundle.attachments || {};
+      const resolveSound = v => typeof v === 'string' ? v : (v && v.$sound && soundPool[v.$sound]) || '';
+      const resolveSounds = obj => Object.fromEntries(Object.entries(obj || {}).map(([k, v]) => [k, (Array.isArray(v) ? v : [v]).map(resolveSound).filter(Boolean)]));
+      for (const id of Object.keys(bundle.guns)) {
+        const raw = bundle.guns[id]; if (!raw || !raw.id) continue;
+        const g = Object.assign({}, raw);
+        g.sounds = resolveSounds(g.sounds); g.events = resolveSounds(g.events);
+        if (!g.anim) g.anim = { clips: {} };
+        g.attachments = Object.fromEntries(Object.entries(g.attachments || {}).map(([slot, arr]) => [slot, (arr || []).map(a => {
+          const ref = a && a.$attachment, full = ref && attachmentPool[ref]; if (!full) return a;
+          return Object.assign({}, full, { sounds: Object.fromEntries(Object.entries(full.sounds || {}).map(([k, v]) => [k, resolveSound(v)]).filter(x => x[1])) });
+        }).filter(a => a && a.id && (a.model || (a.display && a.display.adapter) || slot === 'extended_mag'))]));
+        g._bundle = bundle; g._warnings = (g._warnings || []).slice();
+        this.guns[g.id] = g; n++;
+      }
+      if (bundle.events) { const be = resolveSounds(bundle.events); for (const k of Object.keys(be)) { if (!this.events[k]) this.events[k] = []; this.events[k].push(...be[k].filter(x => !this.events[k].includes(x))); } }
+      if (bundle.warnings && bundle.warnings.length) this.warnings.push(...bundle.warnings.slice(0, 80));
+      this.active = n > 0;
+      this.imported = Object.keys(this.guns).length;
+      // 仅登记资源；音频在实际取用枪械时按需预解码，避免导入整包即解码数百个 OGG 挤爆手机内存。
+      // 战斗中导入也必须卸载旧视模，不能只清空记录而把几何体留在相机上。
+      if (this._vmRec) this._destroyVm(); else this._vmRec = null;
+      return { ok: true, guns: n };
+    },
+
+    resolveId(wid) {
+      if (!wid) return null;
+      if (this.guns[wid]) return wid;
+      const k = String(wid).toLowerCase();
+      const a = ALIAS[k]; if (a && this.guns[a]) return a;
+      const wd = (G.WMAP && G.WMAP[wid]) || null;
+      const named = wd && NAME_ALIAS[normWeaponName(wd._base || wd.name)]; if (named && this.guns[named]) return named;
+      // 常见后缀/前缀宽松匹配（仅当唯一）
+      const cands = Object.keys(this.guns).filter(id => id === k || id.replace(/_/g, '') === k.replace(/_/g, ''));
+      return cands.length === 1 ? cands[0] : null;
+    },
+    hasGun(wid) { return !!this.resolveId(wid); },
+    getGun(wid) { const id = this.resolveId(wid); return id ? this.guns[id] : null; },
+    mappedGuns() { const W = (typeof WEAPONS !== 'undefined') ? WEAPONS : []; const out = []; for (const w of W) { if (w.melee) continue; const g = this.getGun(w.id); if (g) out.push({ game: w.id, name: w.name, cls: w.cls, tacz: g.id }); } return out; },
+
+    /* 构建模型（第一人称高模 / 第三人称 LOD），带缓存键 */
+    buildModel(wid, opts) {
+      opts = opts || {};
+      const key = wid + '|' + (opts.lod ? 'lod' : 'hi') + '|' + (opts.cache === false ? Math.random() : '');
+      if (opts.cache !== false && this._models.has(key)) return this._models.get(key);
+      const gun = this.getGun(wid); if (!gun) return null;
+      try { G.TaczAudio.preloadGun(gun); } catch (e) {}
+      const src = opts.lod && gun.lod && gun.lod.model ? gun.lod : gun;
+      const tex = (opts.lod && gun.lod && gun.lod.texture) ? gun.lod.texture : gun.texture;
+      let geo = null;
+      try { geo = CORE.buildGeometry(src.model, tex, { lod: !!opts.lod, anisotropy: opts.lod ? 2 : 4, frustumCulled: opts.frustumCulled }); } catch (e) { this.errors.push('buildModel ' + wid + ': ' + String(e && e.message || e)); return null; }
+      geo.modelKey = key; geo.gunId = gun.id; geo.isLod = !!opts.lod;
+      this.resetIntegratedBones(geo);
+      // 自动归一缩放：以模型最大尺寸计（不同枪模型单位均为 1/16 方块，范围接近，仅做温和归一）
+      const sz = geo.bounds.size; const maxDim = Math.max(sz[0], sz[1], sz[2]) || 1;
+      geo.autoScale = opts.scale != null ? opts.scale : Math.max(0.18, Math.min(2.4, 0.62 / maxDim));
+      if (opts.cache !== false) this._models.set(key, geo);
+      return geo;
+    },
+
+    /* 官方部分弹匣/枪托是枪体内骨骼而非独立附件：默认只显示标准弹匣，避免多个变体重叠。 */
+    resetIntegratedBones(geo) {
+      if (!geo || !geo.boneMap) return;
+      for (const [name, bone] of Object.entries(geo.boneMap)) {
+        if (/^mag_standard$/.test(name)) bone.visible = true;
+        else if (/^mag_extended_\d+$/.test(name)) bone.visible = false;
+        if (/^oem_stock_(tactical|heavy|light)$/.test(name)) bone.visible = false;
+      }
+    },
+    applyIntegratedPart(geo, ad, slot) {
+      if (!ad || !geo || !geo.boneMap) return null;
+      let boneName = null;
+      if (slot === 'extended_mag') {
+        const m = /extended_mag_(\d+)/.exec(ad.id || ''); if (!m) return null;
+        const n = m[1], candidates = ['mag_extended_' + n, 'extd_mag' + (n === '1' ? '' : n)];
+        boneName = candidates.find(x => geo.boneMap[x]) || null;
+        if (boneName) { this.resetIntegratedBones(geo); geo.boneMap[boneName].visible = true; if (geo.boneMap.mag_standard) geo.boneMap.mag_standard.visible = false; }
+      } else {
+        const adapter = ad.display && ad.display.adapter;
+        if (adapter && geo.boneMap[adapter]) { boneName = adapter; geo.boneMap[adapter].visible = true; }
+      }
+      return boneName;
+    },
+
+    /* 为模型附加配件（按槽位把附件 geo 挂到枪械骨骼节点）；返回 {group, attached:[]} */
+    attachParts(geo, gun, optIds) {
+      const out = { group: new THREE.Group(), attached: [], bones: [], skipped: [] };
+      const atts = gun.attachments || {};
+      const list = optIds || {};
+      // 附件-骨骼映射（TaCZ 模型的通用槽位骨骼名）
+      const SLOT_BONES = { scope: ['scope_pos', 'sight_illuminated', 'sight', 'attachment_adapter'], muzzle: ['muzzle_pos', 'attachment_adapter'], grip: ['grip_pos', 'attachment_adapter'], stock: ['stock_pos', 'attachment_adapter'], laser: ['laser_pos', 'attachment_adapter'], extended_mag: ['mag_standard', 'attachment_adapter'] };
+      for (const slot of Object.keys(list)) {
+        const aid = list[slot]; if (!aid) continue;
+        const arr = atts[slot] || []; const ad = arr.find(x => x && (x.id === aid || x.short === aid));
+        if (ad && (!ad.model || !ad.model.bones || !ad.model.bones.length)) {
+          const integratedBone = this.applyIntegratedPart(geo, ad, slot);
+          if (integratedBone) {
+            out.attached.push({ slot, id: ad.id, name: ad.name || ad.id, bone: integratedBone, integrated: true, display: ad.display || {}, sounds: ad.sounds || {} });
+            try { G.TaczAudio.playAttachment(out.attached[out.attached.length - 1], 'install'); } catch (e) {}
+          } else out.skipped.push({ slot, id: aid, reason: '附件没有独立模型，枪体也没有对应内嵌骨骼' });
+          continue;
+        }
+        if (!ad) { out.skipped.push({ slot, id: aid, reason: '附件不存在' }); continue; }
+        const boneName = (SLOT_BONES[slot] || ['attachment_adapter']).find(bn => geo.boneMap[bn]); if (!boneName) { out.skipped.push({ slot, id: aid, reason: '模型缺少安装骨骼' }); continue; }
+        let ag = null; try { ag = CORE.buildGeometry(ad.model, ad.texture, { anisotropy: 2 }); } catch (e) { this.errors.push('attach ' + ad.id + ': ' + String(e && e.message || e)); continue; }
+        ag.root.scale.setScalar(1); ag.root.name = 'tacz_att_' + ad.id;
+        // division* 是 TaCZ 瞄镜内分划板（含 100×100 的远平面），不是普通外观；当前游戏用独立开镜画面，不能随腰射模型渲染。
+        ag.reticleBones = [];
+        for (const [bn, bo] of Object.entries(ag.boneMap || {})) if (/^division(_illuminated|2)?$/.test(bn)) { bo.visible = false; ag.reticleBones.push(bo); }
+        geo.boneMap[boneName].add(ag.root);
+        out.attached.push({ slot, id: ad.id, name: ad.name || ad.id, bone: boneName, geo: ag, display: ad.display || {}, sounds: ad.sounds || {} });
+        try { G.TaczAudio.playAttachment(out.attached[out.attached.length - 1], 'install'); } catch (e) {}
+      }
+      return out;
+    },
+
+    /* 游戏六槽改装 → TaCZ 标准配件 id（通用语义匹配，不按枪特判；没有原配件时明确 skipped，不拿错误模型冒充） */
+    presentationKey(p) { return [p && p.weapon || '', p && p.optic || 'iron', ((p && p.atts) || []).join(',')].join('|'); },
+    isSuppressed(atts) {
+      return (atts || []).some(id => { const a = G.GS_ATTS && G.GS_ATTS[id]; return /suppress|shroud|silence/i.test(String(id)) || !!(a && /suppress|shroud|silence/i.test(String(a.vis || a.id))); });
+    },
+    attachmentIdsFor(gun, p) {
+      const out = {}, atts = (p && p.atts) || [], at = gun.attachments || {};
+      const pick = (slot, regex, exact) => { const a = at[slot] || []; return (exact && a.find(x => x.id === exact)) || a.find(x => regex && regex.test(x.id)) || null; };
+      const optMap = (G.TACZ_OPTIC_MAP || { holo: 'sight_rmr_dot', reddot: 'sight_rmr_dot', reflex: 'sight_rmr_dot', micro: 'sight_rmr_dot', acog: 'scope_acog_ta31', scope8: 'scope_standard_8x', sniper: 'scope_standard_8x' });
+      const oid = p && p.optic && optMap[p.optic]; if (oid && (at.scope || []).some(a => a.id === oid)) out.scope = oid;
+      for (const id of atts) {
+        const a = (G.GS_ATTS && G.GS_ATTS[id]) || {}; const kind = a.slot || String(id).split('_')[0]; const vis = a.vis || id;
+        if (kind === 'muzzle' && !a.none) {
+          const rx = /suppress|shroud/.test(vis) ? /silencer|suppress/ : /compensator/.test(vis) ? /compensator/ : /brake/.test(vis) ? /brake/ : /flash/.test(vis) ? /flash/ : null;
+          const ad = pick('muzzle', rx); if (ad) out.muzzle = ad.id;
+        } else if (kind === 'grip' && !a.none) {
+          if (/laser/.test(vis)) { const ad = pick('laser', /laser/); if (ad) out.laser = ad.id; }
+          else { const ad = pick('grip', /angled|cqb|cqr/.test(vis) ? /cqr|angled/ : /heavy/.test(vis) ? /ranger|heavy|vertical/ : /vertical|ranger|cobra/); if (ad) out.grip = ad.id; }
+        } else if (kind === 'stock' && !a.none) {
+          const ad = pick('stock', null, /heavy/.test(vis) ? 'oem_stock_heavy' : /light/.test(vis) ? 'oem_stock_light' : 'oem_stock_tactical'); if (ad) out.stock = ad.id;
+        } else if (kind === 'mag' && /high|drum|ext|titan|split/.test(vis)) {
+          const ad = pick('extended_mag', /drum/.test(vis) ? /extended_mag_2|drum/ : /extended_mag/); if (ad) out.extended_mag = ad.id;
+        }
+      }
+      return out;
+    },
+    /* 官方默认包没有独立 barrel 槽：仅在游戏选择长/重枪管时附加通用参数化外观（明确标 proxy，不宣称原始资源） */
+    addBarrelProxy(geo, p) {
+      const ids = (p && p.atts) || []; const a = ids.map(id => G.GS_ATTS && G.GS_ATTS[id]).find(x => x && x.slot === 'barrel' && !x.none);
+      if (!a || !/long|heavy|sniper|titan|marks/.test(a.vis || a.id)) return null;
+      const heavy = /heavy|titan|sniper/.test(a.vis || a.id), len = heavy ? 0.18 : 0.14;
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(heavy ? 0.036 : 0.026, heavy ? 0.036 : 0.026, len, 8), new THREE.MeshLambertMaterial({ color: heavy ? 0x30353a : 0x4b5155 }));
+      mesh.name = 'tacz_barrel_proxy'; mesh.rotation.x = Math.PI / 2; mesh.position.z = -len * 0.5; mesh.userData.proxy = true;
+      (geo.muzzle || geo.root).add(mesh); return mesh;
+    },
+    requestInspect(wid, mag) {
+      const rec = this._vmRec; if (!rec || rec.lastWid !== this.resolveId(wid) || !rec.animator) return false;
+      const name = (mag <= 0 && rec.gun.anim.clips.inspect_empty) ? 'inspect_empty' : 'inspect';
+      if (!rec.animator.play(name, { loop: false, fade: 0.10, restart: true })) return false;
+      rec.state = 'inspect'; rec.inspectClip = name;
+      if (!G.TaczAudio.hasClipAudio(rec.gun, name)) G.TaczAudio.playDisplay(rec.gun, name);
+      return true;
+    },
+
+    /* 第一人称视模：模型组挂在相机上（独立层，不依赖游戏原有程序化枪模）；返回记录对象 */
+    makeFirstPerson(wid, opts) {
+      opts = opts || {};
+      const gun = this.getGun(wid); if (!gun) return null;
+      const geo = this.buildModel(gun.id, { lod: false, cache: false, anisotropy: 4 }); if (!geo) return null;
+      const anchor = new THREE.Group(); anchor.name = 'tacz_fp_anchor';
+      const fit = new THREE.Group(); fit.name = 'tacz_fp_fit';
+      const s = geo.autoScale;
+      fit.scale.setScalar(s);
+      const c = geo.bounds; const cx = (c.min[0] + c.max[0]) * 0.5, cy = (c.min[1] + c.max[1]) * 0.5, cz = (c.min[2] + c.max[2]) * 0.5;
+      // 居中位移必须放在被缩放组内部（position 不随 fit.scale 缩放）
+      const modelWrap = new THREE.Group(); modelWrap.position.set(-cx, -cy, -cz); modelWrap.add(geo.root);
+      fit.add(modelWrap); anchor.add(fit);
+      // 世界坐标下枪口位置（用于火光/音效定位，可选）
+      const muzzle = new THREE.Object3D(); muzzle.name = 'tacz_fp_muzzle';
+      try {
+        geo.root.updateMatrixWorld(true);
+        const wp = new THREE.Vector3(); geo.muzzle.getWorldPosition(wp);
+        // 相对 fit 局部（未缩放）：wp + fit.position；换算到 anchor 局部需 * s - center*s
+        const local = new THREE.Vector3((wp.x - cx) * s, (wp.y - cy) * s, (wp.z - cz) * s);
+        muzzle.position.copy(local);
+      } catch (e) { muzzle.position.set(0, 0, -0.5); }
+      anchor.add(muzzle);
+      // 配件：通用映射游戏六槽改装；缺失项记录 skipped，不静默丢关键配置
+      const attIds = this.attachmentIdsFor(gun, opts);
+      const att = this.attachParts(geo, gun, attIds); att.proxyBarrel = this.addBarrelProxy(geo, opts);
+      const animator = CORE.createAnimator(geo, gun.anim ? gun.anim.clips : {}, (effect, clipName, ev) => { G.TaczAudio.playEvent(gun, effect, { spatial: null, clip: clipName }); });
+      // 初始姿态：static_idle / idle
+      const idleName = ['static_idle', 'idle', 'idle_stand'].find(n => gun.anim && gun.anim.clips[n]);
+      if (idleName) animator.play(idleName, { loop: true, silent: true });
+      return { gun, geo, anchor, fit, muzzle, animator, idleName, state: 'idle', lastFireT: -99, lastReloading: false, lastWid: gun.id, att, autoScale: s, presentationKey: this.presentationKey(opts), created: performance.now() };
+    },
+
+    /* 第一人称每帧更新：由 Game.syncViewmodel 末尾调用；返回 true 表示已接管显示（隐藏原程序化枪模） */
+    updateFirstPerson(game, dt, p, vm, scoped, third) {
+      if (!this.active) return false;
+      const gun = this.getGun(p.weapon); if (!gun) { if (this._vmRec) { this._destroyVm(); } return false; }
+      const w = p.wdef; if (w && w.melee) { this._destroyVm(); return false; }
+      // 第三人称：第一人称视模不显示，交由角色模型的 TaCZ LOD 挂枪（见 buildActorGun）
+      if (third) { if (this._vmRec && this._vmRec.anchor) this._vmRec.anchor.visible = false; return false; }
+      const presKey = this.presentationKey(p);
+      if (!this._vmRec || this._vmRec.lastWid !== gun.id || this._vmRec.presentationKey !== presKey) {
+        if (this._vmRec) G.TaczAudio.playDisplay(this._vmRec.gun, 'put_away');
+        this._destroyVm();
+        const rec = this.makeFirstPerson(gun.id, { weapon: p.weapon, optic: p.optic, atts: p.atts }); if (!rec) return false;
+        game.camera.add(rec.anchor);
+        this._vmRec = rec;
+        // 首次取出播放 draw 动画与 display 原始 draw 音效（事件音存在时不重复）
+        if (rec.animator.play('draw', { loop: false, fade: 0.08 })) { rec.state = 'draw'; if (!G.TaczAudio.hasClipAudio(gun, 'draw')) G.TaczAudio.playDisplay(gun, 'draw'); }
+      }
+      const rec = this._vmRec; const a = rec.anchor;
+      const ads = clamp(p.adsK || 0, 0, 1);
+      const basePos = this.anchor.pos, adsPos = this.anchor.ads, baseRot = this.anchor.rot;
+      // 背景/状态偏移（轻量程序化叠加，保留原游戏操作手感；原始动画负责机械部件与换弹/拉栓）
+      const t = game.time || 0;
+      const moving = p.speedNow > 0.4 && p.stance === 'stand';
+      const bobAmp = moving ? Math.min(1, p.speedNow / 5) : 0;
+      let bx = Math.sin(p.bobT * 9.5) * 0.0045 * bobAmp, by = Math.abs(Math.cos(p.bobT * 9.5)) * 0.004 * bobAmp;
+      const kick = p.kick || 0;
+      let px = lerp(basePos[0], adsPos[0], ads), py = lerp(basePos[1], adsPos[1], ads), pz = lerp(basePos[2], adsPos[2], ads);
+      px += bx; py += by - Math.abs(kick) * 0.10; pz += kick * 1.0;
+      let rx = lerp(baseRot[0], 0, ads) + kick * 2.6, ry = lerp(baseRot[1], 0, ads), rz = lerp(baseRot[2], 0, ads);
+      // 冲刺姿态（单手/双手与游戏既有 p._sprintVis / p._sprintStyle 一致）：压低/抬起视模
+      const sf = clamp(p._sprintVis || 0, 0, 1);
+      if (sf > 0.01 && !p.reloading && !(p.medT > 0)) {
+        const one = (p._sprintStyle === 0);
+        if (one) { rx -= sf * 0.48; ry += sf * 0.36; rz += sf * 0.18; py += sf * 0.045; px -= sf * 0.02; }
+        else { rx += sf * 0.10; ry += sf * 0.48; rz -= sf * 0.10; py -= sf * 0.065; px -= sf * 0.055; }
+      }
+      if (p.medT > 0) { const mk = 1 - clamp(p.medT / (p.medT0 || 1.45), 0, 1); const up = Math.sin(clamp(mk / 0.18, 0, 1) * Math.PI * 0.5) * Math.min(1, Math.max(0, (1 - mk) / 0.16)); rz += up * 0.58; rx += up * 0.22; py -= up * 0.19; px += up * 0.06; }
+      if (p.vaultT > 0) { const vk = 1 - clamp(p.vaultT / (p.vaultDur || 0.55), 0, 1); const vsw = Math.sin(vk * Math.PI); rx -= vsw * 0.38; ry += vsw * 0.16; py -= vsw * 0.08; }
+      if (p.throwAnimT > 0) { rx -= 0.2; rz += 0.25; }
+      // 墙体贴近收枪（与旧视模同样避免枪管穿墙）
+      const wb = clamp(p._wallBlockVis || 0, 0, 1);
+      if (wb > 0.01) { py -= wb * 0.12; pz += wb * 0.34; rx -= wb * 1.2; rz += wb * 0.18; }
+      a.position.set(px, py, pz); a.rotation.set(rx, ry, rz);
+      // 状态机（动画 + 事件）
+      const A = rec.animator, clips = gun.anim ? gun.anim.clips : {};
+      const has = n => !!(n && clips[n]);
+      const reloading = !!p.reloading;
+      if (reloading && !rec.lastReloading) {
+        // 战术/空仓换弹：仍按弹药量选择；若缺省用通用程序化姿态
+        const empty = (p.mag <= 0), xmag = !!(rec.att && rec.att.attached && rec.att.attached.some(a => a.slot === 'extended_mag'));
+        const names = empty ? (xmag ? ['reload_empty_xmag', 'reload_empty', 'reload_tactical_xmag', 'reload_tactical'] : ['reload_empty', 'reload_tactical']) : (xmag ? ['reload_tactical_xmag', 'reload_tactical', 'reload_empty_xmag', 'reload_empty'] : ['reload_tactical', 'reload_empty']);
+        const rn = names.find(has);
+        if (rn) { A.play(rn, { loop: false, fade: 0.08 }); rec.state = 'reload'; if (!G.TaczAudio.hasClipAudio(gun, rn)) G.TaczAudio.playDisplay(gun, rn.replace(/_xmag$/, '')); } else rec.state = 'reload';
+      } else if (!reloading && rec.lastReloading) {
+        if (has(rec.idleName)) { A.play(rec.idleName, { loop: true, fade: 0.12 }); rec.state = 'idle'; }
+      }
+      rec.lastReloading = reloading;
+      // 开火：p.lastFireT 更新时播放 shoot（非循环）；换弹/切枪期间不打断换弹动画
+      const fireDt = (p.lastFireT != null) ? (t - p.lastFireT) : 99;
+      if (p.lastFireT !== rec.lastFireT) {
+        rec.lastFireT = p.lastFireT;
+        if (fireDt < 0.14 && !reloading && rec.state !== 'draw') {
+          if (has('shoot')) { A.play('shoot', { loop: false, restart: true, fade: 0.02 }); rec.state = 'fire'; }
+          else rec.state = 'fire';
+        }
+      }
+      // 原始行走/奔跑/开镜/检视状态机：仅在非换弹、非切枪、非开火窗口接管；动作节奏独立于逻辑帧率
+      if (!reloading && rec.state !== 'draw') {
+        if (rec.state === 'inspect' && (fireDt < 0.12 || p.switchT > 0 || moving || ads > 0.72 || (p.sprinting && sf > 0.30))) { if (has(rec.idleName)) A.play(rec.idleName, { loop: true, fade: 0.08 }); rec.state = 'idle'; }
+        if (rec.state !== 'inspect') {
+          let desired = null, nextState = 'idle';
+          if (fireDt < 0.14) { /* shoot 保持 */ }
+          else if (p.sprinting && sf > 0.30 && has('run')) { desired = 'run'; nextState = 'move'; }
+          else if (moving && has('walk_forward')) { desired = 'walk_forward'; nextState = 'move'; }
+          else if (ads > 0.72 && rec.state !== 'ads' && has('ADS_up')) { desired = 'ADS_up'; nextState = 'ads'; }
+          else if (rec.state === 'ads' && ads < 0.35 && has('ADS_down')) { desired = 'ADS_down'; nextState = 'idle'; }
+          else if (rec.state !== 'ads' || ads < 0.35) desired = rec.idleName;
+          if (desired && (A.currentName !== desired || (!A.current && !A.finished))) { A.play(desired, { loop: desired === 'run' || desired === 'walk_forward' || desired === rec.idleName, fade: 0.10 }); rec.state = nextState; }
+        }
+      }
+      let evOut = null;
+      try { evOut = A.update(dt); } catch (e) { this.errors.push('anim: ' + String(e && e.message || e)); }
+      // 非循环动画结束回落 idle（draw / fire / reload 结束后）
+      if (A.finished && rec.state !== 'idle') {
+        if (rec.state === 'reload' && reloading) { /* 换弹动画比游戏换弹时长略短时保持末帧 */ if (A.current && A.time < (A.current.length || 0) - 1e-3) { /* still */ } else { A.time = A.current ? A.current.length : 0; CORE.applyPose(rec.geo, CORE.sampleClip(A.current, A.time), 1); } }
+        else if (rec.state !== 'reload' || !reloading) {
+          if (has(rec.idleName)) A.play(rec.idleName, { loop: true, fade: 0.12 });
+          rec.state = 'idle';
+        }
+      }
+      // 没有换弹动画时：程序化下压 + 弹匣偏移（保留原始武器逻辑手感；不覆盖有完整动画的枪械）
+      if (reloading && !has('reload_tactical') && !has('reload_empty')) {
+        const k = 1 - clamp(p.reloadT / (p.reloadT0 || 1), 0, 1); const dip = Math.sin(Math.min(1, k * 1.6) * Math.PI);
+        a.rotation.x -= dip * 0.34; a.rotation.z += dip * 0.46; a.position.y -= dip * 0.10; a.position.x -= dip * 0.03;
+      }
+      // 程序化弹匣（没有 reload 动画且模型有 mag 骨骼时）——不单独实现，原始动画覆盖
+      // 显示规则：高倍镜开镜隐藏视模（与旧逻辑一致）；机瞄保持
+      const iron = !p.optic || p.optic === 'iron';
+      const show = !(scoped && ads > 0.78 && !iron);
+      a.visible = show;
+      rec.geo.root.visible = true;
+      // 记录调试指标
+      rec.lastPos = [px, py, pz]; rec.lastAds = ads;
+      return true;
+    },
+
+    releaseFirstPerson() { try { this._destroyVm(); } catch (e) {} },
+    _destroyVm() {
+      const rec = this._vmRec; if (!rec) return;
+      try { if (rec.anchor && rec.anchor.parent) rec.anchor.parent.remove(rec.anchor); } catch (e) {}
+      try { if (rec.geo && rec.geo.root) rec.geo.root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } catch (e2) {}
+      this._vmRec = null;
+    },
+
+    /* 第三人称/角色挂枪：返回含 userData.muzzle 的轻量 Group（使用 LOD 模型并合并渲染）；无资源返回 null 由旧 buildGun 兜底 */
+    buildActorGun(wid, opts) {
+      opts = opts || {};
+      if (!this.active) return null;
+      const gun = this.getGun(wid); if (!gun) return null;
+      let geo = null; try { geo = this.buildModel(gun.id, { lod: true, cache: false, anisotropy: 1, frustumCulled: false }); } catch (e) { return null; }
+      if (!geo) return null;
+      const wrap = new THREE.Group(); wrap.name = 'tacz_actor_' + gun.id;
+      const s = Math.max(0.18, Math.min(2.4, 0.95 / Math.max(geo.bounds.size[0], geo.bounds.size[1], geo.bounds.size[2], 0.01)));
+      const c = geo.bounds; const cx = (c.min[0] + c.max[0]) * 0.5, cy = (c.min[1] + c.max[1]) * 0.5, cz = (c.min[2] + c.max[2]) * 0.5;
+      geo.root.scale.setScalar(s); geo.root.position.set(-cx * s, -cy * s, -cz * s);
+      wrap.add(geo.root);
+      // 第三人称沿用同一配件语义；缺失的 LOD 安装点显式记录，不回退到错误模型。
+      const att = this.attachParts(geo, gun, this.attachmentIdsFor(gun, { weapon: wid, optic: opts.optic, atts: opts.atts || [] }));
+      wrap.userData.attachments = { attached: att.attached.map(a => ({ slot: a.slot, id: a.id, integrated: !!a.integrated })), skipped: att.skipped };
+      const mz = new THREE.Object3D(); mz.name = 'muzzle';
+      try { const wp = new THREE.Vector3(); geo.root.updateMatrixWorld(true); geo.muzzle.getWorldPosition(wp); wp.multiplyScalar(s); mz.position.set(wp.x - cx * s, wp.y - cy * s, wp.z - cz * s); } catch (e) { mz.position.set(0, 0, -0.5); }
+      wrap.add(mz); wrap.userData.muzzle = mz; wrap.userData.tacz = true; wrap.userData.wid = gun.id; wrap.userData.lod = true;
+      return wrap;
+    },
+
+    /* 本地 ZIP 导入（设置面板按钮调用）：只保留与现有武器库匹配/映射的枪械，避免一次解析全部资源占用内存 */
+    async importZip(file, opts) {
+      opts = opts || {};
+      try {
+        const buf = await file.arrayBuffer();
+        const files = await unpkgZip(buf);
+        return await this.importFiles(files, opts);
+      } catch (e) { this.errors.push('importZip: ' + String(e && e.message || e)); return { ok: false, error: String(e && e.message || e), guns: 0 }; }
+    },
+
+    async importFiles(files, opts) {
+      opts = opts || {};
+      try {
+        const bundle = await packToBundle(files, opts);
+        const r = this.registerBundle(bundle, { source: 'local-import' });
+        this.lastImport = { source: bundle.source, guns: Object.fromEntries(Object.entries(bundle.guns).map(([id, g]) => { const rg = this.guns[id] || g; return [id, { namespace: CORE.splitRef(g.display && g.display.model || '').ns, clips: Object.keys(g.anim && g.anim.clips || {}).length, soundRefs: Object.values(g.sounds || {}).reduce((n, a) => n + (Array.isArray(a) ? a.length : 0), 0), sounds: Object.values(rg.sounds || {}).reduce((n, a) => n + (Array.isArray(a) ? a.length : 0), 0), attachments: Object.values(g.attachments || {}).reduce((n, a) => n + a.length, 0), warnings: g.warnings || [] }]; })) };
+        r.source = bundle.source; r.report = this.lastImport;
+        return r;
+      } catch (e) { this.errors.push('importFiles: ' + String(e && e.message || e)); return { ok: false, error: String(e && e.message || e), guns: 0 }; }
+    },
+
+    stats() {
+      const ids = Object.keys(this.guns);
+      return { active: this.active, guns: ids.length, ids, mapped: this.mappedGuns(), bundles: this.bundles.length, warnings: this.warnings.length, errors: this.errors.slice(0, 8), audio: G.TaczAudio ? G.TaczAudio.stats() : null, vm: this._vmRec ? { wid: this._vmRec.lastWid, state: this._vmRec.state, clip: this._vmRec.animator.currentName, bones: this._vmRec.geo.stats } : null };
+    }
+  };
+
+  /* ============================================================
+   * G.TaczAudio — WebAudio 原始 OGG 样本层：3D 定位/低通/距离/声部池/压缩限幅/后台恢复
+   * ============================================================ */
+  const TA = G.TaczAudio = {
+    buffers: new Map(), loading: new Map(), failed: new Map(),
+    maxVoices: 24, voices: 0, played: 0, dropped: 0, decoded: 0, failedCount: 0, lastOther: 0, _bus: null, _preT: 0,
+    _voiceRegs: new Set(), _preempted: 0,
+    // 解码后的 PCM 远大于 OGG；设置 LRU 上限，整包逐枪使用时不会无限增长。
+    _bytes: 0, _lastUse: new Map(), _evictions: 0, maxBytes: (G.Game && G.Game.isTouch ? 96 : 192) * 1024 * 1024,
+    ensure() {
+      const ctx = (G.AUD && G.AUD.ctx) || null; if (!ctx) return null;
+      if (!this._bus || this._busCtx !== ctx) {
+        try {
+          const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -12; comp.knee.value = 18; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.2;
+          const g = ctx.createGain(); g.gain.value = 0.95; comp.connect(g); g.connect((G.AUD && G.AUD.master) || ctx.destination);
+          this._bus = comp; this._busCtx = ctx;
+          if (!this._visHooked) {
+            this._visHooked = true;
+            document.addEventListener('visibilitychange', () => { try { if (!document.hidden && ctx.state === 'suspended') ctx.resume(); } catch (e) {} });
+          }
+        } catch (e) { this._bus = null; }
+      }
+      return { ctx, out: this._bus || (G.AUD && G.AUD.master) || ctx.destination };
+    },
+    _storeBuffer(url, buf) {
+      const old = this.buffers.get(url); if (old) this._bytes -= (old.length || 0) * (old.numberOfChannels || 1) * 4;
+      this.buffers.set(url, buf); this._lastUse.set(url, performance.now());
+      this._bytes = Math.max(0, this._bytes) + (buf.length || 0) * (buf.numberOfChannels || 1) * 4;
+      const cap = (navigator.maxTouchPoints > 0 ? 96 : 192) * 1024 * 1024; this.maxBytes = cap;
+      while (this._bytes > cap && this.buffers.size > 1) {
+        let oldest = null, ts = Infinity;
+        for (const [u, t] of this._lastUse) if (u !== url && t < ts && this.buffers.has(u)) { oldest = u; ts = t; }
+        if (!oldest) break;
+        const b = this.buffers.get(oldest); this._bytes -= (b.length || 0) * (b.numberOfChannels || 1) * 4;
+        this.buffers.delete(oldest); this._lastUse.delete(oldest); this._evictions++;
+      }
+      this._bytes = Math.max(0, this._bytes);
+    },
+    getBuffer(url) {
+      if (this.buffers.has(url)) { this._lastUse.set(url, performance.now()); return this.buffers.get(url); }
+      if (this.loading.has(url) || this.failed.has(url)) return null;
+      const ctx = (G.AUD && G.AUD.ctx) || null; if (!ctx || !url) return null;
+      this.loading.set(url, true);
+      const p = fetch(url).then(r => r.arrayBuffer()).then(ab => new Promise((res, rej) => {
+        // 兼容旧 Safari：回调式 decodeAudioData
+        let done = false; const ok = b => { if (!done) { done = true; res(b); } }; const bad = e => { if (!done) { done = true; rej(e); } };
+        try { const pr = ctx.decodeAudioData(ab, ok, bad); if (pr && pr.then) pr.then(ok, bad); } catch (e) { bad(e); }
+      })).then(buf => { this.loading.delete(url); this._storeBuffer(url, buf); this.decoded++; return buf; }).catch(err => { this.loading.delete(url); this.failed.set(url, String(err && err.message || err)); this.failedCount++; return null; });
+      this.loading.set(url, p);
+      return null;
+    },
+    onAudioReady() { if (!RT.active) return; try { const p = G.game && G.game.player; if (p) this.preloadGun(RT.getGun(p.weapon)); } catch (e) {} },
+    preloadGun(gun) {
+      if (!gun || !gun.sounds) return;
+      const urls = [];
+      for (const k of Object.keys(gun.sounds)) { const a = gun.sounds[k]; if (Array.isArray(a)) for (const u of a) if (typeof u === 'string' && u.startsWith('data:')) urls.push(u); }
+      // 只预解码主要事件，避免本地导入时一次解码数百个文件；其他事件播放时按需懒解码
+      const main = ['shoot', 'shoot_3p', 'draw', 'put_away'];
+      let n = 0;
+      for (const k of main) { const a = gun.sounds[k]; if (!Array.isArray(a)) continue; for (const u of a) { if (n++ < 12) this.getBuffer(u); } }
+      if (gun.events) { for (const ek of Object.keys(gun.events)) { const a = gun.events[ek]; if (Array.isArray(a) && a.length && n++ < 24) this.getBuffer(a[0]); } }
+    },
+    _list(gun, key) {
+      if (!gun) return null;
+      const s = gun.sounds || {};
+      let a = s[key];
+      if ((!a || !a.length) && key === 'shoot_3p') a = s.shoot;
+      if ((!a || !a.length) && key === 'shoot') a = s.shoot_3p;
+      if (typeof a === 'string') a = [a];
+      return (a && a.length) ? a : null;
+    },
+    playSampleList(list, opt) {
+      if (!list || !list.length) return false;
+      const E = this.ensure(); if (!E) return false;
+      const ctx = E.ctx; if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
+      const maxV = (G.Game && G.Game.isTouch) ? 16 : this.maxVoices;
+      const priority = opt && opt.priority || 0;
+      if (this.voices >= maxV) {
+        // 玩家枪声可抢占其他角色枪声/展示音；其他角色枪声可抢占展示音。同级仍严格限流。
+        let victim = null;
+        if (priority > 0) for (const rec of this._voiceRegs) if (!rec.done && rec.priority < priority && (!victim || rec.priority < victim.priority || (rec.priority === victim.priority && rec.started < victim.started))) victim = rec;
+        if (victim) {
+          victim.done = true; this._voiceRegs.delete(victim); this.voices = Math.max(0, this.voices - 1); this._preempted++;
+          try { victim.src.stop(); } catch (e) {}
+        } else { this.dropped++; return true; }
+      }
+      // 随机变体（原始多 take 变体）；按播放顺序轮换兜底
+      let url = null, buf = null;
+      for (let k = 0; k < list.length; k++) {
+        const u = list[(this._rr = ((this._rr || 0) + 1) % list.length)];
+        const b = this.getBuffer(u); if (b) { url = u; buf = b; break; }
+      }
+      if (!buf) {
+        // 已识别为原始资源时，不再让第一枪退回合成音；短窗口内解码完成即补播，超时放弃避免“迟到枪声”。
+        if (!opt._retry) {
+          const pending = []; for (const u of list) { this.getBuffer(u); const pr = this.loading.get(u); if (pr && typeof pr.then === 'function') pending.push(pr); }
+          if (pending.length) { const started = performance.now(); Promise.any(pending).then(() => { if (performance.now() - started < 450) this.playSampleList(list, Object.assign({}, opt, { _retry: true })); }).catch(() => {}); }
+        }
+        return true;
+      }
+      const sp = opt && opt.spatial;
+      let gainVal = 0.92, cutoff = 0, pan = 0, dist = 0, maxD = 95;
+      if (sp && typeof sp.x === 'number' && typeof sp.z === 'number') {
+        const gm = G.Game, pl = gm && gm.player;
+        if (pl && pl.pos) {
+          const dx = sp.x - pl.pos.x, dz = sp.z - pl.pos.z; dist = Math.hypot(dx, dz); maxD = sp.maxDist || 95;
+          if (dist > maxD) return true;
+          const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+          if (now - this.lastOther < 26) return true;
+          this.lastOther = now;
+          gainVal = dist <= 6 ? 0.95 : Math.max(0.06, Math.min(0.9, Math.pow(6 / dist, 1.08) * 0.9));
+          const farK = Math.max(0, Math.min(1, (dist - 5) / Math.max(1, maxD - 5)));
+          cutoff = Math.max(520, 12000 * Math.pow(1 - farK, 2.2) + 420);
+          // 简化遮挡：同一条视线被建筑挡住时降低音量并低通，避免隔墙枪声与空旷地同样清晰
+          try {
+            if (gm.map && gm.map.colliders && G.losClear && pl.pos && !G.losClear(gm.map.colliders, { x: sp.x, y: sp.y || 1.45, z: sp.z }, { x: pl.pos.x, y: pl.pos.y + 1.45, z: pl.pos.z })) {
+              gainVal *= 0.42; cutoff = Math.min(cutoff, 1250); this.occluded = (this.occluded || 0) + 1;
+            }
+          } catch (e) {}
+          let rx = 1, rz = 0; const cam = gm.camera;
+          if (cam && cam.matrixWorld && cam.matrixWorld.elements) { const el = cam.matrixWorld.elements; rx = el[0]; rz = el[2]; }
+          const rl = Math.hypot(rx, rz) || 1;
+          pan = Math.max(-0.9, Math.min(0.9, ((dx * rx + dz * rz) / rl / Math.max(dist, 0.001)) * 0.88 * Math.min(1, 22 / Math.max(dist, 5))));
+        }
+      }
+      try {
+        const src = ctx.createBufferSource(); src.buffer = buf;
+        const g = ctx.createGain(); g.gain.value = gainVal;
+        let tail = g;
+        if (cutoff > 0) { const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = cutoff; fl.Q.value = 0.6; g.connect(fl); tail = fl; }
+        if (sp && typeof ctx.createStereoPanner === 'function') { const pn = ctx.createStereoPanner(); pn.pan.value = pan; tail.connect(pn); tail = pn; }
+        src.connect(g); tail.connect(E.out);
+        const rec = { src, priority, started: performance.now(), done: false };
+        this._voiceRegs.add(rec); this.voices++; this.played++;
+        src.onended = () => { if (!rec.done) { rec.done = true; this._voiceRegs.delete(rec); this.voices = Math.max(0, this.voices - 1); } try { src.disconnect(); g.disconnect(); } catch (e) {} };
+        try { src.start(ctx.currentTime + 0.001); } catch (e) { rec.done = true; this._voiceRegs.delete(rec); this.voices = Math.max(0, this.voices - 1); this.played = Math.max(0, this.played - 1); throw e; }
+        return true;
+      } catch (e) { this.failedCount++; return false; }
+    },
+    eventList(gun, effect) {
+      if (!gun || !effect) return null;
+      const s = gun.sounds || {}; let list = s[effect] ? this._list(gun, effect) : null;
+      if (!list) {
+        const evs = gun.events || {}, allEv = RT.events || {};
+        if (evs[effect]) list = evs[effect];
+        else if (allEv[effect]) list = allEv[effect];
+        else {
+          const base = String(effect).split('/').pop();
+          for (const k of Object.keys(allEv)) { if (k === effect || k.split('/').pop() === base) { list = allEv[k]; break; } }
+          if (!list) for (const k of Object.keys(evs)) { if (k === effect || k.split('/').pop() === base) { list = evs[k]; break; } }
+        }
+      }
+      return list && list.length ? list : null;
+    },
+    hasClipAudio(gun, clipName) {
+      const clip = gun && gun.anim && gun.anim.clips && gun.anim.clips[clipName];
+      return !!clip && (clip.events || []).some(ev => !!this.eventList(gun, ev.effect));
+    },
+    playEvent(gun, effect, opt) { const list = this.eventList(gun, effect); return list ? this.playSampleList(list, opt || {}) : false; },
+    playDisplay(gun, key, opt) { const list = this._list(gun, key); return list ? this.playSampleList(list, opt || {}) : false; },
+    playAttachment(att, key) {
+      if (!att || !att.sounds) return false; const u = att.sounds[key]; const list = Array.isArray(u) ? u : (u ? [u] : []);
+      return list.length ? this.playSampleList(list, {}) : false;
+    },
+    /* 由 sfx() 首行调用：接管已映射枪械的 gunshot（第一/第三人称选择原始 shoot / shoot_3p；未命中返回 false 走合成） */
+    tryPlay(name, opt) {
+      if (name !== 'gunshot' || !RT.active) return false;
+      const wid = opt && opt.wid; if (!wid) return false;
+      const gun = RT.getGun(wid); if (!gun) return false;
+      const sp = opt && opt.spatial;
+      const sil = RT.isSuppressed(opt.atts || (!sp && G.Game && G.Game.player && G.Game.player.atts));
+      const key = sil ? (sp ? 'silence_3p' : 'silence') : (sp ? 'shoot_3p' : 'shoot');
+      const list = this._list(gun, key) || this._list(gun, sp ? 'shoot_3p' : 'shoot'); if (!list || !list.length) return false;
+      const played = this.playSampleList(list, Object.assign({ priority: sp ? 1 : 2 }, opt || {}));
+      return played;
+    },
+    stats() { return { buffers: this.buffers.size, loading: this.loading.size, failed: this.failed.size, voices: this.voices, played: this.played, dropped: this.dropped, preempted: this._preempted, decoded: this.decoded, failedCount: this.failedCount, bytes: Math.round(this._bytes), maxBytes: this.maxBytes, evictions: this._evictions }; }
+  };
+
+  /* ============================================================
+   * 本地 ZIP 解析（不依赖库）：EOCD → 中央目录 → stored/deflate（DecompressionStream）
+   * ============================================================ */
+  async function unpkgZip(arrayBuffer) {
+    const dv = new DataView(arrayBuffer), u8 = new Uint8Array(arrayBuffer);
+    let eocd = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) { if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; } }
+    if (eocd < 0) throw new Error('不是有效 ZIP（找不到 EOCD）');
+    const count = dv.getUint16(eocd + 10, true), cdOff = dv.getUint32(eocd + 16, true);
+    const dec = new TextDecoder('utf-8'); const out = new Map(); let p = cdOff;
+    const inflateRaw = async (bytes) => {
+      if (typeof DecompressionStream === 'undefined') throw new Error('当前浏览器不支持 DecompressionStream，无法解压 ZIP');
+      const ds = new DecompressionStream('deflate-raw');
+      const stream = new Blob([bytes]).stream().pipeThrough(ds);
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    };
+    for (let k = 0; k < count; k++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), usize = dv.getUint32(p + 24, true);
+      const nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), loff = dv.getUint32(p + 42, true);
+      const name = dec.decode(u8.subarray(p + 46, p + 46 + nlen));
+      p += 46 + nlen + elen + clen;
+      if (name.endsWith('/')) continue;
+      if (dv.getUint32(loff, true) !== 0x04034b50) continue;
+      const ln = dv.getUint16(loff + 26, true), le = dv.getUint16(loff + 28, true);
+      const ds0 = loff + 30 + ln + le; const raw = u8.subarray(ds0, ds0 + csize);
+      let data;
+      if (method === 0) data = raw.slice();
+      else if (method === 8) data = await inflateRaw(raw);
+      else continue; // 不支持压缩方法（如 bzip2）跳过并记录
+      out.set(name, { bytes: data, size: usize || data.length });
+    }
+    return out;
+  }
+
+  function b64FromBytes(bytes) {
+    let bin = ''; const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    return btoa(bin);
+  }
+  function mimeOfPath(p) { const s = String(p).toLowerCase(); return s.endsWith('.ogg') ? 'audio/ogg' : s.endsWith('.png') ? 'image/png' : s.endsWith('.wav') ? 'audio/wav' : 'application/octet-stream'; }
+  function dataUrlOf(rec, p) { return 'data:' + mimeOfPath(p) + ';base64,' + b64FromBytes(rec.bytes); }
+  function txtOf(rec) { return new TextDecoder('utf-8').decode(rec.bytes); }
+
+  /* 浏览器本地导入：ZIP/文件夹文件表 → tacz-web-bundle/1（只处理与现有武器库匹配的枪械 + opts.guns 指定） */
+  async function packToBundle(files, opts) {
+    opts = opts || {};
+    // files: Map<path, {bytes} | Uint8Array>
+    const norm = new Map();
+    for (const [k, v] of files.entries()) { const bytes = v && v.bytes ? v.bytes : v; if (bytes && bytes.length != null) norm.set(String(k).replace(/\\/g, '/'), { bytes }); }
+    const paths = [...norm.keys()];
+    // 识别包根：包含 data/<ns>/data/guns 的路径前缀
+    let root = '', ns = 'tacz';
+    for (const p of paths) {
+      const m = /^(.*?)(?:^|\/)data\/([^/]+)\/data\/guns\/[^/]+\.json$/.exec(p);
+      if (m) { root = m[1] ? m[1].replace(/\/$/, '') + '/' : ''; ns = m[2]; break; }
+    }
+    if (!paths.some(p => /\/data\/[^/]+\/data\/guns\//.test(p) || p.startsWith('data/'))) throw new Error('枪包内找不到 data/<namespace>/data/guns/ 目录');
+    const rel = (p) => root && p.startsWith(root) ? p.slice(root.length) : p;
+    const find = (cands) => { for (const c of cands) { if (norm.has(root + c)) return root + c; for (const p of paths) { if (p.endsWith('/' + c) || p === c) return p; } } return null; };
+    const refFind = (ref, kinds) => {
+      const r = CORE.splitRef(ref); // ns, path
+      for (const k of kinds) { const hit = find([k.replace('{ns}', r.ns).replace('{path}', r.path)]); if (hit) return hit; }
+      return null;
+    };
+    const parseFile = (p) => { const r = norm.get(p); if (!r) return null; const j = CORE.parseJSON(txtOf(r)); return j.ok ? j.value : null; };
+    // 一个 JAR 可包含多个 namespace（例如 lradd 与 lrl）；索引和引用必须分别解析。
+    let entries = paths.map(p => { const m = /^data\/([^/]+)\/index\/guns\/([^/]+)\.json$/.exec(rel(p)); return m ? { path: p, ns: m[1], id: m[2] } : null; }).filter(Boolean);
+    if (opts.guns && opts.guns.length) { const want = new Set(opts.guns.concat(Object.values(ALIAS))); entries = entries.filter(e => want.has(e.id) || want.has(ALIAS[e.id])); }
+    else if (opts.onlyMapped !== false) {
+      // 默认只导入与游戏武器库匹配的枪（避免一次解码 100MB）；显式 onlyMapped:false 时全包
+      const W = (typeof WEAPONS !== 'undefined') ? WEAPONS : [];
+      const gm = new Set(); for (const w of W) { if (w.melee) continue; gm.add(w.id); if (ALIAS[w.id]) gm.add(ALIAS[w.id]); }
+      entries = entries.filter(e => gm.has(e.id));
+    }
+    const seenIds = new Set(); let duplicateIds = false; entries = entries.filter(e => { if (seenIds.has(e.id)) { duplicateIds = true; return false; } seenIds.add(e.id); return true; });
+    const bundle = { format: CORE.FORMAT, source: { pack: 'local-import', importedAt: new Date().toISOString(), indexedGuns: entries.length, namespaces: [...new Set(entries.map(e => e.ns))], gltfAnimations: [], reusedSounds: [], reusedAnimations: [], unresolvedSounds: [] }, guns: {}, events: {}, warnings: [] };
+    if (duplicateIds) bundle.warnings.push('不同 namespace 存在同名枪械，仅导入首个条目');
+    const externalGuns = Object.values(RT.guns || {});
+    const attachmentEntries = paths.map(p => { const m = /^data\/([^/]+)\/index\/attachments\/([^/]+)\.json$/.exec(rel(p)); return m ? { path: p, ns: m[1], id: m[2] } : null; }).filter(Boolean);
+    const eventCache = new Map();
+    const pushEvent = (ref, data) => { if (!ref) return; if (!eventCache.has(ref)) { eventCache.set(ref, 1); if (!bundle.events[ref]) bundle.events[ref] = []; bundle.events[ref].push(data); } };
+    const soundRefToData = (ref) => {
+      // 音效目录：assets/<ns>/tacz_sounds/<path>.ogg；兼容 assets/<ns>/sounds/...
+      const hit = refFind(ref, ['assets/{ns}/tacz_sounds/{path}.ogg', 'assets/{ns}/tacz_sounds/{path}.wav', 'assets/{ns}/sounds/{path}.ogg']);
+      if (hit) return dataUrlOf(norm.get(hit), hit);
+      // 显式跨包依赖：仅在对应官方/其他包已加载时复用，不把缺失文件算作包内资源。
+      for (const g of externalGuns) {
+        const defs = g.display && g.display.sounds || {};
+        for (const k of Object.keys(defs)) if (defs[k] === ref && g.sounds && g.sounds[k] && g.sounds[k].length) {
+          if (!bundle.source.reusedSounds.includes(ref)) bundle.source.reusedSounds.push(ref);
+          return g.sounds[k][0];
+        }
+      }
+      if (ref && !bundle.source.unresolvedSounds.includes(ref)) bundle.source.unresolvedSounds.push(ref);
+      return null;
+    };
+    for (const entry of entries) {
+      const id = entry.id, idxNs = entry.ns;
+      try {
+        const idx = parseFile(entry.path) || {};
+        const dispRef = idx.display || (idxNs + ':' + id + '_display'), dataRef = idx.data || (idxNs + ':' + id + '_data');
+        const dispP = refFind(dispRef, ['assets/{ns}/display/guns/{path}.json', 'assets/{ns}/display/{path}.json']);
+        const dataP = refFind(dataRef, ['data/{ns}/data/guns/{path}.json']);
+        const display = dispP ? parseFile(dispP) : null; const data = dataP ? parseFile(dataP) : null;
+        if (!display) { bundle.warnings.push(id + ': 缺少 display JSON'); continue; }
+        const warnings = [];
+        const modelP = refFind(display.model, ['assets/{ns}/geo_models/{path}.json']);
+        const geoRaw = modelP ? parseFile(modelP) : null; const model = geoRaw ? CORE.normalizeGeometry(geoRaw, { warnings }) : null;
+        const texP = refFind(display.texture, ['assets/{ns}/textures/{path}.png']);
+        const texture = texP ? dataUrlOf(norm.get(texP), texP) : '';
+        let lod = null;
+        if (display.lod && display.lod.model) { const lp = refFind(display.lod.model, ['assets/{ns}/geo_models/{path}.json']); const lr = lp ? parseFile(lp) : null; const lm = lr ? CORE.normalizeGeometry(lr, { warnings }) : null; const lt = display.lod.texture ? refFind(display.lod.texture, ['assets/{ns}/textures/{path}.png']) : null; if (lm) lod = { model: lm, texture: lt ? dataUrlOf(norm.get(lt), lt) : texture }; }
+        // 动画：gun 自己的 animation + 共享 default 动画合并（后者提供缺失 clip）
+        let anim = { clips: {}, warnings: [] }; const reusedAnimGuns = [];
+        const mergeAnimFile = (p) => { if (!p) return false; const raw = parseFile(p); if (!raw) return false; const n = CORE.normalizeAnimations(raw, { warnings }); for (const k of Object.keys(n.clips)) if (!anim.clips[k]) anim.clips[k] = n.clips[k]; return true; };
+        const mergeAnimRef = (ref) => {
+          if (!ref) return;
+          const p = refFind(ref, ['assets/{ns}/animations/{path}.animation.json', 'assets/{ns}/animations/{path}.json']);
+          if (mergeAnimFile(p)) return;
+          const gltf = refFind(ref, ['assets/{ns}/animations/{path}.gltf', 'assets/{ns}/animations/{path}.glb']);
+          if (gltf) { bundle.source.gltfAnimations.push(id + ':' + gltf); warnings.push('glTF 动画暂未支持：' + ref); return; }
+          const dep = externalGuns.find(g => g.display && g.display.animation === ref && g.anim && Object.keys(g.anim.clips || {}).length);
+          if (dep) { for (const k of Object.keys(dep.anim.clips)) if (!anim.clips[k]) anim.clips[k] = dep.anim.clips[k]; reusedAnimGuns.push(dep); bundle.source.reusedAnimations.push(id + '←' + ref); }
+        };
+        if (display.animation) mergeAnimRef(display.animation);
+        if (display.use_default_animation) { const defName = String(display.use_default_animation).replace(/_default$/, '') + '_default'; mergeAnimFile(find(['assets/' + idxNs + '/animations/' + defName + '.animation.json', 'assets/tacz/animations/' + defName + '.animation.json'])); }
+        // 音效
+        const sounds = {};
+        const snd = display.sounds || {};
+        for (const k of Object.keys(snd)) { const u = soundRefToData(snd[k]); if (u) { if (!sounds[k]) sounds[k] = []; sounds[k].push(u); } }
+        // 附加音效事件：扫描动画 sound_effects → bundle.events（共享映射，按引用去重）
+        // 枪事件表：给本枪保存一份直接可查的 events（避免不同枪共享引用但 bundle.events 去重）
+        const evMap = {}; const evsRefs = new Set();
+        for (const dep of reusedAnimGuns) for (const [ek, arr] of Object.entries(dep.events || {})) if (!evMap[ek]) evMap[ek] = arr.slice();
+        for (const cn of Object.keys(anim.clips)) { const clip = CORE.normalizeClipForEvents ? null : null; }
+        // 直接从原始动画重新收集事件耗时；从归一 anim 的 clip 事件（若 normalizeAnimations 提供 events）：遍历每个 clip 的事件
+        // （normalizeAnimations 未保留 clip 级 events 字段时从原 JSON 再取：简单扫描 raw files）
+        const animFiles = [];
+        if (display.animation) { const ap = refFind(display.animation, ['assets/{ns}/animations/{path}.animation.json', 'assets/{ns}/animations/{path}.json']); if (ap) animFiles.push(ap); }
+        for (const ap of animFiles) { const raw = parseFile(ap); const as = raw && raw.animations ? raw.animations : {}; for (const cn of Object.keys(as)) { const se = as[cn] && as[cn].sound_effects; if (!se) continue; for (const tk of Object.keys(se)) { const arr = Array.isArray(se[tk]) ? se[tk] : [se[tk]]; for (const e of arr) { const ef = e && typeof e === 'object' ? e.effect : e; if (typeof ef !== 'string' || !ef) continue; if (evsRefs.has(ef)) continue; evsRefs.add(ef); const du = soundRefToData(ef); if (du) { evMap[ef] = [du]; pushEvent(ef, du); } } } } }
+        // 配件：可装配类型 → 收集该类型所有 attachment（仅解析有 display 的；限制数量以控制 bundle）
+        const attachments = {};
+        const allow = Array.isArray(data && data.allow_attachment_types) ? data.allow_attachment_types : (Array.isArray(display.allow_attachments) ? display.allow_attachments : []);
+        let attBudget = 48;
+        for (const ae of attachmentEntries) {
+          if (attBudget <= 0) break;
+          const aid = ae.id, attNs = ae.ns, ai = parseFile(ae.path); if (!ai) continue;
+          const adDispP = refFind(ai.display || (attNs + ':' + aid + '_display'), ['assets/{ns}/display/attachments/{path}.json', 'assets/{ns}/display/{path}.json']); const adDisp = adDispP ? parseFile(adDispP) : null; if (!adDisp) continue;
+          // TaCZ slot 名如 scope_acog_ta31 / muzzle_silencer_phantom_s1 / grip_vertical_ranger；按前缀归类到武器允许类型
+          const slotKind = /^scope|^sight/.test(aid) || adDisp.scope || (adDisp.zoom && adDisp.zoom.length) ? 'scope' : /^muzzle/.test(aid) ? 'muzzle' : /^grip/.test(aid) ? 'grip' : /^stock/.test(aid) ? 'stock' : /laser/.test(aid) ? 'laser' : /extended_mag|^mag/.test(aid) ? 'extended_mag' : '';
+          if (!slotKind || (allow.length && allow.indexOf(slotKind) < 0)) continue;
+          if (!attachments[slotKind]) attachments[slotKind] = [];
+          if (attachments[slotKind].length >= 6 || attachments[slotKind].some(a => a.id === aid)) continue;
+          let am = null, at = '';
+          if (adDisp.model) { const amp = refFind(adDisp.model, ['assets/{ns}/geo_models/{path}.json']); const ar = amp ? parseFile(amp) : null; am = ar ? CORE.normalizeGeometry(ar, { warnings }) : null; }
+          if (adDisp.texture) { const atp = refFind(adDisp.texture, ['assets/{ns}/textures/{path}.png']); if (atp) at = dataUrlOf(norm.get(atp), atp); }
+          const asounds = {}; for (const [sk, sr] of Object.entries(adDisp.sounds || {})) { const su = soundRefToData(sr); if (su) asounds[sk] = su; }
+          attachments[slotKind].push({ id: aid, namespace: attNs, name: aid, slot: slotKind, display: adDisp, data: parseFile(refFind(ai.data || (attNs + ':' + aid + '_data'), ['data/{ns}/data/attachments/{path}.json'])) || null, model: am, texture: at, sounds: asounds });
+          attBudget--;
+        }
+        bundle.guns[id] = { id, name: idx.name || id, type: idx.type || '', index: idx, display, data, model, texture, lod, anim, sounds, events: evMap, attachments, luaScript: display.state_machine || '', warnings };
+      } catch (e) { bundle.warnings.push(id + ': ' + String(e && e.message || e)); }
+    }
+    if (!Object.keys(bundle.guns).length) throw new Error('未解析到匹配的枪械（需要本地 TaCZ 枪包 ZIP 且包含允许的枪械）');
+    // 与 CLI 相同的共享池格式：声音和配件在不同枪/皮肤间只保存一份，显著降低整包导入内存。
+    const soundData = {}, soundKeys = new Map(); let soundN = 0;
+    const internSound = u => { if (typeof u !== 'string' || !u) return ''; if (!soundKeys.has(u)) { const k = 's' + (++soundN); soundKeys.set(u, k); soundData[k] = u; } return { $sound: soundKeys.get(u) }; };
+    const compactSounds = obj => Object.fromEntries(Object.entries(obj || {}).map(([k, v]) => [k, (Array.isArray(v) ? v : [v]).map(internSound).filter(x => x && x.$sound)]));
+    const attachmentData = {};
+    for (const g of Object.values(bundle.guns)) {
+      g.sounds = compactSounds(g.sounds); g.events = compactSounds(g.events);
+      for (const [slot, arr] of Object.entries(g.attachments || {})) g.attachments[slot] = arr.map(a => {
+        a.sounds = compactSounds(a.sounds);
+        const key = (a.namespace || ns) + ':' + a.id;
+        if (!attachmentData[key]) attachmentData[key] = a;
+        return { $attachment: key, id: a.id, slot };
+      });
+    }
+    bundle.events = compactSounds(bundle.events); bundle.soundData = soundData; bundle.attachments = attachmentData;
+    bundle.source.convertedGuns = Object.keys(bundle.guns).length; bundle.source.sharedSounds = soundN; bundle.source.sharedAttachments = Object.keys(attachmentData).length;
+    return bundle;
+  }
+
+  /* 设置面板：绑定本地导入按钮（若页面存在 #taczZipInput）；由 g5_ui 调用 */
+  RT.bindImportUI = function () {
+    const inp = document.getElementById('taczZipInput'); if (!inp || inp._taczBound) return; inp._taczBound = true;
+    inp.addEventListener('change', async () => {
+      const f = inp.files && inp.files[0]; if (!f) return;
+      if (G.UI && G.UI.toast) G.UI.toast('📦 正在解析本地 TaCZ 枪包…');
+      const r = await RT.importZip(f, {});
+      if (G.UI && G.UI.toast) G.UI.toast(r.ok ? ('✓ TaCZ 枪包已导入：' + r.guns + ' 把武器模型/动画/音效已启用') : ('✗ 导入失败：' + (r.error || '未知错误')));
+      const st = document.getElementById('taczImportStatus'); if (st) st.textContent = r.ok ? ('已导入 ' + Object.keys(RT.guns).length + ' 把 · 映射 ' + RT.mappedGuns().length + ' 把') : ('导入失败：' + (r.error || ''));
+      inp.value = '';
+    });
+  };
+
+  /* 自动初始化（脚本在 DOM 尾部加载）：读取内联 bundle 并绑定导入 */
+  try { RT.init(); } catch (e) { RT.errors.push(String(e && e.message || e)); }
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { try { RT.bindImportUI(); } catch (e) {} });
+    else setTimeout(() => { try { RT.bindImportUI(); } catch (e) {} }, 0);
+  }
+})();

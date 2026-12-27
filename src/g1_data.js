@@ -4691,6 +4691,8 @@ function audioInit() {
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
     AUD.noise = buf;
     AUD.ready = true;
+    // 第 93 批：音频上下文就绪后预解码已加载的 TaCZ 枪械样本（本地 bundle / 导入）
+    try { if (G.TaczAudio && G.TaczAudio.onAudioReady) G.TaczAudio.onAudioReady(); } catch (e) {}
   } catch (e) { AUD.ready = false; }
 }
 G.audioInit = audioInit;
@@ -4747,6 +4749,8 @@ function gunSoundProfile(wid) {
 G.gunSoundProfile = gunSoundProfile;
 function sfx(name, opt) {
   if (!AUD.ready || AUD.muted || !G.S.settings.sfx) return;
+  // 第 93 批：已映射的 TaCZ 枪械开火优先播放原始 OGG 音效（第一/第三人称样本区分 + 空间低通/声部池）；未命中回退原合成音色
+  if (name === 'gunshot' && G.TaczAudio && G.TaczAudio.tryPlay) { try { if (G.TaczAudio.tryPlay(name, opt)) return; } catch (e) {} }
   const c = AUD.ctx, t = c.currentTime;
   const _prevBus = AUD.bus || null;
   // 第 66 批：3D 空间音频 —— 他人 / 第三人称枪声按听者距离做真实衰减、远距离低通闷化与左右声像定位

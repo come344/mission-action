@@ -23,3 +23,7 @@ Thumbs.db
 # 云存档后端本地数据目录
 server/data/
 server/*.log
+
+# 第 93 批：TaCZ 本地资源缓存与本地打包（第三方资源不入公开仓库）
+.tacz-cache/
+dist-local/
