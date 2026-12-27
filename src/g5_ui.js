@@ -1864,7 +1864,7 @@ const UI = G.UI = {
   },
   _initGsPreview(wid, cfg, atts) {
     this.disposeGsPreview();
-    const cv = document.getElementById('gsPv'); if (!cv || typeof THREE === 'undefined' || !G.buildGun) return;
+    const cv = document.getElementById('gsPv'); if (!cv || typeof THREE === 'undefined' || !G.TaczRuntime) return;
     let renderer = null;
     try { renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); } catch (e) { renderer = null; }
     if (!renderer) { const tip = cv.parentElement && cv.parentElement.querySelector('.gsPvTip'); if (tip) tip.textContent = '当前设备不支持 WebGL 模型预览'; return; }

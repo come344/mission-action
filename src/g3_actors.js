@@ -821,13 +821,17 @@ class Actor {
         this.mesh.remove(this.gun);
         // TaCZ 每把角色挂枪都是独立 BufferGeometry/材质；换枪时立即释放，贴图仍由 TaczCore 缓存共享。
         if (this.gun.userData && this.gun.userData.missingTacz) { this.gun.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.dispose) o.material.dispose(); }); }
+        if (this.gun.userData && this.gun.userData.melee) { this.gun.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
         if (this.gun.userData && this.gun.userData.tacz) this.gun.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { const _ms = Array.isArray(o.material) ? o.material : [o.material]; _ms.forEach(m => { try { m.dispose(); } catch (e) {} }); } });
         // 第 95 批：程序化枪身合批几何体（mergedStatic）与枪口火光 Sprite 材质在换枪时同样释放，避免每场战斗累积
         if (G.disposeOwnedGeometry) G.disposeOwnedGeometry(this.gun);
         this.gun.traverse(o => { if (o.isSprite && o.material) { try { o.material.dispose(); } catch (e) {} } });
       }
-      // v96：只允许真实 TaCZ 模型；资源缺失时使用显式占位标记（正式战斗入口已被拦截），不再静默回退 buildGun
-      const gun = (G.TaczRuntime && ((G.TaczRuntime.buildActorGun(id, { optic: this.optic, atts: this.atts || [] })) || (G.TaczRuntime.buildMissingMarker ? G.TaczRuntime.buildMissingMarker(id) : null))) || new THREE.Group();
+      // v96-M2：枪械只允许真实 TaCZ 模型；近战武器使用独立轻量近战模型（非枪械，不参与枪械回退）；资源缺失时显示显式占位标记
+      const _wdMelee = WMAP[id] && WMAP[id].melee;
+      const gun = (_wdMelee && G.buildMeleeMesh ? G.buildMeleeMesh(id, this.skin) : null)
+        || (G.TaczRuntime && ((G.TaczRuntime.buildActorGun(id, { optic: this.optic, atts: this.atts || [] })) || (G.TaczRuntime.buildMissingMarker ? G.TaczRuntime.buildMissingMarker(id) : null)))
+        || new THREE.Group();
       gun.position.set(0.38, 1.17, -0.28); gun.rotation.y = -0.16;
       const _hi = this.mesh.userData && this.mesh.userData.hi;
       if (_hi) { const oi = _hi.indexOf(this.gun); if (oi >= 0) _hi.splice(oi, 1); _hi.push(gun); gun.visible = !this._lodFar; }

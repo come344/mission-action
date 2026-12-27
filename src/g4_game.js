@@ -1817,6 +1817,17 @@ const Game = G.Game = {
     this.viewWeaponId = p.weapon;
     if (G.TaczRuntime && G.TaczRuntime._vmRec && G.TaczRuntime._vmRec.flash) vm.userData.flash = G.TaczRuntime._vmRec.flash;
     this.camera.add(vm); this.viewRoot = vm;
+    // v96-M2：近战武器第一人称模型宿主（独立于枪械 TaCZ 视模；枪械只能由 TaCZ 提供）
+    if (!this._fpMelee) { this._fpMelee = new THREE.Group(); this._fpMelee.name = 'fp_melee_host'; this._fpMelee.visible = false; this.camera.add(this._fpMelee); }
+    if (this._fpMeleeWid !== p.weapon) {
+      while (this._fpMelee.children.length) { const _c = this._fpMelee.children.pop(); _c.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+      if (w && w.melee && G.buildMeleeMesh && p.alive) {
+        const _mm = G.buildMeleeMesh(p.weapon, p.skin);
+        if (_mm) { if (_mm.userData && _mm.userData.muzzle) _mm.userData.muzzle.visible = false; this._fpMelee.add(_mm); }
+      }
+      this._fpMeleeWid = p.weapon;
+    }
+    if (this._fpMelee) this._fpMelee.visible = false;
     // 第 24 批：第一人称丢雷手模（右手 + 手雷 + 拉环）—— 长按 G 握雷蓄力、松开 G 甩臂抛出
     if (!this._nadeHand) {
       const nh = new THREE.Group();
@@ -5695,6 +5706,7 @@ const Game = G.Game = {
       }
       if (p.flash) p.flash.visible = false;
       if (this._nadeHand) this._nadeHand.visible = false;
+      if (this._fpMelee) this._fpMelee.visible = false;
       this.hideFpMed();   // 第 47 批：第三人称下同时隐藏打针手臂与针管手模（第三人称动作由角色模型播放）
       // 第 93 批：第三人称隐藏 TaCZ 第一人称视模（角色模型使用 TACZ LOD 挂枪）
       if (G.TaczRuntime && G.TaczRuntime.active) { try { G.TaczRuntime.updateFirstPerson(this, dt, p, vm, scoped, true); } catch (e) {} }
@@ -5819,6 +5831,22 @@ const Game = G.Game = {
       try { taczOn = G.TaczRuntime.updateFirstPerson(this, dt, p, vm, scoped, false); } catch (e) { if (G.TaczRuntime.errors) G.TaczRuntime.errors.push('fp: ' + String(e && e.message || e)); }
     }
     if (!taczOn) { vm.userData.flash = null; if (G.TaczRuntime && G.TaczRuntime._vmRec && G.TaczRuntime._vmRec.anchor) G.TaczRuntime._vmRec.anchor.visible = false; }
+    // v96-M2：近战第一人称挥砍（仅近战武器显示；枪械不经过此分支）
+    const _fm = this._fpMelee;
+    if (_fm) {
+      const _showMelee = !!(w && w.melee) && p.alive && this.subState === 'playing';
+      if (_showMelee) {
+        _fm.visible = true;
+        const _swT = Math.max(p.swingT || 0, p.meleeAnimT || 0);
+        const _k = 1 - clamp(_swT / 0.28, 0, 1);   // 0→1 挥砍进度（玩家 swingT / 人机 meleeAnimT 共用）
+        const _sw = Math.sin(_k * Math.PI);
+        const _rec = Math.sin(clamp((_k - 0.72) / 0.28, 0, 1) * Math.PI) * 0.25;
+        _fm.position.set(0.31 - _sw * 0.27 + _rec * 0.1, -0.27 + _sw * 0.10 - _rec * 0.05, -0.52 - _sw * 0.20);
+        _fm.rotation.set(0.06 - _sw * 0.55, 0.24 + _sw * 0.42, 0.44 - _sw * 1.05);
+        const _bob = p.speedNow > 0.5 ? Math.sin(this.time * 9) * 0.006 : 0;
+        _fm.position.y += _bob;
+      } else if (_fm.visible) _fm.visible = false;
+    }
   },
 
   /* ---------------- 人机目标（导航） ---------------- */

@@ -544,14 +544,28 @@ WEAPONS.push(
 
 const WMAP = {};
 WEAPONS.forEach(w => WMAP[w.id] = w);
-/* ============ v96 核心现代化：正式 TaCZ 武器白名单（M1 四把；旧表仅保留于 WMAP/迁移映射） ============
+/* ============ v96 核心现代化：正式 TaCZ 武器白名单（M2 精选 32 把；旧表仅保留于 WMAP/迁移映射） ============
  * ACTIVE_WEAPON_ROSTER：正式游戏可选的枪械游戏 ID（近战仍保留在 WEAPONS 末尾的独立近战槽，不属于枪械白名单）。
- * TACZ_WEAPON_MAP：游戏 ID → 官方 TaCZ 枪包内的真实 gun id（必须来自官方已转换 42 模型）。
- * LEGACY_WEAPON_MIGRATION：历史武器 ID → 当前白名单内最接近类别；历史战绩不改写，配装/改装/皮肤/解锁迁移。 */
-const TACZ_WEAPON_MAP = Object.freeze({ m4a1: 'm4a1', mp5: 'hk_mp5a5', awm: 'ai_awp', glock: 'glock_17' });
+ * TACZ_WEAPON_MAP：游戏 ID → 官方 TaCZ 枪包内的真实 gun id（全部来自官方已转换 42 模型的完整动作/音效子集）。
+ * 选取原则：每个枪系都有覆盖；全部具备 idle/draw/ADS/reload_tactical/reload_empty/shoot 核心动作与对应原始音效；
+ * 旧 ID 兼容映射由 LEGACY_WEAPON_MIGRATION 处理，历史战绩不改写，配装/改装/皮肤/解锁迁移。 */
+const TACZ_WEAPON_MAP = Object.freeze({
+  // 突击步枪 8
+  m4a1: 'm4a1', ak47: 'ak47', scarl: 'scar_h', hk416: 'hk416d', aug: 'aug', ak12: 'ak12', qbz95: 'qbz_95', w59_ar46: 'mcx_spear_lt',
+  // 冲锋枪 7
+  mp5: 'hk_mp5a5', uzi: 'uzi', p90: 'p90', vector: 'vector45', mp7: 'hk_mp7a1', ump45: 'ump45', w31_smg08: 'tec_9',
+  // 轻机枪 3
+  m249: 'm249', pkm: 'pkm', w59_lmg06: 'rpk',
+  // 狙击枪 / 射手步枪 7
+  awm: 'ai_awp', m24: 'm700', barrett: 'm107', svd: 'svd', sks: 'sks_tactical', scarssr: 'scar_mk20', mk14: 'mk14',
+  // 霰弹枪 2
+  aa12: 'aa12', doublebarrel: 'db_long',
+  // 手枪 5
+  glock: 'glock_17', deagle: 'deagle', m1911: 'm1911', p320: 'p320', beretta: 'm9a4'
+});
 const ACTIVE_WEAPON_ROSTER = Object.freeze(Object.keys(TACZ_WEAPON_MAP));
 const _ROSTER_SET = new Set(ACTIVE_WEAPON_ROSTER);
-const _ROSTER_BY_CLASS = { '突击步枪': 'm4a1', '冲锋枪': 'mp5', '狙击枪': 'awm', '射手步枪': 'awm', '轻机枪': 'm4a1', '霰弹枪': 'mp5', '手枪': 'glock', '火箭筒': 'm4a1' };
+const _ROSTER_BY_CLASS = { '突击步枪': 'm4a1', '冲锋枪': 'mp5', '狙击枪': 'awm', '射手步枪': 'svd', '轻机枪': 'm249', '霰弹枪': 'aa12', '手枪': 'glock', '火箭筒': 'm4a1' };
 const LEGACY_WEAPON_MIGRATION = {};
 WEAPONS.forEach(w => { if (!_ROSTER_SET.has(w.id)) LEGACY_WEAPON_MIGRATION[w.id] = w.melee ? w.id : (_ROSTER_BY_CLASS[w.cls] || 'm4a1'); });
 WEAPONS = WEAPONS.filter(w => w.melee || _ROSTER_SET.has(w.id));
@@ -3552,7 +3566,7 @@ const MODE_WEAPON = {
   // 第 25 批：狙击对决——人机在全部狙击枪 / 射手步枪中随机；玩家可选背包里的狙击枪或射手步枪
   sniper: WEAPONS.filter(w => w.cls === '狙击枪' || w.cls === '射手步枪').map(w => w.id),
   // 第 25 批：军备竞赛还原 20 级固定武器阶梯（所有人一致，无随机武器 / 无随机配件 / 无随机瞄具）
-  gg: ['m4a1', 'mp5', 'glock', 'awm', 'm4a1', 'mp5', 'glock', 'awm', 'm4a1', 'mp5', 'glock', 'awm', 'm4a1', 'mp5', 'glock', 'awm', 'm4a1', 'mp5', 'glock', 'knife'].filter(id => WMAP[id] && (WMAP[id].melee || _ROSTER_SET.has(id))),
+  gg: ['m4a1', 'mp5', 'glock', 'ak47', 'ump45', 'deagle', 'm249', 'p90', 'scarl', 'vector', 'pkm', 'awm', 'hk416', 'uzi', 'm24', 'svd', 'qbz95', 'aa12', 'barrett', 'knife'].filter(id => WMAP[id] && (WMAP[id].melee || _ROSTER_SET.has(id))),
   // 第 87 批：近战对决 —— 全员从 50 把近战武器池中随机抽取（玩家与人机共用同一池，每次复活重新随机）
   melee: WEAPONS.filter(w => w.melee).map(w => w.id),
   // 第 88 批：手枪对决 —— 全员从全部手枪中抽取/携带（玩家优先使用背包副武器手枪）
@@ -4790,30 +4804,22 @@ function gunSoundProfile(wid) {
   const id = String(wid || 'm4a1');
   let h = 2166136261 >>> 0;
   for (let i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
-  const w = (typeof WMAP !== 'undefined' && WMAP[id]) || null, cls = w ? (w.cls || '') : '';
+  const w = (typeof WMAP !== 'undefined' && WMAP[id]) || null;
   const _vi = (w && w._vi != null) ? w._vi : 0; h = (h ^ Math.imul(_vi + 1, 0x27d4eb2d)) >>> 0;
   const r = (n) => { let x = (h ^ Math.imul(n + 1 + _vi * 7, 0x9e3779b1)) >>> 0; x = Math.imul(x ^ (x >>> 15), 0x85ebca6b) >>> 0; x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35) >>> 0; return ((x ^ (x >>> 16)) >>> 0) / 4294967296; };
-  const a = r(1), b = r(2), c = r(3), d = r(4), e = r(5);
-  const p = { id, cls, uid: _vi, seed: h, mechFreq: 900 + r(9) * 2100, mechDur: 0.024 + r(10) * 0.024, low: 800, lowEnd: 260, high: 2600, dur: 0.09, noiseVol: 0.48, crackVol: 0.26, body: 160, bodyEnd: 52, bodyVol: 0.2, wave: 'triangle', filter: 'bandpass', tail: 0, tailVol: 0, tailFreq: 200, click: 0.018 + d * 0.022, clickFreq: 1300 + e * 1700 };
+  const a = r(1), b = r(2);
+  // v96-M2：枪械开火音已全部改为 TaCZ 原始 OGG；这里只保留近战挥砍与火箭筒/非枪械事件所需的轻微音高变化。
+  const p = { id, seed: h, mechFreq: 900, mechDur: 0.03, low: 420 + a * 220, lowEnd: 110 + b * 50, high: 2400, dur: 0.16 + a * 0.08, noiseVol: 0.7, crackVol: 0, body: 0, bodyEnd: 0, bodyVol: 0, wave: 'sawtooth', filter: 'bandpass', tail: 0, tailVol: 0, tailFreq: 200, click: 0.02, clickFreq: 1300 };
   if (w && w.melee) {
-    p.low = 1300 + a * 900; p.lowEnd = 420 + b * 300; p.high = 4200; p.dur = 0.16 + b * 0.1; p.noiseVol = 0.24; p.crackVol = 0; p.body = 0; p.bodyEnd = 0; p.bodyVol = 0; p.clickFreq = 2400 + a * 800; p.click = 0.04;
-    return p;
+    p.low = 1300 + a * 900; p.lowEnd = 420 + b * 300; p.high = 4200; p.dur = 0.16 + b * 0.1; p.noiseVol = 0.24; p.clickFreq = 2400 + a * 800; p.click = 0.04;
   }
-  if (cls === '狙击枪') { p.low = 480 + a * 240; p.lowEnd = 120 + b * 70; p.high = 2600 + a * 1600; p.dur = 0.2 + a * 0.1; p.noiseVol = 0.62 + b * 0.2; p.crackVol = 0.3 + c * 0.2; p.body = 90 + a * 35; p.bodyEnd = 34 + b * 14; p.bodyVol = 0.26 + c * 0.08; p.wave = 'sawtooth'; p.tail = 0.2 + a * 0.12; p.tailVol = 0.12; p.tailFreq = 260 + b * 220; }
-  else if (cls === '霰弹枪') { p.low = 300 + a * 160; p.lowEnd = 80 + b * 40; p.high = 1800 + a * 900; p.dur = 0.14 + a * 0.09; p.noiseVol = 0.8 + b * 0.2; p.crackVol = 0.16 + c * 0.12; p.body = 105 + a * 30; p.bodyEnd = 38 + b * 12; p.bodyVol = 0.3 + c * 0.08; p.wave = 'triangle'; p.filter = 'lowpass'; p.tail = 0.12 + a * 0.08; p.tailVol = 0.1; p.tailFreq = 180 + b * 140; }
-  else if (cls === '手枪') { p.low = 1050 + a * 500; p.lowEnd = 420 + b * 160; p.high = 3000 + a * 1600; p.dur = 0.055 + a * 0.035; p.noiseVol = 0.38 + b * 0.12; p.crackVol = 0.32 + c * 0.18; p.body = 230 + a * 70; p.bodyEnd = 85 + b * 35; p.bodyVol = 0.18 + c * 0.06; p.wave = 'square'; }
-  else if (cls === '冲锋枪') { p.low = 1250 + a * 500; p.lowEnd = 520 + b * 200; p.high = 3400 + a * 1600; p.dur = 0.048 + a * 0.03; p.noiseVol = 0.34 + b * 0.12; p.crackVol = 0.28 + c * 0.15; p.body = 260 + a * 80; p.bodyEnd = 100 + b * 40; p.bodyVol = 0.15 + c * 0.05; p.wave = 'square'; }
-  else if (cls === '轻机枪') { p.low = 520 + a * 220; p.lowEnd = 150 + b * 60; p.high = 2000 + a * 1200; p.dur = 0.09 + a * 0.05; p.noiseVol = 0.58 + b * 0.16; p.crackVol = 0.22 + c * 0.14; p.body = 130 + a * 40; p.bodyEnd = 45 + b * 18; p.bodyVol = 0.25 + c * 0.07; p.wave = 'sawtooth'; p.tail = 0.1 + a * 0.06; p.tailVol = 0.07; }
-  else if (cls === '射手步枪') { p.low = 700 + a * 260; p.lowEnd = 220 + b * 80; p.high = 2600 + a * 1400; p.dur = 0.11 + a * 0.06; p.noiseVol = 0.5 + b * 0.15; p.crackVol = 0.3 + c * 0.16; p.body = 150 + a * 45; p.bodyEnd = 55 + b * 20; p.bodyVol = 0.22 + c * 0.06; p.wave = 'sawtooth'; p.tail = 0.12 + a * 0.07; p.tailVol = 0.08; }
-  else if (cls === '火箭筒') { p.low = 420 + a * 220; p.lowEnd = 110 + b * 50; p.high = 1900 + a * 900; p.dur = 0.16 + a * 0.08; p.noiseVol = 0.7 + b * 0.18; p.crackVol = 0.1; p.body = 110 + a * 35; p.bodyEnd = 40 + b * 14; p.bodyVol = 0.32; p.wave = 'sawtooth'; p.tail = 0.2 + a * 0.1; p.tailVol = 0.12; p.tailFreq = 160 + b * 160; }
-  else { p.low = 680 + a * 320; p.lowEnd = 220 + b * 110; p.high = 2400 + a * 1500; p.dur = 0.075 + a * 0.05; p.noiseVol = 0.48 + b * 0.16; p.crackVol = 0.26 + c * 0.16; p.body = 160 + a * 50; p.bodyEnd = 50 + b * 24; p.bodyVol = 0.22 + c * 0.07; p.wave = a < 0.33 ? 'triangle' : (a < 0.66 ? 'sawtooth' : 'square'); p.tail = 0.06 + a * 0.05; p.tailVol = 0.05; }
   return p;
 }
 G.gunSoundProfile = gunSoundProfile;
 function sfx(name, opt) {
   if (!AUD.ready || AUD.muted || !G.S.settings.sfx) return;
-  // 第 93 批：已映射的 TaCZ 枪械开火优先播放原始 OGG 音效（第一/第三人称样本区分 + 空间低通/声部池）；未命中回退原合成音色
-  if (name === 'gunshot' && G.TaczAudio && G.TaczAudio.tryPlay) { try { if (G.TaczAudio.tryPlay(name, opt)) return; } catch (e) {} }
+  // v96-M2：枪械开火声只来自 G.TaczAudio（TaCZ 原始 OGG），彻底移除旧合成枪声回退；资源未就绪/声部池满时宁可不播也不合成。
+  if (name === 'gunshot') { if (G.TaczAudio && G.TaczAudio.tryPlay) { try { G.TaczAudio.tryPlay(name, opt); } catch (e) {} } return; }
   const c = AUD.ctx, t = c.currentTime;
   const _prevBus = AUD.bus || null;
   // 第 66 批：3D 空间音频 —— 他人 / 第三人称枪声按听者距离做真实衰减、远距离低通闷化与左右声像定位
@@ -4869,55 +4875,6 @@ function sfx(name, opt) {
   };
   try {
   switch (name) {
-    case 'gunshot': {
-      // 第 39 批：按武器 id 生成独立枪声（每把枪低频 / 高频 / 枪体 / 尾音 / 机械声都不同）
-      const g = gunSoundProfile(opt && opt.wid), v = (opt && opt.vol) || 1;
-      noiseBurst(g.noiseVol * v, g.dur, g.low, 0, g.filter, g.lowEnd);
-      if (g.crackVol > 0) noiseBurst(g.crackVol * v, Math.max(0.025, g.dur * 0.5), g.high, 0, 'highpass');
-      if (g.bodyVol > 0) {
-        try {
-          const o = c.createOscillator(), gg = c.createGain();
-          o.type = g.wave; o.frequency.setValueAtTime(g.body, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, g.bodyEnd), t + g.dur * 1.3);
-          gg.gain.setValueAtTime(g.bodyVol * v, t); gg.gain.exponentialRampToValueAtTime(0.001, t + g.dur * 1.4);
-          o.connect(gg); gg.connect(AUD.bus || AUD.master); o.start(); o.stop(t + g.dur * 1.45);
-        } catch (e) {}
-      }
-      if (g.tail > 0 && g.tailVol > 0) noiseBurst(g.tailVol * v, g.tail, g.tailFreq, 0, 'lowpass', g.tailFreq * 0.4);
-      if (g.click > 0) tone(t, g.clickFreq, g.clickFreq * 0.45, g.click, 'square', 0.035 * v);
-      tone(t + 0.006, g.mechFreq, g.mechFreq * 0.72, g.mechDur, 'triangle', 0.026 * v);
-      // 第 66 批：枪口脆响 / 枪机回弹 / 枪系专属爆鸣与回声分层 —— 步枪、狙击、霰弹、冲锋枪、手枪、机枪质感彻底区分
-      {
-        const farK = (opt && opt._farK) || 0, nearK = 1 - farK * 0.55;
-        if (nearK > 0.15) {
-          noiseBurst((g.cls === '冲锋枪' || g.cls === '手枪' ? 0.24 : 0.17) * v * nearK, 0.018, g.cls === '狙击枪' ? 4200 : g.cls === '霰弹枪' ? 1900 : 5200, 0, 'highpass');
-          tone(t + Math.max(0.028, g.dur * 0.55), g.mechFreq * 0.62, g.mechFreq * 0.4, 0.045, 'square', 0.014 * v * nearK);
-          if (g.cls === '狙击枪') {
-            noiseBurst(0.2 * v * (1 - farK * 0.3), 0.3, g.tailFreq * 1.4, 0, 'lowpass', 160);
-            tone(t + 0.075, 118, 42, 0.24, 'sine', 0.11 * v * nearK);
-            nz(t + 0.085, 0.24, 0.075 * v * nearK, 560, 'lowpass');
-            nz(t + 0.185, 0.3, 0.045 * v * nearK, 420, 'lowpass');
-          } else if (g.cls === '霰弹枪') {
-            noiseBurst(0.22 * v, 0.15, 150, 0, 'lowpass');
-            tone(t + 0.095, 640, 320, 0.05, 'square', 0.03 * v * nearK);
-            nz(t + 0.02, 0.1, 0.09 * v * nearK, 760, 'bandpass', 280);
-          } else if (g.cls === '轻机枪') {
-            tone(t + 0.004, 92, 46, 0.09, 'sine', 0.095 * v * nearK);
-            noiseBurst(0.12 * v, 0.06, 900, 0, 'bandpass');
-          } else if (g.cls === '冲锋枪') {
-            tone(t + 0.032, 2100, 900, 0.03, 'triangle', 0.026 * v * nearK);
-            noiseBurst(0.1 * v, 0.035, 2800, 0, 'bandpass');
-          } else if (g.cls === '手枪') {
-            noiseBurst(0.11 * v, 0.03, 1400, 0, 'bandpass');
-          } else {
-            tone(t, 168, 58, 0.085, 'sine', 0.085 * v * nearK);
-            nz(t + 0.045, 0.12, 0.05 * v * nearK, 680, 'lowpass');
-          }
-        } else {
-          nz(t, 0.32, 0.09 * v, 320, 'lowpass', 140);   // 极远距离只剩闷响余音
-        }
-      }
-      break;
-    }
     case 'melee': {
       const g = gunSoundProfile(opt && opt.wid);
       noiseBurst(0.26, g.dur, g.low, 0, 'bandpass', g.lowEnd);
@@ -4933,13 +4890,6 @@ function sfx(name, opt) {
         g.gain.setValueAtTime(0.20, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
         o.connect(g); g.connect(AUD.bus || AUD.master); o.start(); o.stop(t + 0.14);
       } catch (e) {}
-      break;
-    case 'sniper':
-      noiseBurst(0.75, 0.24, 520, 0, 'bandpass', 150);
-      noiseBurst(0.35, 0.1, 3000, 0, 'highpass');
-      break;
-    case 'shotgun':
-      noiseBurst(0.85, 0.19, 380, 0, 'lowpass', 120);
       break;
     case 'hit': {
       // 第 66 批：命中反馈改为「金属护甲叮 + 高频瞬态 + 低频冲击」的复合质感，与枪声 / UI 提示音明显区分
@@ -4986,16 +4936,6 @@ function sfx(name, opt) {
       st(() => { const n = c.currentTime; nz(n, 0.04, 0.15, 2500, 'bandpass'); tone(n, 1700, 1100, 0.04, 'square', 0.06); }, rd * 0.9);
       break;
     }
-    case 'magOut':
-      nz(t, 0.06, 0.16, 1100, 'bandpass'); tone(t, 520, 240, 0.07, 'square', 0.05);
-      break;
-    case 'magIn':
-      tone(t, 160, 70, 0.1, 'sine', 0.24); nz(t, 0.05, 0.18, 700, 'bandpass'); tone(t + 0.05, 900, 1500, 0.04, 'square', 0.06);
-      break;
-    case 'bolt':
-      nz(t, 0.05, 0.16, 1900, 'bandpass'); tone(t, 300, 180, 0.06, 'square', 0.06);
-      nz(t + 0.07, 0.04, 0.15, 2500, 'bandpass'); tone(t + 0.07, 1700, 1100, 0.04, 'square', 0.06);
-      break;
     case 'rocketLoad':
       tone(t, 120, 50, 0.16, 'sine', 0.26); nz(t, 0.09, 0.2, 800, 'bandpass'); tone(t + 0.09, 1000, 1600, 0.05, 'square', 0.06);
       break;

@@ -1,7 +1,7 @@
 # TaCZ 精选枪械逐枪验收表（v96）
 
 > 来源：官方 TaCZ 1.20.1 默认包 `tacz_default_gun`（namespace `tacz`，资源缓存 commit `b971bad7`）；第三方包不进入主线。
-> 状态：`正式准入`=M1 四把已纳入初始正式白名单；`候选`=官方双端矩阵已实测模型/FP/TP/核心音，待 M6 按动作与依赖收敛；`未准入`=不进入最终白名单。
+> 状态：M1 先启用四把；**M2 已将最终 32 把精选白名单落地**（见 §4，§2 表格的“候选（M6 评估）”列按 §4 为准）；剩余 10 把因缺少标准 `reload_tactical` 动作暂不纳入；M6 在 32 把基础上做逐枪深测与集成验收。
 > 取证：`docs/TACZ_DESKTOP_MATRIX.json`、`docs/TACZ_MOBILE_MATRIX.json`（42 枪双端模型/FP/TP/LOD/核心枪声）、`docs/TACZ_OFFICIAL_CONVERSION.json`（clips/sounds/events/attachments/警告）。
 
 ## 1. 验收图例
@@ -69,16 +69,19 @@
 | 常用配件组合（安装/显隐） | ✓（双端实测） | ✓（双端实测） | ✓（双端实测） | ✓（双端实测） |
 | 玩家实际使用 / Bot 实际使用 / 连切进退 / 退出释放 | M1 真实官方 bundle 浏览器专项（新增 `t156_v96_m1`） | 同左 | 同左 | 同左 |
 
-## 4. 最终正式白名单草案（M6 目标 24–36 把）
+## 4. 正式白名单（M2 已落地：32 把，位于 24–36 区间）
 
-优先选择双端矩阵全绿、核心声音完整、缺失事件引用少、动作齐的型号；下表为候选集合，最终以 M6 逐枪真实 bundle 验收为准。
+选取标准：全部来自官方 42 模型，具备 `idle`、`draw`、`shoot`、`reload_tactical`（或 `_xmag`）、`reload_empty`（或 `_xmag`）核心动作与 `shoot` 原始 OGG；每个枪系均有覆盖；5 把手枪均无 `ADS_up/ADS_down`，沿用 M1 `glock_17` 已验证的 idle 兜底。
 
-- 突击步枪：`m4a1`、`ak47`、`scarl`、`hk416`、`aug`、`ak12`、`qbz95`
-- 冲锋枪：`mp5`、`p90`、`vector`、`ump45`、`mp7`
-- 霰弹枪：`m870`、`spas12`、`m4s90`
-- 狙击/射手步枪：`awm`、`m24`、`barrett`、`svd`、`sks`、`mk14`
-- 轻机枪：`m249`、`pkm`、`rpk`（游戏 ID `w59_lmg06`）
-- 手枪：`glock`、`deagle`、`m1911`、`beretta`、`p320`、`raffica`
-- 特色：`rpg7`
+| 类别 | 游戏 ID → 官方 TaCZ ID |
+| --- | --- |
+| 突击步枪（8） | `m4a1→m4a1`、`ak47→ak47`、`scarl→scar_h`、`hk416→hk416d`、`aug→aug`、`ak12→ak12`、`qbz95→qbz_95`、`w59_ar46→mcx_spear_lt` |
+| 冲锋枪（7） | `mp5→hk_mp5a5`、`uzi→uzi`、`p90→p90`、`vector→vector45`、`mp7→hk_mp7a1`、`ump45→ump45`、`w31_smg08→tec_9` |
+| 轻机枪（3） | `m249→m249`、`pkm→pkm`、`w59_lmg06→rpk` |
+| 狙击 / 射手步枪（7） | `awm→ai_awp`、`m24→m700`、`barrett→m107`、`svd→svd`、`sks→sks_tactical`、`scarssr→scar_mk20`、`mk14→mk14` |
+| 霰弹枪（2） | `aa12→aa12`、`doublebarrel→db_long` |
+| 手枪（5） | `glock→glock_17`、`deagle→deagle`、`m1911→m1911`、`p320→p320`、`beretta→m9a4` |
 
-共 31 把，均来自官方 42 模型；M1 仅启用前四把，M2 剪枝后逐批解禁，M6 完成 31 把逐枪真实资源回归。
+未纳入（官方 42 模型中的另外 10 把）：`m870`、`spas_12`、`m1014`、`rpg7`、`minigun`、`m1897`、`kar98`（缺标准 `reload_tactical`）；`rhino357`、`cz75`、`b93r`（缺 `ADS_up/ADS_down` 或 `put_away`，为控制首批规模与动作一致性暂不纳入）。第三方包不进入主线白名单。
+
+本地 32 枪 bundle：`.tacz-cache/bundles/v96-selected.bundle.json`（43.92 MB，不入库）；`t153_v96_m2.mjs` 双端 38/38 已验证 32 枪逐枪预览/第三人称建模/第一人称切换与代表枪系开火/换弹/近战，M6 继续补逐枪配件、全音效与矩阵级验收。

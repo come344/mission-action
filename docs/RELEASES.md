@@ -61,3 +61,11 @@
   - 本地完整版 `dist-local/mission-action-v96-m1.html`：**11,343,974** 字节，SHA-256 `b03b67a786d02000f3d7c93395be688f8a68c0ee728c0141b0f8b74dd109bbdc`（内联本地 `v96-m1.bundle.json`，不入库）。
   - 验证：`t152_v96_m1.mjs` 双端 **56/56 PASS**；`check.sh` / `preflight.sh` 通过。详见 `CHANGELOG.md` 与 `docs/V96_PROGRESS.md`。
 
+
+### v96 M2（旧枪表现剪枝 + 32 枪精选白名单，未发布线上）
+
+- **状态**：仅本地开发分支提交；未覆盖线上 `app_17mdm67kryn`，未移动 `v96` tag，未创建 GitHub Release。
+- **源码**：删除旧程序化 `buildGun`/`applyWeaponVariant`/旧 `buildViewmodel` 与合成 `case 'gunshot'` 等旧枪声；g8 别名猜测表移除并严格按 `TACZ_WEAPON_MAP` 解析；近战第一/第三人称独立模型；`TACZ_WEAPON_MAP` 32 枪；手机音频 LRU 当前持枪主样本 `_pin`。
+- **本地 bundle**：`.tacz-cache/bundles/v96-selected.bundle.json`（43.92 MB，32 枪，0 warnings）；不入库。
+- **构建**：公开 `使命行动.html` **2,884,877** 字节，SHA-256 `78480bbc282ea2e1dd1a208a36723c318ed8d972d760e9919ffba1c096b906af`（无 TaCZ/OGG）；本地完整版 `dist-local/mission-action-v96-m2.html` **48,943,400** 字节，SHA-256 `933f325a16900b709f071a2c12a5b764d533036ed743ba305c0c0bdcdfe91af6`（不入库）。
+- **验证**：`tests/regression/t153_v96_m2.mjs` 双端 **38/38 PASS**（`tests/logs/v96_m2_t153.log`）；`scripts/check.sh` / `scripts/preflight.sh` 通过。

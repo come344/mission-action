@@ -3,6 +3,14 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v96-M2 — 旧枪表现剪枝 + 32 把官方精选白名单（2026-12-27，开发分支）
+- **旧程序化枪械表现彻底移除**：删除 `g2_world.js` 的旧 `buildGun`（全部枪械分支/配件/皮肤变体）、`applyWeaponVariant`、旧第一人称 `buildViewmodel`；仅保留非枪械 `buildDogTagMesh` 与独立 `buildMeleeMesh`。`g5_ui.js` 改装预览守卫改为 `G.TaczRuntime`。`g3_actors.js`/`g4_game.js` 接入近战独立第一人称模型与挥砍动画、第三人称模型（替换此前 Bot 近战的 `missingTacz` 占位）。
+- **旧枪声合成分支删除**：`g1_data.js` 删除 `case 'gunshot'` 全部合成枪声及无用 `sniper`/`shotgun`/`magOut`/`magIn`/`bolt`；`sfx('gunshot')` 仅转发 `TaczAudio.tryPlay` 后返回，不回退合成；精简 `gunSoundProfile` 仅服务近战/火箭筒等非枪械事件；保留 `shot`/`reload`/`melee`/`rocket` 非枪械用途。
+- **严格白名单解析**：`g8_tacz.js` 删除 200+ 旧 `ALIAS`/`NAME_ALIAS` 猜测表，`resolveId` 与本地 ZIP 导入仅认 `TACZ_WEAPON_MAP`；音频 LRU 增加当前持枪主样本 `_pin`，防止手机 96MB 缓存上限下事件音预解码把玩家自身 `shoot` 挤出。
+- **32 把正式白名单**（24–36 区间）：8 突击（m4a1/ak47/scarl/hk416/aug/ak12/qbz95/w59_ar46）+ 7 冲锋（mp5/uzi/p90/vector/mp7/ump45/w31_smg08）+ 3 轻机枪（m249/pkm/w59_lmg06）+ 7 狙击/射手（awm/m24/barrett/svd/sks/scarssr/mk14）+ 2 霰弹（aa12/doublebarrel）+ 5 手枪（glock/deagle/m1911/p320/beretta）；全部来自官方 42 模型且核心动作/音效完整；5 把手枪无 ADS clip 沿用 glock idle 兜底；缺 `reload_tactical` 的 m870/spas12/m4s90/rpg7/minigun/m1897/kar98 不纳入。`MODE_WEAPON.gg` 20 级阶梯同步更新；旧存档迁移/类别映射/历史战绩保留兼容。
+- **本地资源与构建**：`.tacz-cache/bundles/v96-selected.bundle.json`（43.92 MB，32 枪，0 warnings，不入库）；本地完整版 `dist-local/mission-action-v96-m2.html`（48,943,400 字节）；公开构建 `使命行动.html`（2,884,877 字节，SHA-256 `78480bbc282ea2e1dd1a208a36723c318ed8d972d760e9919ffba1c096b906af`，无 TaCZ/OGG 资源）。
+- **测试**：新增 `tests/regression/t153_v96_m2.mjs` 双端 **38/38 PASS**（`tests/logs/v96_m2_t153.log`）；`scripts/test_smoke.sh` 默认改为 t153；旧 t107–t151 仍待 M3/M7 收敛。
+
 ## v96-M1 — 四把官方 TaCZ 枪械可玩闭环（2026-12-27，开发分支）
 - **正式枪械白名单与迁移**：`ACTIVE_WEAPON_ROSTER = ['m4a1','mp5','awm','glock']`，官方映射 `m4a1→m4a1`、`mp5→hk_mp5a5`、`awm→ai_awp`、`glock→glock_17`；`SAVE_VERSION=4`，`migrateSave` 将旧配装/四组配装/改装/皮肤/通行证枪引用迁移到白名单并保留同名新配置优先，`stats.weaponKills/history` 不改写；`MODE_WEAPON.gg` 收敛为四枪+近战循环并保留空池回退。
 - **第一/第三人称真实 TaCZ**：正式路径移除旧程序化枪模调用，玩家与 Bot 仅使用真实官方模型或显式 `missingTacz` 占位；FP 统一真实比例 `0.32`、步枪前移/手枪专用握持；四枪 idle/射击+真实火光/战术与空仓换弹/ADS_up 保持与 ADS_down 回落/H 检视与打断；真实 `put_away` 收枪→`draw` 切枪；第三人称挂枪基准 `(0.38,1.17,-0.28)`，修复角色动画将 TaCZ 挂枪坐标重置覆盖的问题；地面掉落/空投/补给枪与改枪预览/角色预览统一 TaCZ。

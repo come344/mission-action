@@ -6,45 +6,9 @@
 'use strict';
 (function () {
   const CORE = G.TaczCore;
-  /* 游戏武器 id → TaCZ 枪 id（精确同名自动匹配；仅记录语义等价别名，避免错配） */
-  const ALIAS = {
-    glock: 'glock_17', mp5: 'hk_mp5a5', scarl: 'scar_h', awm: 'ai_awp', barrett: 'm107',
-    revolver: 'rhino357', vector: 'vector45', hk416: 'hk416d', scar: 'scar_h', scarh: 'scar_h', scarl_: 'scar_l',
-    qbz191: 'qbz_191', ak74: 'ak74m', m16: 'm16a4', m4: 'm4a1', p320_: 'p320',
-    m24: 'm700', m40: 'm700', spas12: 'spas_12', m4s90: 'm1014', raffica: 'b93r', bizon: 'pp19',
-    scarssr: 'scar_mk20', doublebarrel: 'db_long',
-    'w31_sg01': 'spas_12', 'w31_sg02': 'm1897', 'w31_sg08': 'm1014', 'w31_sg10': 'm870', 'w31_smg08': 'tec_9',
-    'w31_dmr10': 'scar_mk20', 'w31_pistol03': 'p320', 'w31_pistol06': 'm1911', 'w31_pistol04': 'm9a4',
-    ump: 'ump45', g3: 'hk_g3', mk23: 'hk_mk23', rpg: 'rpg7', pkm: 'pkm', rpk: 'rpk',
-    svd: 'svd', sks: 'sks_tactical', m1014_: 'm1014', m870_: 'm870', m249_: 'm249', deagle_: 'deagle',
-    m9: 'm9a4', beretta: 'm9a4', m1911_: 'm1911', tec9: 'tec_9', cz75_: 'cz75', b93r_: 'b93r', m95_: 'm95', qbz95: 'qbz_95', mp7: 'hk_mp7a1'
-  };
-  // 去重后保留的枪族变体（w31/w59 等）不再靠猜测 id：只按“原厂基础型号”精确归一映射。
-  // 不把外形/机构不同的武器互套：例如 TAC-50≠timeless50、CheyTac M200≠Barrett MRAD、PP-19≠官方默认包其他 SMG。
-  const normWeaponName = s => String(s || '').split(' / ')[0].toUpperCase().replace(/[\s\-_.]/g, '').trim();
-  const NAME_ALIAS = {};
-  const NAME_ALIAS_RAW = {
-    'M4A1': 'm4a1', 'AK-47': 'ak47', 'AK47': 'ak47', 'AK-74M': 'ak74m', 'AK12': 'ak12',
-    'M16': 'm16a4', 'M16A4': 'm16a4', 'M16A1': 'm16a1', 'MK18': 'mk18', 'TYPE 81': 'type_81',
-    'SCAR-H': 'scar_h', 'SCAR-L': 'scar_l', 'SCAR SSR 精确型': 'scar_mk20', 'SCAR-20 赤隼': 'scar_mk20', 'SCAR-20': 'scar_mk20',
-    'HK416': 'hk416d', 'AUG A3': 'aug', 'AUG HBAR': 'aug', 'SIG MCX': 'mcx_spear_lt', 'QBZ-95': 'qbz_95', 'QBZ191': 'qbz_191',
-    'MP5': 'hk_mp5a5', 'UZI': 'uzi', 'P90': 'p90', 'VECTOR': 'vector45', 'KRISS S10': 'vector45',
-    'MP7': 'hk_mp7a1', 'MP7 蜂鸟': 'hk_mp7a1', 'UMP45': 'ump45', 'UMP45 战狼': 'ump45', 'TEC-9 游侠': 'tec_9',
-    'M870': 'm870', 'R-870 猎人': 'm870', 'M1897': 'm1897', 'S1897 雷鸣': 'm1897',
-    'SPAS-12': 'spas_12', 'SPAS-12 破门': 'spas_12', 'M1014': 'm1014', 'M1014 铁壁': 'm1014', '贝内利 M4 战术': 'm1014', '雷明顿 R1014': 'm1014',
-    'AA12': 'aa12', '双管猎枪': 'db_long', '双管短猎枪': 'db_short',
-    'M24': 'm700', 'M40': 'm700', 'M40 狙击步枪': 'm700', 'AWM': 'ai_awp', 'L115A3 精确狙击': 'ai_awp', 'L115A3 星陨': 'ai_awp',
-    'BARRETT': 'm107', 'M82A1': 'm107', 'M82A1 裁决': 'm107', 'M95': 'm95', 'KAR98K': 'kar98',
-    'SKS': 'sks_tactical', 'SVD': 'svd', 'MK14 EBR': 'mk14', 'M14 EBR 战歌': 'mk14',
-    'M249': 'm249', 'M134': 'minigun', 'PKM': 'pkm', 'RPK-74': 'rpk', 'RPG-7': 'rpg7',
-    'GLOCK': 'glock_17', '格洛克 18C 全自动': 'glock_17', 'GLOCK 19X 沙暴': 'glock_17',
-    'P320': 'p320', 'SIG M17 制式': 'p320', 'CZ 75': 'cz75', '贝雷塔 93R 连发': 'b93r',
-    'M1911': 'm1911', 'M1911A1': 'm1911', 'COLT 1911 黑曜': 'm1911',
-    'M9': 'm9a4', 'M9A3': 'm9a4', 'BERETTA 92X 银星': 'm9a4',
-    'DESERT EAGLE': 'deagle', 'DESERT EAGLE L5': 'deagle', 'TAC-357 左轮': 'rhino357'
-  };
-  for (const [n, id] of Object.entries(NAME_ALIAS_RAW)) NAME_ALIAS[normWeaponName(n)] = id;
-
+  /* v96-M2：不再维护 200+ 旧 ID/名称猜测别名表。正式游戏 ID → 官方枪 id 只认 G.TACZ_WEAPON_MAP（32 把白名单），
+     本地 ZIP 导入只接受白名单目标枪或包内与枪 id 同名的条目，避免错配与非白名单枪混入正式战斗。 */
+  const rosterMap = () => ((typeof G.TACZ_WEAPON_MAP !== 'undefined' && G.TACZ_WEAPON_MAP) ? G.TACZ_WEAPON_MAP : {});
   const activeRosterCount = () => (typeof G.ACTIVE_WEAPON_ROSTER !== 'undefined' ? G.ACTIVE_WEAPON_ROSTER.length : 0);
   const RT = G.TaczRuntime = {
     ready: false, guns: {}, bundles: [], events: {}, warnings: [], errors: [],
@@ -181,14 +145,11 @@
 
     resolveId(wid) {
       if (!wid) return null;
+      const map = rosterMap();
+      if (map[wid]) return this.guns[map[wid]] ? map[wid] : null;
+      // 允许测试/本地资源预览直接以官方枪 id（如 m4a1 / demo_carbine）访问已登记资源
       if (this.guns[wid]) return wid;
-      const k = String(wid).toLowerCase();
-      const a = ALIAS[k]; if (a && this.guns[a]) return a;
-      const wd = (G.WMAP && G.WMAP[wid]) || null;
-      const named = wd && NAME_ALIAS[normWeaponName(wd._base || wd.name)]; if (named && this.guns[named]) return named;
-      // 常见后缀/前缀宽松匹配（仅当唯一）
-      const cands = Object.keys(this.guns).filter(id => id === k || id.replace(/_/g, '') === k.replace(/_/g, ''));
-      return cands.length === 1 ? cands[0] : null;
+      return null;
     },
     hasGun(wid) { return !!this.resolveId(wid); },
     getGun(wid) { const id = this.resolveId(wid); return id ? this.guns[id] : null; },
@@ -552,7 +513,7 @@
     maxVoices: 24, voices: 0, played: 0, dropped: 0, decoded: 0, failedCount: 0, lastOther: 0, _bus: null, _preT: 0,
     _voiceRegs: new Set(), _preempted: 0,
     // 解码后的 PCM 远大于 OGG；设置 LRU 上限，整包逐枪使用时不会无限增长。
-    _bytes: 0, _lastUse: new Map(), _evictions: 0, maxBytes: (G.Game && G.Game.isTouch ? 96 : 192) * 1024 * 1024,
+    _bytes: 0, _lastUse: new Map(), _evictions: 0, _pin: new Set(), maxBytes: (G.Game && G.Game.isTouch ? 96 : 192) * 1024 * 1024,
     ensure() {
       const ctx = (G.AUD && G.AUD.ctx) || null; if (!ctx) return null;
       if (!this._bus || this._busCtx !== ctx) {
@@ -574,8 +535,14 @@
       this._bytes = Math.max(0, this._bytes) + (buf.length || 0) * (buf.numberOfChannels || 1) * 4;
       const cap = (navigator.maxTouchPoints > 0 ? 96 : 192) * 1024 * 1024; this.maxBytes = cap;
       while (this._bytes > cap && this.buffers.size > 1) {
-        let oldest = null, ts = Infinity;
-        for (const [u, t] of this._lastUse) if (u !== url && t < ts && this.buffers.has(u)) { oldest = u; ts = t; }
+        // v96-M2：当前持枪的 shoot/draw 主样本优先保留（手机 96MB 上限下，换枪事件音/第三人称声不会把玩家自己的枪声挤出 LRU）
+        let oldest = null, ts = Infinity, fb = null, ft = Infinity;
+        for (const [u, t] of this._lastUse) {
+          if (u === url || !this.buffers.has(u)) continue;
+          if (t < ft) { fb = u; ft = t; }
+          if (!this._pin.has(u) && t < ts) { oldest = u; ts = t; }
+        }
+        if (!oldest) oldest = fb;
         if (!oldest) break;
         const b = this.buffers.get(oldest); this._bytes -= (b.length || 0) * (b.numberOfChannels || 1) * 4;
         this.buffers.delete(oldest); this._lastUse.delete(oldest); this._evictions++;
@@ -598,13 +565,15 @@
     onAudioReady() { if (!RT.active) return; try { const p = G.game && G.game.player; if (p) this.preloadGun(RT.getGun(p.weapon)); } catch (e) {} },
     preloadGun(gun) {
       if (!gun || !gun.sounds) return;
-      const urls = [];
-      for (const k of Object.keys(gun.sounds)) { const a = gun.sounds[k]; if (Array.isArray(a)) for (const u of a) if (typeof u === 'string' && u.startsWith('data:')) urls.push(u); }
       // 只预解码主要事件，避免本地导入时一次解码数百个文件；其他事件播放时按需懒解码
       const main = ['shoot', 'shoot_3p', 'draw', 'put_away'];
+      const mainUrls = [];
+      for (const k of main) { const a = gun.sounds[k]; if (!Array.isArray(a)) continue; for (const u of a) { if (mainUrls.length < 12 && typeof u === 'string' && u.startsWith('data:')) mainUrls.push(u); } }
+      // v96-M2：锁定当前枪的主样本，先排队事件音，最后刷新主样本的 LRU 时间；手机缓存见底时也不会把自己的枪声挤掉。
+      this._pin = new Set(mainUrls);
       let n = 0;
-      for (const k of main) { const a = gun.sounds[k]; if (!Array.isArray(a)) continue; for (const u of a) { if (n++ < 12) this.getBuffer(u); } }
-      if (gun.events) { for (const ek of Object.keys(gun.events)) { const a = gun.events[ek]; if (Array.isArray(a) && a.length && n++ < 24) this.getBuffer(a[0]); } }
+      if (gun.events) { for (const ek of Object.keys(gun.events)) { const a = gun.events[ek]; if (Array.isArray(a) && a.length && n++ < 16) this.getBuffer(a[0]); } }
+      for (const u of mainUrls) this.getBuffer(u);
     },
     _list(gun, key) {
       if (!gun) return null;
@@ -791,12 +760,11 @@
     const parseFile = (p) => { const r = norm.get(p); if (!r) return null; const j = CORE.parseJSON(txtOf(r)); return j.ok ? j.value : null; };
     // 一个 JAR 可包含多个 namespace（例如 lradd 与 lrl）；索引和引用必须分别解析。
     let entries = paths.map(p => { const m = /^data\/([^/]+)\/index\/guns\/([^/]+)\.json$/.exec(rel(p)); return m ? { path: p, ns: m[1], id: m[2] } : null; }).filter(Boolean);
-    if (opts.guns && opts.guns.length) { const want = new Set(opts.guns.concat(Object.values(ALIAS))); entries = entries.filter(e => want.has(e.id) || want.has(ALIAS[e.id])); }
+    const _rmap = rosterMap(), _rtz = new Set(Object.values(_rmap));
+    if (opts.guns && opts.guns.length) { const want = new Set(opts.guns.concat(Object.values(_rmap))); entries = entries.filter(e => want.has(e.id) || _rtz.has(e.id)); }
     else if (opts.onlyMapped !== false) {
       // 默认只导入与游戏武器库匹配的枪（避免一次解码 100MB）；显式 onlyMapped:false 时全包
-      const W = (typeof WEAPONS !== 'undefined') ? WEAPONS : [];
-      const gm = new Set(); for (const w of W) { if (w.melee) continue; gm.add(w.id); if (ALIAS[w.id]) gm.add(ALIAS[w.id]); }
-      entries = entries.filter(e => gm.has(e.id));
+      entries = entries.filter(e => _rtz.has(e.id));
     }
     const seenIds = new Set(); let duplicateIds = false; entries = entries.filter(e => { if (seenIds.has(e.id)) { duplicateIds = true; return false; } seenIds.add(e.id); return true; });
     const bundle = { format: CORE.FORMAT, source: { pack: 'local-import', importedAt: new Date().toISOString(), indexedGuns: entries.length, namespaces: [...new Set(entries.map(e => e.ns))], gltfAnimations: [], reusedSounds: [], reusedAnimations: [], unresolvedSounds: [] }, guns: {}, events: {}, warnings: [] };

@@ -2,6 +2,16 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## v96 主线（2026-12-27）—— M2 完成：旧枪表现剪枝 + 32 把官方精选白名单
+
+| 项目 | 值 |
+| --- | --- |
+| 分支 / 提交 | `feature/v96-core-modernization`；M0 `163ce75`、M1 `6891306`、M2 见 `git log -1` |
+| 进度 | 以 **`docs/V96_PROGRESS.md`** 为准；当前 M0–M2 ✅，下一步 M3 单机化剪枝/个人战绩/本地化 |
+| M2 完成项 | 删除旧 `buildGun`/`applyWeaponVariant`/旧 `buildViewmodel` 与旧合成 `gunshot`；移除 g8 别名猜测表；近战独立 FP/TP 模型与挥砍；32 枪白名单与映射；手机音频 LRU 当前枪主样本锁定；`v96-selected.bundle.json`（43.92MB，32 枪，不入库） |
+| 测试 / 构建 | `t153_v96_m2.mjs` 双端 **38/38 PASS**（`tests/logs/v96_m2_t153.log`）；公开 `使命行动.html` 2,884,877 字节 SHA-256 `78480bbc...906af`；本地 `dist-local/mission-action-v96-m2.html` 48,943,400 字节；`scripts/test_smoke.sh` 默认 t153 |
+| 边界 / 下一步 | 未覆盖线上（无授权）；旧 t107–t151 待 M3/M7 收敛；M6 在 32 枪基础上做逐枪深测；下一步 M3 |
+
 ## v96 主线（2026-12-27）—— M1 完成：四把官方 TaCZ 枪械闭环
 
 | 项目 | 值 |
