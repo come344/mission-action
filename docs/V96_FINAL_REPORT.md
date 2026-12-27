@@ -15,7 +15,7 @@
 - **修改内容**：`src/g4_game.js` 移除右键开镜/收镜、双击 W 奔跑、长按 G 握雷 toast，视角切换 toast 仅触屏端显示，配装/海克斯/连杀 PC 文案去掉键位括注；`src/g4_vehicles.js` PC 登车 toast 仅保留载具名、0.5× 变焦 toast 仅触屏端、地狱火锁定/无车提示去掉 PC 键位；`src/g5_ui.js` 载具 HUD PC 去掉键位操作提示，近车/装甲开场与配装条 PC 去掉键位文案；事件/战斗提示与手机触控/提示保留。
 - **验收**：新增 `tests/regression/t160_v96_m72_pc_hints.mjs` 本地 **18/18 PASS**（桌面真实 TDM 输入模拟功能正常、0 toast、0 错误；事件 toast 保留；配装条保留配装信息无「按 ~」；手机触屏 ADS 按钮/提示保留）；公开无本地资源 **5/5 + 2 SKIP**；`tacz_core.test.mjs` 8/8、`server/cloud-sync.test.mjs` 1/1；`test_smoke.sh` **8/8 PASS**（`tests/logs/v96_m72_smoke.log`）；`test_full.sh` **8/8 PASS**（`tests/logs/full_20261228_003710.log` / `.summary.txt`）。
 - **最新构建**：公开 `使命行动.html` 2,867,948 字节 SHA-256 `f375830d0a831786a3a83fb293ddc058d16cd769a9cbf4ad3a03356a9294f27e`；本地 31 枪 `dist-local/mission-action-v96-m6.html` 48,106,800 字节 SHA-256 `28ee04592fac083431f3a5f65c60328086c2027ffa1e78130b479a8a9e8cf9cb`；WebGPU 原型 1,786,597 字节 SHA-256 `59a946caf573617ecc8e70cb65b4b07fdeea872b113be6fccf8ef6603c10a9e2`（后三者不入库）。
-- **提交/CI**：M7.2 实现提交（见 `git log -1`）；GitHub Actions 待推送后回填；下一步仍为等待真实设备 D1–D8。
+- **提交/CI**：M7.2 提交 `6ff1d84`（`v96 M7.2: remove PC in-game operation prompts while keeping event and touch feedback`）；GitHub Actions run `52140409814` **PASS**（check-and-build 19s + smoke 4m8s；公开环境 smoke 8/8：t153 14/14+1 SKIP、t154 29/29+1 SKIP、t155 22/22+1 SKIP、t156 20/20+2 SKIP、t157 5/5、t158 5/5+1 SKIP、t159 3/3+1 SKIP、t160 5/5+2 SKIP）；下一步仍为等待真实设备 D1–D8。
 
 ## 1. 里程碑与提交
 
