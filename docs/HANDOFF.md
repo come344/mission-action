@@ -2,6 +2,17 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 第 96 批（2026-12-27）—— 最新交付：战地 V 风格击杀骷髅图标
+
+| 项目 | 值 |
+| --- | --- |
+| 版本 / tag | **第 96 批 / package 96.0.0**；注解 tag `v96`（提交与 Release 见下方发布记录） |
+| 需求 | 击杀骷髅头换成用户附图战地 V 实素材风格：白色普通击杀、橙色爆头击杀 |
+| 源码改动 | `src/g5_defs.js`：`G.SKULL_SVG` 重绘为 24×24 单 path evenodd 白色头骨（圆颅顶中央 V 形缺口、颞部凹槽、倾斜大眼窝、倒心形鼻孔、4 牙 3 牙缝）；新增 `G.SKULL_SVG_HS` 爆头版（同轮廓 + 贯通颅顶的额头闪电镂空）。`src/g5_ui.js`：`UI.killSkullIcon(head)` 按 `head` 选普通/爆头 SVG。`src/01_head.html`：`.ksItem.hs` 由红 `#ff3b30` 改橙色 `#f78c0b` 与橙色发光阴影；位置/堆叠/动画/2.6s 寿命/尺寸（桌面 22px、手机 18px）保持 |
+| 测试 | 新增 `tests/regression/t151_batch96.mjs` 双端 **18/18**（结构/镂空点位/颜色/尺寸/堆叠/大图预览与实机堆叠截图）；更新 `t133_batch82` **40/0**、`t141_batch90` **33/0**；复跑 `t124_batch74` 28/0、`t125_batch75` 48/0、`t110_batch60` 24/0；`scripts/check.sh`、`scripts/preflight.sh` 见提交前记录；全量回归 **50/50 全部通过，0 失败**（`tests/logs/full_20261227_141948.log` / `.summary.txt`，t102–t151，含本地 TaCZ 与 v94 性能对照专项；smoke 7 项包含其中全过）；CI RESULT_PLACEHOLDER |
+| 构建与发布 | 公开构建 **2,919,591 字节**，SHA-256 `0fd75c0db82560a0a9e8c40fa69100f98dd8ae3486f9e76eac0bd5399a0e6340`（不含任何 TaCZ/第三方资源）；GitHub Release / 线上 release RELEASE_PLACEHOLDER |
+| 已知问题 / 下一步 | 无功能阻塞；仅剩真实硬件 GPU/手机真机长时压力等既有设备验证项 |
+
 ## 0. 渲染 + TaCZ overhaul 当前主线（先读这里）
 
 | 项目 | 值 |

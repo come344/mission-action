@@ -1,5 +1,13 @@
 # 测试与性能报告（TEST_REPORT）
 
+## v96 战地 V 风格击杀骷髅（2026-12-27）
+
+- 环境：云主机 Linux、Chromium headless、SwiftShader；桌面 1280×680、手机模拟 844×390，固定随机种子 `0x88C0FFEE`。
+- 公开构建：`使命行动.html` **2,919,591 字节**，SHA-256 `0fd75c0db82560a0a9e8c40fa69100f98dd8ae3486f9e76eac0bd5399a0e6340`。
+- 专项：`t151_batch96.mjs` 双端 **18/18**（普通/爆头单 path evenodd 7 子路径、普通 V 缺口/倾斜眼窝/倒心鼻孔/3 牙缝镂空与 4 牙实体实测、爆头闪电上/中/下三处贯通镂空、普通白 `#ffffff` / 爆头橙 `#f78c0b`、桌面 22px / 手机 18px、200×200 大图与实机堆叠截图人工复核通过）。
+- 受影响回归：`t133_batch82` **40/0**、`t141_batch90` **33/0**、`t124_batch74` **28/0**、`t125_batch75` **48/0**、`t110_batch60` **24/0**。
+- 全量回归：t102–t151 **50/50 全部通过，0 失败**（`tests/logs/full_20261227_141948.log` / `.summary.txt`）。
+
 ## v95 渲染与 TaCZ 统一升级（2026-12-27）
 
 - 分支：`feature/rendering-tacz-overhaul`，基于 v94；公开稳定基线为 v94（`main` `652f5ae` / tag `v94`），v95 合并与发布记录见 `docs/RELEASES.md` 与 `docs/HANDOFF.md`。

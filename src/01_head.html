@@ -1644,10 +1644,10 @@ html.forceLand #actCards .acHead{justify-content:center}
 #hitmarker.kill i{background:#ff3f3f;box-shadow:0 0 7px rgba(255,50,50,.9)}
 /* 第 74 批：击杀骷髅头改到分数提示上方 —— 从右往左滑入、与分数同寿命、最多 3 个（最新在前，最旧淡出） */
 #killSkull{position:absolute;left:50%;top:auto;bottom:calc(43% + 5px);   /* 第 75 批：落在准星下方、击杀分数正上方之间 */transform:translateX(-50%);display:flex;flex-direction:row;align-items:center;justify-content:flex-end;gap:5px;pointer-events:none;z-index:47;width:max-content;max-width:70%}
-/* 第 82 批：击杀骷髅改为「只有头骨」的实体 SVG —— 白色实体填充 + 眼窝/鼻孔/牙缝镂空（透出背景）；爆头改为红色 */
+/* 第 96 批：击杀骷髅改为战地 V 实素材风格 —— 普通白色 / 爆头橙色（额头闪电镂空），眼窝/鼻孔/牙缝均镂空（透出背景） */
 .ksItem{display:flex;align-items:center;justify-content:center;width:22px;height:22px;color:#ffffff;filter:drop-shadow(0 2px 0 rgba(0,0,0,.92)) drop-shadow(0 0 7px rgba(255,255,255,.55));animation:ksIn .26s cubic-bezier(.2,1.5,.32,1) both,ksOut .36s ease 2.2s forwards;will-change:transform,opacity}
 .ksItem svg{display:block;width:100%;height:100%;fill:currentColor}
-.ksItem.hs{color:#ff3b30;filter:drop-shadow(0 2px 0 rgba(60,0,0,.9)) drop-shadow(0 0 9px rgba(255,45,35,.9))}
+.ksItem.hs{color:#f78c0b;filter:drop-shadow(0 2px 0 rgba(90,40,0,.9)) drop-shadow(0 0 9px rgba(247,140,11,.9))}
 @keyframes ksIn{from{opacity:0;transform:translateX(34px) scale(.45) rotate(12deg)}to{opacity:1;transform:translateX(0) scale(1) rotate(0)}}
 @keyframes ksOut{to{opacity:0;transform:translateX(-22px) scale(.86)}}
 @media (max-height:480px){#killSkull{bottom:calc(43% + 3px)}.ksItem{width:18px;height:18px}}

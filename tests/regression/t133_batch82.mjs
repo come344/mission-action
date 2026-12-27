@@ -1,7 +1,7 @@
 // 第 82 批验收：
 // ① 装甲模式 16 人（蓝隼 6 含玩家 / 赤焰 5 / 沙暴 5）+ 五类载具至少能挨 3 发主炮 / 火箭筒；
 // ② 士兵战斗背心 + 战术背包：玩家与人机共用模型，3 款背心 × 4 款背包按角色哈希随机，远距 LOD 同步；
-// ③ 击杀骷髅图标：只有头骨（无交叉骨）实体填充 SVG，眼窝镂空，非爆头白色 / 爆头红色。
+// ③ 击杀骷髅图标：只有头骨（无交叉骨）实体填充 SVG，眼窝镂空；第 96 批起采用战地 V 风格（普通白色 / 爆头橙色带闪电镂空）。
 import { launch } from '../lib/cdp.mjs';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
@@ -107,17 +107,22 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
       const path0 = it0.querySelector('svg path');
       const dstr = path0 ? path0.getAttribute('d') : '';
       const sub = (dstr.match(/M/g) || []).length;   // 子路径数：外轮廓 + 2 眼 + 鼻 + 3 牙缝 = 7
-      let inSkull = null, inEye = null, inNose = null;
-      try { inSkull = path0.isPointInFill(new DOMPoint(12, 5)); inEye = path0.isPointInFill(new DOMPoint(9.55, 12.2)); inNose = path0.isPointInFill(new DOMPoint(12, 14.6)); } catch (e) { inSkull = 'err'; }
+      let inSkull = null, inEye = null, inNose = null, inGap = null, hsBoltOpen = null, hsBody = null;
+      const pathH = itH.querySelector('svg path');
+      try {
+        inSkull = path0.isPointInFill(new DOMPoint(12, 8)); inEye = path0.isPointInFill(new DOMPoint(8.08, 14.7)); inNose = path0.isPointInFill(new DOMPoint(12, 17.4));
+        inGap = path0.isPointInFill(new DOMPoint(9.7, 21));
+        hsBoltOpen = pathH.isPointInFill(new DOMPoint(12, 7.2)); hsBody = pathH.isPointInFill(new DOMPoint(15.2, 8.5));
+      } catch (e) { inSkull = 'err'; }
       return { svg: /<svg/.test(svgStr), paths: (svgStr.match(/<path/g) || []).length, evenodd: /fill-rule="evenodd"/.test(svgStr),
         hasSkullChar: /☠/.test(svgStr + box.textContent), n: box.children.length,
         cls0: it0.className, clsh: itH.className, color0: cs0.color, colorH: csH.color,
         w0: cs0.width, h0: cs0.height, svgW: path0 ? parseFloat(getComputedStyle(path0.ownerSVGElement).width) : 0,
-        fill: path0 ? getComputedStyle(path0).fill : '', sub, inSkull, inEye, inNose };
+        fill: path0 ? getComputedStyle(path0).fill : '', sub, inSkull, inEye, inNose, inGap, hsBoltOpen, hsBody };
     })()`);
     chk(tag + ' 骷髅 SVG 只含 1 个头骨 path（无交叉骨、无 ☠ 字符），evenodd 镂空', sk.svg && sk.paths === 1 && sk.evenodd && !sk.hasSkullChar && sk.sub === 7, sk);
-    chk(tag + ' 击杀堆叠 3 枚：普通为白色实体、爆头为红色', sk.n === 3 && sk.cls0 === 'ksItem' && sk.clsh === 'ksItem hs' && sk.color0 === 'rgb(255, 255, 255)' && sk.colorH === 'rgb(255, 59, 48)' && sk.fill === 'rgb(255, 255, 255)', { c0: sk.color0, ch: sk.colorH, f: sk.fill, a: sk.cls0, b: sk.clsh });
-    chk(tag + ' 头骨实体区填充、眼窝 / 鼻孔镂空（isPointInFill 实测）', sk.inSkull === true && sk.inEye === false && sk.inNose === false, { skull: sk.inSkull, eye: sk.inEye, nose: sk.inNose });
+    chk(tag + ' 击杀堆叠 3 枚：普通为白色实体、爆头为橙色且额头闪电镂空', sk.n === 3 && sk.cls0 === 'ksItem' && sk.clsh === 'ksItem hs' && sk.color0 === 'rgb(255, 255, 255)' && sk.colorH === 'rgb(247, 140, 11)' && sk.fill === 'rgb(255, 255, 255)' && sk.hsBoltOpen === false && sk.hsBody === true, { c0: sk.color0, ch: sk.colorH, f: sk.fill, a: sk.cls0, b: sk.clsh, bolt: sk.hsBoltOpen, body: sk.hsBody });
+    chk(tag + ' 头骨实体区填充、眼窝 / 鼻孔 / 牙缝镂空（isPointInFill 实测）', sk.inSkull === true && sk.inEye === false && sk.inNose === false && sk.inGap === false, { skull: sk.inSkull, eye: sk.inEye, nose: sk.inNose, gap: sk.inGap });
     chk(tag + ' 图标尺寸正常（约 22px，手机 18px）', sk.svgW >= 16 && sk.svgW <= 24, { w: sk.svgW, css: sk.w0 });
 
     await wait(300);

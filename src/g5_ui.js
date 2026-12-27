@@ -2767,7 +2767,7 @@ const UI = G.UI = {
     const box = this.$('killSkull'); if (!box) return;
     const it = document.createElement('div');
     it.className = 'ksItem' + (head ? ' hs' : '');
-    it.innerHTML = G.SKULL_SVG;   // 第 82 批：实体头骨（眼窝镂空），非爆头白色 / 爆头红色
+    it.innerHTML = head ? G.SKULL_SVG_HS : G.SKULL_SVG;   // 第 96 批：战地 V 风格头骨，普通白色 / 爆头橙色带闪电镂空
     box.appendChild(it);                    // 最新追加在右端，旧的自动往左推
     while (box.children.length > 3) box.removeChild(box.firstChild);   // 最旧的先消失
     setTimeout(() => { if (it.parentNode) it.parentNode.removeChild(it); }, 2600);
