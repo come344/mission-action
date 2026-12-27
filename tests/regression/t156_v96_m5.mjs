@@ -16,8 +16,9 @@ const PROTO = path.join(ROOT, 'dist-local', 'mission-action-webgpu-proto.html');
 const DIR = path.join(ROOT, 'tests', 'screenshots') + path.sep;
 const HTML = fs.readFileSync(PUB, 'utf8');
 const WG_FLAGS = ['--enable-unsafe-webgpu', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader'];
-let pass = 0, fail = 0; const fails = [];
+let pass = 0, fail = 0, skip = 0; const fails = [];
 const chk = (n, ok, info) => { console.log((ok ? '  PASS ' : '  FAIL ') + n + (ok ? '' : ' :: ' + JSON.stringify(info))); if (ok) pass++; else { fail++; fails.push(n); } };
+const skp = (n, why) => { console.log('  SKIP ' + n + ' :: ' + why); skip++; };
 const J = s => (typeof s === 'string' ? JSON.parse(s) : s);
 const pix = (file) => { try { const out = execFileSync('python3', ['-c', `from PIL import Image; import json\nim=Image.open(${JSON.stringify(file)}).convert('RGB'); w,h=im.size; sm=im.resize((120,68)); px=list(sm.getdata()); n=len(px); print(json.dumps({'w':w,'h':h,'mean':[round(sum(p[i] for p in px)/n,1) for i in range(3)],'uniq':len(set(px)),'std':round((sum(sum(p)/3 for p in px)/n),1)}))`], { encoding: 'utf8' }); return J(out); } catch (e) { return { err: String(e && e.message || e) }; } };
 const nonBlack = (p) => !p.err && p.mean[0] > 35 && p.mean[1] > 35 && p.mean[2] > 25 && Math.max(...p.mean) > 60 && p.uniq > 150;
@@ -32,7 +33,8 @@ const waitMenu = async (b) => { for (let i = 0; i < 350; i++) { if (await b.ev(`
   const pkg = J(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   chk('静态：原型真实调用 navigator.gpu.requestAdapter() → adapter.requestDevice() → WebGPURenderer(device) → device.lost 监听', /navigator\.gpu\.requestAdapter\(\)/.test(entry) && /adapter\.requestDevice\(\)/.test(entry) && /new WebGPURenderer\(\{ canvas: c, device: gpuDevice/.test(entry) && /dev\.lost\.then|lastDevice\.lost/.test(entry) && /handleDeviceLost/.test(entry));
   chk('静态：原型同场景提供 WebGL2 fallback（forceWebGL:true，同一 Three r180 WebGPURenderer）与真实 TaCZ 资源加载（G.TaczCore.buildGeometry）', /forceWebGL:\s*true/.test(entry) && /TaczCore\.buildGeometry|TC\.buildGeometry/.test(entry) && /m4a1/.test(entry) && /buildBot/.test(entry) && /buildMapSegment/.test(entry));
-  chk('静态：原型产物包含真实 WebGPU 上下文 configure / render pass / command buffer 调用（three r180）不内联正式游戏 32 枪包', fs.existsSync(PROTO) && /getContext\("webgpu"\)/.test(fs.readFileSync(PROTO, 'utf8')) && /configure\(\{device:/.test(fs.readFileSync(PROTO, 'utf8')) && /beginRenderPass/.test(fs.readFileSync(PROTO, 'utf8')));
+  if (!fs.existsSync(PROTO)) skp('静态：原型产物包含真实 WebGPU 上下文 configure / render pass / command buffer 调用（three r180）不内联正式游戏 32 枪包', '未找到本地原型产物（需本地 TaCZ bundle 构建；公开/CI 环境仅跑公开版与静态源码断言）');
+  else chk('静态：原型产物包含真实 WebGPU 上下文 configure / render pass / command buffer 调用（three r180）不内联正式游戏 32 枪包', /getContext\("webgpu"\)/.test(fs.readFileSync(PROTO, 'utf8')) && /configure\(\{device:/.test(fs.readFileSync(PROTO, 'utf8')) && /beginRenderPass/.test(fs.readFileSync(PROTO, 'utf8')));
   chk('静态：G.RenderCore 增加可选后端选择/状态/失败回退/device lost 重建（preferredBackend/resolveBackend/attachWebGPURuntime/handleWebGPUDeviceLost/rebuildRenderer）', /preferredBackend:\s*'webgl'/.test(render) && /resolveBackend\(opts\)/.test(render) && /attachWebGPURuntime\(runtime\)/.test(render) && /handleWebGPUDeviceLost\(message\)/.test(render) && /rebuildRenderer\(kind, reason, opts\)/.test(render) && /replaceChild\(nc, oldCanvas\)/.test(render) && /backendState\(\)/.test(render));
   chk('静态：默认后端仍为 WebGL2，公开构建不内嵌 TaCZ / WebGPU 原型运行时 / three r180', /preferredBackend:\s*'webgl'/.test(render) && !HTML.includes('__prototype_webgpu__') && !/id="tacz-bundle"/.test(HTML) && !HTML.includes('data:audio/ogg;base64,') && !/WebGPURenderer/.test(HTML));
   chk('依赖锁定：three@0.180.0 + esbuild@0.25.12（devDependencies），主游戏仍使用 src/vendor/three.min.js r157 WebGL', pkg.devDependencies && /^[\^~]?0\.180\.0$/.test(pkg.devDependencies.three || '') && /^\^?0\.25\.12$/.test(pkg.devDependencies.esbuild || '') && fs.existsSync(path.join(ROOT, 'src/vendor/three.min.js')));
@@ -40,7 +42,8 @@ const waitMenu = async (b) => { for (let i = 0; i < 350; i++) { if (await b.ev(`
 
 // ---------- ② 原型：WebGL2 对照 + WebGPU 真实渲染 ----------
 const protoData = {};
-{
+if (!fs.existsSync(PROTO)) skp('原型独立页（WebGL2 对照 + WebGPU 真实渲染 + device lost/回退）', '未找到本地原型产物 dist-local/mission-action-webgpu-proto.html（需本地 TaCZ bundle；公开版与 RenderCore 断言仍完整执行）');
+else {
   const b = await launch({ width: 1100, height: 620, extraArgs: WG_FLAGS });
   const ev = b.ev, wait = b.wait;
   try {
@@ -178,5 +181,5 @@ const protoData = {};
   } catch (e) { chk('公开版手机端流程无异常', false, String(e && e.stack || e)); }
   await b.close();
 }
-console.log('\n[v96-m5] ' + pass + ' / ' + (pass + fail) + ' PASS' + (fail ? ', ' + fail + ' FAIL' : ''));
+console.log('\n[v96-m5] ' + pass + ' / ' + (pass + fail) + ' PASS' + (skip ? ', ' + skip + ' SKIP' : '') + (fail ? ', ' + fail + ' FAIL' : ''));
 process.exit(fail ? 1 : 0);

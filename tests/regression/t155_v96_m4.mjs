@@ -10,7 +10,7 @@ import path from 'node:path';
 const __HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__HERE, '../..');
 const PUB = path.join(ROOT, '使命行动.html');
-const LOCAL = process.env.COD_TACZ_TEST_HTML || path.join(ROOT, 'dist-local', 'mission-action-v96-m4.html');
+const LOCAL = process.env.COD_TACZ_TEST_HTML || path.join(ROOT, 'dist-local', 'mission-action-v96-m6.html');
 const DIR = path.join(ROOT, 'tests', 'screenshots') + path.sep;
 const HTML = fs.readFileSync(PUB, 'utf8');
 let pass = 0, fail = 0, skip = 0; const fails = [];

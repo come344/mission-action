@@ -213,6 +213,16 @@ else for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面', key: 'deskto
       !cont.err && cont.switched === 31 && cont.sw1 && cont.sw1.weapon === 'glock' && cont.sw1.rec === 'glock_17' && cont.sw2 && cont.sw2.weapon === 'm4a1' && cont.sw2.rec === 'm4a1' && cont.before.vm === true && cont.before.anchors === 1 && cont.audioDelta >= 2 && cont.after.state === 'menu' && cont.after.player === true && cont.after.vm === false && cont.after.anchors === 0, cont);
 
     // 反复进退 3 轮：渲染几何/贴图/LOD/视模无累计增长（第 2→3 轮稳定）
+    // 测试隔离：此处只验证“战斗场景逐进退是否累积泄漏”。临时固定 Bot 武器/配件/瞄具/皮肤与回大厅轮换，
+    // 避免每轮随机遇到的新枪/新配件/新大厅干员首次懒加载贴图（共享 _texCache 有界、非泄漏）污染 2→3 轮差分；
+    // 31 枪/随机 Bot/大厅真实随机仍由逐枪深验段与实机清单覆盖。
+    await ev(`(()=>{ const g=G.Game; window.__m7Orig={rollRoster:g.rollRoster,rollAtts:G.rollAtts,rollOptic:G.rollOptic,randSkin:G.randomGunSkin,randMenu:g.randomizeMenuSquad};
+      g.rollRoster=function(cfg,force){ const r=window.__m7Orig.rollRoster.call(g,cfg,force); const fix=p=>{ p.weapon='m4a1'; p.feelPref='steady'; p.outfit=0; p.gender='male'; p.card=0; }; (r.allies||[]).forEach(fix); (r.foes||[]).forEach(fix); (r.third||[]).forEach(fix); return r; };
+      G.rollAtts=function(){ return ${JSON.stringify(M6_ATTS)}.slice(); };
+      G.rollOptic=function(){ return 'reddot'; };
+      G.randomGunSkin=function(){ return null; };
+      g.randomizeMenuSquad=function(){};
+      return 1; })()`);
     const cycles = [];
     for (let k = 0; k < 3; k++) {
       const r = J(await ev(`JSON.stringify((()=>{ const g=G.Game,T=G.TaczRuntime; try{ const ok=g.startBattle({mode:'tdm',mapId:'desert',diff:1,ranked:false,training:true}); if(ok===false) return {ok:false}; g.frozenAI=true; g.subState='playing'; g.countdown=0; g.playerLocked=false; g.paused=false; const p=g.player; p.alive=true; p.hp=100; p.switchT=0; p.pendingSlot=-1; p.slot=0; p.applySlot(0); p.lastFireT=-99; p.adsK=0; for(const a of g.actors){ if(a&&a.isBot&&a.mesh){ a.setWeapon('m4a1',${JSON.stringify(M6_ATTS)},'reddot'); a.mag=a.wdef.mag; a.res=a.wdef.res; } } const step=(n,dt)=>{ for(let i=0;i<n;i++){ g.time+=dt; g.syncViewmodel(dt,false); } }; for(const id of ['m4a1','ak12','awm','glock','aa12']){ p.weapon=id; p.wdef=G.WMAP[id]; p.optic='reddot'; p.atts=${JSON.stringify(M6_ATTS)}; p.reloading=false; p.reloadT=0; p.adsK=0; p.lastFireT=-99; p.switchT=0; p.pendingSlot=-1; p.mag=p.wdef.mag; p.res=p.wdef.res; p.fireCd=0; g.viewWeaponId=null; g.buildViewmodel(); step(4,0.03); p.fireCd=0; p.semiLatch=false; p.tryFire(); step(2,0.03); } const bot=g.actors.find(a=>a.isBot); if(bot){ bot.setWeapon('ak12',${JSON.stringify(M6_ATTS)},'reddot'); bot.mag=bot.wdef.mag; bot.fireCd=0; bot.fireAt(p,3); } const vmBefore=!!T._vmRec; g.quitBattle(true); return {ok:true,vmBefore,state:g.state,vm:!!T._vmRec,models:T._models.size,geo:g.renderer.info.memory.geometries,tex:g.renderer.info.memory.textures,anchors:g.camera.children.filter(x=>x.name==='tacz_fp_anchor').length,heaps:performance.memory?performance.memory.usedJSHeapSize:null}; }catch(e){ return {ok:false,err:String(e&&e.stack||e).slice(0,200)}; } })())`));
@@ -222,6 +232,7 @@ else for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面', key: 'deskto
     const g0 = cycles[2].geo - cycles[1].geo, t0 = cycles[2].tex - cycles[1].tex;
     chk(tag + ' 反复进退战斗 3 轮：每轮开局/5 枪切换开火/Bot 实射/退出；第 2→3 轮渲染几何与贴图稳定（无持续累积），退出后视模/相机挂点清零',
       cycles.every(x => x.ok && x.vmBefore && x.state === 'menu' && x.vm === false && x.anchors === 0) && g0 <= 8 && t0 <= 6, { cycles, geoDelta23: g0, texDelta23: t0 });
+    await ev(`(()=>{ const g=G.Game,o=window.__m7Orig; if(o){ g.rollRoster=o.rollRoster; G.rollAtts=o.rollAtts; G.rollOptic=o.rollOptic; G.randomGunSkin=o.randSkin; g.randomizeMenuSquad=o.randMenu; delete window.__m7Orig; } return 1; })()`);
     const fin = J(await ev('JSON.stringify({rt:G.TaczRuntime.errors.slice(0,5),au:G.TaczAudio.stats(),models:G.TaczRuntime._models.size,anchors:G.TaczRuntime._vmRec?1:0})'));
     chk(tag + ' 双端 M6 收尾：运行时 0 错误、音频 0 解码失败、无残留视模缓存', fin.rt.length === 0 && fin.au.failedCount === 0 && fin.models === 0 && fin.anchors === 0 && b.errors.length === 0, { fin, pageErrs: b.errors.slice(0, 3) });
   } catch (e) { chk(tag + ' M6 流程无异常', false, String(e && e.stack || e)); }

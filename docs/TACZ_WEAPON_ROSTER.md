@@ -134,3 +134,5 @@
 | `beretta` | `m9a4` | 57 骨 / 贴图 64×64 ✓ | 30 / 2 | sight_rmr_dot + muzzle_silencer_phantom_s1 ✓ / muzzle_silencer_phantom_s1 ✓ | idle 兜底（官方无独立 ADS clip） | 开火 ✓ / 战术 ✓ / 空仓 ✓ | 实射/火光/声音 ✓ | 双端全项 ✓ |
 
 > 说明：表中配件组合为「消音器 `muzzle_suppressor` + 垂直握把 `grip_vertical` + 重型枪托 `stock_heavy` + 红点 `reddot`」的逐枪实测可见结果；未列出 integrated 内嵌件（如 RPK 重型 OEM 枪托以枪体骨骼显示）。5 把手枪 ADS 为官方无独立 clip 的 idle 姿态兜底（不宣称有原始 ADS 动画）。双端全项包含：资源/动作清单、核心 OGG 解码、FP/TP 模型与配件、ADS 状态、玩家开火、战术+空仓换弹、Bot 实射、连续切枪、反复进退资源稳定、退出释放与 0 错误。
+>
+> **M7 测试稳定性修订（不改游戏逻辑）**：`t157` 三轮反复进退在 M7 最终跑中出现手机端 `texDelta23=+23`；经探针（`/tmp/probe_tex.mjs`）定位为**有界共享缓存的一次性懒加载**，不是泄漏：每轮 `startBattle` 随机 Bot 选枪/随机配件与 `quitBattle` 回大厅 `randomizeMenuSquad` 随机 4 把展示枪会首次触发尚未遇到的枪/配件/大厅干员贴图（`TaczCore._texCache` 为会话级共享缓存，上限有界；`geo=84` 稳定、退出视模/锚点清零）。M7 在 `t157` 的三轮进退测试段临时固定 Bot 武器（`m4a1`）/配件（`M6_ATTS`）/瞄具（`reddot`）/枪皮（无）与大厅轮换为不重建，隔离首次懒加载后再测 2→3 轮差分；逐枪段和随机 Bot/大厅真实随机行为不变。修订后双端复跑 **35/35 PASS**（`tests/logs/v96_m7_t157.log`）。

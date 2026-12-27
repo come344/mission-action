@@ -1,162 +1,76 @@
-# 测试与验收指南（v95）
+# 测试与验收指南（v96）
 
 ## 1. 测试目录与分层
 
 ```text
 tests/
 ├── lib/cdp.mjs          # 零依赖 CDP 驱动（Chromium + WebSocket；默认固定随机种子）
-├── regression/          # 活跃回归测试 t102–t150（49 个 .mjs；t144/t146/t147/t148/t149 含本地 TaCZ 专项，t150 含本地 v94 基线）
+├── regression/          # v96 活跃套件 t153–t157；t152 为 M1 历史四枪验收；t102–t151 为 v95 及更早历史回归（不再默认执行）
 ├── screenshots/         # 测试输出截图（Git 忽略；保留 .gitkeep）
-└── logs/                # test_full/test_one/balance 输出（Git 忽略；保留 .gitkeep）
+└── logs/                # test_full/test_one/输出矩阵（Git 忽略；保留 .gitkeep）
 server/cloud-sync.test.mjs   # 云后端 Node 内置测试（无需浏览器）
+tests/tacz/tacz_core.test.mjs # TaCZ 解析/动画/CLI 合成包单测（无需外部资源，CI 执行）
 scripts/balance_report.mjs   # 确定性平衡/地图体检脚本（非回归断言脚本）
-archive/test-scratch/        # 本地历史探针/旧测试/旧截图/旧日志（Git 忽略）
 ```
 
-- 所有活跃测试自己解析仓库根：`FILE = <repo>/使命行动.html`、`DIR = <repo>/tests/screenshots/`。
-- **测试前先构建**：`bash scripts/build.sh`；新克隆仓库先 `npm install`（仅 ESLint/globals）+ `bash scripts/build.sh`。
-- **固定随机种子与自动化标记**：`cdp.launch()` 默认在页面加载前注入 `Math.random = mulberry32(0x88C0FFEE)`（可用 `launch({ seed: 123 })` 指定，`seed:false` 关闭），并定义 `Navigator.prototype.webdriver === true`，使新手引导自动弹窗在自动化测试中跳过（否则会阻塞直接 `startBattle` 的旧测试，如 t102）；`b.resetRandom(n)` 可在评测内重置序列。固定种子后 `t123/t128` 等随机相关偶发应消失。
-- 浏览器：默认探测常见路径与 PATH（`CHROME_PATH` 可覆盖）；需要 Node ≥ 22。
-- `shot()` 自动创建目录；截图统一输出 `tests/screenshots/`。
+- 测试统一从仓库根解析路径：`FILE = <repo>/使命行动.html`、`DIR = <repo>/tests/screenshots/`、`LOGDIR = <repo>/tests/logs/`；禁止硬编码本机绝对路径。
+- **测试前先构建**：公开构建 `bash scripts/build.sh`；本地 31 枪完整版：
+  `python3 src/build.py --tacz-bundle .tacz-cache/bundles/v96-m6.bundle.json --out dist-local/mission-action-v96-m6.html`
+  （bundle 只在本地 `.tacz-cache/`，受限 TaCZ 资源绝不入库/进公开构建）。
+- 固定随机种子：`cdp.launch()` 默认在页面加载前注入 `Math.random = mulberry32(0x88C0FFEE)`（可用 `launch({ seed: 123 })` 指定，`seed:false` 关闭）并标记 `Navigator.prototype.webdriver === true`；`b.resetRandom(n)` 可重置序列。
+- 浏览器：默认探测常见路径与 PATH（`CHROME_PATH` 可覆盖）；需要 Node ≥ 22；无头 Chromium 默认 SwiftShader，**不代表真实 GPU/真机性能**。
+- 测试必须**串行**执行，禁止并行开多个浏览器；失败后检查是否有残留 `/usr/local/bin/chromium --headless=new` 进程。
+- 聚合测试（t153–t157）支持 `COD_TACZ_TEST_HTML` 指向本地完整版；公开仓库/CI 无本地 bundle 时，自动跳过本地资源段并保留公开/静态断言（t156 在无本地 WebGPU 原型产物时跳过原型独立页断言、仍完整执行公开版/RenderCore 断言；t157 会明确打印 `SKIP`），不伪造本地通过。
 
 ## 2. 常用命令
 
 ```bash
-npm install                                  # 首次（ESLint devDependencies）
+npm install                                  # 首次（ESLint / three / esbuild devDependencies）
 bash scripts/check.sh                        # 语法 + ESLint + 跨文件声明冲突 + 路径卫生
 bash scripts/preflight.sh                    # AI 交接门禁（改 src/ 必须同步文档/版本/测试）
-bash scripts/build.sh                        # 构建仓库根 使命行动.html（可加 --out / --cloud-api）
-bash scripts/test_one.sh t140_batch89.mjs    # 单跑（双端；日志写入 tests/logs/）
-bash scripts/test_smoke.sh                   # check+build+t143+t142+t141+t140+t139+t107+t137（约 10–13 分钟）
-bash scripts/test_full.sh                    # 全量 t102–t150（顺序；本地 TaCZ 专项需按下文准备资源）
-bash scripts/test_full.sh t143_batch92.mjs t142_batch91.mjs
+bash scripts/build.sh                        # 构建仓库根 使命行动.html（公开，零 TaCZ 资源）
+bash scripts/test_one.sh t157_v96_m6.mjs     # 单跑（日志写入 tests/logs/t157_v96_m6.log）
+bash scripts/test_smoke.sh                   # check + build + 公开/本地 smoke：t153–t157（本地有 M6 构建时自动复用）
+bash scripts/test_full.sh                    # v96 全量验收：默认 t153–t157（可传文件名只跑指定项）
 node --test server/cloud-sync.test.mjs       # 云后端自测
-node --test tests/tacz/tacz_core.test.mjs    # TaCZ 解析/动画/CLI 合成包单测（CI 也执行，无需外部资源）
-node scripts/balance_report.mjs              # 平衡/地图体检（--no-match 跳过 30s 自动对局；--json）
+node --test tests/tacz/tacz_core.test.mjs    # TaCZ 解析/动画/CLI 合成包单测
+node scripts/balance_report.mjs              # 平衡/地图体检（--no-match 跳过 30s 自动对局）
 TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 ```
 
-- `scripts/test_full.sh` 不因单个失败中止，会把每个日志写入 `tests/logs/full_<时间>.log` 与 `.summary.txt`；失败退出码非 0。
-- 不要并行跑多个浏览器测试（机器负载高会拖慢并放大超时）；CI 的 `smoke` job 顺序跑 7 个核心测试（t143/t142/t141/t140/t139/t107/t137）。
-- 本地全量中的 t144/t146/t148 分别读取 `dist-local/tacz-acceptance.html` 与 `dist-local/tacz-all-mapped.html`；t147 读取 `.tacz-cache/third-party/lradd-1.20.1-0.3.0.jar`，t149 读取 `.tacz-cache/third-party/mw19_guns_addon_v200.zip`；t150 读取 `dist-local/v94-baseline.html`。准备命令见 README；这些资源均 gitignore，CI 不上传、不执行真实资源段。
-- 官方整包测试后用 `node tools/tacz/render-matrix.mjs` 重建可读矩阵；第三方与压力报告分别写入 `docs/TACZ_LRADD_IMPORT.json`、`docs/TACZ_MW_IMPORT.json`、`docs/TACZ_STRESS_REPORT.json`；v94→v95 大战场性能对照写入 `docs/RENDER_PERF_COMPARISON.json`。
-- `scripts/balance_report.mjs` 输出写入 `tests/logs/balance_report.json`，不发送遥测；`--no-match` 仅做数据/地图检查（约 10 秒）。
+- `scripts/test_smoke.sh` 默认 `t153_v96_m2.mjs t154_v96_m3.mjs t155_v96_m4.mjs t156_v96_m5.mjs t157_v96_m6.mjs`；若存在 `dist-local/mission-action-v96-m6.html` 则自动 export `COD_TACZ_TEST_HTML` 统一使用 31 枪完整版；若本地有 `node_modules/three` 且存在 `.tacz-cache/bundles/v96-selected.bundle.json` 则构建 WebGPU 原型供 t156 验证；无本地原型产物时 t156 明确打印 `SKIP` 并只跑公开版与 RenderCore 断言（CI 友好，不误报失败也不伪造原型通过）。
+- `scripts/test_full.sh` 不因单个失败中止，日志写入 `tests/logs/full_<时间>.log` 与 `.summary.txt`；失败退出码非 0。默认不再跑旧 t102–t151（它们断言 v95 的旧枪程序化/榜单/玩家聊天/公开无资源直接开战等已删除行为；v96 以 t153–t157 作为替代功能验收，不靠只删测试制造全绿）。本地存在 `dist-local/mission-action-v96-m6.html` 时自动 export `COD_TACZ_TEST_HTML` 统一复用；t153/t154/t155/t157 默认本地构建也统一指向该 M6 文件；公开/CI 无本地资源时自动 `SKIP` 本地段。
+- t157 三轮反复进退段在 M7 已隔离随机首次贴图懒加载（临时固定 Bot 武器/配件/瞄具/枪皮与回大厅随机轮换，仅测退出释放与逐轮差分；探针确认共享 `TaczCore._texCache` 为会话级有界缓存，`geo=84` 稳定，不是泄漏）；逐枪段/随机 Bot/大厅随机行为不变。
+- CI 的 `smoke` job 在无本地受限资源环境顺序运行 t153–t157 的公开/静态/跳过分支（t156 跳过原型独立页与原型产物断言，保留公开版 WebGL2/RenderCore 完整断言）；`check-and-build` 额外运行 `server/cloud-sync.test.mjs` 与 `tests/tacz/tacz_core.test.mjs`。
 
-## 3. 活跃回归清单（t102–t150）
+## 3. v96 活跃回归清单
 
-| 测试文件 | 验收主题（取自文件头注释） |
+| 测试文件 | 验收主题 |
 | --- | --- |
-| `t102_board_text.mjs` | 第 51 批验收：游戏内战况「延迟」说明文字已删除（不暴露动态数值机制），延迟列与实时刷新仍正常（桌面 + 手机横屏） |
-| `t103_quit_end_rank.mjs` | 第 53 批验收：退出战斗文案 / 游戏内胜负平横幅（HUD 上显示后再切结算）/ 排位段位与玩家等级分离（大厅 + 游戏内 HUD + 结算 + 晋级反馈） |
-| `t104_again_random.mjs` | 第 54 批验收：结算「再来一局」不再重玩当前地图 —— 普通模式保留模式并随机一张不同地图；排位重新进入随机匹配（避开刚才地图） |
-| `t105_sprint_smart.mjs` | 第 55 批验收：① 冲刺两套交替动作（单手举枪 / 双手拿枪，第一人称 + 第三人称 + 人机） |
-| `t106_gunsmith_scope.mjs` | 第 56 批验收：① 高倍镜模型合理化（真实镜筒/物镜/目镜/调节塔/双镜环） |
-| `t107_clip_fix.mjs` | 第 57 批验收：人物各种穿模墙修复 —— |
-| `t108_home_avoid.mjs` | 第 58 批验收：自动战斗 / 人机不再无脑冲进敌方出生基地 —— |
-| `t109_batch59.mjs` | 第 59 批验收：枪械改装 360° 模型预览 / 无上限聊天词库 / 450 把新枪 / 10 投掷物 / 10 被动 / 60 改装件 / 250 角色 / 生存模式全面重构 |
-| `t110_batch60.mjs` | 第 60 批验收：击杀图标/COD16分数跳动+设置开关 / 手机前推冲刺 / 触屏按键自定义布局 / 328 武器中英文·模型·音效·手感全差异 / 生存随机波数与通关结算 |
-| `t111_batch61.mjs` | 第 61 批验收：阵亡中下方敌人名片 · 排位段位名片回归 + 设置开关 · 冲刺动作（单手 75° / 双手恢复原动作） |
-| `t112_batch62.mjs` | 第 62 批验收：① 机械瞄准（机瞄）开镜不显示任何准星；② 去掉同名武器，同一基础型号最多保留 2 把 |
-| `t113_batch63.mjs` | 第 63 批验收：枪械改装「配件」全部改为横向预览（槽位单行横向条 + 卡片内名称/说明横向排布 + 可拖动/滑动/箭头/Shift 滚轮），枪械模型预览板块保持不变 |
-| `t114_batch64.mjs` | 第 64 批验收：人机随机强化养成 v2 |
-| `t115_batch65.mjs` | 第 65 批验收：大厅每月签到（31 天奖励各不相同） |
-| `t116_batch66.mjs` | 第 66 批验收：体验与画质综合升级（10 项：音频空间化 / 8x 各向异性 / 基础光影 / FXAA / 手机 HUD 自定义+简化 / 音效区分度 / 敌方三点 LED / 消息横幅 /… |
-| `t117_board_surv.mjs` | 第 67 批验收：生存模式战况只显示玩家与队友，不显示敌方名字；其他模式记分板保持完整 |
-| `t118_batch68.mjs` | 第 68 批验收：① 夜晚地图太阳换月亮（天空/天象/灯光/镜头耀斑联动）② 五档可调画质（阴影/后处理/光效/星空逐级增强） |
-| `t119_batch69.mjs` | 第 69 批验收：手机端降温省电（省电模式默认开启：60 帧上限 / 渲染精度 1.0× / 精简后处理 / 镜头画布降采样+静止不重绘 / 大厅 3D 30 帧 / 切后台暂停） |
-| `t120_batch70.mjs` | 第 70 批验收：设置新增「还原默认值」+ 按手机 CPU / 内存 / GPU 分级推荐默认配置，桌面端恢复原默认且不影响存档与账号 |
-| `t121_batch71.mjs` | 第 71 批验收：手机端移动中无法开镜（多指触屏下按钮只绑 click 的根因）+ 同类触屏输入隐患一并修复 |
-| `t122_batch72.mjs` | 第 72 批验收：生存模式「天际大都会」天空出现白色闪烁线条 —— 根因定位与修复 |
-| `t123_batch73.mjs` | 第 73 批验收： |
-| `t124_batch74.mjs` | 第 74 批验收： |
-| `t125_batch75.mjs` | 第 75 批验收： |
-| `t126_batch76.mjs` | 第 76 批验收： |
-| `t127_batch77.mjs` | 第 77 批验收： |
-| `t128_batch78.mjs` | 第 78 批验收： |
-| `t129_batch79.mjs` | 第 79 批验收： |
-| `t130_batch80.mjs` | 第 80 批验收： |
-| `t131_skycheck.mjs` | 第 80 批补充：直接导出 pixelSky 展开纹理（晴天机场/沙漠/阴天装甲），检查渐变、太阳、云形、剪影。 |
-| `t132_batch81.mjs` | 第 81 批验收： |
-| `t133_batch82.mjs` | 第 82 批验收： |
-| `t134_batch83.mjs` | 第 83 批验收： |
-| `t135_batch84.mjs` | 第 84 批验收： |
-| `t136_batch85.mjs` | 第 85 批验收： |
-| `t137_batch86.mjs` | 第 86 批验收： |
-| `t138_batch87.mjs` | 第 87 批验收： |
-| `t139_batch88.mjs` | 第 88 批验收： |
-| `t140_batch89.mjs` | 第 89 批验收（工程优化批次）： |
-| `t141_batch90.mjs` | 第 90 批验收：① 玩家载具改为车体朝向驾驶——W/↑ 前进、S/↓ 自由后退（不掉头）；左右方向键（A/D、←/→）只转向不驱动车辆；触屏摇杆上下油门/左右转向；② 击杀骷髅图标两个眼凹稍微… |
-| `t142_batch91.mjs` | 第 91 批验收：① 抽奖 CP ≤80、抽奖强化晶体 ≤50（400 次抽奖统计）；签到第 7/14/21 天强化晶体到账 +50/+100/+150（保留原角色/枪皮）；单场结算 `G.UI.res.credits` 封顶 25；② 枪械改装无选择枪械，左栏六类标签 + 下方选项列表（默认 ≥20 项），点枪口→消音器持久化且预览重建；③ 左 Shift 双手抱枪冲刺（style=1）/ 左 Ctrl 单手举枪冲刺（style=0），左 Ctrl 不直接滑铲，按住任一冲刺键 + C 滑铲、单独 C 仍蹲下/起身；双端 36 项。 |
-| `t143_batch92.mjs` | 第 92 批验收：① 地面非小型载具装甲 ×3（tank 4800/ifv 3300/mlrs 2550；jeep/heli 900 不变），实测 120mm 主炮需 32/18/13/4/5 发；② 坦克/步战车 1 主炮 2 同轴机枪（独立冷却+专属音效），直升机 1 机炮 2 火箭弹 3 地狱火（自动锁定敌方载具/步兵、追踪转向加速、命中爆炸、解锁/拒绝身后目标、直射）；③ 载具右键 0.5× 变焦 FOV×0.5、HUD 武器/变焦按钮点选、下车复位与步行 ADS 回归；双端 69 项。 |
-| `t144_batch93.mjs` | RenderCore/TaczCore/Runtime/Audio 第一阶段；公开零资源回退、合成 ZIP 导入、四枪双端完整模型/动画/原始音频/配件/第三人称与退出释放。 |
-| `t145_batch94.mjs` | 第 94 批：新增霰弹对决；修复云港物流城地面黄色横条 Z-fighting，双端截图与回归。 |
-| `t146_tacz_expansion.mjs` | 官方 76 配置精确映射到 42 个不同模型；双端逐枪第一/第三人称、LOD/muzzle、shoot 解码、六槽配件、xmag、检视、消音、分划与 PCM LRU。 |
-| `t147_lradd_import.mjs` | 真实 LesRaisins JAR 独立与官方预载两环境；多 namespace、跨包依赖、辅助 cube、可用 shoot、LRU 与释放。ARR 仅本机。 |
-| `t148_tacz_stress.mjs` | 双端 42 枪两轮快速切换、100 次并发枪声、后台 AudioContext 恢复、WebGL 丢失/恢复、四次反复进退战斗与资源唯一性。 |
-| `t149_modern_warfare_import.mjs` | 真实 Modern Warfare v2.0.0 ZIP 独立与官方 42 枪预载两环境；31 枪索引、跨包依赖、辅助 cube、可用 shoot、LRU 与释放。ARR 仅本机。 |
-| `t150_render_perf_comparison.mjs` | v94/v95 相同种子与双端视口的云港大战场对照；70 帧整帧 Draw/三角形/帧间隔、加载耗时、GC 后堆及 **8 次进退**资源稳定性（v95 断言几何波动 ≤16、纹理受 512 LRU 约束收敛；v94 对照应复现线性增长）。SwiftShader 不冒充真机性能。 |
+| `t153_v96_m2.mjs` | M2：旧程序化枪模/旧枪声/旧别名剪枝；31 把白名单与精确映射；旧存档迁移；公开无资源严格拦截；本地 31 枪逐枪预览/TP 挂枪/FP 切换、8 枪系代表开火原始 OGG/战术+空仓换弹/近战、双端 0 报错（38 项） |
+| `t154_v96_m3.mjs` | M3：虚拟榜单与玩家自由聊天删除；Bot 无线电/个人战绩中心（模式/武器/20 场/成就/最高 RP）；SAVE_VERSION=5 迁移；公开版桌面/手机离线网络仿真 0 请求；本地真实 TDM 与排位结算写账（40 项） |
+| `t155_v96_m4.mjs` | M4：无账号/离线启动与 0 请求；本地档案默认与账号初始化延后非阻塞；本地备份码导出/覆盖导入/撤销/非法拒绝/刷新保留；账号加密备份码离线恢复；旧 ntfy 只读恢复（0 POST）；32→31 枪本地版开局/结算/持久化（27 项） |
+| `t156_v96_m5.mjs` | M5：独立 WebGPU 原型（three r180 官方 `WebGPURenderer` + 真实 TaCZ m4a1 + Bot + 沙漠小镇片段）真实渲染/WebGL2 forceWebGL 对照/benchmark/截图、device lost 新画布恢复、失败回退、RenderCore 可选后端协议与公开设置状态（有本地原型时 36 项；无原型时公开静态/桌面/手机/RenderCore 项照跑，原型相关项打印 `SKIP`） |
+| `t157_v96_m6.mjs` | M6：31 枪逐枪深验——资源/模型/贴图/动作清单/核心 OGG 解码、TP LOD+常用配件（≥1 真实可见、0 fallback）、FP draw→idle、26 枪 ADS clip + 5 手枪 ADS idle 兜底状态、玩家实射扣弹/火光/OGG、战术+空仓换弹 clip+事件音+回落、put_away、Bot setWeapon→fireAt 实射+第三人称 OGG、31 枪急速轮切与真实槽位切换、3 轮反复进退几何/贴图稳定、退出释放、双端 0 错误（35 项） |
+| `t152_v96_m1.mjs` | 历史 M1 四枪闭环验收（其四枪白名单/SAVE_VERSION=4 断言被后续里程碑取代，仅作历史参考，不纳入默认套件） |
 
-## 4. 已知偶发失败与处理
+- 旧 t102–t151 保留在仓库作为 v95 行为与问题定位的历史参考；其断言依赖旧程序化枪械、已删除的虚拟榜单/玩家聊天或公开无资源直接开战，v96 不适用也不伪造通过。
+- M6 逐枪证据矩阵 `tests/logs/v96_m6_matrix_{desktop,mobile}.json`、截图 `tests/screenshots/v96_m6_{desktop,mobile}.png` 均不入库；逐枪验收结论落在 `docs/TACZ_WEAPON_ROSTER.md` §5。
 
-| 测试 | 历史偶发现象 | 处理 |
-| --- | --- | --- |
-| `t123_batch73.mjs` | 120m 精确命中 / 远距伤害断言偶发失败（高负载/随机弹道） | 已固定默认随机种子；若仍失败，读日志并用 `bash scripts/test_one.sh t123_batch73.mjs` 单跑复核 |
-| `t128_batch78.mjs` | 手机 LOD 最暗材质亮度阈值（随机 outfit 取到偏暗色） | 已固定默认随机种子；单跑复核 |
-| `t108_home_avoid.mjs` | 实时 12.8s 自动战斗偶发走入敌方基地边界（minB≈0.08，受帧率/调度影响） | 第 89 批全量复跑出现 1 次，单跑 29/0；属既有时序波动，先单跑复核 |
-| `t121_batch71.mjs` | 桌面右键开镜在 350ms 等待下 adsK 卡 0.49 临界（>0.5 断言失败，adsHeld 已 true） | 第 89 批已将等待改为 550ms（不改开镜逻辑）；复跑 30/0 |
-| `t134_batch83.mjs` | 手机云片漂移断言（固定 `wait(600)` 后比较 `clouds.rotation.y`）在高负载全量中偶发未推进 | 第 91 批已改为轮询等待 rotation 增大（最多 15×200ms）；改后单跑 36/0 |
-| `t105_sprint_smart.mjs` / `t127_batch77.mjs` | 历史偶发（随机近战补刀 / 光圈消失时序） | 先单跑复核；稳定复现再修 |
+## 4. 资源与失败排查
 
-**原则**：偶发失败先看实际失败项是否与本次改动相关；不相关且单跑通过，记录到 HANDOFF 的“偶发项单跑通过”。若新改动导致稳定失败，必须修复后再提交。不要通过放宽断言来掩盖真实回归。
+- 本地 TaCZ bundle 只在 `.tacz-cache/bundles/`（gitignore）；公开构建/Release/线上不得包含任何 TaCZ OGG/模型/贴图。
+- 若本地 WebGPU 原型构建需要 `three@0.180.0` 与 `esbuild`（`npm install` 已装为 devDependencies），并读取 `v96-selected.bundle.json` 的 m4a1 子集；原型输出 `dist-local/mission-action-webgpu-proto.html` 不入库。
+- 失败时先看该测试日志并串行单跑复核；确认与本次改动相关则修复后提交，不能通过放宽/删除核心断言掩盖回归。若发现孤儿无头 Chromium 进程占用 GPU，先 `pkill -9 -f '/usr/local/bin/chromium --headless=new'` 再串行重跑。
 
 ## 5. 如何为新批次写验收测试
 
-1. 命名：当前最后是 `t150_render_perf_comparison.mjs`，下一项从 `tests/regression/t151_*.mjs` 递增；新功能必须新增自己的双端断言，不能只复用 TaCZ 专项。
-2. 文件头统一路径头（复制即可，禁止写绝对路径）：
+1. 命名：v96 最后一个为 `t157_v96_m6.mjs`，下一项从 `t158_*.mjs` 递增；新功能必须新增自己的双端断言，不能只复用既有专项。
+2. 文件头统一路径头（`import { launch } from '../lib/cdp.mjs';` + `fileURLToPath` 解析根），禁止写绝对路径；断言函数 `chk(name, ok, info)`，结尾打印 `[名称] pass / total PASS` 并按 fail 退出。
+3. 同时覆盖桌面 `1280×680` 与手机横屏 `844×390`（`launch({ mobile:true })`）；本地资源测试用 `COD_TACZ_TEST_HTML || path.join(ROOT,'dist-local',...)` 并在缺失时 `SKIP` 而不是 FAIL/伪造 PASS。
+4. 等待用轮询（如 `for (let i=0;i<300;i++){ if(await ev(...)) break; await wait(100); }`），避免固定 sleep 在高负载下偶发；`ev` 返回结构化值，字符串取回请用 `J(await ev(\`JSON.stringify(...)\`))`，避免二次 JSON.parse。
+5. 每个里程碑收尾：相关测试 → `bash scripts/build.sh` → 查 diff → 更新 `docs/V96_PROGRESS.md`、`docs/HANDOFF.md`、`CHANGELOG.md`、`docs/RELEASES.md`、`package.json` 版本 → `bash scripts/check.sh`/`preflight.sh` → commit/push。
 
-```js
-import { launch } from '../lib/cdp.mjs';
-import { pathToFileURL } from 'node:url';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-const __HERE = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(__HERE, '../..');
-const FILE = path.join(ROOT, '使命行动.html');
-const DIR = path.join(ROOT, 'tests', 'screenshots') + path.sep;
-const url = pathToFileURL(FILE).href;
-```
+## 6. 真实设备验证（云电脑无法替代）
 
-3. 双端循环模板：`for (const cfg of [{ w:1280,h:680,m:false,tag:'桌面' }, { w:844,h:390,m:true,tag:'手机' }])`；`launch({width:cfg.w,height:cfg.h,mobile:cfg.m})` 默认固定种子。
-4. 页面内下战斗快捷方式：
-
-```js
-const g = G.Game;
-g.startBattle({ mode:'tdm', mapId:'desert', diff:1, ranked:false, training:false });
-g.frozenAI = true; g.subState = 'playing'; g.countdown = 0;
-g.playerLocked = false; g.paused = false;
-```
-
-5. 常用断言入口（v89 新增）：
-   - **存档迁移**：`G.SAVE_VERSION`、`G.migrateSave(save)`、`G.SAVE_MIGRATIONS`（用 v1/v2 fixtures 验证 v3 结果、幂等、`mergeSaves` 兼容）。
-   - **云存档**：测试内 `import { startCloudServer } from '../../server/cloud-sync.mjs'` 启动 `port:0` 本地服务；页面内 `window.COD_CLOUD_API = base`；`G.Acc.cloudMode()`、`register/syncNow/login/findAccount`；检查落盘 JSON 仅含密文（`data.ct`）与解密恢复。
-   - **地图连通性**：`G.validateMapConnectivity(G.buildMap(id, big))` 返回 `{ok, issues, reachRatio, fairness, spawnDist}`；全量 35 图 + 7 大战场加宽版在 t140 中校验。
-   - **性能**：`G.Perf.marks`（`lobbyReady` / `mapBuild:<id>` / `battleStart:<mode>`）、`G.Perf.snapshot()`、`window.COD_DEBUG=true; G.Perf.initOverlay()` 后检查 `#perfOverlayDebug`。
-   - **新手指引**：`#btnGuide` 可见、`G.UI.openGuide(true)` 弹窗 3 步、`localStorage['cod_op_guide_seen_v1']==='1'`、webdriver 下 `G.UI.maybeShowGuide()` 返回 false 不自动弹窗。
-   - 其它：`G.MAPS/G.STD_MAPS/G.ARMOR_MAPS/G.WAR_MAPS/G.MODES/G.PUBLIC_CARDS`（= CARDS，第 93 批取消 HIDDEN_CARDS）、`G.Game.startBattle/onKill/applyGunDrop/updateBattle/updateWorldFx`（无 hiddenCache）、`G.UI.openCards/closeModal/refreshMenu`。
-6. 断言与输出：沿用 `chk(name, ok, info)`，末尾 `X 通过 / Y 失败`，失败 `process.exitCode=1`；断言信息带数据便于诊断。
-7. 源码静态断言：`fs.readFileSync(FILE,'utf8')` 后 `chk('源码：...', /正则/.test(HTML))`；注意模板字符串内嵌套正则的 `/` 转义，必要时 `.includes()`。
-8. 写完先 `bash scripts/check.sh` → `bash scripts/build.sh` → `bash scripts/test_one.sh tNNN_batchXX.mjs`；再按影响面跑旧测试；提交前跑 `bash scripts/test_smoke.sh` / `bash scripts/test_full.sh`。
-
-## 6. 验收范围检查清单（每批提交前）
-
-- [ ] `npm install` 已执行；`bash scripts/check.sh` 通过（JS/Python/测试语法 + ESLint + 跨文件声明 + 路径卫生）
-- [ ] `bash scripts/build.sh` 成功，记录产物字节数与 sha256
-- [ ] 新批次专项双端全部通过
-- [ ] 受影响的旧测试（尤其 t107/t108/t123/t137/t138/t139/t140 等）通过
-- [ ] 全量 `t102–tNNN` 跑完，失败项已定位或确认偶发并单跑通过；CI `smoke` job 通过
-- [ ] 桌面与手机截图确认无遮挡/按钮冲突（截图在 `tests/screenshots/`，无需提交）
-- [ ] 更新 `docs/HANDOFF.md`、`docs/RELEASES.md`、`CHANGELOG.md`、`package.json` version
-- [ ] `bash scripts/preflight.sh` 通过；`git status` 只包含预期源码/测试/文档；`archive/`、`使命行动.html`、截图日志、node_modules 未暂存
-- [ ] commit + 注解 tag `vNN` + `git push origin main --tags`
-- [ ] `bash scripts/release_github.sh vNN "使命行动 vNN"` 附加构建产物与 sha256（回滚可下载）
+自动化全部使用无头 Chromium + SwiftShader，不能替代真实硬件；最终实机项集中记录在 `docs/V96_REAL_DEVICE_CHECKLIST.md`，包含 Windows 桌面 + RTX 4080 的 WebGL/WebGPU 同场景对照、手机离线启动/枪械加载/发热与 30 分钟长时压力；未执行项必须如实标记待用户实机。

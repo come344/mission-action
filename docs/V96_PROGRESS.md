@@ -2,8 +2,17 @@
 
 - **Base commit**: `b9cafdb`（origin/main，含第 96 批「战地 V 骷髅」`2091c7d`；旧 `v96` tag 已被第 96 批占用，不移动）
 - **Current branch**: `feature/v96-core-modernization`
-- **Current milestone**: M6 ✅ 完成 — 31 把官方 TaCZ 精选枪逐枪深验（模型/FP/TP/动作/战术+空仓换弹/ADS/核心声音/常用配件/玩家+Bot 对局/连续切枪与进退/退出释放/双端）；`doublebarrel→db_long` 因无可用常用配件移出正式白名单并迁移 `aa12`；通用修复第三人称 LOD 配件挂载与 5 手枪 ADS 状态；M7 进行中（旧回归收敛、最终交叉验收与报告）
-- **Current commit**: M6 提交见 `git log -1`（M0 `163ce75`；M1 `6891306`；M2/M3/M4 `539c836`；M5 `02a4927`；M6 见 `git log --oneline`）
+- **Current milestone**: M7 ✅ 完成 — 集成验收、旧回归收敛、CI 无本地资源兼容、离线/双端/全量回归（`test_full.sh` 5/5、`test_smoke.sh` 5/5）、真实设备清单与最终报告；M0–M7 全部完成，未线上发布（无授权）
+- **Current commit**: M7 提交见 `git log -1`（M0 `163ce75`；M1 `6891306`；M2/M3/M4 `539c836`；M5 `02a4927`；M6 `7ecb8b9`；M7 为分支 tip）
+- **Last completed step（M7）**：
+  - **最终全量验收 PASS**：`bash scripts/test_full.sh` → **5/5 通过**（t153 38/38、t154 40/40、t155 27/27、t156 36/36、t157 35/35；`tests/logs/full_20261227_205417.log/.summary.txt`）；`server/cloud-sync.test.mjs` 1/1、`tests/tacz/tacz_core.test.mjs` 5/5；`scripts/test_smoke.sh` 最终复跑结果见下方证据。
+  - **CI 无本地资源兼容修复**：M5/M6 CI 的 t156 因公开仓库无本地 WebGPU 原型产物而失败 3 项；M7 修改 `tests/regression/t156_v96_m5.mjs`：无 `dist-local/mission-action-webgpu-proto.html` 时明确 `SKIP` 原型产物断言与原型独立页整段（打印 2 个 SKIP），公开静态/桌面/手机/RenderCore 断言仍完整执行（本地有原型时仍 36/36）；`docs/TESTING.md` 同步。
+  - **t157 三轮进退稳定性测试修订（不改游戏逻辑）**：M7 最终 smoke 首跑中手机端 `texDelta23=+23` 失败；探针确认是会话级共享 `TaczCore._texCache` 的有界一次性懒加载——每轮 `startBattle` 随机 Bot 选枪/随机配件/随机瞄具与 `quitBattle` 回大厅 `randomizeMenuSquad` 随机 4 把展示枪会首次上传新枪/配件/大厅干员贴图（`geo=84` 稳定、退出视模/锚点清零，非泄漏）。`t157` 三轮段临时固定 Bot 武器 `m4a1`/配件 `M6_ATTS`/瞄具 `reddot`/无枪皮与大厅不重新随机，隔离首次懒加载后双端复跑 **35/35 PASS**（`tests/logs/v96_m7_t157.log`），最终全量再次 35/35；逐枪段与游戏真实随机行为不变，`docs/TACZ_WEAPON_ROSTER.md` §5 已注明。
+  - **测试脚本收敛**：`scripts/test_full.sh` 默认 v96 套件 t153–t157，并在本地存在 `dist-local/mission-action-v96-m6.html` 时自动 export `COD_TACZ_TEST_HTML`（t153/t154/t155/t157 默认本地构建也统一为 M6 31 枪完整版）；公开/CI 无本地资源时自动 `SKIP` 本地段，不伪造通过。`docs/TESTING.md` 重写为 v96 指南（含 CI 跳过行为、失败排查、双端规范）。
+  - **文档与交付**：新建 `docs/V96_FINAL_REPORT.md`（基线/最终 commit、构建大小与 SHA-256、三条主线完成项、31 枪清单与逐枪验收引用、离线/存档迁移结果、WebGPU 数据及 SwiftShader 边界、全量测试结果、未完成事项）与 `docs/V96_REAL_DEVICE_CHECKLIST.md`（D1–D8 桌面 RTX 4080 / Android / iOS 真实设备待办、步骤与记录模板，全部「待实机」）。
+  - **边界**：真实 GPU/真机项云电脑无法执行，保持待实机；未线上发布/未覆盖 `app_17mdm67kryn`/未建 Release/未移动 `v96` tag；受限 TaCZ 资源仍只在本机 `.tacz-cache/`、`dist-local/`（不入库）。
+- **M7 最终构建**：公开 `使命行动.html` 2,861,480 字节 SHA-256 `9e7fcec86338682f8edfccc615fc8b05f17da8054432c0627b3f1e9c74796a9e`；本地 M6 31 枪完整版 48,100,332 字节 SHA-256 `4ca5b48c4b777b1ca4c0e9a2a02cc33c22c31e6fb2e96345d750cedb92f4a756`；WebGPU 原型 1,773,347 字节 SHA-256 `dfefa8f90eac765c34c3f0b184973217caa8468953b7eae367170eaf3f72c40c`（均与 M5/M6 哈希一致，重建可复现）。package 版本保持 `96.6.0`（M7 未改 `src/`，仅测试/脚本/文档）。
+- **M7 证据**：`tests/logs/full_20261227_205417.log/.summary.txt`（5/5）；`tests/logs/v96_m7_smoke_final.log`（最终 smoke 5/5：check/build/原型构建 + t153 38/38、t154 40/40、t155 27/27、t156 36/36、t157 35/35）；`tests/logs/v96_m7_t157.log`（修订后单跑 35/35）；`tests/logs/v96_m7_smoke.log`（首跑 4/5：t153/t154/t155/t156 全过、t157 因上述随机懒加载测试不稳定 34/35）。
 - **Last completed step（M6）**：
   - **31 把正式白名单定稿**：`TACZ_WEAPON_MAP` 删除 `doublebarrel: 'db_long'`（官方全模型/LOD 无任何可用可见或可挂载常用配件，仅有 3 个无模型/无骨骼 extended_mag，全部 skipped，不满足 C6 准入），按“数量服从质量、不降标准凑数”移出正式 `WEAPONS`，`migrateWeaponId('doublebarrel') → 'aa12'`，`TaczRuntime.resolveId('doublebarrel') === null`，历史战绩不改写；构成 8 突击 / 7 冲锋 / 3 轻机 / 3 狙击 / 4 射手 / 1 霰弹 / 5 手枪 = 31（24–36 区间）；公开缺资源弹窗动态列 31 把。
   - **第三人称 LOD 挂枪通用修复（`src/g8_tacz.js`）**：扩展 `SLOT_BONES` LOD 别名（scope 加 `positioning_attachment`、muzzle 加 `muzzle_flash`、grip 加 `ld_grip`/`grip`、stock 加 `ld_stock`/`Stock`、laser、extended_mag `mag_standard`）；新增 `_disposeGunGeo`、`_actorFit`；`buildActorGun` 在请求配件但 LOD 一个也挂不上时按需回退官方全模型再挂载（无单枪特例），`userData.attachments` 记录 attached/skipped/requested/fallback、`lodFallback` 标志。31 把逐枪 TP 均至少挂载 1 个真实可见非 integrated 配件（红点+消音器为主，部分加握把；m1911 为消音器），0 枪触发 fallback。
@@ -46,8 +55,8 @@
 - **Builds（M5）**：公开 `使命行动.html` **2,859,930 字节**，SHA-256 `34a15c23e171658e0c41cfcc8cf40f628a9fc2d69ca184c2d6cb7861b7f9290e`；本地 32 枪完整版 `dist-local/mission-action-v96-m5.html` **48,918,453 字节**，SHA-256 `73adcd530137b4b8741017a8d403c7548aeaf99c2bfae6613986780f509371d0`（不入库）；WebGPU 原型 `dist-local/mission-action-webgpu-proto.html` **1,773,347 字节**，SHA-256 `dfefa8f90eac765c34c3f0b184973217caa8468953b7eae367170eaf3f72c40c`（不入库，含本地 TaCZ m4a1 子集与 three r180）。M4 公开 2,852,000 字节 / 本地 48,910,523 字节。
 - **M5 双端/边界验证**：原型与主公开版自动化覆盖桌面 + 手机；真实 GPU 对照与真机交互步骤留待 M7 集中汇总。
 - **M4 offline/双端验证**：公开版桌面 1280×680 / 手机 844×390 在 CDP 离线网络仿真下启动与设置「本地档案与可选云备份」UI 全通过且启动 0 网络请求；本地 32 枪完整版在账号初始化被强制延迟 60 秒时仍可离线开局/结算/重载恢复；截图 `tests/screenshots/v96_m4_settings_desktop.png`、`v96_m4_settings_mobile.png`、`v96_m4_settings_local_desktop.png`（不入库）。
-- **Known blocker**: 无。线上覆盖发布仍无本轮授权；旧 t107–t151 依赖公开无资源直接开战，将在 M7 收敛为 v96 验收套件；真实硬件验证集中最后。
-- **Exact next action**: M7 — 完成 t153–t156 在 M6 包上的回归记录；运行 `bash scripts/test_smoke.sh` 与 `bash scripts/test_full.sh`（v96 t153–t157）；完成离线/双端交叉验收记录、真实设备测试清单（明确云电脑无法执行真实 GPU/真机项）、`docs/V96_FINAL_REPORT.md`、TESTING/交接/发布记录/CHANGELOG 同步；最终 `check.sh` / `preflight.sh`，提交并 push `feature/v96-core-modernization`（不线上发布/不覆盖 app_17mdm67kryn）。
+- **Known blocker**: 无。线上覆盖发布仍无本轮授权；真实硬件验证集中最后。M7 已完成自动化与文档收口（云电脑无真实 GPU/手机）。
+- **Exact next action**: M0–M7 全部完成。下一步仅剩真实设备验收（按 `docs/V96_REAL_DEVICE_CHECKLIST.md` D1–D8 在 Windows RTX 4080 与 Android/iOS 实机记录，云电脑无法替代）；线上发布需另行明确授权后再执行，不移动旧 `v96` tag。
 
 ## 里程碑状态
 
@@ -60,7 +69,7 @@
 | M4 本地档案优先/云备份 | ✅ 完成 | t155 双端 27/27；本地档案默认+离线备份码/导入撤销；账号初始化 80ms 延后非阻塞；旧 ntfy 上传/自动同步移除仅只读旧云档恢复；可选持久化云后端；公开 2.85MB / 本地 48.91MB |
 | M5 WebGPU 最小真实原型 | ✅ 完成 | t156 36/36；Three r180 官方 WebGPURenderer 真实 TaCZ m4a1+Bot+沙漠小镇片段，WebGL2 forceWebGL 对照、benchmark、device lost/失败回退、RenderCore 可选 runtime 与状态；公开 2.86MB / 本地 48.92MB / 原型 1.77MB（均不入库）；主游戏默认 WebGL2 |
 | M6 24–36 把官方枪逐一验收 | ✅ 完成 | 31 枪（移出无配件 db_long→aa12）；t157 双端 35/35；LOD 挂枪通用修复 + 5 手枪 ADS 状态修复；逐枪表见 `docs/TACZ_WEAPON_ROSTER.md` §5；公开 2.86MB / 本地 48.10MB |
-| M7 集成验收/离线/报告 | 🔄 进行中 | 收敛 test_full 为 v96 t153–t157、smoke/双端/离线最终回归、真实设备待办清单与最终报告 |
+| M7 集成验收/离线/报告 | ✅ 完成 | 旧回归收敛 v96 t153–t157；CI 无本地资源自动 SKIP 兼容；t157 三轮进退固定随机隔离一次性懒加载（非泄漏）；最终全量 5/5、t157 35/35；真实设备 D1–D8 待实机；最终报告与清单入库；未线上发布 |
 
 ## 重要约束记录
 

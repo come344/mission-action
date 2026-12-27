@@ -3,6 +3,14 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v96-M7 — 最终集成验收、CI 兼容与交付收口（2026-12-27，开发分支）
+- **全量/冒烟/专项**：`bash scripts/test_full.sh` 最终 **5/5 PASS**（t153 38/38、t154 40/40、t155 27/27、t156 36/36、t157 35/35；`tests/logs/full_20261227_205417.log/.summary.txt`）；`scripts/test_smoke.sh` 最终复跑 **5/5 PASS**（check+公开/原型构建后同五项 38/40/27/36/35；`tests/logs/v96_m7_smoke_final.log`）；`server/cloud-sync.test.mjs` 1/1、`tests/tacz/tacz_core.test.mjs` 5/5；应用构建公开 `使命行动.html` 2,861,480 字节 SHA-256 `9e7fcec86338682f8edfccc615fc8b05f17da8054432c0627b3f1e9c74796a9e`（与 M6 一致）。
+- **测试脚本收敛**：`scripts/test_full.sh` 默认 v96 套件 t153–t157（旧 t102–t151 断言 v95 已删行为，不默认执行也不伪造通过），本地存在 `dist-local/mission-action-v96-m6.html` 时自动 export `COD_TACZ_TEST_HTML`；t153/t154/t155/t157 默认本地构建统一 M6 31 枪完整版；公开/CI 无资源自动 `SKIP` 本地段。
+- **CI 兼容（t156）**：无 `dist-local/mission-action-webgpu-proto.html` 时明确 `SKIP` 原型产物断言与原型独立页整段，公开静态/桌面/手机/RenderCore 断言完整执行；修复 M5/M6 CI 在公开仓库因缺本地原型产物而失败 3 项的问题（本地有原型仍 36/36）。
+- **t157 三轮进退稳定性测试修订（不改游戏逻辑）**：首跑手机端 `texDelta23=+23` 经探针定位为会话级共享 `TaczCore._texCache` 有界首次懒加载（每轮随机 Bot 枪/配件/瞄具 + 回大厅 `randomizeMenuSquad` 随机 4 枪首次上传贴图；`geo=84` 稳定、退出清理正常、非泄漏）。三轮段临时固定 Bot/配件/瞄具/枪皮/大厅轮换后隔离一次性懒加载，双端复跑 **35/35 PASS**（`tests/logs/v96_m7_t157.log`）且最终全量 35/35；逐枪段与游戏随机行为不变。
+- **文档与清单**：`docs/TESTING.md` 重写为 v96 指南；新建 `docs/V96_FINAL_REPORT.md`（最终报告：基线/最终 commit、构建大小与 SHA-256、三条主线完成项、31 枪逐枪验收引用、离线/迁移结果、WebGPU 数据与 SwiftShader 边界、全量测试与未完成事项）与 `docs/V96_REAL_DEVICE_CHECKLIST.md`（Windows RTX 4080 / Android / iOS D1–D8 待实机步骤与记录模板）；`docs/TACZ_WEAPON_ROSTER.md` §5、`docs/V96_PROGRESS.md`、`docs/HANDOFF.md`、`docs/RELEASES.md` 同步 M7。
+- **边界**：未线上发布/未覆盖 `app_17mdm67kryn`/未建 Release/未移动 `v96` tag/未合并 main；TaCZ 受限资源不入库；真实 GPU/真机性能与稳定性待实机，SwiftShader 自动化数据不作真实性能结论；package 版本保持 `96.6.0`（M7 无 src 改动）。
+
 ## v96-M6 — 31 把官方 TaCZ 精选枪逐枪深验 + 配件挂载/ADS 修复（2026-12-27，开发分支）
 - **白名单定稿 31 把**：8 突击 / 7 冲锋 / 3 轻机 / 3 狙击 / 4 射手 / 1 霰弹 / 5 手枪（24–36 区间）。`doublebarrel→db_long` 官方全模型/LOD 无任何可用可见或可挂载常用配件（仅 3 个无模型/无骨骼 extended_mag，全部 skipped），按“数量服从质量、不降标准凑数”移出正式 `TACZ_WEAPON_MAP`/`WEAPONS`，`migrateWeaponId('doublebarrel') → 'aa12'`，`TaczRuntime.resolveId('doublebarrel') === null`，历史战绩不改写；公开缺资源弹窗动态列 31 把。
 - **第三人称 LOD 配件挂载通用修复**：`src/g8_tacz.js` 扩展 `SLOT_BONES` 别名（`positioning_attachment`、`muzzle_flash`、`ld_grip`、`ld_stock`/`Stock`、`laser`、`mag_standard`）；新增 `_disposeGunGeo`、`_actorFit`；`buildActorGun` 在请求配件但 LOD 一个也挂不上时回退官方全模型再挂载（不写单枪特例），`userData.attachments` 记录 attached/skipped/requested/fallback 与 `lodFallback`。31 枪 TP 均至少挂载 1 个真实可见非 integrated 配件，0 枪触发 fallback。
