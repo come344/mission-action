@@ -6,10 +6,10 @@
 
 | 项目 | 值 |
 | --- | --- |
-| 分支 / 提交 | `feature/v96-core-modernization`；M0 `163ce75`、M1 `6891306`、M2/M3/M4 `539c836`、M5 `02a4927`、M6 `7ecb8b9`、M7 见 `git log --oneline -1`（分支 tip） |
+| 分支 / 提交 | `feature/v96-core-modernization`；M0 `163ce75`、M1 `6891306`、M2/M3/M4 `539c836`、M5 `02a4927`、M6 `7ecb8b9`、M7 `33399a1`（其后的 docs-only 提交回填 CI/最终文档，tip 见 `git log -1`） |
 | 进度 | **M0–M7 ✅ 全部完成**；任务书全部可在云电脑完成的编码/测试/文档项已收口；真实设备项待实机 |
 | M7 完成项 | `test_full.sh` 收敛 v96 t153–t157 并自动复用本地 M6 31 枪完整版；t153–t155/t157 默认本地构建统一 M6；t156 无本地原型产物时明确 SKIP 原型段（公开静态/双端/RenderCore 仍完整断言，修复 M5/M6 CI 失败）；t157 三轮进退段固定随机（Bot 武器/配件/瞄具/枪皮/大厅轮换）隔离 `_texCache` 有界首次懒加载（探针确认非泄漏，游戏逻辑不变）；`docs/TESTING.md` 重写为 v96 指南；新建 `docs/V96_FINAL_REPORT.md`、`docs/V96_REAL_DEVICE_CHECKLIST.md`（D1–D8 全部待实机） |
-| 测试 / 构建 | 最终 `bash scripts/test_full.sh` **5/5 PASS**（t153 38/38、t154 40/40、t155 27/27、t156 36/36、t157 35/35；`tests/logs/full_20261227_205417.log/.summary.txt`）；t157 单跑 35/35（`tests/logs/v96_m7_t157.log`）；`server/cloud-sync.test.mjs` 1/1；`tests/tacz/tacz_core.test.mjs` 5/5；`scripts/test_smoke.sh` 最终复跑 **5/5 PASS**（`tests/logs/v96_m7_smoke_final.log`：check+公开/原型构建+t153 38/38、t154 40/40、t155 27/27、t156 36/36、t157 35/35）；`server/cloud-sync.test.mjs` 1/1；`tests/tacz/tacz_core.test.mjs` 5/5；公开 `使命行动.html` 2,861,480 字节 SHA-256 `9e7fcec86338682f8edfccc615fc8b05f17da8054432c0627b3f1e9c74796a9e`；本地 M6 48,100,332 字节；原型 1,773,347 字节（后二者不入库）；package 96.6.0（M7 未改 src） |
+| 测试 / 构建 | 最终 `bash scripts/test_full.sh` **5/5 PASS**（t153 38/38、t154 40/40、t155 27/27、t156 36/36、t157 35/35；`tests/logs/full_20261227_205417.log/.summary.txt`）；t157 单跑 35/35（`tests/logs/v96_m7_t157.log`）；`server/cloud-sync.test.mjs` 1/1；`tests/tacz/tacz_core.test.mjs` 5/5；`scripts/test_smoke.sh` 最终复跑 **5/5 PASS**（`tests/logs/v96_m7_smoke_final.log`：check+公开/原型构建+t153 38/38、t154 40/40、t155 27/27、t156 36/36、t157 35/35）；`server/cloud-sync.test.mjs` 1/1；`tests/tacz/tacz_core.test.mjs` 5/5；公开 `使命行动.html` 2,861,480 字节 SHA-256 `9e7fcec86338682f8edfccc615fc8b05f17da8054432c0627b3f1e9c74796a9e`；本地 M6 48,100,332 字节；原型 1,773,347 字节（后二者不入库）；package 96.6.0（M7 未改 src）；GitHub Actions run `52114355633`（`33399a1`）**PASS**（check-and-build + smoke；公开环境自动 SKIP 本地段，不伪造通过） |
 | 边界 / 下一步 | 未覆盖线上（无授权），线上仍 `app_17mdm67kryn` v96；未建 Release、未移动 `v96` tag、未合并 main；受限 TaCZ 资源绝不入库；下一步：在 Windows RTX 4080 / Android / iOS 按 `docs/V96_REAL_DEVICE_CHECKLIST.md` D1–D8 实机验收并记录，之后评估 WebGPU 全量迁移；线上发布需另行明确授权 |
 
 ## v96 主线（2026-12-27）—— M6 完成：31 把官方 TaCZ 精选枪逐枪深验

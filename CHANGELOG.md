@@ -10,6 +10,7 @@
 - **t157 三轮进退稳定性测试修订（不改游戏逻辑）**：首跑手机端 `texDelta23=+23` 经探针定位为会话级共享 `TaczCore._texCache` 有界首次懒加载（每轮随机 Bot 枪/配件/瞄具 + 回大厅 `randomizeMenuSquad` 随机 4 枪首次上传贴图；`geo=84` 稳定、退出清理正常、非泄漏）。三轮段临时固定 Bot/配件/瞄具/枪皮/大厅轮换后隔离一次性懒加载，双端复跑 **35/35 PASS**（`tests/logs/v96_m7_t157.log`）且最终全量 35/35；逐枪段与游戏随机行为不变。
 - **文档与清单**：`docs/TESTING.md` 重写为 v96 指南；新建 `docs/V96_FINAL_REPORT.md`（最终报告：基线/最终 commit、构建大小与 SHA-256、三条主线完成项、31 枪逐枪验收引用、离线/迁移结果、WebGPU 数据与 SwiftShader 边界、全量测试与未完成事项）与 `docs/V96_REAL_DEVICE_CHECKLIST.md`（Windows RTX 4080 / Android / iOS D1–D8 待实机步骤与记录模板）；`docs/TACZ_WEAPON_ROSTER.md` §5、`docs/V96_PROGRESS.md`、`docs/HANDOFF.md`、`docs/RELEASES.md` 同步 M7。
 - **边界**：未线上发布/未覆盖 `app_17mdm67kryn`/未建 Release/未移动 `v96` tag/未合并 main；TaCZ 受限资源不入库；真实 GPU/真机性能与稳定性待实机，SwiftShader 自动化数据不作真实性能结论；package 版本保持 `96.6.0`（M7 无 src 改动）。
+- **GitHub/CI**：M7 提交 `33399a1` 已 push 到 `origin/feature/v96-core-modernization`；GitHub Actions run `52114355633` **PASS**（check-and-build + smoke 5/5；公开环境 t153 14/14+1 SKIP、t154 29/29+1 SKIP、t155 22/22+1 SKIP、t156 20/20+2 SKIP、t157 5/5+1 SKIP）。
 
 ## v96-M6 — 31 把官方 TaCZ 精选枪逐枪深验 + 配件挂载/ADS 修复（2026-12-27，开发分支）
 - **白名单定稿 31 把**：8 突击 / 7 冲锋 / 3 轻机 / 3 狙击 / 4 射手 / 1 霰弹 / 5 手枪（24–36 区间）。`doublebarrel→db_long` 官方全模型/LOD 无任何可用可见或可挂载常用配件（仅 3 个无模型/无骨骼 extended_mag，全部 skipped），按“数量服从质量、不降标准凑数”移出正式 `TACZ_WEAPON_MAP`/`WEAPONS`，`migrateWeaponId('doublebarrel') → 'aa12'`，`TaczRuntime.resolveId('doublebarrel') === null`，历史战绩不改写；公开缺资源弹窗动态列 31 把。

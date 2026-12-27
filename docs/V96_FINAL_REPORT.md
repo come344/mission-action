@@ -4,7 +4,7 @@
 - **任务书**：《使命行动_v96_云电脑连续开发执行版_终审.md》（附件）
 - **分支**：`feature/v96-core-modernization`（唯一 v96 工作分支；`origin/main` 与旧 `v96` tag 均未移动）
 - **基线 commit**：`b9cafdb`（`origin/main`，含第 96 批「战地 V 骷髅」；`v96` 轻量 tag 指向它）
-- **最终 commit**：M7 提交（分支 tip，本报告随该提交入库；历史节点见下表；以 `git log --oneline -1 feature/v96-core-modernization` 为准）
+- **最终 commit**：M7 功能与验收提交 `33399a1`（`v96 M7: final integration validation, CI-safe skips, v96 test guide and final report`，含本报告、最终测试/脚本/文档；历史节点见下表）；本报告 CI 结果回填与最终文档收口为紧随其后的 docs-only 提交（分支 tip，见 `git log -1 feature/v96-core-modernization`）
 - **线上状态**：**未发布、未覆盖** `app_17mdm67kryn`（`https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn`），未建 Release，未移动 `v96` tag（本轮无线上发布授权）
 
 ## 1. 里程碑与提交
@@ -124,7 +124,7 @@
 | `node --test server/cloud-sync.test.mjs` | 1/1 PASS | 2026-12-27 执行 |
 | `node --test tests/tacz/tacz_core.test.mjs` | 5/5 PASS | 2026-12-27 执行 |
 | `bash scripts/preflight.sh` | PASS（check OK；无 src 改动，文档/测试/脚本改动 14 个） | 2026-12-27 最终提交前执行 |
-| GitHub Actions `ci` | **待回填**（push 后查看公开环境结果） | GitHub Actions |
+| GitHub Actions `ci`（commit `33399a1`） | **PASS**（run `52114355633`：check-and-build + smoke 均通过；公开环境 t153 14/14+1 SKIP、t154 29/29+1 SKIP、t155 22/22+1 SKIP、t156 20/20+2 SKIP、t157 5/5+1 SKIP；`[smoke] 5/5 通过`） | GitHub Actions run 52114355633 |
 | 旧 t102–t151 | 不默认执行、不伪造通过；针对 v95 已删除行为，由 v96 t153–t157 替换覆盖 | `docs/TESTING.md` |
 
 - 测试覆盖双端：桌面 `1280×680` 与手机横屏 `844×390` 在 t153–t157 中均执行；自动化测试**串行**运行，不并行开浏览器。
