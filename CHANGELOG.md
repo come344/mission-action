@@ -7,7 +7,7 @@
 - **普通击杀**：击杀骷髅头 `G.SKULL_SVG` 改为战地 V 实素材风格白色实体头骨（24×24 单 path + evenodd）：圆大颅顶中央 V 形缺口、两侧颞部凹槽与颧骨、倾斜圆角大眼窝、倒心形鼻孔、4 颗上牙（3 条贯通底缘的牙缝）；`#ffffff` 填充，保留原 22px（手机 18px）、堆叠/动画/2.6s 寿命与位置。
 - **爆头击杀**：新增爆头专属 `G.SKULL_SVG_HS`，轮廓与普通版一致，额头中央改为贯通颅顶的闪电形镂空；`.ksItem.hs` 配色由红色 `#ff3b30` 改为参考图橙色 `#f78c0b` 并同步橙色发光阴影；`killSkullIcon(head)` 按 `head` 选择普通/爆头 SVG。
 - **测试**：新增 `tests/regression/t151_batch96.mjs` 双端 **18/18**（SVG 结构/7 段子路径、普通 V 缺口与爆头闪电/眼/鼻/3 牙缝 `isPointInFill` 实测、颜色/尺寸/堆叠、200×200 大图与游戏内堆叠截图）；同步更新 `t133_batch82`（**40/0**）、`t141_batch90`（**33/0**），`t124/t125/t110` 复跑通过；`scripts/check.sh` / `preflight.sh` 通过；全量回归 t102–t151 **50/50 全部通过，0 失败**（`tests/logs/full_20261227_141948.log`）；CI 与发布结果见 `docs/HANDOFF.md`。
-- **构建与发布**：公开构建 **2,919,591 字节**；SHA-256 `0fd75c0db82560a0a9e8c40fa69100f98dd8ae3486f9e76eac0bd5399a0e6340`；Git tag `v96`、GitHub Release 与线上 `app_17mdm67kryn` 覆盖发布记录见 `docs/RELEASES.md` / `docs/HANDOFF.md`。
+- **构建与发布**：公开构建 **2,919,591 字节**；SHA-256 `0fd75c0db82560a0a9e8c40fa69100f98dd8ae3486f9e76eac0bd5399a0e6340`；已推送注解 tag `v96`（提交 `2091c7d`）并创建 GitHub Release v96（资产 `mission-action-v96.html` + `.sha256`）；公开无资源版覆盖发布 `app_17mdm67kryn`，线上 release `7723882110268410860` **finished**；详见 `docs/RELEASES.md` / `docs/HANDOFF.md`。
 
 ## v95 — 第 95 批（2026-12-27，渲染与 TaCZ 资源基础统一升级）
 - **渲染与恢复**：`G.RenderCore` 统一 WebGL2 能力探测、整帧统计、动态分辨率协作及上下文丢失/恢复；WebGPU 只探测不启用。新增双端 WebGL 恢复压力验收。
