@@ -1062,7 +1062,6 @@ const Game = G.Game = {
     const kAge = now - (this._pKillT == null ? -99 : this._pKillT);
     const dAge = now - (this._pDeathT == null ? -99 : this._pDeathT);
     const mAge = now - (this._pMedT == null ? -99 : this._pMedT);
-    const cAge = now - (this._pChatT == null ? -99 : this._pChatT);
     let inObj = false;
     try {
       if (this.mode === 'dom' && this.map && this.map.zones) {
@@ -1077,9 +1076,7 @@ const Game = G.Game = {
     if (inObj) this._pObjT = now;
     const oAge = now - (this._pObjT == null ? -99 : this._pObjT);
     let tag = null, prob = 0;
-    if (kind === 'replyAlly' || kind === 'replyEnemy') {
-      tag = isAlly ? 'replyAlly' : 'replyEnemy'; prob = (cAge < 9) ? 0.94 : 0.62;
-    } else if (dAge < 5.2) {
+    if (dAge < 5.2) {
       tag = isAlly ? 'pDiedAlly' : 'pDiedFoe'; prob = isAlly ? 0.62 : 0.76;
     } else if (kAge < 6.5 && (kind === 'kill' || kind === 'tauntPlayer' || kind === 'cheer' || kind === 'tauntAlly' || kind === 'funny' || kind === 'idle')) {
       const _st = p.streak || 0;
@@ -1250,27 +1247,7 @@ const Game = G.Game = {
     if (!this.chatQueue) this.chatQueue = [];
     this.chatQueue.push({ t: this.time + (delay == null ? rnd(0.6, 2.4) : delay), actor, kind, reply: !!reply, channel: channel === 'team' ? 'team' : 'all', tries: 0 });
   },
-  /* 第 32 批：玩家发送聊天（团队 / 全部），人机根据频道 + 阵营智能回复，不重复且节奏更慢 */
-  playerSendChat(text, channel) {
-    const msg = String(text == null ? '' : text).replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
-    if (!msg || !this.player) return false;
-    if (this.mode === 'surv') return false;
-    const ch = channel === 'team' ? 'team' : 'all';
-    G.UI.chatPush(this.player.name || G.S.name || '玩家', msg, 'me', 'zh', ch);
-    this._pChatT = this.time || 0;   // 第 73 批：记录玩家发言时间，回复优先 @玩家名
-    this._recentChatters = [];   // 玩家发言后，人机可以接话（仍由队列控制在 2 秒后逐条出现）
-    if (ch === 'team') {
-      // 团队频道只有队友能看见并回复：1 名队友必回，人多时第 2 名队友稍后补充
-      const b1 = this.scheduleReply(null, 'ally', rnd(1.9, 3.1), 'team');
-      if (b1 && Math.random() < 0.34) this.scheduleReply(null, 'ally', rnd(5.6, 7.6), 'team');
-    } else {
-      // 全部频道：1 名队友 + 1 名敌人依次回复（间隔拉开，像真人轮流打字）
-      this.scheduleReply(null, 'ally', rnd(1.8, 3.2), 'all');
-      this.scheduleReply(null, 'enemy', rnd(3.1, 4.9), 'all');
-      if (Math.random() < 0.22) this.scheduleReply(null, 'enemy', rnd(6.4, 8.6), 'all');
-    }
-    return true;
-  },
+  /* v96 M3：玩家自由聊天输入已删除；仅保留 Bot 自主无线电、报点与行为反馈。 */
   updateChat(dt) {
     if (this.mode === 'surv') { if (this.chatQueue) this.chatQueue.length = 0; return; }
     if (this.chatQueue && this.chatQueue.length) {
@@ -1556,7 +1533,7 @@ const Game = G.Game = {
     this.chatQueue = []; this.nextChatT = 4.5; this.nextTeamChatT = rnd(8, 14); this._nameSet = new Set([G.S.name]); this.specId = 0;
     this._chatTimes = []; this._chatLastT = -99; this._recentChatters = []; this._chatReserve = new Map(); this.survAlly = null; this.supplyDrops = [];
     // 第 73 批：玩家行为时间线 / 聊天 @玩家 状态每场清空
-    this._pKillT = -99; this._pDeathT = -99; this._pMedT = -99; this._pObjT = -99; this._pChatT = -99; this._pKillBurst = 0; this._pKillPrevT = -99; this._pVictim = '';
+    this._pKillT = -99; this._pDeathT = -99; this._pMedT = -99; this._pObjT = -99; this._pKillBurst = 0; this._pKillPrevT = -99; this._pVictim = '';
     this._mentionTimes = []; this._mentionLastT = -99; this._mentionCount = 0; this._lastMention = null; this._mentionLog = []; this._mentionUsed = new Set();
     if (G.resetChatBag) G.resetChatBag();     // 人机台词每场重新洗牌（不重复）
     if (G.Music) { G.Music.stop(); G.Music.ensure('battle'); }   // 第 38 批：开局随机背景音乐（跟随音乐开关 / 静音）
@@ -1926,8 +1903,6 @@ const Game = G.Game = {
     const cv = this.canvas;
     window.addEventListener('keydown', e => {
       if (this.state !== 'battle') return;
-      const ui0 = G.UI;
-      if (ui0 && ui0.chatTyping) return;   // 第 32 批：聊天输入中，键盘只给输入框，不触发移动 / 开火 / 技能
       this.keys[e.code] = true;
       const p = this.player;
       const ui = G.UI;
@@ -1940,12 +1915,6 @@ const Game = G.Game = {
       }
       // 第 12 批：记分板改为「长按 Tab 显示、松开立即消失」——纯覆盖层，不暂停、不弹鼠标
       if (e.code === 'Tab') { if (ui && !ui.modalOpen) { if (!e.repeat) ui.boardDown(); } return; }
-      // 第 32 批：J 呼出（团队）聊天、K 呼出（全部）聊天；不暂停游戏，输入时自动释放鼠标
-      if (e.code === 'KeyJ' || e.code === 'KeyK') {
-        e.preventDefault();
-        if (!e.repeat && ui && !ui.modalOpen) ui.openChatInput(e.code === 'KeyJ' ? 'team' : 'all');
-        return;
-      }
       if (e.repeat) return;
       // 第 46 批：游戏中按 ~（Backquote）循环选择三组自定义配装，阵亡后下一次复活生效
       if (e.code === 'Backquote' || e.key === '~' || e.key === '`') {
@@ -2016,7 +1985,6 @@ const Game = G.Game = {
       if (e.code === 'Escape') G.UI.pauseGame();
     });
     window.addEventListener('keyup', e => {
-      if (G.UI && G.UI.chatTyping) { this.keys[e.code] = false; return; }
       this.keys[e.code] = false;
       if (e.code === 'ShiftLeft') {
         this.input.sprintShift = false;
@@ -6681,6 +6649,10 @@ const Game = G.Game = {
     S.bestStreak = Math.max(S.bestStreak || 0, pm.streakBest || 0);
     if (win) { S.winStreak = (S.winStreak || 0) + 1; S.bestWinStreak = Math.max(S.bestWinStreak || 0, S.winStreak); } else if (!opts.draw) S.winStreak = 0;
     st.modePlays[mode] = (st.modePlays[mode] || 0) + 1;
+    if (!st.modeStats || typeof st.modeStats !== 'object') st.modeStats = {};
+    { const msM = st.modeStats[mode] || (st.modeStats[mode] = { matches: 0, wins: 0, kills: 0, deaths: 0, score: 0 });
+      msM.matches = (msM.matches || 0) + 1; if (win) msM.wins = (msM.wins || 0) + 1;
+      msM.kills = (msM.kills || 0) + (pm.kills || 0); msM.deaths = (msM.deaths || 0) + (pm.deaths || 0); msM.score = (msM.score || 0) + (pm.score || 0); }
     st.totalScore = (st.totalScore || 0) + pm.score; st.assists = (st.assists || 0) + pm.assists;
     st.timePlayed = (st.timePlayed || 0) + (this.time || 0); // 第 9 批：累计游玩时长
     for (const wid in pm.killsByWeapon) { st.weaponKills[wid] = (st.weaponKills[wid] || 0) + pm.killsByWeapon[wid]; }
@@ -6718,6 +6690,7 @@ const Game = G.Game = {
       const before = S.rp; S.rp = Math.max(0, S.rp + rpDelta); rpDelta = S.rp - before;
       rpTierAfter = tierOf(S.rp).label;
       S.rankedMatches = (S.rankedMatches || 0) + 1; if (win) S.rankedWins = (S.rankedWins || 0) + 1;
+      S.peakRp = Math.max(S.peakRp || 0, S.rp || 0);    // v96 M3：历史最高 RP（独立于赛季软重置）
       if (G.seasonTouch) G.seasonTouch(S);              // 第 14 批：记录赛季最高段位 / 最高分（赛季 3 个月软重置依据）
     }
     // 第 24 批：通行证经验 —— 快速匹配 / 排位赛（非训练）按表现获得通行证经验（胜负 / 击杀 / 得分 / MVP / 生存波数 / 排位加成）
@@ -6750,6 +6723,14 @@ const Game = G.Game = {
     else if (mode === 'gg') scoreText = '武器等级 ' + Math.min(p.ggLevel + 1, MODE_WEAPON.gg.length) + ' / ' + MODE_WEAPON.gg.length;
     else if (mode === 'surv') scoreText = '通过 ' + pm.waves + ' / ' + (ms.survTotal || 8) + ' 波' + (win ? ' · 全部肃清' : ' · 挑战失败');
     else if (mode === 'war' || mode === 'armor') { const sc = ms.warScores || [0, 0, 0]; scoreText = '蓝隼 ' + sc[0] + ' : 赤焰 ' + sc[1] + ' : 沙暴 ' + sc[2]; }
+    // v96 M3：个人战绩中心 —— 最佳单局 / 单局最高得分 / 历史最高 RP
+    { const bm = st.bestMatch;
+      if (!bm || (pm.kills || 0) > (bm.kills || 0) || ((pm.kills || 0) === (bm.kills || 0) && (pm.score || 0) > (bm.score || 0))) {
+        st.bestMatch = { kills: pm.kills || 0, score: Math.round(pm.score || 0), mode, modeName: mdef.name, mapName: this.map.meta.name, win: !!win, ts: Date.now() };
+      }
+      S.bestScore = Math.max(S.bestScore || 0, Math.round(pm.score || 0));
+      S.peakRp = Math.max(S.peakRp || 0, S.rp || 0);
+    }
     // 标题
     let title = opts.draw ? '平局' : win ? '胜利' : '失败';
     if (mode === 'surv') title = (win && !opts.draw) ? '通关胜利' : '挑战失败';
@@ -6764,7 +6745,7 @@ const Game = G.Game = {
         delete recLite.frames; delete recLite.events; delete recLite.cols; delete recLite.spots; delete recLite.roster;
         st.history = Array.isArray(st.history) ? st.history : [];
         st.history.unshift(recLite);
-        while (st.history.length > 8) st.history.pop();
+        while (st.history.length > 20) st.history.pop();
         G.persist();
       }
     } catch (err) { _rec = null; }

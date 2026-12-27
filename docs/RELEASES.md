@@ -69,3 +69,10 @@
 - **本地 bundle**：`.tacz-cache/bundles/v96-selected.bundle.json`（43.92 MB，32 枪，0 warnings）；不入库。
 - **构建**：公开 `使命行动.html` **2,884,877** 字节，SHA-256 `78480bbc282ea2e1dd1a208a36723c318ed8d972d760e9919ffba1c096b906af`（无 TaCZ/OGG）；本地完整版 `dist-local/mission-action-v96-m2.html` **48,943,400** 字节，SHA-256 `933f325a16900b709f071a2c12a5b764d533036ed743ba305c0c0bdcdfe91af6`（不入库）。
 - **验证**：`tests/regression/t153_v96_m2.mjs` 双端 **38/38 PASS**（`tests/logs/v96_m2_t153.log`）；`scripts/check.sh` / `scripts/preflight.sh` 通过。
+
+### v96 M3（单机化剪枝 + 个人战绩中心 + 本地化，未发布线上）
+
+- **状态**：仅本地开发分支提交；未覆盖线上 `app_17mdm67kryn`，未移动 `v96` tag，未创建 GitHub Release。
+- **源码**：删除虚拟榜单与人机档案生成器/入口、玩家自由聊天输入（保留 Bot 只读无线电）；`openProfile` 重写为个人战绩中心；新增 `peakRp/bestScore/stats.modeStats/stats.bestMatch`，历史记录上限 20；`SAVE_VERSION=5` 幂等迁移；大厅四组侧栏与本地化文案。
+- **构建**：公开 `使命行动.html` **2,842,587** 字节，SHA-256 `543e2fb06de0a7528448554992652be778952ae43ec3b0305c055511f47ec548`（无 TaCZ/OGG）；本地 `dist-local/mission-action-v96-m3.html` **48,901,110** 字节，SHA-256 `f351736a63e8d2dd81a6a9ceba2f7e844b3eec35821b4c7a67270c6850c1b217`（不入库）。
+- **验证**：`tests/regression/t154_v96_m3.mjs` 双端 **40/40 PASS**（`tests/logs/v96_m3_t154.log`）；公开版 CDP 离线网络仿真 0 fetch/XHR/WS/EventSource；本地版真实训练 TDM + 本地排位两局结算；截图 `tests/screenshots/v96_m3_profile_*.png`（不入库）。

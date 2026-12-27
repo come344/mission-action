@@ -87,12 +87,19 @@ const UI = G.UI = {
 .pfHistRow.noRep .phPlay{background:rgba(255,255,255,.1);color:var(--dim)}
 .pfHistRow.noRep{opacity:.72}
 /* 第 48 批：排行榜卡片可点击 + 人机档案 */
-.lbGrid .lbCard.clickable{pointer-events:auto;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;transition:border-color .15s,background .15s,transform .1s,box-shadow .15s}
-.lbGrid .lbCard.clickable:hover{border-color:rgba(95,214,255,.65);background:rgba(95,214,255,.1);box-shadow:0 0 0 1px rgba(95,214,255,.22) inset}
-.lbGrid .lbCard.clickable:active{transform:scale(.985);background:rgba(255,143,60,.14)}
-.lbCard .lbMore{position:absolute;right:4px;bottom:3px;font-style:normal;font-size:8px;font-weight:700;color:#8fd8ff;opacity:.9;letter-spacing:.02em}
-.lbGrid .lbCard.me .lbMore{color:#ffc46b}
-.lbCard.clickable .lbInfo{padding-bottom:9px}
+.pcKpi{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:2px 0 4px}
+.pcKpi .pfCard{padding:7px 6px;text-align:center}
+.pcKpi .pfCard b{font-size:16px}
+.pcTbl{width:100%;border-collapse:collapse;font-size:10.5px;margin-top:2px}
+.pcTbl th{color:var(--dim);font-weight:700;text-align:center;padding:4px 5px;border-bottom:1px solid rgba(255,255,255,.12);font-size:9.5px;letter-spacing:.04em}
+.pcTbl td{padding:5px;text-align:center;border-bottom:1px solid rgba(255,255,255,.06);font-variant-numeric:tabular-nums;color:#dce8f2}
+.pcTbl td:first-child,.pcTbl th:first-child{text-align:left}
+.pcTbl td b{color:#ffc46b}
+.pcWGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:5px;margin-top:2px}
+.pcWItem{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 8px;border:1px solid var(--line);background:rgba(255,255,255,.035);font-size:10.5px;color:#dce8f2}
+.pcWItem b{color:#ffc46b;font-variant-numeric:tabular-nums;flex:none}
+.pcAch{margin-top:2px}
+@media(max-width:700px){.pcKpi{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .bpHero{display:flex;align-items:center;gap:10px;padding:9px 10px;margin-bottom:7px;background:linear-gradient(120deg,rgba(95,214,255,.09),rgba(255,143,60,.06));border:1px solid rgba(95,214,255,.22)}
 .bpHero .bpAv{flex:0 0 58px;width:58px;height:58px;border:1px solid rgba(95,214,255,.35);background:rgba(6,14,20,.55);display:flex;align-items:center;justify-content:center;overflow:hidden}
 .bpHero .bpAv svg{width:100%;height:100%;display:block}
@@ -227,12 +234,10 @@ const UI = G.UI = {
     on('btnRanked', () => this.startRankedMatch());
     on('btnSurvival', () => this.openDeploy('surv', { randomMap: true }));
     on('btnTrain', () => this.openDeploy('tdm', { training: true, mapId: 'train', diff: 0 }));
-    on('btnProfile', () => this.openProfile());
-    /* 第 14 批：大厅左上角档案卡 / 周榜 / 抽奖 / 军需箱入口 */
+    /* v96 M3：大厅左上角档案卡 / 个人战绩中心入口（虚拟排行榜入口已移除） */
     on('btnMyProfile', () => this.openProfile());
+    on('btnProfileCenter', () => this.openProfile());
     on('passRibbon', () => { this._modalKeepScroll = null; this.openPass(); });   // 第 24 批：大厅赛季通行证入口（左上档案卡正下方横条，不遮挡周榜/菜单）
-    on('btnBoards', () => this.openBoards(0));
-    on('btnLobbyBoard', () => this.openBoards(0));
     on('btnLotteryTop', () => this.openLottery());
     on('btnCrateTop', () => this.openCrate());
     on('btnLottery', () => this.openLottery());
@@ -339,20 +344,7 @@ const UI = G.UI = {
       document.addEventListener('pointerup', release, { passive: true });
       document.addEventListener('pointercancel', release, { passive: true });
     } }
-    { const ci = this.$('chatInput'); if (ci) {
-      ci.addEventListener('compositionstart', () => { this._chatComp = true; });
-      ci.addEventListener('compositionend', () => { this._chatComp = false; });
-      ci.addEventListener('keydown', (e) => {
-        e.stopPropagation();
-        if (e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter') {
-          if (e.isComposing || this._chatComp || e.keyCode === 229) return;
-          e.preventDefault(); this.sendChatInput();
-        } else if (e.key === 'Escape' || e.code === 'Escape') {
-          e.preventDefault(); this.closeChatInput(true);
-        }
-      });
-      ci.addEventListener('keyup', (e) => { e.stopPropagation(); });
-    } }
+    // v96 M3：玩家聊天输入框与频道切换已移除；#botChat 仅显示 Bot 无线电消息。
     // 第 71 批：btnVeh / streakBtn 改为触屏 tapBtn（pointerdown），多指移动中也能触发
     this.$('kcSkip').addEventListener('click', () => { if (Game.subState === 'killcam') Game.endKillcam(); });
     on('btnSpec', () => { if (Game.subState === 'spectate') Game.spectateNext(); });
@@ -421,7 +413,7 @@ const UI = G.UI = {
   refreshMenu() {
     const S = G.S, r = rankFromXP(S.totalXP), t = tierOf(S.rp);
     if (G.ensureSeason) G.ensureSeason();      // 第 14 批：跨赛季（3 个月）自动按最高段位 + 分数软重置
-    if (G.syncWeek) G.syncWeek(S);             // 跨周自动轮换周榜与 5 次抽奖
+    if (G.syncWeek) G.syncWeek(S);             // 跨周刷新本周击杀任务统计与 5 次抽奖
     const ico = r.icon || G.rankIconOf(r.rank);
     // ---- 第 14 批：大厅左上角玩家档案卡（头像 / 等级 / 军衔图标 / 段位 / CP / 经验 / 赛季 / 改名 / 资料） ----
     const av = this.$('mAvatar'); if (av) { const key = S.char.gender + '|' + S.char.outfit; if (av._k !== key) { av._k = key; av.innerHTML = operatorSVG(S.char.outfit, S.char.gender); } }
@@ -470,88 +462,12 @@ const UI = G.UI = {
     const qm = MODES.find(x => x.id === Game.quickMode) || MODES[0];
     if (qb) { const span = qb.querySelector('span'); if (span) span.textContent = qm.name + ' · ' + (qm.id === 'gg' ? (G.MODE_WEAPON && G.MODE_WEAPON.gg ? G.MODE_WEAPON.gg.length : 30) + ' 级' : (qm.target ? '目标 ' + qm.target : '无尽')) + ' · ' + MAPS.length + ' 张地图'; }
     this.syncQuickInfo();
-    // 第 49 批性能优化：周榜已收进排行榜弹窗（#lobbyBoard 永久隐藏），大厅刷新时不再为隐藏区构建 101 张卡片和上百个 SVG 节点
-    const _lbBox = this.$('lobbyBoard');
-    if (_lbBox && _lbBox.offsetParent !== null) this.renderLobbyBoard();
-    this.setText('boardBadge', '3 榜');
     this.syncMusicLabel(); this.syncViewBtn();
     this.ensureDailyChip();
     this.ensureSignChip();
   },
 
-  /* ============================ 第 14 批：大厅卡片式周榜（100 名人机 + 玩家 · 每周轮换） ============================ */
-  renderLobbyBoard(force) {
-    const box = this.$('lbTrack'); if (!box || !G.getWeeklyBoard) return;
-    const S = G.S, b = G.getWeeklyBoard(force);
-    if (S.board && (S.board.myRank !== b.meRank || S.board.week !== b.week)) {
-      S.board.week = b.week; S.board.myRank = b.meRank; S.board.bestRank = Math.min(S.board.bestRank || 999, b.meRank);
-      G.persist();
-    }
-    this.setText('lbWeek', '本周 · ' + b.week + ' · 101 人');
-    this.setText('lbMe', '我的排名：第 ' + b.meRank + ' 名 · 本周击杀 ' + (S.weekKills || 0));
-    const html = b.list.map(x => `<div class="lbCard${x.isPlayer ? ' me' : ''}" data-pos="${x.rankPos}">
-        <span class="lbPos${x.rankPos <= 3 ? ' top' : ''}">${x.rankPos}</span>
-        <div class="lbAv">${operatorSVG(x.outfit, x.gender || 'male')}</div>
-        <div class="lbInfo"><b>${escapeHtml(x.name)}${x.isPlayer ? '<em>你</em>' : ''}</b><span>Lv.${x.level} ${escapeHtml(x.rankName)}</span><small>${escapeHtml(x.tierLabel || '')}</small></div>
-        <div class="lbKills"><b>${x.kills}</b><span>本周击杀</span></div>
-      </div>`).join('');
-    if (box._html !== html) {
-      box._html = html; box.innerHTML = html;
-      const meEl = box.querySelector('.lbCard.me');
-      if (meEl) { try { box.scrollLeft = Math.max(0, meEl.offsetLeft - box.clientWidth / 2 + meEl.clientWidth / 2); } catch (e) { } }
-    }
-  },
-  /* ============================ 第 25 批：排行榜总入口（周榜收进弹窗 · 新增排位段位榜 + 每周随机指标榜） ============================ */
-  lbCardHtml(x, kind, idx, tab) {
-    let big = x.kills, unit = '本周击杀', sub = `本周击杀 · ${x.matches} 场`;
-    if (kind === 1) { big = x.rp; unit = 'RP'; sub = `${x.unit ? '' : ''}${x.tierLabel} · KD ${Number(x.kd || 0).toFixed(2)} · ${x.matches} 场`; }
-    else if (kind === 2) { big = x.value; unit = x.unit || '击杀'; sub = `${x.unit} · ${x.matches} 场 · KD ${Number(x.kd || 0).toFixed(2)}`; }
-    const tierCol = x.tierColor ? ` style="color:${x.tierColor}"` : '';
-    // 第 48 批：榜单卡片全部可点击 —— 人机打开「人机档案」，玩家打开「玩家档案」
-    const clickable = (idx != null) ? ` clickable" role="button" tabindex="0" data-act="${x.isPlayer ? 'profileMe' : 'botProfile'}" data-val="${x.isPlayer ? (tab == null ? 0 : tab) : ((tab == null ? kind : tab) + ':' + idx)}` : '';
-    return `<div class="lbCard${x.isPlayer ? ' me' : ''}${clickable}">
-        <span class="lbPos${x.rankPos <= 3 ? ' top' : ''}">${x.rankPos}</span>
-        <div class="lbAv">${operatorSVG(x.outfit, x.gender || 'male')}</div>
-        <div class="lbInfo"><b>${escapeHtml(x.name)}${x.isPlayer ? '<em>你</em>' : ''}</b><span>Lv.${x.level} ${escapeHtml(x.rankName)}</span><small${tierCol}>${escapeHtml(x.tierLabel || '')}${kind !== 1 ? ' · RP ' + x.rp : ''}</small><small>${escapeHtml(sub)}</small></div>
-        <div class="lbKills"><b>${big}</b><span>${escapeHtml(unit)}</span></div>
-        ${idx != null ? `<i class="lbMore">${x.isPlayer ? '我的档案' : '查看档案'} ›</i>` : ''}
-      </div>`;
-  },
-  openBoards(tab) {
-    tab = (tab === 1 || tab === '1') ? 1 : ((tab === 2 || tab === '2') ? 2 : 0);
-    this.boardTab = tab;
-    const S = G.S;
-    let b, kind = tab;
-    if (tab === 1) b = G.getTierBoard();
-    else if (tab === 2) b = G.getRandomKillBoard();
-    else b = G.getWeeklyBoard();
-    if (tab === 0 && S.board && (S.board.myRank !== b.meRank || S.board.week !== b.week)) { S.board.week = b.week; S.board.myRank = b.meRank; G.persist(); }
-    const rb = G.getRandomKillBoard();
-    const tabs = [{ i: 0, n: '本周击杀榜' }, { i: 1, n: '排位段位榜' }, { i: 2, n: '每周随机榜 · ' + rb.metric.name.replace('本周', '') }];
-    let summary, note, subtitle;
-    if (tab === 1) {
-      const pt = tierOf(S.rp || 0);
-      summary = `<span>我的排名：<b>第 ${b.meRank} 名</b></span><span>我的段位：<b>${pt.name} ${pt.div}</b></span><span>我的 RP：<b>${S.rp || 0}</b></span><span>周榜周期：<b>${b.week}</b></span>`;
-      note = '👆 点击任意卡片查看完整「个人档案」（名信片 · 战绩 · KD · 命中率 · 近期战绩）。<br>排位段位榜：100 名玩家（段位 / RP / 等级 / 军衔各不相同）+ 你本人，共 101 人按排位 RP 从高到低排序；每周一 0 点动态轮换。';
-      subtitle = '100 名玩家 + 你 · 按排位 RP 排序 · 每周一动态轮换';
-    } else if (tab === 2) {
-      const m = b.metric;
-      summary = `<span>我的排名：<b>第 ${b.meRank} 名</b></span><span>本周主题：<b>${m.name}</b></span><span>我的${m.unit}：<b>${b.player.value}</b></span><span>周榜周期：<b>${b.week}</b></span>`;
-      note = `👆 点击任意卡片查看完整「个人档案」（名信片 · 战绩 · KD · 命中率 · 近期战绩）。<br>每周随机指标榜 · 本周主题「${m.name}」（${m.desc}）：100 名玩家 + 你本人共 101 人；每周一 0 点主题与榜单动态重排（爆头 → 狙击 → 据点 → 连杀 → KD 轮回）。`;
-      subtitle = m.name + ' · 每周动态轮换 · ' + m.desc;
-    } else {
-      summary = `<span>我的排名：<b>第 ${b.meRank} 名</b></span><span>本周击杀：<b>${S.weekKills || 0}</b></span><span>周榜周期：<b>${b.week}</b></span>`;
-      note = '👆 点击任意卡片查看完整「个人档案」（名信片 · 战绩 · KD · 命中率 · 近期战绩）。<br>每周一 0 点轮换：100 名玩家（昵称 / 等级 / 军衔 / 段位 / 角色 / 击杀每周更新）+ 你本人，共 101 人按本周击杀实时排名。等级与军衔无上限，榜上大佬可能已是「荣耀元帅 / 不朽统帅」。';
-      subtitle = '100 名玩家 + 你 · 卡片式 101 人周榜 · 每周轮换';
-    }
-    const cards = b.list.map((x, i) => this.lbCardHtml(x, kind, i, tab)).join('');
-    const body = `<div class="catTabs lbTabs">${tabs.map(t => `<button class="catTab${tab === t.i ? ' on' : ''}" data-act="boardTab" data-val="${t.i}">${t.n}</button>`).join('')}</div>
-      <div class="miniNote">${note}</div>
-      <div class="lbSummary">${summary}</div>
-      <div class="lbGrid">${cards}</div>`;
-    this.openModal('大厅排行榜', subtitle, body, [{ label: '关闭', fn: () => this.closeModal() }]);
-  },
-  openLeaderboard() { this.openBoards(0); },
+  /* v96 M3：虚拟周榜 / 段位榜 / 随机榜及人机档案已整体移除，由个人战绩中心（openProfile）替代。 */
 
   /* ============================ 第 14 批：每周抽奖活动（5 次） ============================ */
   openLottery() {
@@ -754,7 +670,7 @@ const UI = G.UI = {
     const d = this.deploy, map = Game.getMap(d.mapId, d.mode === 'war'), meta = map.meta, mdef = MMAP[d.mode], diff = DIFFS[d.diff];
     this.setText('deployTitle', d.training ? '训练场' : d.ranked ? '排位赛' : mdef.name);
     const _rule = d.ranked ? G.rankedRule(G.S.rp) : null, _sea = G.seasonOf ? G.seasonOf() : null;
-    this.setText('deploySub', d.training ? '新兵训练 · 熟悉地图与枪械（经验减半）' : d.ranked ? (_rule.label + ' · 胜利获得 RP · 统一生命 100 / 禁海克斯 · 赛季 ' + _sea.id + '/' + (_sea.total || 6) + ' ' + (_sea.name || '') + ' 剩 ' + _sea.daysLeft + ' 天') : mdef.desc);
+    this.setText('deploySub', d.training ? '新兵训练 · 熟悉地图与枪械（经验减半 · 本地单机）' : d.ranked ? ('本地 Bot 模拟排位 · ' + _rule.label + ' · 胜利获得 RP · 统一生命 100 / 禁海克斯 · 赛季 ' + _sea.id + '/' + (_sea.total || 6) + ' ' + (_sea.name || '') + ' 剩 ' + _sea.daysLeft + ' 天') : ('本地单机 Bot 对战 · ' + mdef.desc));
     this.setText('dpModeTag', mdef.short + ' · ' + mdef.name);
     this.setText('dpDiffTag', d.ranked ? (diff.name + (d.ranked && _rule.bonus > 0 ? ' +' + Math.round(_rule.bonus * 100) + '%' : '') + '难度') : (diff.name + '难度'));
     this.setText('dpMapName', meta.name);
@@ -1072,9 +988,6 @@ const UI = G.UI = {
     if (act === 'replayRecord') { this.openReplay(val); return; }
     if (act === 'taczImport') { const inp = this.$('taczZipInput'); if (inp) inp.click(); return; }   // 第 93 批：本地 TaCZ 枪包导入
     if (act === 'taczClearCache') { if (G.TaczRuntime && G.TaczRuntime.clearBundleCache) { G.TaczRuntime.clearBundleCache().then(ok => { this.toast(ok ? '已清除本机缓存的 TaCZ 枪包；刷新页面后生效' : '清除缓存失败，请稍后再试'); }); } return; }
-    /* 第 48 批：榜单卡片 → 玩家 / 人机档案 */
-    if (act === 'profileMe') { this.boardTab = parseInt(val, 10) || 0; this._profileFromBoard = this.boardTab; this.openProfile(); return; }
-    if (act === 'botProfile') { this.openBotProfile(val); return; }
     if (act === 'settingsTab') { this.settingsTab = parseInt(val, 10) === 1 ? 1 : 0; this.keepScroll(() => this.openSettings()); return; }
     if (act.indexOf('acc') === 0) { this.accAct(act, val, el); return; }   // 第 26 批：账号与云同步操作
     if (act === 'bpBuy') {
@@ -1083,7 +996,7 @@ const UI = G.UI = {
         G.persist(); sfx('rank');
         this.toast('🎫 赛季通行证已解锁！立即补发 ' + res.rewards.length + ' 项奖励');
         this.keepScroll(() => this.openPass());
-      } else if (res.reason === 'cp') { this.toast('CP 不足：购买赛季通行证需要 100 CP（当前 ' + Math.floor(S.cp || 0) + ' CP，打匹配/排位或开箱抽奖可获得）'); }
+      } else if (res.reason === 'cp') { this.toast('CP 不足：购买赛季通行证需要 100 CP（当前 ' + Math.floor(S.cp || 0) + ' CP，打快速作战/排位赛或开箱抽奖可获得）'); }
       else this.toast('赛季通行证已解锁');
       return;
     }
@@ -1121,7 +1034,6 @@ const UI = G.UI = {
       this.toast('近战武器已装备：' + w.name + '（战斗中按 3 切换，左键挥砍）');
       this.keepScroll(() => this.openLoadout());
     } else if (act === 'pickCat') { this.loadoutCat = val || 'all'; this.keepScroll(() => this.openLoadout()); }
-    else if (act === 'boardTab') { this.boardTab = parseInt(val, 10) || 0; this.keepScroll(() => this.openBoards(this.boardTab)); }
     else if (act === 'buyMeta') {
       const u = G.META_UPS.find(x => x.id === val); if (!u) return;
       S.meta = S.meta || {}; const lvl = S.meta[val] || 0;
@@ -1376,7 +1288,6 @@ const UI = G.UI = {
       let v = (inp && inp.value || '').trim().slice(0, 10);
       if (!v) v = '狼牙';
       S.name = v; G.persist();
-      if (G.getWeeklyBoard) G.getWeeklyBoard(true);
       this.toast('代号已更新：' + v); this.closeModal(); this.refreshMenu();
     }
   },
@@ -1402,91 +1313,45 @@ const UI = G.UI = {
     if (k === 'fov' && Game.camera) { Game.camera.fov = S.settings.fov; Game.camera.updateProjectionMatrix(); }
   },
 
-  /* ============================ 第 48 批：人机档案（大厅排行榜任意人机卡片点击查看，布局同玩家资料） ============================ */
-  openBotProfile(val) {
-    const parts = String(val == null ? '' : val).split(':');
-    const tab = parseInt(parts[0], 10) || 0;
-    const idx = parseInt(parts[1], 10);
-    let b;
-    if (tab === 1) b = G.getTierBoard(); else if (tab === 2) b = G.getRandomKillBoard(); else b = G.getWeeklyBoard();
-    const x = b && b.list ? b.list[idx] : null;
-    if (!x) { this.toast('该玩家资料已刷新，请返回排行榜重试'); return; }
-    if (x.isPlayer) { this._profileFromBoard = tab; this.openProfile(); return; }
-    const p = G.getBotProfile(x, tab, b.week);
-    if (!p) { this.toast('资料生成失败，请重试'); return; }
-    const curCard = CARDS[p.card] || CARDS[0];
-    const achsDone = p.achDone, cardsUn = p.cardsUn;
-    const cell = (label, val, wide) => `<div class="pfCard${wide ? ' pfWide' : ''}"><b>${val}</b><span>${label}</span></div>`;
-    const tp = Math.max(0, Math.round(p.timePlayed || 0)), tMin = Math.floor(tp / 60), tSec = tp % 60;
-    const timeStr = tMin >= 60 ? (Math.floor(tMin / 60) + ' 小时 ' + (tMin % 60) + ' 分') : (tMin + ' 分 ' + tSec + ' 秒');
-    const wtop = (p.wTop || []).map(w => escapeHtml(w.name) + ' ×' + w.n).join(' · ') || '暂无记录';
-    const mtop = (p.mTop || []).map(m => escapeHtml(m.name) + ' ×' + m.n).join(' · ') || '暂无记录';
-    const pad2 = n => String(n).padStart(2, '0');
-    const fmtRecDate = ts => { const dt = new Date(ts || Date.now()); return (dt.getMonth() + 1) + '/' + dt.getDate() + ' ' + pad2(dt.getHours()) + ':' + pad2(dt.getMinutes()); };
-    const fmtDurS = sec => { sec = Math.max(0, Math.floor(sec || 0)); return Math.floor(sec / 60) + ':' + pad2(sec % 60); };
-    const recent = p.recent || [];
-    const rw = recent.filter(rc => rc.win && !rc.draw).length, rl = recent.filter(rc => !rc.win && !rc.draw).length, rd = recent.length - rw - rl;
-    const histHtml = recent.map(rc => {
-      const resCls = rc.draw ? 'draw' : (rc.win ? 'win' : 'lose');
-      const resTxt = rc.draw ? '平局' : (rc.win ? '胜利' : '失败');
-      return `<div class="pfHistRow botHist ${resCls}">
-        <span class="phRes">${resTxt}</span>
-        <div class="phMid"><b>${escapeHtml(rc.modeName || '')} · ${escapeHtml(rc.mapName || '')}${rc.ranked ? '<em>排位</em>' : ''}</b><span>${fmtRecDate(rc.ts)} · 用时 ${fmtDurS(rc.dur)} · ${escapeHtml(rc.scoreText || '')}</span></div>
-        <div class="phKd"><b>${rc.k || 0} / ${rc.d || 0} / ${rc.a || 0}</b><span>击杀 / 阵亡 / 助攻</span></div>
-        <span class="phPlay">无回放</span>
-      </div>`;
-    }).join('');
-    const boardName = tab === 1 ? '排位段位榜' : (tab === 2 ? ('每周随机榜 · ' + ((b.metric && b.metric.name) || '随机指标')) : '本周击杀榜');
-    const boardValTxt = tab === 1 ? (p.rp + ' RP') : (tab === 2 ? (String(p.boardValue) + ' ' + (p.boardUnit || '')) : (p.weeklyKills + ' 击杀'));
-    const body = `
-      <div class="bpHead">
-        <div class="bpHero">
-          <div class="bpAv">${operatorSVG(p.outfit, p.gender)}</div>
-          <div class="bpAvInfo"><b>${escapeHtml(p.name)}</b><span>Lv.${p.level} ${escapeHtml(p.rankName)} · ${escapeHtml(p.tierLabel)}</span><small>${p.gender === 'female' ? '♀ 女角色' : '♂ 男角色'} · 档案已同步</small></div>
-          <div class="bpRank"><b>#${p.boardRank}</b><span>${escapeHtml(boardName)}</span><small>${escapeHtml(boardValTxt)} · ${escapeHtml(b.week || b.w || '')}</small></div>
-        </div>
-        <div class="pfCardWrap">${cardHTML(curCard, p.name, 'Lv.' + p.level + ' ' + p.rankName + ' · ' + p.tierLabel, 'big')}</div>
-      </div>
-      <div class="miniNote" style="margin-top:6px">以上为 ${escapeHtml(p.name)} 的公开战绩信息：等级 / 军衔 / 段位 / KD / 场次与本周榜单卡片完全一致，每周榜单更新后名次与战绩同步刷新；最近 6 场对战仅保留战绩摘要，不保存回放。</div>
-      <div class="secTitle" style="margin-top:8px">最近对战记录</div>
-      <div class="pfHist">${histHtml || '<div class="miniNote">暂无对战记录</div>'}</div>
-      <div class="secTitle" style="margin-top:8px">战绩总览</div>
-      <div class="pfGrid">
-        ${cell('作战代号', escapeHtml(p.name))}${cell('军衔 / 等级', p.level + ' 级 · ' + escapeHtml(p.rankName))}${cell('段位 / RP', escapeHtml(p.tierLabel) + ' · ' + p.rp + ' RP')}${cell('经验进度', p.exp.into + ' / ' + p.exp.need + ' XP')}
-        ${cell('总场次', p.matches)}${cell('胜场 / 胜率', p.wins + ' 胜 · ' + p.winRate.toFixed(1) + '%')}${cell('总击杀', p.totalKills)}${cell('总阵亡', p.totalDeaths)}
-        ${cell('K/D', p.kd.toFixed(2))}${cell('爆头 / 爆头率', p.headshots + ' · ' + p.hsRate.toFixed(1) + '%')}${cell('命中率', p.accuracy.toFixed(1) + '%')}${cell('助攻', p.assists)}
-        ${cell('最高连杀', p.bestStreak)}${cell('最高连胜', p.bestWinStreak)}${cell('排位场次 / 胜率', p.rankedMatches + ' 场 · ' + p.rankedWinRate.toFixed(1) + '%')}${cell('排位胜场', p.rankedWins)}
-        ${cell('累计得分', p.totalScore)}${cell('据点占领', p.domCaptures)}${cell('安包 / 拆包', p.bombPlants + ' / ' + p.bombDefuses)}${cell('确认击杀', p.confirms)}
-        ${cell('每日任务完成', p.tasksDone)}${cell('游玩时长', timeStr)}${cell('生存最高波', p.bestWave)}${cell('双倍经验场次', p.doubleXpMatches)}
-        ${cell('海克斯强化累计', p.hexTotal)}${cell('姿态击杀', p.stanceKills)}${cell('已解锁名片', cardsUn + ' / ' + CARDS.length)}${cell('成就达成', achsDone + ' / ' + ACHS.length)}
-        ${cell('近' + recent.length + '场战绩', rw + ' 胜 · ' + rl + ' 负' + (rd ? ' · ' + rd + ' 平' : ''))}${cell('CP 点数', p.cp)}${cell('军需箱 / 累计开箱', p.boxes + ' / ' + p.cratesTotal)}${cell('抽奖次数', p.drawsTotal)}${cell('军衔无上限', '当前第 ' + p.level + ' 级 · ' + escapeHtml(p.rankName))}
-        ${cell('本赛季', escapeHtml(p.seasonText))}${cell('本周榜单', escapeHtml(boardName) + ' 第 ' + p.boardRank + ' 名 · ' + escapeHtml(boardValTxt))}${cell('本周击杀', p.weeklyKills)}${cell('本周场次', p.weeklyMatches ? (p.weeklyMatches + ' 场') : '—')}
-        ${cell('常用武器 TOP3', wtop, true)}${cell('常用模式 TOP3', mtop, true)}
-      </div>
-      <div class="miniNote" style="margin-top:8px">以上为 ${escapeHtml(p.name)} 的公开战绩档案：等级与军衔无上限，段位、RP、KD、爆头率、命中率、常用武器与最近战绩均与本周榜单同步更新。</div>`;
-    this.openModal('个人档案', `${escapeHtml(p.name)} · ${boardName} 第 ${p.boardRank} 名 · ${escapeHtml(p.tierLabel)} · 每周轮换`, body, [{ label: '← 返回排行榜', cls: 'ghost', fn: () => this.openBoards(tab) }, { label: '关闭', fn: () => this.closeModal() }]);
-  },
-
-  /* ============================ 第 9 批：玩家资料（统一查看全部战绩 / KD / 命中率 / 常用武器等） ============================ */
+  /* ============================ v96 M3：个人战绩中心（纯本地统计，替代虚拟真人排行榜） ============================ */
   openProfile() {
     const S = G.S, st = S.stats || {}, r = G.rankInfo(), t = tierOf(S.rp);
-    const sea = G.seasonOf ? G.seasonOf() : null, ss = S.season || {}, wb = G.getWeeklyBoard ? G.getWeeklyBoard() : null;
+    const sea = G.seasonOf ? G.seasonOf() : null, ss = S.season || {};
     const kd = S.deaths > 0 ? (S.kills / S.deaths) : (S.kills || 0);
     const winRate = S.matches ? (S.wins / S.matches * 100) : 0;
     const hsRate = S.kills ? ((S.headshots || 0) / S.kills * 100) : 0;
     const acc = (st.shotsFired || 0) > 0 ? ((st.shotsHit || 0) / st.shotsFired * 100) : 0;
     const rankedRate = (S.rankedMatches || 0) > 0 ? ((S.rankedWins || 0) / S.rankedMatches * 100) : 0;
-    const wtop = Object.entries(st.weaponKills || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, n]) => ((WMAP[id] || {}).name || id) + ' ×' + n).join(' · ') || '暂无记录';
-    const mtop = Object.entries(st.modePlays || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, n]) => ((MMAP[id] || {}).name || id) + ' ×' + n).join(' · ') || '暂无记录';
+    const peakRp = Math.max(Number(S.peakRp) || 0, Number(S.rp) || 0, (ss && Number(ss.peakRp)) || 0);
     const tp = Math.max(0, Math.round(st.timePlayed || 0)), tMin = Math.floor(tp / 60), tSec = tp % 60;
     const timeStr = tMin >= 60 ? (Math.floor(tMin / 60) + ' 小时 ' + (tMin % 60) + ' 分') : (tMin + ' 分 ' + tSec + ' 秒');
     const achsDone = ACHS.filter(a => S.ach && S.ach[a.id]).length;
     const cardsUn = cardsUnlocked(S).length;
     const curCard = CARDS.find(c => c.id === S.loadout.card) || CARDS[0];
     const cell = (label, val, wide) => `<div class="pfCard${wide ? ' pfWide' : ''}"><b>${val}</b><span>${label}</span></div>`;
-    // 第 10 批：近期对战记录 + 回放入口
+    // ---- 各模式统计 ----
+    const msObj = (st.modeStats && typeof st.modeStats === 'object') ? st.modeStats : {};
+    const modeIds = Object.keys(msObj).filter(id => msObj[id] && (msObj[id].matches || 0) > 0)
+      .sort((a, b) => (msObj[b].matches || 0) - (msObj[a].matches || 0));
+    const modeNameOf = id => ((MODES.find(m => m.id === id) || {}).name || (MMAP[id] || {}).name || id);
+    const modeRowsHtml = modeIds.length ? modeIds.map(id => {
+      const m = msObj[id], mt = m.matches || 0, w = m.wins || 0, d = m.deaths || 0, k = m.kills || 0;
+      const wr = mt ? (w / mt * 100).toFixed(1) + '%' : '—';
+      const mkd = d > 0 ? (k / d).toFixed(2) : (k ? String(k) : '—');
+      return `<tr><td><b>${escapeHtml(modeNameOf(id))}</b></td><td>${mt}</td><td>${w}</td><td>${wr}</td><td>${k}</td><td>${d}</td><td>${mkd}</td><td>${Math.round(m.score || 0)}</td></tr>`;
+    }).join('') : `<tr><td colspan="8" style="color:var(--dim);text-align:center;padding:9px">暂无模式统计：完成任意一局对战后自动记录</td></tr>`;
+    // ---- 各武器击杀 ----
+    const wk = st.weaponKills || {};
+    const wList = Object.keys(wk).filter(id => (wk[id] || 0) > 0).sort((a, b) => wk[b] - wk[a]);
+    const wListHtml = wList.length ? `<div class="pcWGrid">${wList.map(id => `<div class="pcWItem"><span>${escapeHtml((WMAP[id] || {}).name || id)}</span><b>${wk[id]} 杀</b></div>`).join('')}</div>`
+      : `<div class="miniNote">暂无武器击杀记录</div>`;
+    // ---- 最佳单局 / 最长连杀 ----
+    const bm = (st.bestMatch && typeof st.bestMatch === 'object') ? st.bestMatch : null;
+    const bmTxt = bm ? `${bm.kills || 0} 杀 · ${Math.round(bm.score || 0)} 分` : '暂无记录';
+    const bmSub = bm ? `${escapeHtml(bm.modeName || '')}${bm.mapName ? ' · ' + escapeHtml(bm.mapName) : ''}${bm.win ? ' · 胜利' : ''}` : '完成一局后记录';
+    // ---- 最近 20 场本地对局 ----
     const hist = Array.isArray(st.history) ? st.history.filter(x => x && typeof x === 'object') : [];
-    const recent = hist.slice(0, 8);
+    const recent = hist.slice(0, 20);
     const rw = recent.filter(x => x.win && !x.draw).length, rl = recent.filter(x => !x.win && !x.draw).length, rd = recent.length - rw - rl;
     const pad2 = n => String(n).padStart(2, '0');
     const fmtRecDate = ts => { const dt = new Date(ts || Date.now()); return (dt.getMonth() + 1) + '/' + dt.getDate() + ' ' + pad2(dt.getHours()) + ':' + pad2(dt.getMinutes()); };
@@ -1502,33 +1367,47 @@ const UI = G.UI = {
         <div class="phKd"><b>${rc.k || 0} / ${rc.d || 0} / ${rc.a || 0}</b><span>击杀 / 阵亡 / 助攻</span></div>
         <span class="phPlay">${hasRep ? '▶ 回放' : '无回放'}</span>
       </div>`;
-    }).join('') : `<div class="miniNote">暂无对战记录：完成任意一局对战后，这里会自动记录胜负、K/D、得分与主武器，并生成可播放的战术回放。</div>`;
+    }).join('') : `<div class="miniNote">暂无对战记录：完成任意一局对战后，这里会自动记录胜负、K/D、得分与主武器（本地最多保留最近 20 场）。</div>`;
+    // ---- 个人成就 ----
+    const achHtml = `<div class="achList pcAch">${ACHS.map(a => {
+      const ok = !!(S.ach && S.ach[a.id]);
+      return `<div class="achItem${ok ? ' done' : ''}"><i>${a.icon}</i><div><b>${escapeHtml(a.name)}</b><span>${escapeHtml(a.desc)}</span></div><em>${ok ? '已达成' : '未达成'}</em></div>`;
+    }).join('')}</div>`;
+    const kpi = `<div class="pcKpi">
+      ${cell('总击杀', S.kills || 0)}${cell('胜场', S.wins || 0)}${cell('胜率', winRate.toFixed(1) + '%')}${cell('K / D', kd.toFixed(2))}${cell('历史最高 RP', peakRp)}${cell('最长连杀', S.bestStreak || 0)}
+    </div>`;
     const body = `
       <div class="pfHero">
         <div class="pfCardWrap">${cardHTML(curCard, S.name, 'Lv.' + r.rank + ' ' + r.name + ' · ' + t.name + ' ' + t.div, 'big')}</div>
       </div>
-      <div class="secTitle" style="margin-top:2px">近期对战记录 · 战术回放</div>
+      <div class="miniNote" style="margin-bottom:6px">📊 以下全部为保存在本机的个人战绩（单机 Bot 对战模拟，不上传云端、不展示虚构真人排名）。</div>
+      ${kpi}
+      <div class="secTitle" style="margin-top:8px">最佳单局</div>
+      <div class="pfCard pfWide"><b>${bmTxt}</b><span>${bmSub}${(S.bestScore || 0) > 0 ? ' · 单局最高得分 ' + Math.round(S.bestScore) : ''}</span></div>
+      <div class="secTitle" style="margin-top:8px">各模式统计</div>
+      <table class="pcTbl"><thead><tr><th>模式</th><th>场次</th><th>胜场</th><th>胜率</th><th>击杀</th><th>阵亡</th><th>K/D</th><th>累计得分</th></tr></thead><tbody>${modeRowsHtml}</tbody></table>
+      <div class="secTitle" style="margin-top:8px">各武器击杀 · 共 ${wList.length} 把</div>
+      ${wListHtml}
+      <div class="secTitle" style="margin-top:8px">最近 ${recent.length} 场本地对局${recent.length ? '（' + rw + ' 胜 · ' + rl + ' 负' + (rd ? ' · ' + rd + ' 平' : '') + '）' : ''}</div>
       <div class="pfHist">${histHtml}</div>
-      <div class="miniNote" style="margin-top:5px">点击带「▶ 回放」的记录即可看战术俯视回放（支持暂停 / 倍速 / 拖动进度条）。为节省存储空间，回放数据只在本次游戏会话内保留、不写入存档，刷新或重开游戏后自动释放；最近 8 场战绩永久保存。</div>
-      <div class="secTitle" style="margin-top:8px">战绩总览</div>
+      <div class="miniNote" style="margin-top:5px">点击带「▶ 回放」的记录即可看战术俯视回放（支持暂停 / 倍速 / 拖动进度条）。为节省存储空间，回放数据只在本次游戏会话内保留、不写入存档；最近 20 场战绩摘要保存在本地存档中。</div>
+      <div class="secTitle" style="margin-top:8px">个人成就 · 已达成 ${achsDone} / ${ACHS.length}</div>
+      ${achHtml}
+      <div class="secTitle" style="margin-top:8px">更多本地统计</div>
       <div class="pfGrid">
-        ${cell('作战代号', escapeHtml(S.name))}${cell('军衔 / 等级', r.rank + ' 级 · ' + r.name)}${cell('段位 / RP', t.name + ' ' + t.div + ' · ' + (S.rp || 0) + ' RP')}${cell('经验进度', r.into + ' / ' + r.need + ' XP')}
-        ${cell('总场次', S.matches || 0)}${cell('胜场 / 胜率', (S.wins || 0) + ' 胜 · ' + winRate.toFixed(1) + '%')}${cell('总击杀', S.kills || 0)}${cell('总阵亡', S.deaths || 0)}
-        ${cell('K/D', kd.toFixed(2))}${cell('爆头 / 爆头率', (S.headshots || 0) + ' · ' + hsRate.toFixed(1) + '%')}${cell('命中率', acc.toFixed(1) + '%')}${cell('助攻', st.assists || 0)}
-        ${cell('最高连杀', S.bestStreak || 0)}${cell('最高连胜', S.bestWinStreak || 0)}${cell('排位场次 / 胜率', (S.rankedMatches || 0) + ' 场 · ' + rankedRate.toFixed(1) + '%')}${cell('排位胜场', S.rankedWins || 0)}
+        ${cell('作战代号', escapeHtml(S.name))}${cell('军衔 / 等级', r.rank + ' 级 · ' + r.name)}${cell('当前段位 / RP', t.name + ' ' + t.div + ' · ' + (S.rp || 0) + ' RP')}${cell('经验进度', r.into + ' / ' + r.need + ' XP')}
+        ${cell('总场次', S.matches || 0)}${cell('总阵亡', S.deaths || 0)}${cell('爆头 / 爆头率', (S.headshots || 0) + ' · ' + hsRate.toFixed(1) + '%')}${cell('命中率', acc.toFixed(1) + '%')}
+        ${cell('助攻', st.assists || 0)}${cell('最高连胜', S.bestWinStreak || 0)}${cell('排位场次 / 胜率', (S.rankedMatches || 0) + ' 场 · ' + rankedRate.toFixed(1) + '%')}${cell('排位胜场', S.rankedWins || 0)}
         ${cell('累计得分', Math.round(st.totalScore || 0))}${cell('据点占领', st.domCaptures || 0)}${cell('安包 / 拆包', (st.bombPlants || 0) + ' / ' + (st.bombDefuses || 0))}${cell('确认击杀', st.confirms || 0)}
         ${cell('每日任务完成', st.tasksDone || 0)}${cell('游玩时长', timeStr)}${cell('生存最高波', S.bestWave || 0)}${cell('双倍经验场次', st.doubleXpMatches || 0)}
         ${cell('海克斯强化累计', st.hexTotal || 0)}${cell('姿态击杀', st.stanceKills || 0)}${cell('已解锁名片', cardsUn + ' / ' + CARDS.length)}${cell('成就达成', achsDone + ' / ' + ACHS.length)}
-        ${cell('近8场战绩', recent.length ? (rw + ' 胜 · ' + rl + ' 负' + (rd ? ' · ' + rd + ' 平' : '')) : '暂无记录')}
         ${cell('CP 点数', Math.floor(S.cp || 0))}${cell('军需箱 / 累计开箱', (S.boxes || 0) + ' / ' + (S.cratesTotal || 0))}${cell('抽奖次数', (st.draws || 0))}${cell('军衔无上限', '当前第 ' + r.rank + ' 级 · ' + r.name)}
-        ${cell('本赛季', sea ? (sea.id + '/' + (sea.total || G.SEASON_COUNT || 6) + ' · ' + (sea.name || '') + ' · 剩 ' + sea.daysLeft + ' 天 · 最高 ' + tierOf(ss.peakRp || 0).label) : '-')}${cell('周榜排名', wb ? ('第 ' + wb.meRank + ' / 101 名 · 本周击杀 ' + (S.weekKills || 0)) : '-')}${cell('赛季软重置', (ss.resets && ss.resets.length) ? (ss.resets.length + ' 次 · 上次 ' + ss.resets[ss.resets.length - 1].peakTier + ' → ' + ss.resets[ss.resets.length - 1].newTier) : '尚未重置')}
-        ${cell('常用武器 TOP3', wtop, true)}${cell('常用模式 TOP3', mtop, true)}
+        ${cell('本赛季', sea ? (sea.id + '/' + (sea.total || G.SEASON_COUNT || 6) + ' · ' + (sea.name || '') + ' · 剩 ' + sea.daysLeft + ' 天 · 最高 ' + tierOf(ss.peakRp || 0).label) : '-')}${cell('赛季软重置', (ss.resets && ss.resets.length) ? (ss.resets.length + ' 次 · 上次 ' + ss.resets[ss.resets.length - 1].peakTier + ' → ' + ss.resets[ss.resets.length - 1].newTier) : '尚未重置')}
       </div>
-      <div class="miniNote" style="margin-top:8px">以上战绩跨对局永久累计；等级与军衔无上限（18 级元帅后进入荣耀 / 不朽 / 传说…星级军衔）；排位每 3 个月一个赛季，共 S1–S6 六个主题赛季，18 个月一轮循环；换季按赛季最高段位 + 最高分软重置，不会掉回最低段位重新开始。</div>`;
-    const _pfFoot = [];
-    if (this._profileFromBoard != null) { const _bt = this._profileFromBoard; this._profileFromBoard = null; _pfFoot.push({ label: '← 返回排行榜', cls: 'ghost', fn: () => this.openBoards(_bt) }); }
-    _pfFoot.push({ label: '✎ 修改代号', cls: 'ghost', fn: () => this.openRename() }, { label: '关闭', fn: () => this.closeModal() });
-    this.openModal('玩家档案', '大厅左上角档案卡 · 战绩总览 · 对战记录 · 战术回放 · K/D · 赛季', body, _pfFoot);
+      <div class="miniNote" style="margin-top:8px">以上战绩跨对局永久累计并保存在本机；等级与军衔无上限（18 级元帅后进入荣耀 / 不朽 / 传说…星级军衔）；排位每 3 个月一个赛季，共 S1–S6 六个主题赛季，18 个月一轮循环；换季按赛季最高段位 + 最高分软重置。</div>`;
+    this.openModal('个人战绩中心', '本地战绩 · 模式统计 · 武器击杀 · 最佳单局 · 最近 20 场 · 个人成就', body, [
+      { label: '✎ 修改代号', cls: 'ghost', fn: () => this.openRename() }, { label: '关闭', fn: () => this.closeModal() }
+    ]);
   },
 
   /* ============================ 第 10 批：对战回放（战术俯视） ============================ */
@@ -2079,9 +1958,9 @@ const UI = G.UI = {
     try { localStorage.setItem('cod_op_guide_seen_v1', '1'); } catch (e) { }
     const body = `<div class="miniNote"><b>欢迎来到《使命行动》！</b> 这是单文件 3D 横屏射击游戏，电脑端与手机横屏都可玩；下面 3 步帮你快速上手，详细操作随时可在「设置」中调整。</div>
       <div class="achList">
-        <div class="it"><i>1️⃣</i><span><b>选模式开打</b>：大厅左下「全部模式」选地图/规则，或直接点「⚡ 快速匹配」；手机可横屏，触屏按键位置/大小/透明度都能在设置里自定义。</span></div>
+        <div class="it"><i>1️⃣</i><span><b>选模式开打</b>：大厅左下「全部模式」选地图/规则，或直接点「⚡ 快速作战」；手机可横屏，触屏按键位置/大小/透明度都能在设置里自定义。</span></div>
         <div class="it"><i>2️⃣</i><span><b>配好装备</b>：右侧「背包」编辑四组配装（按 ~ 切换，阵亡后下次复活生效），「🔧 枪械改装」可改瞄准镜/枪口/枪管/握把/弹匣/枪托并 360° 预览模型。</span></div>
-        <div class="it"><i>3️⃣</i><span><b>做任务拿奖励</b>：每天完成每日任务与月签到，打快速匹配 / 排位赛提升赛季通行证等级；抽奖 / 军需箱 / 通行证奖励会优先补发你尚未拥有的收藏。</span></div>
+        <div class="it"><i>3️⃣</i><span><b>做任务拿奖励</b>：每天完成每日任务与月签到，打快速作战 / 本地排位赛提升赛季通行证等级；抽奖 / 军需箱 / 通行证奖励会优先补发你尚未拥有的收藏。</span></div>
       </div>
       <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><span class="tag or">操作提示</span><span class="tag">左键开火</span><span class="tag">右键/开镜键瞄准</span><span class="tag">G 长按丢雷</span><span class="tag">4 打针</span><span class="tag">空格翻越</span></div>`;
     this.openModal('🧭 新手指引', '3 步快速上手 · ' + (manual ? '随时可从侧栏重新打开' : '首次进入自动提示'), body, [
@@ -2271,7 +2150,7 @@ const UI = G.UI = {
         ? `<span class="bpOwned">✅ 已解锁</span><small>奖励已发放至 Lv.${Math.min(b.granted, G.BP_MAX_LV)}${b.extraGranted ? ' · 额外 ' + b.extraGranted + ' 份' : ''}</small>`
         : `<span class="bpOwned no">🔒 未解锁</span><button class="btn bpBuyBtn" data-act="bpBuy">💎 100 CP 购买赛季通行证</button><small>当前 CP ${Math.floor(S.cp || 0)} · 购买后立即补发 1–${b.lv} 级全部奖励</small>`}</div>
     </div>
-    <div class="bpTip">🎫 打「快速匹配 / 排位赛」（非训练场）获得赛季通行证经验：胜利 +60 起 · 击杀 +3 / 个 · 排位再 +35 · MVP +25 · 生存每波 +4；150 级满级后继续升级每次给随机奖励（稀有角色 / 高级武器 / 枪皮 / 名片 / CP / 军需箱 / 强化养成）。每季 90 天，只显示当前赛季；S6 结束后赛季继续轮换，新赛季的名称与奖励表都会随机重新生成、各不相同；换季自动重置：上赛季等级归档、新赛季重新从 Lv.1 开始。</div>
+    <div class="bpTip">🎫 打「快速作战 / 本地 Bot 排位赛」（非训练场）获得赛季通行证经验：胜利 +60 起 · 击杀 +3 / 个 · 排位再 +35 · MVP +25 · 生存每波 +4；150 级满级后继续升级每次给随机奖励（稀有角色 / 高级武器 / 枪皮 / 名片 / CP / 军需箱 / 强化养成）。每季 90 天，只显示当前赛季；S6 结束后赛季继续轮换，新赛季的名称与奖励表都会随机重新生成、各不相同；换季自动重置：上赛季等级归档、新赛季重新从 Lv.1 开始。</div>
     <div class="bpColl">
       <span>🎭 角色图鉴 <b>${col.chars.length}</b></span><span>🎨 枪皮图鉴 <b>${col.skins.length}</b></span><span>🖼 名片图鉴 <b>${col.cards.length}</b></span><span>🔫 提前解锁武器 <b>${col.weapons.length}</b></span>
       ${(col.weapons || []).length ? `<span class="bpWlist">本季提前解锁：${col.weapons.map(id => WMAP[id] ? WMAP[id].name : id).join(' / ')}（背包可直接装备）</span>` : ''}
@@ -2452,7 +2331,7 @@ const UI = G.UI = {
       <div class="setRow"><span>🎞 帧数上限（30 / 60 / 90 / 无限帧）</span><div class="mini">${[['30', '30帧'], ['60', '60帧'], ['90', '90帧'], ['unlimited', '无限帧']].map(([v, l]) => `<button class="miniB${(st.fpsCap || 'unlimited') === v ? ' on' : ''}" data-act="setFpsCap" data-val="${v}">${l}</button>`).join('')}</div></div>
       <div class="setRow"><span>🖥 分辨率（自动 = 动态分辨率保帧率）</span><div class="mini">${[['auto', '自动'], ['low', '流畅'], ['mid', '均衡'], ['high', '高清'], ['ultra', '超清']].map(([v, l]) => `<button class="miniB${(st.res || 'auto') === v ? ' on' : ''}" data-act="setResolution" data-val="${v}">${l}</button>`).join('')}</div></div>
       <div class="setRow"><span>🪟 窗口化设置（浏览器全屏 / 窗口）</span><div class="mini">${[['window', '窗口化'], ['fullscreen', '全屏']].map(([v, l]) => `<button class="miniB${(st.windowMode || 'window') === v ? ' on' : ''}" data-act="setWindowMode" data-val="${v}">${l}</button>`).join('')}</div></div>
-      <div class="setRow"><span>操作说明</span><span style="font-size:10px;color:var(--dim);text-align:right;max-width:62%">${Game.isTouch ? '左摇杆移动 · 右半屏滑动瞄准 · 右侧开火/开镜/换弹/跳跃/翻越/切枪/手雷按钮 ·「💉」按钮打针回血（每次复活 3 次）·「滑铲」键快速滑铲 · 方向键向前推到底自动冲刺（无需奔跑键，松手自动解除） · 自动辅助只在上方本设置中开启（默认全关） · 左侧「一人称/三人称」切换视角 · 靠近任意掉落武器点「拾起更换」提示即可替换当前槽位（阵亡后恢复自有武器；设置可开自动拾取） · 左侧「（团队）/（全部）」按钮聊天（PC 也可按 J / K）' : 'WASD 移动 · 按住左 Shift 奔跑 · 鼠标瞄准 · 左键开火 · 右键开镜 · R 换弹 · 4 打针回血（每次复活 3 次）· 空格跳跃 / 面对矮障碍自动翻越 · 左 Shift 双手抱枪冲刺 / 左 Ctrl 单手举枪冲刺 · 按住任一冲刺键 + C 滑铲（滑铲中按空格可滑铲跳）· 单独 C 蹲下 · Z 趴下 · 1/2/3 或鼠标滚轮切枪 · F 拾起更换武器 / 上下车 · G 手雷 · Q 战术弹 · E 连杀奖励 · X 扫描 · V 切换第一/第三人称 · 长按 Tab 战况（松开即关）· J 团队聊天 / K 全部聊天 · Alt 海克斯三选一（1/2/3 选择，排位/爆破/军备禁用）· Esc 暂停 · 自动辅助只在本设置中开启（默认全关）'}</span></div>
+      <div class="setRow"><span>操作说明</span><span style="font-size:10px;color:var(--dim);text-align:right;max-width:62%">${Game.isTouch ? '左摇杆移动 · 右半屏滑动瞄准 · 右侧开火/开镜/换弹/跳跃/翻越/切枪/手雷按钮 ·「💉」按钮打针回血（每次复活 3 次）·「滑铲」键快速滑铲 · 方向键向前推到底自动冲刺（无需奔跑键，松手自动解除） · 自动辅助只在上方本设置中开启（默认全关） · 左侧「一人称/三人称」切换视角 · 靠近任意掉落武器点「拾起更换」提示即可替换当前槽位（阵亡后恢复自有武器；设置可开自动拾取） · 人机无线电会自动显示在左上聊天框（无需手动输入）' : 'WASD 移动 · 按住左 Shift 奔跑 · 鼠标瞄准 · 左键开火 · 右键开镜 · R 换弹 · 4 打针回血（每次复活 3 次）· 空格跳跃 / 面对矮障碍自动翻越 · 左 Shift 双手抱枪冲刺 / 左 Ctrl 单手举枪冲刺 · 按住任一冲刺键 + C 滑铲（滑铲中按空格可滑铲跳）· 单独 C 蹲下 · Z 趴下 · 1/2/3 或鼠标滚轮切枪 · F 拾起更换武器 / 上下车 · G 手雷 · Q 战术弹 · E 连杀奖励 · X 扫描 · V 切换第一/第三人称 · 长按 Tab 战况（松开即关）· Alt 海克斯三选一（1/2/3 选择，排位/爆破/军备禁用）· Esc 暂停 · 自动辅助只在本设置中开启（默认全关）'}</span></div>
       <div class="setRow" id="taczResourceRow" style="border-top:1px dashed rgba(255,255,255,.14);padding-top:8px;margin-top:2px"><span>🔫 TaCZ 枪械资源（正式战斗必需 · 本地导入/离线缓存）</span><div class="mini"><input type="file" id="taczZipInput" accept=".zip,.jar" style="display:none"><button class="miniB" data-act="taczImport" style="border-color:rgba(255,196,107,.55);color:#ffe0a0">📦 导入官方枪包 ZIP / JAR</button>${(G.TaczRuntime && G.TaczRuntime.cacheState !== 'idle') ? '<button class="miniB" data-act="taczClearCache" style="font-size:9px;padding:4px 7px">清除本机缓存</button>' : ''}</div></div>
       <div class="miniNote" id="taczImportStatus" style="margin-top:-3px">${(G.TaczRuntime && G.TaczRuntime._importStatusText) ? G.TaczRuntime._importStatusText() : '未加载 TaCZ 枪械资源，无法进入正式战斗。'}</div>
       <div class="setRow" style="opacity:.6;border-top:1px dashed rgba(255,255,255,.12);padding-top:7px;margin-top:2px"><span>🔓 隐藏功能 · 一键解锁 <span style="font-size:9px;color:var(--dim)">（武器 / 名片 / 角色 / 枪皮肤）</span></span><div class="mini"><button class="miniB" data-act="hiddenUnlockAll" style="font-size:9px;padding:4px 8px;border-color:rgba(255,210,74,.45);color:#ffd24a">${G.S.unlockAll ? '✓ 已全部解锁' : '一键解锁全部'}</button></div></div>
@@ -2822,43 +2701,7 @@ const UI = G.UI = {
     while (box.children.length > 5) box.removeChild(box.firstElementChild);
     setTimeout(() => { d.classList.add('fade'); setTimeout(() => { if (d.parentNode) d.parentNode.removeChild(d); }, 650); }, 9500);
   },
-  /* 第 32 批：玩家聊天输入 —— J 团队 / K 全部，触屏有（团队）/（全部）按钮；输入时释放鼠标与按键，不暂停游戏 */
-  openChatInput(channel) {
-    if (Game.state !== 'battle' || Game.paused || this.modalOpen) return;
-    if (Game.subState !== 'playing' && Game.subState !== 'spectate') return;
-    if (Game.mode === 'surv') { this.toast('无尽生存模式已关闭聊天'); return; }
-    const ch = channel === 'team' ? 'team' : 'all';
-    this.chatChannel = ch; this.chatTyping = true;
-    const bar = this.$('chatInputBar'), inp = this.$('chatInput'), tag = this.$('chatChannelTag');
-    if (bar) { bar.classList.add('on'); bar.classList.toggle('all', ch === 'all'); }
-    if (tag) tag.textContent = ch === 'team' ? '【团队】' : '【全部】';
-    if (inp) { inp.value = ''; inp.placeholder = ch === 'team' ? '对队友说点什么…（回车发送 / Esc 取消）' : '对所有人说点什么…（回车发送 / Esc 取消）'; }
-    const bt = this.$('btnChatTeam'), ba = this.$('btnChatAll');
-    if (bt) bt.classList.toggle('act', ch === 'team'); if (ba) ba.classList.toggle('act', ch === 'all');
-    // 呼出输入框时释放指针锁定、清空按键，避免打字触发移动 / 开火
-    try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
-    if (Game.keys) { for (const k in Game.keys) Game.keys[k] = false; }
-    if (Game.input) { Game.input.sprintLatch = false; Game.input.sprintHeld = false; Game.input.grenadeHold = false; }
-    const p = Game.player; if (p) { p.fireHeld = false; p.adsHeld = false; this.mouseDown = false; this.mouseRight = false; }
-    setTimeout(() => { try { if (inp) inp.focus(); } catch (e) {} }, 30);
-  },
-  closeChatInput(cancel) {
-    this.chatTyping = false; this._chatComp = false;
-    const bar = this.$('chatInputBar'); if (bar) bar.classList.remove('on');
-    const inp = this.$('chatInput'); if (inp) { try { inp.blur(); } catch (e) {} }
-    const bt = this.$('btnChatTeam'), ba = this.$('btnChatAll');
-    if (bt) bt.classList.remove('act'); if (ba) ba.classList.remove('act');
-  },
-  sendChatInput() {
-    const inp = this.$('chatInput'); const msg = inp ? inp.value : '';
-    const ch = this.chatChannel || 'all';
-    const ok = Game.playerSendChat ? Game.playerSendChat(msg, ch) : false;
-    if (!String(msg || '').trim() || Game.mode === 'surv') { this.closeChatInput(true); return; }
-    if (!ok && Game.mode !== 'surv' && this.toast) this.toast('消息未能发送（当前无法聊天）');
-    this.closeChatInput(false);
-    // PC：发送后自动回到瞄准锁定（若浏览器拒绝，点击画面即可恢复）
-    if (!Game.isTouch && Game.canvas && Game.canvas.requestPointerLock) { try { const pl = Game.canvas.requestPointerLock(); if (pl && pl.catch) pl.catch(() => {}); } catch (e) {} }
-  },
+  /* v96 M3：玩家自由聊天输入相关函数已全部删除，仅保留只读 Bot 无线电。 */
   /* 玩家击杀敌人：屏幕中下方弹出被击杀敌人的动态名片（含等级、军衔、排位段位、武器）；受设置 nameCard 开关控制 */
   killCard(victim, o) {
     if (Game && Game.mode === 'surv') return;   // 生存模式不弹名片
@@ -2967,7 +2810,7 @@ const UI = G.UI = {
   showSpawnProtect(a) {
     if (a && a.isPlayer) this.medal('🛡 安全区复活 · ' + (G.SPAWN_PROTECT || 3) + ' 秒保护', 'cy');
   },
-  /* ============================ 第 54 批：再来一局 · 重新随机匹配（不重玩当前地图） ============================ */
+  /* ============================ 第 54 批：再来一局 · 重新生成阵容 / 随机新地图（不重玩当前地图） ============================ */
   nextRandomMapId(mode, curId) {
     let pool;
     if (mode === 'armor') pool = ARMOR_MAPS.slice();
@@ -2988,7 +2831,7 @@ const UI = G.UI = {
     G.S.loadout.lastMap = mapId; G.persist();
     Game.startBattle({ mode, mapId, diff: cur.diff, ranked: false, training: false });
   },
-  /* ============================ 排位随机地图匹配 ============================ */
+  /* ============================ 本地 Bot 模拟排位（随机模式/地图与 Bot 阵容） ============================ */
   startRankedMatch(opts) {
     opts = opts || {};
     const avoidMapId = opts.avoidMapId || '';
@@ -3023,21 +2866,21 @@ const UI = G.UI = {
     L.forEach(x => { x.classList.remove('on'); const bb = x.querySelector('b'); if (bb) bb.textContent = ''; });
     const stEl = ov.querySelector('.mmState');
     const secEl = ov.querySelector('.mmSec');
-    stEl.textContent = '正在搜索对手…';
-    if (secEl) secEl.textContent = '匹配用时 0 秒 · 本局匹配时长 ' + waitSec + ' 秒';
+    stEl.textContent = '正在生成 Bot 阵容…';
+    if (secEl) secEl.textContent = '本地模拟排位 · 准备用时 0 秒 · 本局时长 ' + waitSec + ' 秒';
     ov.classList.add('on');
     this.mmRunning = true;
     this.mmDone = false;
     this.mmStartT = performance.now();
     const totalMs = waitSec * 1000;
-    const dots = ['正在搜索对手', '正在搜索对手 .', '正在搜索对手 . .', '正在搜索对手 . . .'];
+    const dots = ['正在生成 Bot 阵容', '正在生成 Bot 阵容 .', '正在生成 Bot 阵容 . .', '正在生成 Bot 阵容 . . .'];
     let di = 0;
     this.mmTimer = setInterval(() => {
       if (this.mmDone) return;   // 第 40 批：匹配成功后不再被搜索心跳覆盖
       di = (di + 1) % 4;
       const el = Math.min(waitSec, Math.floor((performance.now() - this.mmStartT) / 1000));
       stEl.textContent = dots[di];
-      if (secEl) secEl.textContent = '匹配用时 ' + el + ' 秒 · 本局匹配时长 ' + waitSec + ' 秒';   // 第 36 批：匹配秒数只显示整数，不出现小数点
+      if (secEl) secEl.textContent = '本地模拟排位 · 准备用时 ' + el + ' 秒 · 本局时长 ' + waitSec + ' 秒';   // 秒数只显示整数
     }, 250);
     const at = frac => Math.round(totalMs * frac);
     this.mmTimers = [
@@ -3048,8 +2891,8 @@ const UI = G.UI = {
       setTimeout(() => {
         this.mmDone = true;
         if (this.mmTimer) { clearInterval(this.mmTimer); this.mmTimer = null; }
-        stEl.textContent = '匹配成功！已用时 ' + waitSec + ' 秒，即将进入战斗';
-        if (secEl) secEl.textContent = '匹配用时 ' + waitSec + ' 秒 · 匹配成功';
+        stEl.textContent = 'Bot 阵容已生成！已用时 ' + waitSec + ' 秒，即将进入战斗';
+        if (secEl) secEl.textContent = '准备用时 ' + waitSec + ' 秒 · 阵容就绪';
         sfx('rank');
       }, Math.max(totalMs - 550, at(0.86))),
       // 第 40 批：成功提示停留约 1.35 秒再进入战场，保证看得清、不被心跳文字刷掉
@@ -3061,7 +2904,7 @@ const UI = G.UI = {
     (this.mmTimers || []).forEach(t => clearTimeout(t)); this.mmTimers = [];
     this.mmRunning = false; this.mmDone = false;
     if (this.mmEl) this.mmEl.classList.remove('on');
-    if (!silent) { sfx('ui'); this.toast('已取消匹配'); }
+    if (!silent) { sfx('ui'); this.toast('已取消本地排位'); }
   },
   launchRanked(cfg) {
     G.S.loadout.lastMap = cfg.mapId; G.persist();
@@ -3070,14 +2913,14 @@ const UI = G.UI = {
   buildMatchOverlay() {
     const el = document.createElement('div'); el.id = 'mmOv';
     el.innerHTML = `<div class="mmBox">
-      <div class="mmTitle">排 位 赛 · 随 机 匹 配</div>
+      <div class="mmTitle">排 位 赛 · 本 地 BOT 模 拟 排 位</div>
       <div class="mmTier"></div>
       <div class="mmRing"><b>RP</b></div>
-      <div class="mmState">正在搜索对手…</div>
-      <div class="mmSec">匹配用时 0 秒 · 本局匹配时长 5–20 秒</div>
-      <div class="mmLines"><div>随机地图：<b></b></div><div>随机模式：<b></b></div><div>地图池：<b></b></div><div>排位加成：<b></b></div></div>
+      <div class="mmState">正在生成 Bot 阵容…</div>
+      <div class="mmSec">本地模拟排位 · 准备用时 0 秒 · 本局时长 5–20 秒</div>
+      <div class="mmLines"><div>随机地图：<b></b></div><div>随机模式：<b></b></div><div>Bot 阵容：本地生成（非联网对战）</div><div>排位加成：<b></b></div></div>
       <div class="mmVs"></div>
-      <button id="mmCancel" class="btn ghost">取消匹配</button>
+      <button id="mmCancel" class="btn ghost">取消排位</button>
     </div>`;
     // 第 28 批修复：排位匹配浮层必须挂在 #stage 内，随手机横屏整体一起旋转（挂 body 会停在竖屏方向）
     (document.getElementById('stage') || document.body).appendChild(el);
@@ -3453,10 +3296,6 @@ const UI = G.UI = {
     tapBtn('btnView', () => { if (G_.state === 'battle') G_.toggleView(); }, { uiSfx: true });
     tapBtn('btnHex', () => { if (G_.state === 'battle') this.openHexChoice(); }, { uiSfx: true, phase: 'up' });
     tapBtn('groupTip', () => { if (G_.cycleLoadoutGroup) G_.cycleLoadoutGroup(); }, { uiSfx: true });
-    tapBtn('btnChatTeam', () => this.openChatInput('team'), { uiSfx: true, phase: 'up' });
-    tapBtn('btnChatAll', () => this.openChatInput('all'), { uiSfx: true, phase: 'up' });
-    tapBtn('chatSendBtn', () => this.sendChatInput(), { phase: 'up' });
-    tapBtn('chatCancelBtn', () => this.closeChatInput(true), { uiSfx: true, phase: 'up' });
     // 第 6 批：统一为所有辅助开关按钮（移动端 5 个 + PC 5 个）绑定切换
     document.querySelectorAll('.abtn[data-tog]').forEach(el => {
       el.addEventListener('click', e => { e.preventDefault(); audioInit(); this.toggleAssist(el.dataset.tog); });
@@ -3479,19 +3318,8 @@ const UI = G.UI = {
     if (touch) { touch.dataset.custom = Object.keys(saved).length ? '1' : '0'; touch.classList.toggle('simple', G.S.settings.touchSimple !== false); }
     this.applyHudAlpha();
     TOUCH_BTN_DEFS.forEach(d => {
-      const el = d.bar ? this.$('chatBar') : document.getElementById(d.id); if (!el) return;
+      const el = document.getElementById(d.id); if (!el) return;
       const c = saved[d.id] || {};
-      if (d.bar) {
-        // 第 83 批：聊天条只对触屏设备套用自定义位置（PC 保持 CSS 原位置）；未自定义时用 CSS 默认（手机上默认已在左上空白区，不压摇杆）
-        if (!Game.isTouch) return;
-        const hasBar = (typeof c.x === 'number' && isFinite(c.x)) && (typeof c.y === 'number' && isFinite(c.y));
-        if (hasBar) {
-          el.style.left = Math.round(Math.min(0.95, Math.max(0, c.x)) * W) + 'px';
-          el.style.top = Math.round(Math.min(0.95, Math.max(0, c.y)) * H) + 'px';
-        } else { el.style.left = ''; el.style.top = ''; }
-        el.style.opacity = String(Math.min(1, Math.max(0.25, (typeof c.a === 'number' && isFinite(c.a)) ? c.a : 1)));
-        return;
-      }
       const x = Math.min(0.97, Math.max(0.03, (typeof c.x === 'number' && isFinite(c.x)) ? c.x : d.x));
       const y = Math.min(0.95, Math.max(0.05, (typeof c.y === 'number' && isFinite(c.y)) ? c.y : d.y));
       const s = Math.min(1.8, Math.max(0.5, (typeof c.s === 'number' && isFinite(c.s)) ? c.s : 1));
@@ -3522,17 +3350,6 @@ const UI = G.UI = {
         s: (typeof c.s === 'number' && isFinite(c.s)) ? Math.min(1.8, Math.max(0.5, c.s)) : 1,
         a: (typeof c.a === 'number' && isFinite(c.a)) ? Math.min(1, Math.max(0.25, c.a)) : 1
       };
-      // 第 83 批：聊天条默认取当前实际位置（左上角归一化坐标），只可拖动位置 / 调透明度
-      if (d.bar) {
-        const hasBar = (typeof c.x === 'number' && isFinite(c.x)) && (typeof c.y === 'number' && isFinite(c.y));
-        if (!hasBar) {
-          const el0 = document.getElementById('chatBar'); const r0 = el0 ? el0.getBoundingClientRect() : null;
-          const W0 = stage0.clientWidth || window.innerWidth || 844, H0 = stage0.clientHeight || window.innerHeight || 390;
-          lay[d.id].x = (r0 && r0.width) ? Math.max(0, r0.left / W0) : d.x;
-          lay[d.id].y = (r0 && r0.height) ? Math.max(0, r0.top / H0) : d.y;
-        }
-        lay[d.id].s = 1;
-      }
     });
     this._teLayout = lay; this._teSel = null;
     box.innerHTML = `<div class="teHead"><b>📱 HUD 自定义 · 位置 / 大小 / 透明度</b><span>拖动任意圆形按键调整位置；点选按键后用滑块或 A- / A+ 调大小、用「透明」滑块调透明度。左侧为方向键区（前推 80% 自动冲刺）；CODM 简易触控下姿态键点按蹲、长按趴。</span></div>
@@ -3567,8 +3384,7 @@ const UI = G.UI = {
       TOUCH_BTN_DEFS.forEach(d => {
         const c = lay[d.id], b = nodes[d.id], w = Math.max(26, Math.round(d.size * c.s * k));
         b.style.width = w + 'px'; b.style.height = w + 'px'; b.style.fontSize = Math.max(8, Math.round(d.fs * c.s * k)) + 'px';
-        // bar 用左上角坐标 → 预览圆点（translate(-50%,-50%)）补半个身位
-        b.style.left = (c.x * W + (d.bar ? w / 2 : 0)) + 'px'; b.style.top = (c.y * H + (d.bar ? w / 2 : 0)) + 'px';
+        b.style.left = (c.x * W) + 'px'; b.style.top = (c.y * H) + 'px';
         b.style.opacity = String(c.a != null ? c.a : 1);
         b.classList.toggle('sel', this._teSel === d.id);
       });
@@ -3581,7 +3397,7 @@ const UI = G.UI = {
       TOUCH_BTN_DEFS.forEach(x => nodes[x.id].classList.toggle('sel', x.id === id));
     };
     const setScale = (v) => {
-      if (!this._teSel) return; const d0 = defOf(this._teSel); if (d0 && d0.bar) return;   // 聊天条不参与缩放（保持两枚频道按钮原样式）
+      if (!this._teSel) return;
       const c = lay[this._teSel];
       c.s = Math.min(1.8, Math.max(0.5, Math.round(v * 100) / 100)); syncSel(); placeAll();
     };
@@ -3677,7 +3493,6 @@ const UI = G.UI = {
   },
   pauseGame() {
     if (Game.state !== 'battle') return;
-    if (this.chatTyping) this.closeChatInput(true);
     if (this.boardShown) this.hideBoard();
     if (this.modalOpen) { this.closeModal(); return; }
     if (Game.subState === 'ended') return;

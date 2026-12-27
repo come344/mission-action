@@ -53,7 +53,5 @@ const TOUCH_BTN_DEFS = [
   { id: 'btnCrouch', label: '半蹲', x: 0.775, y: 0.656, size: 44, fs: 9 },
   { id: 'btnProne', label: '趴下', x: 0.775, y: 0.785, size: 44, fs: 9 },
   { id: 'btnSlide', label: '滑铲', x: 0.774, y: 0.526, size: 46, fs: 10 },
-  { id: 'btnVeh', label: '上车', x: 0.774, y: 0.269, size: 46, fs: 9 },
-  /* 第 83 批：聊天频道条（团队/全部）也纳入自定义布局 —— 可拖动避开移动区域（bar:true 表示按左上角坐标定位，不改宽高） */
-  { id: 'chatBar', label: '聊天', x: 0.012, y: 0.015, size: 40, fs: 8, bar: true }
+  { id: 'btnVeh', label: '上车', x: 0.774, y: 0.269, size: 46, fs: 9 }
 ];

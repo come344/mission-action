@@ -75,6 +75,7 @@ h1,h2,h3,h4{font-weight:900;letter-spacing:.02em}
 .mSide{position:absolute;right:16px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;pointer-events:auto;max-height:calc(100% - 20px);overflow-y:auto;scrollbar-width:none}
 .mSide::-webkit-scrollbar{display:none}
 .mSideBtn{width:112px;height:35px;font-size:11.5px;display:flex;align-items:center;justify-content:space-between;padding:0 11px;flex:0 0 auto}
+.mSideGrp{font-size:8.5px;font-weight:800;color:#6f8ba1;letter-spacing:.14em;padding:3px 3px 1px;text-transform:uppercase;pointer-events:none;flex:0 0 auto}
 .mSideBtn.noBox{color:#8e9ba8!important;border-color:rgba(150,165,180,.34)!important;background:rgba(22,28,34,.88)!important}
 .mSideBtn.noBox #crateBadge{color:#8e9ba8!important}
 .mSideBtn.noBox:hover,.mSideBtn.noBox:active{filter:grayscale(1) brightness(.94)!important;color:#8e9ba8!important;border-color:rgba(150,165,180,.34)!important}
@@ -240,20 +241,7 @@ h1,h2,h3,h4{font-weight:900;letter-spacing:.02em}
 #hudRank b{display:block;font-size:10px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.01em}
 #hudRank em{display:block;font-style:normal;font-size:7.5px;font-weight:800;color:#8fe6ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;letter-spacing:.01em}
 #hudRank span{display:block;font-size:8px;color:#cfdbe6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;padding-top:2px;border-top:1px solid rgba(255,255,255,.14)}
-/* 第 32 批：聊天频道按钮（团队 J / 全部 K）+ 输入栏；聊天框下移，互不遮挡 */
-#chatBar{position:absolute;left:calc(10px + env(safe-area-inset-left));top:calc(254px + env(safe-area-inset-top));display:flex;gap:5px;pointer-events:auto;z-index:42}
-.chatChBtn{position:relative!important;left:auto!important;top:auto!important;width:auto!important;height:26px!important;padding:0 8px;font-size:10px!important;border-radius:4px!important;gap:3px;white-space:nowrap;letter-spacing:.02em}
-.chatChBtn i{font-style:normal;font-size:8px;font-weight:900;padding:1px 4px;border-radius:3px;background:rgba(255,255,255,.16);color:#ffd24a;line-height:1.1}
-.chatChBtn.act{background:rgba(58,215,255,.3);border-color:#63e2ff;color:#dffaff}
-#chatInputBar{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(8px);display:none;align-items:center;gap:6px;width:min(46vw,390px);padding:5px 7px;background:rgba(8,14,20,.95);border:1px solid rgba(99,226,255,.6);border-radius:8px;pointer-events:auto;z-index:62;box-shadow:0 6px 24px rgba(0,0,0,.55)}
-#chatInputBar.on{display:flex;transform:translateX(-50%) translateY(0)}
-#chatChannelTag{font-size:10px;font-weight:900;color:#63e2ff;white-space:nowrap}
-#chatInputBar.all #chatChannelTag{color:#ffd24a}
-#chatInput{flex:1;min-width:0;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);color:#f2f7fc;font:inherit;font-size:12px;padding:5px 7px;border-radius:5px;outline:none;pointer-events:auto}
-#chatInput:focus{border-color:rgba(99,226,255,.85);box-shadow:0 0 0 2px rgba(99,226,255,.15)}
-#chatSendBtn,#chatCancelBtn{font:inherit;font-size:10.5px;font-weight:800;padding:5px 9px;border-radius:5px;cursor:pointer;pointer-events:auto;white-space:nowrap}
-#chatSendBtn{background:linear-gradient(180deg,#63e2ff,#2f9fd0);border:1px solid #8feaff;color:#04151e}
-#chatCancelBtn{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);color:#c8d4de}
+/* 人机无线电消息框（只读，无玩家输入） */
 #botChat{position:absolute;left:10px;top:calc(288px + env(safe-area-inset-top));width:min(44vw,250px);display:flex;flex-direction:column;gap:3px;pointer-events:none;z-index:41}
 .ch{display:flex;align-items:baseline;gap:5px;font-size:10px;line-height:1.35;padding:2px 7px;background:rgba(6,9,12,.64);border-left:2px solid rgba(95,214,255,.8);color:#e6eef5;animation:chIn .22s ease-out;max-width:100%;word-break:break-word;text-shadow:0 1px 2px rgba(0,0,0,.8)}
 .ch.foe{border-left-color:rgba(255,112,120,.85)}
@@ -268,7 +256,7 @@ h1,h2,h3,h4{font-weight:900;letter-spacing:.02em}
 .ch.foe b{color:#ff8a92}
 .ch.fade{opacity:0;transition:opacity .6s}
 @keyframes chIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-@media (max-width:900px),(max-height:460px){#chatBar{top:calc(6px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));gap:4px}.chatChBtn{height:24px!important;font-size:9px!important;padding:0 6px}#botChat{top:calc(258px + env(safe-area-inset-top));width:min(38vw,176px);gap:2px;max-height:104px;overflow:hidden}.ch{font-size:8.5px;padding:1px 5px}.ch b{font-size:8px}.chCh{font-size:7.5px}#chatInputBar{width:min(70vw,330px);bottom:calc(6px + env(safe-area-inset-bottom));padding:4px 6px}#chatInput{font-size:11px;padding:4px 6px}#chatSendBtn,#chatCancelBtn{font-size:9.5px;padding:4px 7px}}
+@media (max-width:900px),(max-height:460px){#botChat{top:calc(258px + env(safe-area-inset-top));width:min(38vw,176px);gap:2px;max-height:104px;overflow:hidden}.ch{font-size:8.5px;padding:1px 5px}.ch b{font-size:8px}.chCh{font-size:7.5px}}
 .hpBox{position:absolute;left:10px;bottom:calc(10px + env(safe-area-inset-bottom));width:min(30vw,200px)}
 .hpBox .row{display:flex;align-items:baseline;gap:6px}
 .hpBox .row b{font-size:22px;line-height:1}
@@ -407,9 +395,8 @@ h1,h2,h3,h4{font-weight:900;letter-spacing:.02em}
 #results.on{display:flex;gap:14px}
 /* 第 51 批：对局结束横幅显示期间结算页暂不显示（pending），战场 HUD 保持可见；同时隐藏触屏 / 准心等操作元素 */
 #results.pending{display:none!important}
-body.endBanner #hud #touch,body.endBanner #hud #crosshair,body.endBanner #hud #btnPause,body.endBanner #hud #btnBoard,body.endBanner #hud #btnView,body.endBanner #hud #actCards,body.endBanner #hud #killPop,body.endBanner #hud #chatInputBar,body.endBanner #hud .pcAssist,body.endBanner #touch,body.endBanner #crosshair,body.endBanner #btnPause,body.endBanner #btnBoard,body.endBanner #btnView,body.endBanner #actCards,body.endBanner #killPop,body.endBanner #chatInputBar,body.endBanner .pcAssist{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .18s}
-body.endBanner #hud #chatBar,body.endBanner #groupTip{opacity:.35!important;pointer-events:none!important}
-body.endBanner #btnChatTeam,body.endBanner #btnChatAll{pointer-events:none!important}
+body.endBanner #hud #touch,body.endBanner #hud #crosshair,body.endBanner #hud #btnPause,body.endBanner #hud #btnBoard,body.endBanner #hud #btnView,body.endBanner #hud #actCards,body.endBanner #hud #killPop,body.endBanner #hud .pcAssist,body.endBanner #touch,body.endBanner #crosshair,body.endBanner #btnPause,body.endBanner #btnBoard,body.endBanner #btnView,body.endBanner #actCards,body.endBanner #killPop,body.endBanner .pcAssist{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .18s}
+body.endBanner #groupTip{opacity:.35!important;pointer-events:none!important}
 .rsLeft{flex:1.1;min-width:0;display:flex;flex-direction:column;gap:9px}
 .rsRight{flex:1;min-width:0;display:flex;flex-direction:column;gap:9px}
 .rsHead{display:flex;align-items:center;gap:10px}
@@ -678,7 +665,6 @@ html.forceLand #stage{position:fixed;inset:auto;left:0;top:0;width:100vh;height:
   #hudRank span{font-size:7.5px}
   #btnPause{top:calc(154px + env(safe-area-inset-top))}
   #btnBoard{top:calc(190px + env(safe-area-inset-top))}
-  #chatBar{top:calc(6px + env(safe-area-inset-top))}   /* 第 83 批：聊天频道按钮挪到左上空白区，不再压在左下摇杆（移动）区域上 */
   #botChat{top:calc(258px + env(safe-area-inset-top))}
   #btnSwitch{bottom:calc(190px + env(safe-area-inset-bottom))}
   #btnGrenade{bottom:calc(206px + env(safe-area-inset-bottom))}
@@ -1060,35 +1046,6 @@ html.forceLand #stage{position:fixed;inset:auto;left:0;top:0;width:100vh;height:
 .mChip:hover{filter:brightness(1.25)}
 .mChip.noBox{color:#8e9ba8;background:rgba(120,135,150,.1);border-color:rgba(150,165,180,.36);filter:grayscale(1)}
 .mChip.noBox:hover{filter:grayscale(1) brightness(.95)}
-#lobbyBoard{position:absolute;left:418px;right:150px;top:10px;height:118px;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(7,12,17,.86),rgba(7,12,17,.6));border:1px solid rgba(95,214,255,.28);z-index:5;pointer-events:auto;overflow:hidden}
-.lbHead{flex:0 0 auto;display:flex;align-items:center;gap:7px;padding:5px 8px 3px;font-size:10.5px;color:#cfe2f0;white-space:nowrap}
-.lbHead b{color:#ffd24a;font-size:11.5px;letter-spacing:.06em}
-.lbHead span{font-size:9.5px;color:#9fb6c8}
-.lbHead #lbMe{color:#8fe6ff;font-weight:800;margin-left:auto}
-.lbHead button{font-family:inherit;font-size:9.5px;font-weight:800;color:#08111a;background:linear-gradient(180deg,#9fe9ff,#45b4e6);border:0;padding:3px 7px;cursor:pointer;pointer-events:auto;white-space:nowrap}
-.lbTrack{flex:1;min-height:0;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding:3px 8px 6px;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:rgba(95,214,255,.5) transparent;touch-action:pan-x}
-.lbTrack::-webkit-scrollbar{height:4px}
-.lbTrack::-webkit-scrollbar-thumb{background:rgba(95,214,255,.5)}
-.lbCard{position:relative;flex:0 0 auto;width:148px;display:flex;align-items:center;gap:5px;padding:4px 5px 4px 4px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.1);overflow:hidden}
-.lbCard.me{border-color:var(--or2);background:linear-gradient(135deg,rgba(255,143,60,.28),rgba(255,196,107,.08));box-shadow:inset 0 0 0 1px rgba(255,196,107,.35)}
-.lbCard .lbPos{position:absolute;left:0;top:0;min-width:17px;height:15px;padding:0 3px;font-size:9px;font-weight:900;color:#0a0d10;background:#8fa3b5;display:flex;align-items:center;justify-content:center;z-index:2}
-.lbCard .lbPos.top{background:linear-gradient(135deg,#ffe66b,#ff9f3c)}
-.lbCard .lbAv{flex:0 0 auto;width:30px;height:38px;background:rgba(0,0,0,.3);overflow:hidden}
-.lbCard .lbAv svg{display:block;width:100%;height:100%}
-.lbCard .lbInfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
-.lbCard .lbInfo b{font-size:10px;color:#e9f1f8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lbCard .lbInfo b em{font-style:normal;font-size:8px;color:#0a0d10;background:var(--or2);padding:0 3px;margin-left:2px;font-weight:900}
-.lbCard .lbInfo span{font-size:8px;color:#ffcf7a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lbCard .lbInfo small{font-size:7.5px;color:#93a9bb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lbCard .lbKills{flex:0 0 auto;text-align:right;display:flex;flex-direction:column;gap:0}
-.lbCard .lbKills b{font-size:14px;font-weight:900;color:#8fe6ff;font-variant-numeric:tabular-nums;line-height:1}
-.lbCard .lbKills span{font-size:7px;color:#8da2b4;white-space:nowrap}
-.lbCard.me .lbKills b{color:#ffe08a}
-.lbSummary{display:flex;flex-wrap:wrap;gap:5px 12px;font-size:10.5px;color:#c9d8e5;margin-bottom:8px}
-.lbSummary b{color:#ffc46b}
-.lbGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(214px,1fr));gap:5px}
-.lbGrid .lbCard{width:auto;flex:none;padding:5px 6px 5px 5px}
-.lbGrid .lbKills span{font-size:8px}
 /* 抽奖 */
 .drawTop{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:8px}
 .drawTickets{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:10.5px;color:#d7e4ef}
@@ -1157,7 +1114,6 @@ html.forceLand #stage{position:fixed;inset:auto;left:0;top:0;width:100vh;height:
 .outCard.anime.on{border-color:#ff8fc0;background:rgba(255,143,192,.12)}
 @media (max-width:1080px) and (pointer:fine){
   #mTop{width:min(348px,42vw)}
-  #lobbyBoard{left:376px;right:138px}
 }
 @media (pointer:coarse) and (max-height:460px){
   #mTop{left:7px;top:5px;width:236px;padding:3px 6px;gap:5px;border-left-width:2px}
@@ -1176,20 +1132,6 @@ html.forceLand #stage{position:fixed;inset:auto;left:0;top:0;width:100vh;height:
   #mTop .xpWrap em{font-size:7px}
   #mTop .mSeason{display:none}
   #mTop .mChip{font-size:8px;padding:2px 4px}
-  #lobbyBoard{left:250px;right:104px;top:5px;height:78px}
-  .lbHead{padding:3px 5px 1px;gap:4px;font-size:8.5px}
-  .lbHead b{font-size:9.5px}
-  .lbHead span{font-size:8px}
-  .lbHead button{font-size:8px;padding:2px 5px}
-  .lbTrack{gap:4px;padding:2px 5px 4px}
-  .lbCard{width:116px;padding:3px 3px 3px 2px;gap:3px}
-  .lbCard .lbAv{width:22px;height:28px}
-  .lbCard .lbInfo b{font-size:8.5px}
-  .lbCard .lbInfo span{font-size:7px}
-  .lbCard .lbInfo small{display:none}
-  .lbCard .lbKills b{font-size:11px}
-  .lbCard .lbKills span{display:none}
-  .lbCard .lbPos{font-size:7.5px;min-width:14px;height:12px}
   .mSide{max-height:calc(100% - 8px);gap:3px}
   .mSideBtn{height:26px;font-size:9.5px;width:92px;padding:0 7px}
   .drawResult .drIcon{width:44px;height:44px;font-size:23px}
@@ -1432,10 +1374,6 @@ html.forceLand #stage{position:fixed;inset:auto;left:0;top:0;width:100vh;height:
 
 /* ===================== 第 25 批：大厅排行榜收进弹窗 / 战况居中 / 匹配秒数 / 动态皮肤卡片 ===================== */
 /* 1) 大厅外露周榜彻底隐藏：改由右侧菜单「🏆 排行榜」入口点开弹窗，内含 本周击杀榜 / 排位段位榜 / 每周随机指标榜 三个标签页 */
-#lobbyBoard{display:none!important}
-.lbTabs{margin-bottom:8px}
-.lbTabs .catTab{font-size:11px;padding:5px 10px}
-.lbGrid .lbInfo small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 2) 游戏内「战况」浮层：标题 / 副标题 / 提示 / 表头 / 单元格 / 页脚全部居中对齐 */
 #boardOv .boardHead{justify-content:center;text-align:center}
 #boardOv table.rsTable th,#boardOv table.rsTable td{text-align:center}
@@ -1454,7 +1392,7 @@ html.forceLand #stage{position:fixed;inset:auto;left:0;top:0;width:100vh;height:
 .skDynTag{position:absolute;top:3px;left:3px;font-style:normal;font-size:8px;font-weight:800;letter-spacing:.02em;color:#03151c;background:linear-gradient(90deg,#63e2ff,#b7ffef);padding:1px 4px;border-radius:3px;line-height:1.4;pointer-events:none;animation:skDynTag 1.4s ease-in-out infinite}
 @keyframes skDynTag{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35)}}
 /* 5) 统一拖动滑动：可滚动区域用抓取光标提示电脑端可按住拖动 */
-.modalBody,.mSide,.lbTrack,.rsBoard,.rsAch,#results,.boardBox,#deploy,.dpRight{cursor:grab}
+.modalBody,.mSide,.rsBoard,.rsAch,#results,.boardBox,#deploy,.dpRight{cursor:grab}
 /* 6) 分类 / 标签页横条：单行横向滚动，触屏与电脑鼠标按住都可左右拖动滑动 */
 .catTabs{flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding-bottom:3px;-webkit-overflow-scrolling:touch;cursor:grab}
 .catTabs::-webkit-scrollbar{display:none}
@@ -1480,7 +1418,6 @@ html.forceLand #stage{position:fixed;inset:auto;left:0;top:0;width:100vh;height:
   #actCards .acHead{justify-content:center}
   /* 击杀播报与聊天框下移，避开右上角按钮 */
   #killfeed{top:calc(132px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));width:min(46vw,184px)}
-  #chatBar{top:calc(6px + env(safe-area-inset-top));left:calc(9px + env(safe-area-inset-left))}
   #botChat{top:calc(260px + env(safe-area-inset-top));left:calc(9px + env(safe-area-inset-left));width:min(48vw,184px)}
   /* 底部状态：血量居中偏左、弹药右下，避开摇杆与右侧技能键 */
   .hpBox{left:136px!important;bottom:calc(8px + env(safe-area-inset-bottom))!important;width:94px!important}

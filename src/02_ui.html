@@ -12,35 +12,34 @@
     </div>
     <div class="mTopRight"><button class="mChip" id="btnCrateTop">📦 <b id="mBoxes">0</b></button><button class="mChip cy" id="btnLotteryTop">🎁 <b id="mDrawLeft">5/5</b></button><button class="mChip sg" id="btnSignTop">📅 <b id="mSignChip">签到</b></button></div>
   </div>
-  <!-- 第 24 批：大厅通行证横条（在左上档案卡正下方 · 宽 392 与档案卡对齐 · 高于周榜层级且不与其重叠） -->
+  <!-- 大厅通行证横条（在左上档案卡正下方） -->
   <div id="passRibbon" title="点击查看 / 购买赛季通行证">
     <span class="prIco">🎫</span><span class="prTitle">赛季通行证</span>
     <span class="prBar"><i id="passFill"></i></span>
     <span class="prLv" id="passLv">Lv.1 / 150</span>
     <span class="prState" id="passState">100 CP 解锁</span>
   </div>
-  <!-- 第 14 批：大厅卡片式周榜（每周轮换 100 名人机 + 玩家，共 101 人 · 不遮挡右侧菜单） -->
-  <div id="lobbyBoard">
-    <div class="lbHead"><b>🏆 周榜</b><span id="lbWeek">本周</span><span id="lbMe">我的排名：--</span><button id="btnLobbyBoard">全部 101 人 ›</button></div>
-    <div class="lbTrack" id="lbTrack"></div>
-  </div>
   <div class="mSide">
-    <button class="btn ghost mSideBtn" id="btnBoards"><span>🏆 排行榜</span><span id="boardBadge">3 榜</span></button>
-    <button class="btn ghost mSideBtn" id="btnLottery"><span>🎁 抽奖</span><span id="drawBadge">5/5</span></button>
-    <button class="btn ghost mSideBtn" id="btnCrate"><span>📦 军需箱</span><span id="crateBadge">×0</span></button>
+    <div class="mSideGrp">干员档案</div>
+    <button class="btn ghost mSideBtn" id="btnProfileCenter" title="本地个人战绩、模式统计、武器击杀、最佳单局与成就"><span>📊 个人战绩</span><span>档案 ›</span></button>
+    <div class="mSideGrp">军械库</div>
     <button class="btn ghost mSideBtn" id="btnLoadout"><span>背包</span><span>›</span></button>
     <button class="btn ghost mSideBtn" id="btnGunsmith"><span>🔧 枪械改装</span><span>›</span></button>
     <button class="btn ghost mSideBtn" id="btnChar"><span>角色</span><span>›</span></button>
     <button class="btn ghost mSideBtn" id="btnSkins"><span>🎨 枪皮</span><span id="skinBadge">100</span></button>
-    <button class="btn ghost mSideBtn" id="btnMeta"><span>强化养成</span><span id="metaBadge">◈0</span></button>
     <button class="btn ghost mSideBtn" id="btnCard"><span>名片</span><span>›</span></button>
-    <button class="btn ghost mSideBtn" id="btnGuide"><span>🧭 新手指引</span><span>3 步上手</span></button>
+    <div class="mSideGrp">成长中心</div>
+    <button class="btn ghost mSideBtn" id="btnMeta"><span>强化养成</span><span id="metaBadge">◈0</span></button>
     <button class="btn ghost mSideBtn" id="btnAch"><span>成就</span><span>›</span></button>
-    <button class="btn ghost mSideBtn" id="btnSign"><span>📅 月签到</span><span id="signBadge">可领</span></button>
     <button class="btn ghost mSideBtn" id="btnDaily"><span>每日任务</span><span>›</span></button>
+    <button class="btn ghost mSideBtn" id="btnSign"><span>📅 月签到</span><span id="signBadge">可领</span></button>
+    <button class="btn ghost mSideBtn" id="btnLottery"><span>🎁 抽奖</span><span id="drawBadge">5/5</span></button>
+    <button class="btn ghost mSideBtn" id="btnCrate"><span>📦 军需箱</span><span id="crateBadge">×0</span></button>
+    <div class="mSideGrp">设置与管理</div>
+    <button class="btn ghost mSideBtn" id="btnSet"><span>设置</span><span>›</span></button>
     <button class="btn ghost mSideBtn" id="btnBoost"><span id="boostLabel">双倍经验：关</span><span id="boostCount">卡 ×0</span></button>
     <button class="btn ghost mSideBtn" id="btnMusic"><span id="musicLabel">♪ 音乐：随机</span><span>›</span></button>
-    <button class="btn ghost mSideBtn" id="btnSet"><span>设置</span><span>›</span></button>
+    <button class="btn ghost mSideBtn" id="btnGuide"><span>🧭 新手指引</span><span>3 步上手</span></button>
   </div>
 
   <div class="mMain">
@@ -50,7 +49,7 @@
       <p id="mEventText">双倍经验：未开启 · 今日已战斗 0 场</p>
     </div>
     <div class="mBtns">
-      <button class="btn big" id="btnQuick"><i>▶</i><b>快速匹配</b><span>14 种模式 · 35 张地图 · 多人对战</span></button>
+      <button class="btn big" id="btnQuick"><i>▶</i><b>快速作战</b><span>本地 Bot PvP 对战 · 随机地图 · 可自选模式</span></button>
       <button class="btn ghost" id="btnRanked"><b>排位赛</b><small>RP</small></button>
       <button class="btn ghost" id="btnSurvival"><b>生存模式</b><small>无尽</small></button>
       <button class="btn ghost" id="btnLoadout2"><b>配装</b><small>背包</small></button>
@@ -68,7 +67,7 @@
   <div class="dpLeft">
     <div class="dpHead">
       <button class="btn ghost" id="btnDeployBack" style="width:38px;height:34px;font-size:14px">‹</button>
-      <div><h2 id="deployTitle">快速匹配</h2><p id="deploySub">选择模式与地图，配置对局难度</p></div>
+      <div><h2 id="deployTitle">快速作战</h2><p id="deploySub">选择模式与地图，配置 Bot 对局难度（本地单机）</p></div>
       <span class="tag or" id="dpDiffTag">老兵</span>
     </div>
     <div class="dpPreview">
@@ -118,14 +117,7 @@
   <div id="domBar"><div class="dz" id="dz0"><b>A</b><em>○</em><span class="dzPct">中立</span></div><div class="dz" id="dz1"><b>B</b><em>○</em><span class="dzPct">中立</span></div><div class="dz" id="dz2"><b>C</b><em>○</em><span class="dzPct">中立</span></div><div class="dz" id="dz3"><b>D</b><em>○</em><span class="dzPct">中立</span></div><div class="dz" id="dz4"><b>E</b><em>○</em><span class="dzPct">中立</span></div></div>
   <div id="killfeed"></div>
   <div class="hudMapWrap"><canvas id="minimap" width="248" height="248"></canvas><div class="mm"><span id="mmMode">TDM</span><span id="mmCoord">0,0</span></div><div id="hudRank"><b id="hudTier">◆ 段位</b><em id="hudRp">0 RP · 距晋级 170 RP</em><span id="hudLv">玩家 Lv.1 · 列兵</span></div></div>
-  <div id="chatBar"><button class="tbtn chatChBtn" id="btnChatTeam" data-ch="team">（团队）<i>J</i></button><button class="tbtn chatChBtn" id="btnChatAll" data-ch="all">（全部）<i>K</i></button></div>
-  <div id="botChat"></div>
-  <div id="chatInputBar">
-    <span id="chatChannelTag">【团队】</span>
-    <input id="chatInput" type="text" maxlength="80" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="输入聊天内容，回车发送…">
-    <button id="chatSendBtn" type="button">发送</button>
-    <button id="chatCancelBtn" type="button">✕</button>
-  </div>
+  <div id="botChat" aria-label="人机无线电消息"></div>
   <button class="tbtn" id="btnPause">暂停</button>
   <button class="tbtn" id="btnBoard">战况</button>
   <button class="tbtn" id="btnView">一人称</button>
@@ -242,7 +234,7 @@
     <div class="rsFoot">
       <button class="btn ghost" id="btnRsCrate">📦 开箱</button>
       <button class="btn ghost" id="btnHome">返回大厅</button>
-      <button class="btn" id="btnAgain" title="不再重玩当前地图：重新随机匹配（排位）/ 随机新地图（普通模式）">再来一局</button>
+      <button class="btn" id="btnAgain" title="不再重玩当前地图：重新生成 Bot 阵容（排位）/ 随机新地图（普通模式）">再来一局</button>
     </div>
   </div>
 </div>

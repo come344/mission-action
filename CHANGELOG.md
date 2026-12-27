@@ -3,6 +3,14 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v96-M3 — 单机化剪枝 + 个人战绩中心 + 本地化（2026-12-27，开发分支）
+- **虚拟榜单彻底删除**：g1 删除周榜/段位榜/随机榜/人机档案生成器（`getWeeklyBoard/getTierBoard/getRandomKillBoard/getBotProfile/getBotProfiles/BOT_LANG_NAMES/RB_METRICS`）；g5 删除 `renderLobbyBoard/openBoards/openLeaderboard/openBotProfile`；02_ui 删除 `#lobbyBoard/btnLobbyBoard/btnBoards`；`syncWeek` 不再生成排名；`SAVE_VERSION=5`，v4→v5 迁移删除旧档 `board/virtualBoard/hiddenFound/hiddenLog` 并保留全部历史战绩。
+- **玩家自由聊天输入删除**：移除 `#chatBar/#btnChatTeam/#btnChatAll/#chatInputBar/#chatInput/#chatSendBtn/#chatCancelBtn` 及 CSS、`openChatInput/closeChatInput/sendChatInput`、KeyJ/KeyK、`playerSendChat`/`_pChatT`/`chatTyping`、触屏/自定义布局 chatBar；保留只读 `#botChat`、`chatPush`/`botEvent`/`scheduleReply`/`updateChat` 与 Bot 自主无线电、行为反馈。
+- **个人战绩中心**：重写 `openProfile` —— 6 项核心 KPI、最佳单局与单局最高得分、各模式统计表、全部武器击杀、最近 20 场本地对局（可回放）、30 项成就、更多本地统计；侧栏新增 `btnProfileCenter` 并整理为四组（干员档案/军械库/成长中心/设置与管理）。
+- **本地统计扩展**：新增 `peakRp`、`bestScore`、`stats.modeStats`、`stats.bestMatch`；`stats.history` 上限 8 → 20；`endMatch` 写入模式统计与最佳单局/最高 RP；旧档 `modePlays` 回填 `modeStats`。
+- **本地化**：快速匹配→快速作战；多人对战→Bot PvP 对战；重新随机匹配→重新生成阵容/开始新对局；排位浮层改为本地 Bot 模拟排位（非联网对战/取消排位）；部署页注明本地单机 Bot 对战；保留排位赛、RP/段位/赛季/通行证/任务/签到/成就/抽奖/军需箱/收藏背包/改装。
+- **测试/构建**：`t154_v96_m3.mjs` 双端 **40/40 PASS**（`tests/logs/v96_m3_t154.log`），含公开版离线网络仿真 0 请求、v4→v5 迁移、本地真实 TDM+排位两局结算；公开 `使命行动.html` 2,842,587 字节 SHA-256 `543e2fb0...47ec548`；本地 `dist-local/mission-action-v96-m3.html` 48,901,110 字节（不入库）。
+
 ## v96-M2 — 旧枪表现剪枝 + 32 把官方精选白名单（2026-12-27，开发分支）
 - **旧程序化枪械表现彻底移除**：删除 `g2_world.js` 的旧 `buildGun`（全部枪械分支/配件/皮肤变体）、`applyWeaponVariant`、旧第一人称 `buildViewmodel`；仅保留非枪械 `buildDogTagMesh` 与独立 `buildMeleeMesh`。`g5_ui.js` 改装预览守卫改为 `G.TaczRuntime`。`g3_actors.js`/`g4_game.js` 接入近战独立第一人称模型与挥砍动画、第三人称模型（替换此前 Bot 近战的 `missingTacz` 占位）。
 - **旧枪声合成分支删除**：`g1_data.js` 删除 `case 'gunshot'` 全部合成枪声及无用 `sniper`/`shotgun`/`magOut`/`magIn`/`bolt`；`sfx('gunshot')` 仅转发 `TaczAudio.tryPlay` 后返回，不回退合成；精简 `gunSoundProfile` 仅服务近战/火箭筒等非枪械事件；保留 `shot`/`reload`/`melee`/`rocket` 非枪械用途。

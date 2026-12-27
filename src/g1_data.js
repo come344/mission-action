@@ -3300,7 +3300,7 @@ G.PUBLIC_CARDS = PUBLIC_CARDS;
 
 /* ============================================================
  * 第 24 批：大厅赛季通行证（Battle Pass）
- *   · 1–150 级，每级 100 赛季通行证经验；打「快速匹配 / 排位赛」（非训练）获取经验
+ *   · 1–150 级，每级 100 赛季通行证经验；打「快速作战 / 排位赛」（非训练）获取经验
  *   · 100 CP 购买赛季通行证后解锁全部等级奖励（含此前已达成等级的奖励，一次性补发）
  *   · 150 级后继续升级 → 每级发放随机丰厚奖励（CP / 军需箱 / 稀有枪皮 / 稀有角色 / 名片 / 高级武器 / 养成 / 双倍卡）
  *   · 赛季更新（90 天）自动重置：等级归零、赛季通行证需重新购买、奖励表按新赛季种子变化
@@ -3703,14 +3703,14 @@ G.STD_MAPS = MAPS.filter(m => !m.armor);   // 常规模式地图池（不含 200
 const SAVE_KEY = 'cod_op_save_v1';
 function defaultSave() {
   return {
-    v: 3, name: '狼牙', totalXP: 0, matches: 0, wins: 0, kills: 0, deaths: 0, headshots: 0,
-    bestStreak: 0, bestWinStreak: 0, winStreak: 0, bestWave: 0,
+    v: 5, name: '狼牙', totalXP: 0, matches: 0, wins: 0, kills: 0, deaths: 0, headshots: 0,
+    bestStreak: 0, bestWinStreak: 0, winStreak: 0, bestWave: 0, peakRp: 0, bestScore: 0,
     rp: 0, rankedWins: 0, rankedMatches: 0,
     tokens: 0, boostNext: false, matchesToday: 0,
     /* ---- 第 14 批：CP 点数（初始 1000，用于开箱 / 抽奖）、军需箱、赛季、周榜、抽奖活动 ---- */
     cp: 1000, cpTotal: 1000, boxes: 0, cratesTotal: 0,
     season: null, seasonResetNotice: null,
-    weekKey: '', weekKills: 0, board: { week: '', myRank: 0, bestRank: 0, prevRank: 0 },
+    weekKey: '', weekKills: 0,
     draw: { week: '', left: 5, total: 0, log: [], last: null },
     crateLog: [], crateLast: null,
     /* 第 65 批：每月签到（month=YYYY-MM，count=本月已签天数，last=最后签到日期，total=累计签到天数，跨月自动重置） */
@@ -3725,7 +3725,8 @@ function defaultSave() {
       ggWins: 0, sniperKills: 0, pistolKills: 0, knifeKills: 0, grenadeKills: 0,
       tasksDone: 0, doubleXpMatches: 0, totalScore: 0, assists: 0,
       hexTotal: 0, stanceKills: 0, creditsTotal: 0, warKills: 0,
-      shotsFired: 0, shotsHit: 0, timePlayed: 0, kothCaps: 0, confirms: 0, signIns: 0, history: []
+      shotsFired: 0, shotsHit: 0, timePlayed: 0, kothCaps: 0, confirms: 0, signIns: 0, history: [],
+      modeStats: {}, bestMatch: null
     },
     loadout: { primary: 'm4a1', secondary: 'glock', melee: 'knife', lethal: 'frag', tactical: 'flash', perk1: 'ghost', perk2: 'sprint', perk3: 'fast', perk4: 'medic', card: 'nova', optic: 'auto' },
     /* ---- 第 56 批：枪械改装配置（武器 id → 六大槽位配件），独立于背包配装 ---- */
@@ -3883,7 +3884,28 @@ G.normalizeLoadouts = normalizeLoadouts;
  * 旧版本（v1/v2/v3...）在 loadSave / 云存档合并 / 应用存档时统一顺序执行迁移。
  * 测试：t140_batch89.mjs 使用旧档 fixtures 验证 v1/v2 → v3 后的字段完整性。
  */
-G.SAVE_VERSION = 4;
+G.SAVE_VERSION = 5;
+/* v96 M3 单机化：移除虚拟榜单排名残留字段，补齐个人战绩中心所需的本地统计（幂等）。 */
+G.migrateM3 = function (s) {
+  if (!s || typeof s !== 'object') return s;
+  delete s.board; delete s.virtualBoard; delete s.hiddenFound; delete s.hiddenLog;
+  if (!s.stats || typeof s.stats !== 'object') s.stats = {};
+  const st = s.stats;
+  if (!st.modeStats || typeof st.modeStats !== 'object' || Array.isArray(st.modeStats)) st.modeStats = {};
+  if (st.modePlays && typeof st.modePlays === 'object') {
+    Object.keys(st.modePlays).forEach(k => {
+      const m = st.modeStats[k] || (st.modeStats[k] = { matches: 0, wins: 0, kills: 0, deaths: 0, score: 0 });
+      if (!m.matches && st.modePlays[k]) m.matches = st.modePlays[k];
+    });
+  }
+  if (st.bestMatch !== null && (typeof st.bestMatch !== 'object' || Array.isArray(st.bestMatch))) st.bestMatch = null;
+  if (!Array.isArray(st.history)) st.history = [];
+  else if (st.history.length > 20) st.history.length = 20;
+  const rp = Math.max(0, Number(s.rp) || 0), seaPeak = (s.season && Number(s.season.peakRp)) || 0;
+  s.peakRp = Math.max(Number(s.peakRp) || 0, rp, seaPeak);
+  if (typeof s.bestScore !== 'number' || !isFinite(s.bestScore)) s.bestScore = 0;
+  return s;
+};
 /* v96：旧武器 ID → 正式白名单。仅迁移配装/枪械改装/皮肤/通行证武器领取记录；历史战绩（stats.weaponKills/history）原样保留。 */
 G.migrateWeaponRefs = function (s) {
   if (!s || typeof s !== 'object') return s;
@@ -3926,6 +3948,10 @@ const SAVE_MIGRATIONS = {
   3: s => {
     // v3 → v4：v96 真实 TaCZ 白名单，迁移旧武器 ID（幂等）
     G.migrateWeaponRefs(s);
+  },
+  4: s => {
+    // v4 → v5：v96 M3 单机化，删除虚拟排行榜排名字段并补齐个人战绩结构（幂等）
+    G.migrateM3(s);
   }
 };
 function migrateSave(s) {
@@ -3939,8 +3965,9 @@ function migrateSave(s) {
   }
   // 即使版本号已是最新，也清理旧版隐藏奖励遗留字段（第 93 批取消该奖励）
   delete s.hiddenFound; delete s.hiddenLog;
-  // v96：合并/导入的旧版本存档可能仍带旧武器 ID（版本号已新但字段来自旧档），始终幂等迁移
+  // v96：合并/导入的旧版本存档可能仍带旧武器 ID / 虚拟榜单残留（版本号已新但字段来自旧档），始终幂等迁移
   try { G.migrateWeaponRefs(s); } catch (e) { }
+  try { G.migrateM3(s); } catch (e) { }
   return s;
 }
 G.migrateSave = migrateSave; G.SAVE_MIGRATIONS = SAVE_MIGRATIONS;
@@ -4009,8 +4036,8 @@ function loadSave() {
       _clean.push(rc);
     }
     if (_clean.length !== _h.length) _historyPruned = true;
-    s.stats.history = _clean.slice(0, 8);
-    if (_h.length > 8) _historyPruned = true;
+    s.stats.history = _clean.slice(0, 20);
+    if (_h.length > 20) _historyPruned = true;
   }
   // 第 14 批：旧存档迁移 —— CP 初始补足 1000 / 赛季与周榜初始化 / 跨赛季按最高段位软重置
   if (typeof s.cp !== 'number' || !isFinite(s.cp)) s.cp = 1000;
@@ -4098,12 +4125,10 @@ G.weekKeyOf = weekKeyOf;
 function syncWeek(s, now) {
   s = s || G.S; now = now || Date.now();
   const w = weekKeyOf(now);
-  if (!s.board || typeof s.board !== 'object') s.board = { week: '', myRank: 0, bestRank: 0, prevRank: 0 };
+  delete s.board;
   if (s.weekKey !== w.key) {
-    // 跨周：保留上周名次用于涨跌箭头，本周击杀清零，抽奖活动再送 5 次
-    if (s.weekKey && s.board.week === s.weekKey) s.board.prevRank = s.board.myRank || 0;
+    // 跨周：本周击杀清零，抽奖活动再送 5 次（不再生成任何虚拟周榜排名）
     s.weekKey = w.key; s.weekKills = 0;
-    s.board = { week: w.key, myRank: 0, bestRank: 0, prevRank: s.board.prevRank || 0 };
     s.draw = { week: w.key, left: 5, total: (s.draw && s.draw.total) || 0, log: [], last: (s.draw && s.draw.last) || null };
   }
   if (!s.draw || typeof s.draw !== 'object') s.draw = { week: w.key, left: 5, total: 0, log: [], last: null };
@@ -4348,309 +4373,7 @@ function openCrate(useCp, now) {
 }
 G.openCrate = openCrate;
 
-/* ---- 大厅卡片式周榜：每周轮换 100 名人机 + 玩家本人（按本周击杀排序） ---- */
-let _weeklyBoardCache = null;
-function getWeeklyBoard(force, now) {
-  const S = G.S; syncWeek(S, now);
-  const wk = weekKeyOf(now || Date.now()).key, stamp = wk + '|' + (S.weekKills || 0) + '|' + S.name + '|' + S.rp + '|' + S.char.outfit + '|' + S.char.gender + '|' + S.loadout.card + '|' + Math.floor(S.totalXP);
-  if (!force && _weeklyBoardCache && _weeklyBoardCache.stamp === stamp) return _weeklyBoardCache;
-  const seed = (parseInt(wk.slice(1), 10) || 1) * 7919 + 20261;
-  const rng = mulberry32(seed);
-  const ri = (a, b) => a + Math.floor(rng() * (b - a + 1));
-  const pick = arr => arr[Math.floor(rng() * arr.length)];
-  const used = new Set([S.name]), list = [];
-  const langs = ['zh', 'zh', 'zh', 'zh', 'zh', 'en', 'ja', 'es', 'ru', 'py'];
-  for (let i = 0; i < 100; i++) {
-    const lang = pick(langs), L = BOT_NAMES_BY_LANG[lang] || BOT_NAMES_BY_LANG.zh;
-    let name = '';
-    for (let k = 0; k < 40 && !name; k++) { const n = pick(L.pre) + pick(L.pool) + pick(L.suf); if (!used.has(n)) name = n; }
-    if (!name) name = L.fb + ri(100, 999);
-    used.add(name);
-    // 等级 / 军衔无上限：多数在 1~140 级，少数“榜上前列大佬”在 150~400 级；军衔 = 等级
-    const hot = i < 8;
-    const lv = hot ? ri(150, 400) : 1 + Math.floor(rng() * rng() * 150);
-    const rp = hot ? ri(2600, 7600) : Math.floor(rng() * rng() * 5200);
-    const t = tierOf(rp);
-    const kd = Math.round((0.55 + rng() * rng() * 2.6) * 100) / 100;
-    const kills = hot ? ri(360, 880) - Math.floor(rng() * 120) : 12 + Math.floor(rng() * rng() * 640);
-    const matches = Math.max(1, Math.min(240, Math.round(kills / (2.5 + rng() * 4))));
-    list.push({
-      name, lang, isPlayer: false, gender: rng() < 0.46 ? 'female' : 'male', outfit: Math.floor(rng() * OUTFITS.length),
-      level: lv, rankName: rankNameOf(lv), tierLabel: t.name + ' ' + t.div, rp, kd, kills: Math.max(0, kills), matches,
-      card: Math.floor(rng() * PUBLIC_CARDS.length), outfitTag: (OUTFITS[Math.floor(rng() * OUTFITS.length)] || {}).tag || ''
-    });
-  }
-  const pt = tierOf(S.rp), pr = rankFromXP(S.totalXP);
-  const me = {
-    name: S.name, lang: 'zh', isPlayer: true, gender: S.char.gender, outfit: S.char.outfit, level: pr.rank, rankName: pr.name, tierLabel: pt.name + ' ' + pt.div,
-    rp: S.rp || 0, kd: Math.round((S.deaths > 0 ? S.kills / S.deaths : S.kills || 0) * 100) / 100, kills: S.weekKills || 0, matches: S.matches || 0, card: S.loadout.card
-  };
-  // 排序：按本周击杀从高到低；同分时玩家排在人机之后（鼓励多打一局超越）
-  list.sort((a, b) => b.kills - a.kills || a.name.localeCompare(b.name));
-  let idx = list.findIndex(x => x.kills < me.kills); if (idx < 0) idx = list.length;
-  list.splice(idx, 0, me);
-  list.forEach((x, i) => { x.rankPos = i + 1; });
-  _weeklyBoardCache = { week: wk, stamp, list, meRank: idx + 1, size: list.length, player: me, w: weekKeyOf(now || Date.now()) };
-  return _weeklyBoardCache;
-}
-G.getWeeklyBoard = getWeeklyBoard;
-
-/* ---- 第 25 批：大厅排行榜 ② 排位段位榜（按 RP 排序） + ③ 每周随机指标击杀榜（主题每周轮换） ---- */
-const RB_METRICS = [
-  { key: 'headshots', name: '本周爆头榜', unit: '爆头', desc: '按本周爆头击杀数排名', base: 0.26 },
-  { key: 'sniper', name: '本周狙击榜', unit: '狙击击杀', desc: '按本周狙击枪 / 射手步枪击杀数排名', base: 0.16 },
-  { key: 'dom', name: '本周据点榜', unit: '占点', desc: '按本周占领据点次数排名', base: 0.10 },
-  { key: 'streak', name: '本周连杀榜', unit: '最高连杀', desc: '按本周最高连杀数排名', base: 0.04 },
-  { key: 'kd', name: '本周 KD 榜', unit: 'KD', desc: '按本周击杀 / 死亡比排名', base: 0.55 }
-];
-G.RB_METRICS = RB_METRICS;
-let _tierBoardCache = null, _rbBoardCache = null;
-function _boardBotName(used, rng, pick, langs, ri, L) {
-  let name = '';
-  for (let k = 0; k < 40 && !name; k++) { const n = pick(L.pre) + pick(L.pool) + pick(L.suf); if (!used.has(n)) name = n; }
-  if (!name) name = L.fb + ri(100, 999);
-  used.add(name); return name;
-}
-function getTierBoard(force, now) {
-  const S = G.S; syncWeek(S, now);
-  const w = weekKeyOf(now || Date.now()), wk = w.key;
-  const stamp = wk + '|' + S.name + '|' + (S.rp || 0) + '|' + S.totalXP + '|' + S.char.outfit + '|' + S.char.gender;
-  if (!force && _tierBoardCache && _tierBoardCache.stamp === stamp) return _tierBoardCache;
-  const seed = (parseInt(wk.slice(1), 10) || 1) * 6151 + 31193;
-  const rng = mulberry32(seed);
-  const ri = (a, b) => a + Math.floor(rng() * (b - a + 1));
-  const pick = arr => arr[Math.floor(rng() * arr.length)];
-  const used = new Set([S.name]), list = [];
-  const langs = ['zh', 'zh', 'zh', 'zh', 'zh', 'en', 'ja', 'es', 'ru', 'py'];
-  for (let i = 0; i < 100; i++) {
-    const lang = pick(langs), L = BOT_NAMES_BY_LANG[lang] || BOT_NAMES_BY_LANG.zh;
-    const name = _boardBotName(used, rng, pick, langs, ri, L);
-    const hot = i < 10;
-    const rp = hot ? ri(4200, 9600) : Math.floor(rng() * rng() * 6200);
-    const t = tierOf(rp);
-    const lv = hot ? ri(180, 460) : 1 + Math.floor(rng() * rng() * 160);
-    const kd = Math.round((0.55 + rng() * rng() * 2.7) * 100) / 100;
-    const matches = Math.max(1, Math.min(320, Math.round(rp / (8 + rng() * 16))));
-    list.push({
-      name, lang, isPlayer: false, gender: rng() < 0.46 ? 'female' : 'male', outfit: Math.floor(rng() * OUTFITS.length),
-      level: lv, rankName: rankNameOf(lv), tierLabel: t.name + ' ' + t.div, tierColor: t.color, rp, kd, matches,
-      value: rp, unit: 'RP', card: Math.floor(rng() * PUBLIC_CARDS.length)
-    });
-  }
-  const pt = tierOf(S.rp || 0), pr = rankFromXP(S.totalXP);
-  const me = {
-    name: S.name, lang: 'zh', isPlayer: true, gender: S.char.gender, outfit: S.char.outfit, level: pr.rank, rankName: pr.name,
-    tierLabel: pt.name + ' ' + pt.div, tierColor: pt.color, rp: S.rp || 0, kd: Math.round((S.deaths > 0 ? S.kills / S.deaths : S.kills || 0) * 100) / 100,
-    matches: S.rankedMatches || 0, value: S.rp || 0, unit: 'RP', card: S.loadout.card
-  };
-  list.sort((a, b) => b.rp - a.rp || a.name.localeCompare(b.name));
-  let idx = list.findIndex(x => x.rp < me.rp || (x.rp === me.rp && (x.kd || 0) < (me.kd || 0))); if (idx < 0) idx = list.length;
-  list.splice(idx, 0, me);
-  list.forEach((x, i) => { x.rankPos = i + 1; });
-  _tierBoardCache = { week: wk, stamp, list, meRank: idx + 1, size: list.length, player: me, metric: null, w };
-  return _tierBoardCache;
-}
-G.getTierBoard = getTierBoard;
-function getRandomKillBoard(force, now) {
-  const S = G.S; syncWeek(S, now);
-  const w = weekKeyOf(now || Date.now()), wk = w.key;
-  const wi = parseInt(wk.slice(1), 10) || 1;
-  const mi = ((wi % RB_METRICS.length) + RB_METRICS.length) % RB_METRICS.length, metric = RB_METRICS[mi];
-  const st = S.stats || {};
-  const pVal = metric.key === 'headshots' ? (S.headshots || 0) : metric.key === 'sniper' ? (st.sniperKills || 0) : metric.key === 'dom' ? (st.domCaptures || 0) : metric.key === 'streak' ? (S.bestStreak || 0) : Math.round((S.deaths > 0 ? S.kills / S.deaths : S.kills || 0) * 100) / 100;
-  const stamp = wk + '|' + metric.key + '|' + S.name + '|' + pVal + '|' + S.rp + '|' + S.char.outfit + '|' + S.char.gender;
-  if (!force && _rbBoardCache && _rbBoardCache.stamp === stamp) return _rbBoardCache;
-  const seed = (wi * 9973 + (mi + 1) * 4441 + 7717) >>> 0;
-  const rng = mulberry32(seed);
-  const ri = (a, b) => a + Math.floor(rng() * (b - a + 1));
-  const pick = arr => arr[Math.floor(rng() * arr.length)];
-  const used = new Set([S.name]), list = [];
-  const langs = ['zh', 'zh', 'zh', 'zh', 'zh', 'en', 'ja', 'es', 'ru', 'py'];
-  for (let i = 0; i < 100; i++) {
-    const lang = pick(langs), L = BOT_NAMES_BY_LANG[lang] || BOT_NAMES_BY_LANG.zh;
-    const name = _boardBotName(used, rng, pick, langs, ri, L);
-    const hot = i < 8;
-    const lv = hot ? ri(160, 420) : 1 + Math.floor(rng() * rng() * 155);
-    const rp = hot ? ri(2400, 8200) : Math.floor(rng() * rng() * 5400);
-    const t = tierOf(rp), kd = Math.round((0.55 + rng() * rng() * 2.6) * 100) / 100;
-    let value;
-    if (metric.key === 'kd') value = Math.round((0.5 + rng() * rng() * 3.1) * 100) / 100;
-    else if (metric.key === 'streak') value = Math.max(1, Math.round((2 + rng() * rng() * 22) * (hot ? 1.5 : 1)));
-    else { const rawK = hot ? ri(380, 900) - Math.floor(rng() * 120) : 14 + Math.floor(rng() * rng() * 660); value = Math.max(1, Math.round(rawK * metric.base)); }
-    const matches = Math.max(1, Math.min(260, Math.round((metric.key === 'kd' ? 30 : value) / (2.2 + rng() * 4))));
-    list.push({
-      name, lang, isPlayer: false, gender: rng() < 0.46 ? 'female' : 'male', outfit: Math.floor(rng() * OUTFITS.length),
-      level: lv, rankName: rankNameOf(lv), tierLabel: t.name + ' ' + t.div, rp, kd, matches,
-      value, unit: metric.unit, card: Math.floor(rng() * PUBLIC_CARDS.length)
-    });
-  }
-  const pt = tierOf(S.rp || 0), pr = rankFromXP(S.totalXP);
-  const me = {
-    name: S.name, lang: 'zh', isPlayer: true, gender: S.char.gender, outfit: S.char.outfit, level: pr.rank, rankName: pr.name,
-    tierLabel: pt.name + ' ' + pt.div, rp: S.rp || 0, kd: Math.round((S.deaths > 0 ? S.kills / S.deaths : S.kills || 0) * 100) / 100,
-    matches: S.matches || 0, value: pVal, unit: metric.unit, card: S.loadout.card
-  };
-  list.sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
-  let idx = list.findIndex(x => x.value < me.value || (x.value === me.value && (x.kd || 0) < (me.kd || 0))); if (idx < 0) idx = list.length;
-  list.splice(idx, 0, me);
-  list.forEach((x, i) => { x.rankPos = i + 1; });
-  _rbBoardCache = { week: wk, stamp, list, meRank: idx + 1, size: list.length, player: me, metric, metricIdx: mi, w };
-  return _rbBoardCache;
-}
-G.getRandomKillBoard = getRandomKillBoard;
-
-/* ============================================================
-   第 48 批：大厅排行榜 · 人机完整档案（点击任意人机卡片查看）
-   - 数据按「榜单类型 + 周 key + 名次 + 昵称」做确定性随机：同一周同一人稳定，
-     不同人不同，下周整批换新；全部由种子随机生成，不是写死的假数据。
-   - 与卡片保持一致：等级 level / 军衔 rankName / 段位 rp / K/D（四舍五入 2 位）/ 场次匹配。
-   - K/D = totalKills / totalDeaths（总击杀 / 总阵亡），保证档案算出来和卡片一致。
-   ============================================================ */
-let _botProfileCache = {}, _botProfileCacheWeek = '';
-function _botProfileHash(str) {
-  let h = 2166136261 >>> 0;
-  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
-  return h >>> 0;
-}
-const BOT_LANG_NAMES = { zh: '中文', en: 'English', ja: '日本語', es: 'Español', ru: 'Русский', py: '中文' };
-function getBotProfile(x, kind, wk) {
-  if (!x || x.isPlayer) return null;
-  kind = (kind === 1 || kind === '1') ? 1 : ((kind === 2 || kind === '2') ? 2 : 0);
-  if (!wk) {
-    try { wk = (kind === 1 ? getTierBoard() : kind === 2 ? getRandomKillBoard() : getWeeklyBoard()).week; } catch (e) { wk = 'W?'; }
-  }
-  if (_botProfileCacheWeek !== wk) { _botProfileCache = {}; _botProfileCacheWeek = wk; }
-  const key = wk + '|' + kind + '|' + (x.rankPos || 0) + '|' + x.name;
-  if (_botProfileCache[key]) return _botProfileCache[key];
-
-  const rng = mulberry32(_botProfileHash(key));
-  const ri = (a, b) => a + Math.floor(rng() * (b - a + 1));
-  const rf = (a, b) => a + rng() * (b - a);
-  const pick = arr => arr[Math.floor(rng() * arr.length)];
-
-  const lv = Math.max(1, Math.round(Number(x.level) || 1));
-  const kd = Math.max(0.15, Math.round(Math.max(0.2, Number(x.kd) || rf(0.6, 2.4)) * 100) / 100);
-  const rp = Math.max(0, Math.round(Number(x.rp) || 0));
-  const tier = tierOf(rp);
-  const tierLabel = tier.name + ' ' + tier.div;
-
-  // —— 与榜单卡片对齐的 K/D、总击杀、总阵亡、场次 ——
-  const weeklyKills = (typeof x.kills === 'number') ? Math.max(0, Math.round(x.kills)) : ri(8, 220);
-  const totalDeaths = Math.max(120, Math.round((Math.max(weeklyKills, kd * 55) * rf(1.15, 3.1)) / kd));
-  let totalKills = Math.max(weeklyKills, Math.round(kd * totalDeaths));
-  // 微调：确保档案里「总击杀 / 总阵亡」四舍五入后严格等于卡片 K/D（浮点边角也兜住）
-  for (let g = 0; g < 8; g++) {
-    const rk = Math.round((totalKills / totalDeaths) * 100) / 100;
-    if (rk === kd) break;
-    if (rk < kd) totalKills++;
-    else { totalDeaths++; totalKills = Math.max(weeklyKills, Math.round(kd * totalDeaths)); }
-  }
-  const avgK = rf(10.5, 23.5);
-  const boardMatches = Math.max(0, Math.round(Number(x.matches) || 0));
-  const matches = Math.max(boardMatches, 8, Math.round(totalKills / avgK));
-  const wins = Math.max(1, Math.min(matches, Math.round(matches * rf(0.36, 0.68))));
-  const draws = Math.min(4, ri(0, 2), Math.max(0, matches - wins));
-  const winRate = wins / matches * 100;
-
-  const headshots = Math.min(totalKills, Math.max(0, Math.round(totalKills * rf(0.16, 0.43))));
-  const hsRate = totalKills ? headshots / totalKills * 100 : 0;
-  const shotsHit = Math.max(totalKills, Math.round(totalKills * rf(2.2, 4.2)));
-  const wantAcc = rf(19, 49);
-  const shotsFired = Math.max(shotsHit, Math.round(shotsHit / (wantAcc / 100)));
-  const accuracy = shotsHit / shotsFired * 100;
-
-  const assists = Math.round(totalKills * rf(0.14, 0.52));
-  const bestStreak = ri(3, 30);
-  const bestWinStreak = ri(2, 16);
-  const rankedMatches = Math.min(matches, Math.max(1, Math.round(matches * rf(0.28, 0.82))));
-  const rankedWins = Math.min(rankedMatches, Math.max(1, Math.round(rankedMatches * (wins / matches) * rf(0.86, 1.14))));
-  const totalScore = Math.round(matches * rf(2300, 5300));
-  const domCaptures = Math.round(rankedMatches * rf(0.3, 1.75));
-  const bombPlants = Math.round(matches * rf(0.05, 0.34));
-  const bombDefuses = Math.round(matches * rf(0.02, 0.22));
-  const confirms = Math.round(totalKills * rf(0.16, 0.52));
-  const tasksDone = Math.round(matches * rf(0.45, 2.35));
-  const timePlayed = Math.round(matches * ri(320, 610));
-  const bestWave = ri(2, 27);
-  const doubleXpMatches = Math.round(matches * rf(0.08, 0.52));
-  const hexTotal = Math.round(matches * rf(1.8, 8.2));
-  const stanceKills = Math.round(totalKills * rf(0.1, 0.46));
-
-  const cardsMax = Math.max(1, PUBLIC_CARDS.length), achMax = Math.max(1, ACHS.length);
-  const cardsUn = Math.min(cardsMax, ri(6, cardsMax));
-  const achDone = Math.min(achMax, ri(2, achMax));
-  const cp = ri(80, 12800), boxes = ri(0, 9), cratesTotal = ri(0, 66), drawCount = ri(0, 38);
-
-  // —— 本赛季 / 排位信息 ——
-  const sea = (G.seasonOf ? G.seasonOf() : null);
-  const peakRp = Math.max(rp, Math.round(rp * rf(0.9, 1.35) + ri(0, 600)));
-  const peakTier = tierOf(peakRp);
-  const seasonText = sea
-    ? ((sea.id || 'S1') + '/' + (sea.total || 6) + ' · ' + (sea.name || '赛季') + ' · 最高 ' + peakTier.name + ' ' + peakTier.div + (typeof sea.daysLeft === 'number' ? ' · 剩 ' + sea.daysLeft + ' 天' : ''))
-    : ('最高 ' + peakTier.name + ' ' + peakTier.div);
-
-  // —— 常用武器 TOP3（非近战）——
-  const wpool = WEAPONS.filter(w => w && w.cls !== '近战' && !w.melee);
-  const wTop = [], wUsed = {};
-  for (let i = 0, guard = 0; i < 3 && guard < 40; guard++) {
-    const w = pick(wpool); if (!w || wUsed[w.id]) continue;
-    wUsed[w.id] = 1;
-    const share = i === 0 ? rf(0.42, 0.72) : i === 1 ? rf(0.18, 0.32) : rf(0.07, 0.15);
-    wTop.push({ name: w.name, n: Math.max(1, Math.round(totalKills * share)) });
-    i++;
-  }
-  // —— 常用模式 TOP3 ——
-  const mpool = MODES.filter(m => m && m.id !== 'surv' && m.id !== 'gg');
-  const mTop = [], mUsed = {};
-  for (let i = 0, guard = 0; i < 3 && guard < 40; guard++) {
-    const m = pick(mpool); if (!m || mUsed[m.id]) continue;
-    mUsed[m.id] = 1;
-    const share = i === 0 ? rf(0.3, 0.46) : i === 1 ? rf(0.17, 0.28) : rf(0.08, 0.16);
-    mTop.push({ name: m.name, n: Math.max(1, Math.round(matches * share)) });
-    i++;
-  }
-
-  // —— 最近 6 场对战记录（随机时间、模式、地图、胜负、击杀）——
-  const recent = [];
-  const mlist = MODES.filter(m => m && m.id !== 'gg');
-  const maplist = (typeof MAPS !== 'undefined' && MAPS.length) ? MAPS : [{ name: '训练场' }];
-  let ts = Date.now() - ri(1, 9) * 3600 * 1000;
-  let streakW = 0;
-  for (let i = 0; i < 6; i++) {
-    const md = pick(mlist), mp = pick(maplist);
-    const isDraw = rng() < 0.045;
-    const win = isDraw ? false : rng() < 0.57;
-    if (win) streakW++; else streakW = 0;
-    const k = ri(5, 38), d = Math.max(2, Math.round(k / rf(0.75, 2.2))), a = ri(0, 12);
-    const sc = ri(1100, 5400), dur = ri(210, 570);
-    recent.push({
-      id: 'bot_' + i, mode: md.id, modeName: md.name, mapName: mp.name, win, draw: isDraw,
-      ranked: rng() < 0.42, training: false, k, d, a, scoreText: '击杀 ' + k + ' · 得分 ' + sc,
-      dur, ts
-    });
-    ts -= ri(2, 30) * 3600 * 1000;
-  }
-
-  const need = Math.max(1, xpNeed(lv));
-  const profile = {
-    bot: true, name: x.name, lang: x.lang || 'zh', langName: BOT_LANG_NAMES[x.lang] || (x.lang || '中文'),
-    gender: x.gender || 'male', outfit: x.outfit, card: ((Number(x.card) || 0) % Math.max(1, PUBLIC_CARDS.length) + Math.max(1, PUBLIC_CARDS.length)) % Math.max(1, PUBLIC_CARDS.length),
-    level: lv, rankName: x.rankName || rankNameOf(lv), tierLabel, tierColor: tier.color || '#5ab0ff',
-    rp, kd, totalKills, totalDeaths, weeklyKills, weeklyMatches: boardMatches, matches, wins, draws, losses: Math.max(0, matches - wins - draws),
-    winRate, headshots, hsRate, accuracy, shotsHit, shotsFired, assists, bestStreak, bestWinStreak,
-    rankedMatches, rankedWins, rankedWinRate: rankedMatches ? rankedWins / rankedMatches * 100 : 0,
-    totalScore, domCaptures, bombPlants, bombDefuses, confirms, tasksDone, timePlayed, bestWave,
-    doubleXpMatches, hexTotal, stanceKills, cardsUn, achDone, cp, boxes, cratesTotal, drawsTotal: drawCount,
-    exp: { into: ri(0, need - 1), need }, seasonText, peakRp, peakTierLabel: peakTier.name + ' ' + peakTier.div,
-    boardRank: x.rankPos || 0, boardKind: kind, boardValue: (typeof x.value === 'number' ? x.value : (kind === 1 ? rp : weeklyKills)),
-    boardUnit: x.unit || (kind === 1 ? 'RP' : '击杀'),
-    wTop, mTop, recent, week: wk
-  };
-  _botProfileCache[key] = profile;
-  return profile;
-}
-G.getBotProfile = getBotProfile;
-G.BOT_LANG_NAMES = BOT_LANG_NAMES;
+/* v96 M3：虚拟真人周榜 / 段位榜 / 随机榜与人机档案生成器已删除；仅保留 Bot 生成、周任务与本地战绩统计。 */
 
 /* ------------------------------ 每日任务 ------------------------------ */
 const TASK_POOL = [

@@ -33,3 +33,12 @@
 - Bot 无线电/报点仍工作，周任务与个人历史统计无损。
 - 断网启动、不登录完成普通 Bot 对局与本地排位、结算奖励、刷新后存档仍在。
 - 个人战绩中心展示：总击杀、胜场、胜率、KD、各模式统计、各武器击杀、最高 RP、最佳单局、最长连杀、最近对局、个人成就。
+
+## M3 实施记录（✅ 已完成，测试 `t154_v96_m3.mjs` 40/40）
+
+- **虚拟榜单**：已删除全部生成器函数与 `BOT_LANG_NAMES/RB_METRICS`；`defaultSave` 去掉 `board`；`syncWeek` 只保留周击杀清零与抽奖重置；`migrateM3` 删除导入/旧档的 `board/virtualBoard/hiddenFound/hiddenLog`；`SAVE_VERSION=5`；DOM/事件 `lobbyBoard/btnLobbyBoard/btnBoards/openBoards/openLeaderboard/openBotProfile` 全部移除。
+- **玩家聊天**：DOM `#chatBar/#btnChatTeam/#btnChatAll/#chatInputBar/#chatInput/#chatSendBtn/#chatCancelBtn`、CSS、`g5` 输入函数、`g4` `playerSendChat`/`_pChatT`/KeyJ/KeyK/`chatTyping` 及回复玩家分支全部删除；`g5_defs` `chatBar` 自定义布局项移除。**保留** `#botChat`（只读）、`chatPush`、`botEvent`、`scheduleReply`、`updateChat`、`buildPlayerMention` 行为反馈。
+- **个人战绩中心**：`openProfile` 展示 6 项 KPI、最佳单局、各模式统计表、全部武器击杀、最近 20 场本地对局（可回放）、30 项成就、更多本地统计；无任何排名/人机档案字样。`endMatch` 写账 `modeStats` 与 `bestMatch/bestScore/peakRp`；`history` 8→20。
+- **本地化与大厅**：快速匹配→快速作战、多人对战→Bot PvP 对战、重新随机匹配→重新生成阵容/开始新对局；排位浮层本地 Bot 模拟排位（非联网对战）；大厅四组（干员档案/军械库/成长中心/设置与管理）；保留排位赛与全部成长入口。
+- **离线验证**：公开构建在 CDP 离线网络仿真下双端启动 + 个人战绩/部署/排位 UI 全部通过且 0 网络请求；本地 32 枪完整版真实 TDM/排位结算写账并展示于个人战绩中心。
+- **云备份/旧档**：延续到 M4 继续完成（当前未删除本地档案/账号数据，云备份开关与备份码流程在 M4 核验并补测试）。
