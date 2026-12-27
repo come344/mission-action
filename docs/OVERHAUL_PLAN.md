@@ -1,8 +1,7 @@
 # 渲染架构与 TaCZ 枪械系统升级计划（Overhaul Plan）
 
-> 任务书：用户附件《游戏架构与TaCZ全面升级任务.md》（2026-12-27）。
-> 稳定基线：`v94`（main `652f5ae`，线上 release `7723780762999278803`）；开发分支已本地合并 v94（`86b13b1`）。
-> 开发分支：`feature/rendering-tacz-overhaul`。上下文丢失时先读本文件与 [`TASK_STATUS.md`](TASK_STATUS.md)、[`TECHNICAL_DECISIONS.md`](TECHNICAL_DECISIONS.md)。
+> **v96 当前任务**：以《使命行动_v96_云电脑连续开发执行版_终审.md》为唯一执行依据；基线 `main b9cafdb`，唯一分支 `feature/v96-core-modernization`，实时进度见 [`V96_PROGRESS.md`](V96_PROGRESS.md)。
+> 下方 v94 阶段内容仅作历史技术底稿保留（其中第三方导入、榜单/聊天等不再属于 v96 主线范围）；上下文丢失时先读 `V96_PROGRESS.md` 与 `HANDOFF.md`。
 
 ## 0. 范围与原则
 - 保留现有全部玩法/平衡/模式/地图/账号/存档/云同步/移动端操作与像素风表现；不改武器伤害、射速、弹药、后坐力等游戏逻辑数值。

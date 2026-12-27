@@ -1,6 +1,8 @@
-# 架构与源码地图（v89）
+# 架构与源码地图（v96 核心现代化基线）
 
 ## 1. 构建产物与加载顺序
+
+> 状态说明：v96 核心现代化在 `feature/v96-core-modernization` 进行中，实时进度见 `V96_PROGRESS.md`。本文件原写于 v89，下方系统细节包含至第 96 批的增量；v96 将按任务书推进四把真实 TaCZ 枪闭环、退出旧程序化枪模、单机化剪枝与可选 WebGPU。
 
 `src/build.py` 读取 `src/build.manifest.json`，把每个组的 `files` 顺序拼接进**同一个 `<script>`**（组顺序即加载顺序）：
 
@@ -16,6 +18,9 @@ three.min.js  (r157，内联为独立 <script>)
          g4_game : Game 核心（状态机/战斗/模式/AI/拾取/隐藏信号）
          g4_vehicles: 载具系统 + addVehicleDetails
          g4_util : setDailyMax / makeLetterSprite
+<script> g8_render.js                                — 渲染核心（WebGLRenderer / WebGPU 能力探测，M5 扩展可选后端）
+<script> g8_tacz_core.js                            — 枪包解包/UBJSON/几何归一化/资源核心
+<script> g8_tacz.js                                 — TaCZ 模型/动画/第一人称/第三人称/音频/导入运行时
 <script> g6_account.js                               — 账号/云同步/mergeSaves/持久化后端适配
 <script> g5_ui.js (g5_defs.js + g5_ui.js + g5_art.js + g5_boot.js)
          g5_defs : cardHTML / SKULL_SVG / 辅助开关 / TOUCH_BTN_DEFS
@@ -33,6 +38,11 @@ three.min.js  (r157，内联为独立 <script>)
 - `--cloud-api <url>`：写入 `<meta name="cod-cloud-api" content="...">`，启用持久化云存档后端（也可用环境变量 `COD_CLOUD_API`）
 
 ## 2. 模块职责与常用改动入口
+
+### v96 新增/现代化模块（实际加载顺序见 `src/build.manifest.json`）
+- `src/g8_render.js`：`G.RenderCore`（创建/附加/统计/上下文恢复）；当前主后端为 WebGLRenderer，WebGPU 仅 adapter 探测。
+- `src/g8_tacz_core.js`：`G.TaczCore` 解析 `tacz-web-bundle/1`、Bedrock geometry、动画采样与事件。
+- `src/g8_tacz.js`：`G.TaczRuntime` 管理官方枪包加载、FP/TP 模型、状态机、原始音频与 ZIP/文件导入；公开版本不内嵌受限资源。
 
 ### `src/01_head.html` / `src/02_ui.html`
 - 全部 CSS 与静态 DOM；`btnQuick` 文案「14 种模式 · 35 张地图」、`quickModeCount`、侧边菜单（`btnCard` / `btnGuide` 等；第 93 批已删除 `btnHidden`）、弹窗骨架、触屏按钮。

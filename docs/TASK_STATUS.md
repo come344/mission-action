@@ -1,7 +1,7 @@
 # 任务状态清单（TASK_STATUS）
 
-> 每阶段完成后更新；勾选项必须有测试/提交证据。稳定线上基线：v94（main `652f5ae`）；开发分支：`feature/rendering-tacz-overhaul`。
-> 最近同步：2026-12-27。恢复顺序：本文件 → `OVERHAUL_PLAN.md` → `HANDOFF.md` → `TEST_REPORT.md` → `TA_CZ_COMPAT_MATRIX.md`。
+> **v96 核心现代化（当前）**：任务书为《使命行动_v96_云电脑连续开发执行版_终审.md》；基线 `main b9cafdb`（含第 96 批骷髅更新）；唯一工作分支 `feature/v96-core-modernization`。实时进度与下一步以 [`V96_PROGRESS.md`](V96_PROGRESS.md) 为准；配套短清单 `V96_WEBGPU_TASKS.md` / `V96_SINGLEPLAYER_PRUNING.md` / `TACZ_WEAPON_ROSTER.md`。
+> 下方为历史 v94 架构升级检查表（保留证据，不再代表当前分支状态）；稳定线上版本仍为第 96 批骷髅版。
 
 ## P0 审查与基线
 - [x] 仓库、分支、文档、构建、测试与正式发布流程检查。
