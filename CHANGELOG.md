@@ -3,6 +3,12 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v96-M1 — 四把官方 TaCZ 枪械可玩闭环（2026-12-27，开发分支）
+- **正式枪械白名单与迁移**：`ACTIVE_WEAPON_ROSTER = ['m4a1','mp5','awm','glock']`，官方映射 `m4a1→m4a1`、`mp5→hk_mp5a5`、`awm→ai_awp`、`glock→glock_17`；`SAVE_VERSION=4`，`migrateSave` 将旧配装/四组配装/改装/皮肤/通行证枪引用迁移到白名单并保留同名新配置优先，`stats.weaponKills/history` 不改写；`MODE_WEAPON.gg` 收敛为四枪+近战循环并保留空池回退。
+- **第一/第三人称真实 TaCZ**：正式路径移除旧程序化枪模调用，玩家与 Bot 仅使用真实官方模型或显式 `missingTacz` 占位；FP 统一真实比例 `0.32`、步枪前移/手枪专用握持；四枪 idle/射击+真实火光/战术与空仓换弹/ADS_up 保持与 ADS_down 回落/H 检视与打断；真实 `put_away` 收枪→`draw` 切枪；第三人称挂枪基准 `(0.38,1.17,-0.28)`，修复角色动画将 TaCZ 挂枪坐标重置覆盖的问题；地面掉落/空投/补给枪与改枪预览/角色预览统一 TaCZ。
+- **资源门禁与缓存**：`startBattle` 严格检查四枪资源完整性，缺失时弹窗 `UI.showTaczRequired` 列出四把枪与导入指引并返回 false；设置面板新增 TaCZ 资源状态/导入/清缓存；IndexedDB `tacz_rt_cache_v1` 支持本地 ZIP 导入缓存恢复与清除；官方配件映射（MP5+reddot→`sight_rmr_dot`，AWM+sniper→`scope_standard_8x`）；原始 OGG 预解码/切枪/开火音效实播验证。
+- **测试与构建**：新增 `tests/regression/t152_v96_m1.mjs` 双端 **56/56 通过**（公开无资源拦截/迁移/四枪 FP+ADS+换弹+检视+切枪/TP 玩家与 Bot/ZIP 缓存/真实 Bot PvP TDM 打赢至结算/本地存档重载/退出释放/无报错）；`scripts/check.sh`、`scripts/preflight.sh` 通过；`scripts/test_smoke.sh` 默认切为 v96 公开版兼容的 t152（本地有完整版时自动补跑双端完整闭环）。公开构建 **2,932,336 字节**，SHA-256 `9538826d96c36d27c2260f92d8801f039a40478958f65cd5005dd9b51369178c`；本地四枪完整版 `dist-local/mission-action-v96-m1.html` **11,343,974 字节**，SHA-256 `b03b67a786d02000f3d7c93395be688f8a68c0ee728c0141b0f8b74dd109bbdc`（不入库）。尚未覆盖线上应用。
+
 ## v96 — 第 96 批（2026-12-27，战地 V 风格击杀骷髅图标）
 - **普通击杀**：击杀骷髅头 `G.SKULL_SVG` 改为战地 V 实素材风格白色实体头骨（24×24 单 path + evenodd）：圆大颅顶中央 V 形缺口、两侧颞部凹槽与颧骨、倾斜圆角大眼窝、倒心形鼻孔、4 颗上牙（3 条贯通底缘的牙缝）；`#ffffff` 填充，保留原 22px（手机 18px）、堆叠/动画/2.6s 寿命与位置。
 - **爆头击杀**：新增爆头专属 `G.SKULL_SVG_HS`，轮廓与普通版一致，额头中央改为贯通颅顶的闪电形镂空；`.ksItem.hs` 配色由红色 `#ff3b30` 改为参考图橙色 `#f78c0b` 并同步橙色发光阴影；`killSkullIcon(head)` 按 `head` 选择普通/爆头 SVG。

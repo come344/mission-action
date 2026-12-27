@@ -220,7 +220,7 @@ G.ensureSeason = function (now) {
 /* dmg 单发伤害 / rpm 射速 / mag 弹匣 / res 备弹 / reload 换弹秒
    spread 腰射散布(度) / ads 瞄准散布系数 / recoil 后坐 / range [近,远]
    mob 机动倍率 / pellets 弹丸数 / zoom 倍镜 / auto 全自动 / unlock 解锁军衔 */
-const WEAPONS = [
+let WEAPONS = [
   { id: 'm4a1', name: 'M4A1', cls: '突击步枪', dmg: 26, rpm: 760, mag: 30, res: 120, reload: 2.0, spread: 1.5, ads: 0.32, recoil: 1.05, range: [24, 50], mob: 1.0, zoom: 1.35, auto: true, unlock: 1, rarity: 'common', desc: '稳定均衡的制式步枪，新手首选。' },
   { id: 'ak47', name: 'AK-47', cls: '突击步枪', dmg: 33, rpm: 600, mag: 30, res: 120, reload: 2.35, spread: 2.1, ads: 0.36, recoil: 1.6, range: [20, 42], mob: 0.96, zoom: 1.3, auto: true, unlock: 3, rarity: 'rare', desc: '高伤害高后坐，两枪一线的暴力美学。' },
   { id: 'scarl', name: 'SCAR-H', cls: '突击步枪', dmg: 30, rpm: 700, mag: 25, res: 100, reload: 2.2, spread: 1.7, ads: 0.3, recoil: 1.3, range: [26, 52], mob: 0.94, zoom: 1.4, auto: true, unlock: 10, rarity: 'epic', desc: '中远距离精准压制，稳准狠。' },
@@ -544,7 +544,26 @@ WEAPONS.push(
 
 const WMAP = {};
 WEAPONS.forEach(w => WMAP[w.id] = w);
+/* ============ v96 核心现代化：正式 TaCZ 武器白名单（M1 四把；旧表仅保留于 WMAP/迁移映射） ============
+ * ACTIVE_WEAPON_ROSTER：正式游戏可选的枪械游戏 ID（近战仍保留在 WEAPONS 末尾的独立近战槽，不属于枪械白名单）。
+ * TACZ_WEAPON_MAP：游戏 ID → 官方 TaCZ 枪包内的真实 gun id（必须来自官方已转换 42 模型）。
+ * LEGACY_WEAPON_MIGRATION：历史武器 ID → 当前白名单内最接近类别；历史战绩不改写，配装/改装/皮肤/解锁迁移。 */
+const TACZ_WEAPON_MAP = Object.freeze({ m4a1: 'm4a1', mp5: 'hk_mp5a5', awm: 'ai_awp', glock: 'glock_17' });
+const ACTIVE_WEAPON_ROSTER = Object.freeze(Object.keys(TACZ_WEAPON_MAP));
+const _ROSTER_SET = new Set(ACTIVE_WEAPON_ROSTER);
+const _ROSTER_BY_CLASS = { '突击步枪': 'm4a1', '冲锋枪': 'mp5', '狙击枪': 'awm', '射手步枪': 'awm', '轻机枪': 'm4a1', '霰弹枪': 'mp5', '手枪': 'glock', '火箭筒': 'm4a1' };
+const LEGACY_WEAPON_MIGRATION = {};
+WEAPONS.forEach(w => { if (!_ROSTER_SET.has(w.id)) LEGACY_WEAPON_MIGRATION[w.id] = w.melee ? w.id : (_ROSTER_BY_CLASS[w.cls] || 'm4a1'); });
+WEAPONS = WEAPONS.filter(w => w.melee || _ROSTER_SET.has(w.id));
 G.WEAPONS = WEAPONS; G.WMAP = WMAP;
+G.ACTIVE_WEAPON_ROSTER = ACTIVE_WEAPON_ROSTER;
+G.TACZ_WEAPON_MAP = TACZ_WEAPON_MAP;
+G.LEGACY_WEAPON_MIGRATION = LEGACY_WEAPON_MIGRATION;
+G.isActiveRosterWeapon = id => _ROSTER_SET.has(id);
+G.migrateWeaponId = function (id) {
+  if (_ROSTER_SET.has(id) || (WMAP[id] && WMAP[id].melee)) return id;
+  return LEGACY_WEAPON_MIGRATION[id] || 'm4a1';
+};
 /* ============ 第 60 批：全武器中英文名 / 独立手感 / 人机手感偏好 / 音频唯一化 ============ */
 (function () {
   const WMAP2 = {};
@@ -3533,7 +3552,7 @@ const MODE_WEAPON = {
   // 第 25 批：狙击对决——人机在全部狙击枪 / 射手步枪中随机；玩家可选背包里的狙击枪或射手步枪
   sniper: WEAPONS.filter(w => w.cls === '狙击枪' || w.cls === '射手步枪').map(w => w.id),
   // 第 25 批：军备竞赛还原 20 级固定武器阶梯（所有人一致，无随机武器 / 无随机配件 / 无随机瞄具）
-  gg: ['m4a1', 'mp5', 'm870', 'ak47', 'uzi', 'm249', 'm24', 'deagle', 'scarl', 'p90', 'ksg', 'm60', 'sr25', 'vector', 'aa12', 'groza', 'mk14', 'p226', 'spas12', 'knife'],
+  gg: ['m4a1', 'mp5', 'glock', 'awm', 'm4a1', 'mp5', 'glock', 'awm', 'm4a1', 'mp5', 'glock', 'awm', 'm4a1', 'mp5', 'glock', 'awm', 'm4a1', 'mp5', 'glock', 'knife'].filter(id => WMAP[id] && (WMAP[id].melee || _ROSTER_SET.has(id))),
   // 第 87 批：近战对决 —— 全员从 50 把近战武器池中随机抽取（玩家与人机共用同一池，每次复活重新随机）
   melee: WEAPONS.filter(w => w.melee).map(w => w.id),
   // 第 88 批：手枪对决 —— 全员从全部手枪中抽取/携带（玩家优先使用背包副武器手枪）
@@ -3541,6 +3560,12 @@ const MODE_WEAPON = {
   // 第 94 批：霰弹对决 —— 全员从全部霰弹枪中抽取/携带（玩家优先使用背包主武器霰弹枪）
   shotgun: WEAPONS.filter(w => w.cls === '霰弹枪').map(w => w.id)
 };
+// v96：若当前白名单暂无某专用模式类别（M1 四把尚无霰弹枪），回退到正式白名单池，避免空池崩溃；扩充类别后自动恢复真实类别池
+G.MODE_POOL_FALLBACK = {};
+['sniper', 'gg', 'pistol', 'shotgun'].forEach(k => {
+  MODE_WEAPON[k] = (MODE_WEAPON[k] || []).filter(id => WMAP[id] && (WMAP[id].melee || _ROSTER_SET.has(id)));
+  if (!MODE_WEAPON[k].length) { MODE_WEAPON[k] = ACTIVE_WEAPON_ROSTER.slice(); G.MODE_POOL_FALLBACK[k] = true; }
+});
 G.MODE_WEAPON = MODE_WEAPON;
 
 /* ============================================================
@@ -3800,8 +3825,10 @@ function normalizeLoadouts(s) {
       const _normLo = (lo, fb) => {
         const src = (lo && typeof lo === 'object') ? lo : {};
         const out = {};
-        out.primary = WMAP[src.primary] ? src.primary : fb.primary;
-        out.secondary = (WMAP[src.secondary] && WMAP[src.secondary].cls === '手枪') ? src.secondary : fb.secondary;
+        const _actPrimary = id => (_ROSTER_SET.has(id) && WMAP[id] && !WMAP[id].melee);
+        const _actPistol = id => (_ROSTER_SET.has(id) && WMAP[id] && WMAP[id].cls === '手枪');
+        out.primary = _actPrimary(src.primary) ? src.primary : (_actPrimary(fb.primary) ? fb.primary : 'm4a1');
+        out.secondary = _actPistol(src.secondary) ? src.secondary : (_actPistol(fb.secondary) ? fb.secondary : 'glock');
         out.melee = (WMAP[src.melee] && WMAP[src.melee].melee) ? src.melee : fb.melee;
         out.lethal = LETHALS.some(l => l.id === src.lethal) ? src.lethal : fb.lethal;
         out.tactical = TACTICALS.some(l => l.id === src.tactical) ? src.tactical : fb.tactical;
@@ -3814,13 +3841,13 @@ function normalizeLoadouts(s) {
       const _baseLo = { primary: 'm4a1', secondary: 'glock', melee: 'knife', lethal: 'frag', tactical: 'flash', perk1: 'ghost', perk2: 'sprint', perk3: 'fast', perk4: 'medic', card: 'nova', optic: 'auto', name: '突击组' };
       const _lo1 = Object.assign({}, _baseLo, s.loadout || {});
       // 第 62 批：旧存档若引用了被去重删除的武器，先修正回退基准，避免 fallback 仍落回无效 id
-      if (!WMAP[_lo1.primary] || WMAP[_lo1.primary].melee) _lo1.primary = _baseLo.primary;
-      if (!WMAP[_lo1.secondary] || WMAP[_lo1.secondary].cls !== '手枪') _lo1.secondary = _baseLo.secondary;
+      if (!_ROSTER_SET.has(_lo1.primary) || !WMAP[_lo1.primary] || WMAP[_lo1.primary].melee) _lo1.primary = _baseLo.primary;
+      if (!_ROSTER_SET.has(_lo1.secondary) || !WMAP[_lo1.secondary] || WMAP[_lo1.secondary].cls !== '手枪') _lo1.secondary = _baseLo.secondary;
       if (!WMAP[_lo1.melee] || !WMAP[_lo1.melee].melee) _lo1.melee = _baseLo.melee;
       const _lo2 = Object.assign({}, _baseLo, { name: '爆破组', lethal: 'semtex', tactical: 'smoke', perk1: 'tough', perk2: 'blast', perk3: 'deadeye', perk4: 'marksman', optic: 'reddot' });
       const _lo3 = Object.assign({}, _baseLo, { name: '侦察组', lethal: 'thermite', tactical: 'sonar', perk1: 'scout', perk2: 'runner', perk3: 'vulture', perk4: 'medic', optic: 'holo' });
       // 第 78 批：新增第四组「火力组」—— 轻机枪（解锁等级 1 的 MG3 风暴）+ 高爆手雷 + 弹匣/抗伤类被动，主打持续压制
-      const _lo4 = Object.assign({}, _baseLo, { name: '火力组', primary: 'w31_lmg02', secondary: 'deagle', lethal: 'he', tactical: 'flash', perk1: 'armorer', perk2: 'tough', perk3: 'deadeye', perk4: 'supply', optic: 'reddot' });
+      const _lo4 = Object.assign({}, _baseLo, { name: '火力组', primary: 'm4a1', secondary: 'glock', lethal: 'he', tactical: 'flash', perk1: 'armorer', perk2: 'tough', perk3: 'deadeye', perk4: 'supply', optic: 'reddot' });
       const _fbOf = i => (i === 0 ? _lo1 : (i === 1 ? _lo2 : (i === 2 ? _lo3 : _lo4)));
       let arr = Array.isArray(s.loadouts) ? s.loadouts.slice(0, 4) : [];
       if (!arr.length) arr = [_lo1, _lo2, _lo3, _lo4];
@@ -3842,7 +3869,37 @@ G.normalizeLoadouts = normalizeLoadouts;
  * 旧版本（v1/v2/v3...）在 loadSave / 云存档合并 / 应用存档时统一顺序执行迁移。
  * 测试：t140_batch89.mjs 使用旧档 fixtures 验证 v1/v2 → v3 后的字段完整性。
  */
-G.SAVE_VERSION = 3;
+G.SAVE_VERSION = 4;
+/* v96：旧武器 ID → 正式白名单。仅迁移配装/枪械改装/皮肤/通行证武器领取记录；历史战绩（stats.weaponKills/history）原样保留。 */
+G.migrateWeaponRefs = function (s) {
+  if (!s || typeof s !== 'object') return s;
+  const map = id => (typeof id === 'string' && id) ? G.migrateWeaponId(id) : id;
+  const mapLo = (lo) => {
+    if (!lo || typeof lo !== 'object') return;
+    const p = map(lo.primary); lo.primary = (_ROSTER_SET.has(p) && WMAP[p] && !WMAP[p].melee) ? p : 'm4a1';
+    const q = map(lo.secondary); lo.secondary = (_ROSTER_SET.has(q) && WMAP[q] && WMAP[q].cls === '手枪') ? q : 'glock';
+  };
+  if (s.loadout) mapLo(s.loadout);
+  if (Array.isArray(s.loadouts)) s.loadouts.forEach(mapLo);
+  if (s.gunsmith && typeof s.gunsmith === 'object') {
+    // 先保留当前白名单/近战键（同名新配置优先），再把旧枪键按类别映射；迁移后不再回写失效旧键
+    const ng = {};
+    Object.keys(s.gunsmith).forEach(k => { if (map(k) === k) ng[k] = s.gunsmith[k]; });
+    Object.keys(s.gunsmith).forEach(k => { const t = map(k); if (t && t !== k && ng[t] === undefined) ng[t] = s.gunsmith[k]; });
+    s.gunsmith = ng;
+  }
+  if (s.skins && typeof s.skins === 'object') {
+    const ns = {};
+    Object.keys(s.skins).forEach(k => { const t = map(k); if (!t || !ns[t]) ns[t] = s.skins[k]; });
+    s.skins = ns;
+  }
+  if (s.bpWeapons && typeof s.bpWeapons === 'object') {
+    const nb = {};
+    Object.keys(s.bpWeapons).forEach(k => { const t = map(k); if (s.bpWeapons[k]) nb[t] = true; });
+    s.bpWeapons = nb;
+  }
+  return s;
+};
 const SAVE_MIGRATIONS = {
   1: s => {
     // v1 → v2：战斗辅助默认关闭；被动扩展到 4 槽
@@ -3851,6 +3908,10 @@ const SAVE_MIGRATIONS = {
   2: s => {
     // v2 → v3：第 93 批取消「未知信号」隐藏奖励，清理旧版遗留字段（幂等）
     delete s.hiddenFound; delete s.hiddenLog;
+  },
+  3: s => {
+    // v3 → v4：v96 真实 TaCZ 白名单，迁移旧武器 ID（幂等）
+    G.migrateWeaponRefs(s);
   }
 };
 function migrateSave(s) {
@@ -3864,6 +3925,8 @@ function migrateSave(s) {
   }
   // 即使版本号已是最新，也清理旧版隐藏奖励遗留字段（第 93 批取消该奖励）
   delete s.hiddenFound; delete s.hiddenLog;
+  // v96：合并/导入的旧版本存档可能仍带旧武器 ID（版本号已新但字段来自旧档），始终幂等迁移
+  try { G.migrateWeaponRefs(s); } catch (e) { }
   return s;
 }
 G.migrateSave = migrateSave; G.SAVE_MIGRATIONS = SAVE_MIGRATIONS;

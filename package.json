@@ -1,8 +1,8 @@
 {
   "name": "mission-action",
-  "version": "96.0.0",
+  "version": "96.1.0",
   "private": true,
-  "description": "《使命行动》单文件 Three.js 横屏射击游戏 —— 源码、回归测试与 AI 交接仓库（v96 战地 V 风格击杀骷髅图标）",
+  "description": "《使命行动》单文件 Three.js 横屏射击游戏 —— 源码、回归测试与 AI 交接仓库（v96 M1：四把官方 TaCZ 枪械闭环）",
   "type": "module",
   "engines": {
     "node": ">=22"

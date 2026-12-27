@@ -1052,6 +1052,18 @@ const UI = G.UI = {
     const t = this.$('modalTitle'); if (!t || t.textContent !== '设置') return;
     this.keepScroll(() => this.openSettings());
   },
+  /* v96：正式战斗缺少 TaCZ 枪械资源时的明确引导弹窗（同时支持公开无资源版/导入不完整版） */
+  showTaczRequired(miss) {
+    const list = (miss || []).map(m => `<div style="padding:6px 0;border-bottom:1px solid rgba(255,255,255,.08)"><b>${escapeHtml(m.name || m.game)}</b> <span style="color:#ffb86b">${escapeHtml(m.game)}</span> → <code style="color:#9fe6ff">${escapeHtml(m.tacz)}</code></div>`).join('');
+    const loading = G.TaczRuntime && G.TaczRuntime.cacheState === 'loading';
+    const body = `<div class="miniNote" style="color:#ffd7a0;line-height:1.65">正式战斗只使用真实 TaCZ 官方枪械模型/动画/原始音效；旧程序化枪模已从正式战斗移除。${loading ? '<br>正在恢复本机缓存枪包，请稍候重试。' : ''}</div>
+      <div class="miniNote" style="margin-top:8px">缺少以下正式白名单枪械资源（${(miss || []).length} 把）：</div>${list || '<div class="miniNote">未加载任何 TaCZ 枪械资源。</div>'}
+      <div class="miniNote" style="margin-top:10px;line-height:1.65">请到「设置 → 游戏设置 → TaCZ 枪械资源」导入 <b>官方 TaCZ 1.20.1 默认枪包</b>（ZIP/JAR，本机解析，不上传）。导入后保存在浏览器 IndexedDB，断网刷新也可继续游玩。</div>`;
+    this.openModal('缺少 TaCZ 枪械资源', '正式战斗需要官方 TaCZ 枪包（本地导入 · 离线缓存）', body, [
+      { label: '去设置导入官方枪包', fn: () => { try { this.settingsTab = 0; } catch (e) {} this.openSettings(); setTimeout(() => { const el = document.getElementById('taczResourceRow'); if (el && el.scrollIntoView) { try { el.scrollIntoView({ block: 'center' }); } catch (e2) {} } }, 80); } },
+      { label: '关闭', cls: 'ghost', fn: () => this.closeModal() }
+    ]);
+  },
   onModalClick(e) {
     if (performance.now() < (this._suppressModalClickUntil || 0)) { e.preventDefault(); e.stopPropagation(); return; }   // 滑动不误触
     const el = e.target.closest('[data-act]'); if (!el) return;
@@ -1059,6 +1071,7 @@ const UI = G.UI = {
     audioInit(); sfx('ui');
     if (act === 'replayRecord') { this.openReplay(val); return; }
     if (act === 'taczImport') { const inp = this.$('taczZipInput'); if (inp) inp.click(); return; }   // 第 93 批：本地 TaCZ 枪包导入
+    if (act === 'taczClearCache') { if (G.TaczRuntime && G.TaczRuntime.clearBundleCache) { G.TaczRuntime.clearBundleCache().then(ok => { this.toast(ok ? '已清除本机缓存的 TaCZ 枪包；刷新页面后生效' : '清除缓存失败，请稍后再试'); }); } return; }
     /* 第 48 批：榜单卡片 → 玩家 / 人机档案 */
     if (act === 'profileMe') { this.boardTab = parseInt(val, 10) || 0; this._profileFromBoard = this.boardTab; this.openProfile(); return; }
     if (act === 'botProfile') { this.openBotProfile(val); return; }
@@ -1866,8 +1879,8 @@ const UI = G.UI = {
     const camera = new THREE.PerspectiveCamera(32, 640 / 340, 0.02, 80);
     const pivot = new THREE.Group(); scene.add(pivot);
     let gun = null;
-    try { gun = G.buildGun(wid, G.equippedGunSkin ? G.equippedGunSkin(wid) : null, cfg.optic, atts); } catch (e) { gun = null; }
-    if (!gun) { const tip = cv.parentElement && cv.parentElement.querySelector('.gsPvTip'); if (tip) tip.textContent = '模型加载失败，请切换枪械重试'; try { renderer.dispose(); } catch (e) {} return; }
+    try { gun = (G.TaczRuntime && G.TaczRuntime.buildPreviewGun) ? G.TaczRuntime.buildPreviewGun(wid, { weapon: wid, optic: cfg.optic, atts: atts }) : null; } catch (e) { gun = null; }
+    if (!gun) { const tip = cv.parentElement && cv.parentElement.querySelector('.gsPvTip'); if (tip) tip.textContent = (G.TaczRuntime && G.TaczRuntime.hasAllActiveResources && !G.TaczRuntime.hasAllActiveResources()) ? '缺少 TaCZ 枪械资源：请到设置导入官方枪包（不显示旧程序化枪模）' : '模型加载失败，请切换枪械重试'; try { renderer.dispose(); } catch (e) {} return; }
     pivot.add(gun);
     const box = new THREE.Box3().setFromObject(gun);
     const ctr = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
@@ -2440,8 +2453,8 @@ const UI = G.UI = {
       <div class="setRow"><span>🖥 分辨率（自动 = 动态分辨率保帧率）</span><div class="mini">${[['auto', '自动'], ['low', '流畅'], ['mid', '均衡'], ['high', '高清'], ['ultra', '超清']].map(([v, l]) => `<button class="miniB${(st.res || 'auto') === v ? ' on' : ''}" data-act="setResolution" data-val="${v}">${l}</button>`).join('')}</div></div>
       <div class="setRow"><span>🪟 窗口化设置（浏览器全屏 / 窗口）</span><div class="mini">${[['window', '窗口化'], ['fullscreen', '全屏']].map(([v, l]) => `<button class="miniB${(st.windowMode || 'window') === v ? ' on' : ''}" data-act="setWindowMode" data-val="${v}">${l}</button>`).join('')}</div></div>
       <div class="setRow"><span>操作说明</span><span style="font-size:10px;color:var(--dim);text-align:right;max-width:62%">${Game.isTouch ? '左摇杆移动 · 右半屏滑动瞄准 · 右侧开火/开镜/换弹/跳跃/翻越/切枪/手雷按钮 ·「💉」按钮打针回血（每次复活 3 次）·「滑铲」键快速滑铲 · 方向键向前推到底自动冲刺（无需奔跑键，松手自动解除） · 自动辅助只在上方本设置中开启（默认全关） · 左侧「一人称/三人称」切换视角 · 靠近任意掉落武器点「拾起更换」提示即可替换当前槽位（阵亡后恢复自有武器；设置可开自动拾取） · 左侧「（团队）/（全部）」按钮聊天（PC 也可按 J / K）' : 'WASD 移动 · 按住左 Shift 奔跑 · 鼠标瞄准 · 左键开火 · 右键开镜 · R 换弹 · 4 打针回血（每次复活 3 次）· 空格跳跃 / 面对矮障碍自动翻越 · 左 Shift 双手抱枪冲刺 / 左 Ctrl 单手举枪冲刺 · 按住任一冲刺键 + C 滑铲（滑铲中按空格可滑铲跳）· 单独 C 蹲下 · Z 趴下 · 1/2/3 或鼠标滚轮切枪 · F 拾起更换武器 / 上下车 · G 手雷 · Q 战术弹 · E 连杀奖励 · X 扫描 · V 切换第一/第三人称 · 长按 Tab 战况（松开即关）· J 团队聊天 / K 全部聊天 · Alt 海克斯三选一（1/2/3 选择，排位/爆破/军备禁用）· Esc 暂停 · 自动辅助只在本设置中开启（默认全关）'}</span></div>
-      <div class="setRow" style="border-top:1px dashed rgba(255,255,255,.14);padding-top:8px;margin-top:2px"><span>🔫 TaCZ 枪械资源（本地导入 · 不上传第三方资源）</span><div class="mini"><input type="file" id="taczZipInput" accept=".zip,.jar" style="display:none"><button class="miniB" data-act="taczImport" style="border-color:rgba(255,196,107,.55);color:#ffe0a0">📦 导入本地枪包 ZIP / JAR</button></div></div>
-      <div class="miniNote" id="taczImportStatus" style="margin-top:-3px">${(G.TaczRuntime && G.TaczRuntime.active) ? ('✓ 已启用 TaCZ 外观：' + Object.keys(G.TaczRuntime.guns).length + ' 把枪械 · 映射当前武器库 ' + G.TaczRuntime.mappedGuns().length + ' 把（模型/骨骼动画/原始音效；伤害与射速仍由本游戏管理）') : '未启用（默认使用程序化枪模）。导入本机 TaCZ 枪包 ZIP / JAR 后，匹配武器自动使用原始模型/动画/音效；原始资源仅保存在本机浏览器内存中。'}</div>
+      <div class="setRow" id="taczResourceRow" style="border-top:1px dashed rgba(255,255,255,.14);padding-top:8px;margin-top:2px"><span>🔫 TaCZ 枪械资源（正式战斗必需 · 本地导入/离线缓存）</span><div class="mini"><input type="file" id="taczZipInput" accept=".zip,.jar" style="display:none"><button class="miniB" data-act="taczImport" style="border-color:rgba(255,196,107,.55);color:#ffe0a0">📦 导入官方枪包 ZIP / JAR</button>${(G.TaczRuntime && G.TaczRuntime.cacheState !== 'idle') ? '<button class="miniB" data-act="taczClearCache" style="font-size:9px;padding:4px 7px">清除本机缓存</button>' : ''}</div></div>
+      <div class="miniNote" id="taczImportStatus" style="margin-top:-3px">${(G.TaczRuntime && G.TaczRuntime._importStatusText) ? G.TaczRuntime._importStatusText() : '未加载 TaCZ 枪械资源，无法进入正式战斗。'}</div>
       <div class="setRow" style="opacity:.6;border-top:1px dashed rgba(255,255,255,.12);padding-top:7px;margin-top:2px"><span>🔓 隐藏功能 · 一键解锁 <span style="font-size:9px;color:var(--dim)">（武器 / 名片 / 角色 / 枪皮肤）</span></span><div class="mini"><button class="miniB" data-act="hiddenUnlockAll" style="font-size:9px;padding:4px 8px;border-color:rgba(255,210,74,.45);color:#ffd24a">${G.S.unlockAll ? '✓ 已全部解锁' : '一键解锁全部'}</button></div></div>
       <div class="setRow"><span>重置存档（不可恢复）</span><div class="mini"><button class="miniB" data-act="${this.resetArmed ? 'resetSave2' : 'resetSave1'}" style="${this.resetArmed ? 'background:#c9333a;color:#fff;border-color:#c9333a' : ''}">${this.resetArmed ? '再次点击确认重置' : '重置存档'}</button></div></div>`;
     const accOn = G.Acc && G.Acc.session;

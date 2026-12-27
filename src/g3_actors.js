@@ -819,14 +819,16 @@ class Actor {
     if (this.mesh) {
       if (this.gun) {
         this.mesh.remove(this.gun);
-        // TaCZ 每把角色挂枪都是独立 BufferGeometry；换枪时立即释放，贴图仍由 TaczCore 缓存共享。
-        if (this.gun.userData && this.gun.userData.tacz) this.gun.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+        // TaCZ 每把角色挂枪都是独立 BufferGeometry/材质；换枪时立即释放，贴图仍由 TaczCore 缓存共享。
+        if (this.gun.userData && this.gun.userData.missingTacz) { this.gun.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.dispose) o.material.dispose(); }); }
+        if (this.gun.userData && this.gun.userData.tacz) this.gun.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { const _ms = Array.isArray(o.material) ? o.material : [o.material]; _ms.forEach(m => { try { m.dispose(); } catch (e) {} }); } });
         // 第 95 批：程序化枪身合批几何体（mergedStatic）与枪口火光 Sprite 材质在换枪时同样释放，避免每场战斗累积
         if (G.disposeOwnedGeometry) G.disposeOwnedGeometry(this.gun);
         this.gun.traverse(o => { if (o.isSprite && o.material) { try { o.material.dispose(); } catch (e) {} } });
       }
-      const gun = (G.TaczRuntime && G.TaczRuntime.buildActorGun && G.TaczRuntime.buildActorGun(id, { optic: this.optic, atts: this.atts || [] })) || buildGun(id, this.isBot ? this.skin : (G.equippedGunSkin(id) || null), this.optic, this.atts);
-      gun.position.set(0.17, 1.2, -0.24); gun.rotation.y = 0.02;
+      // v96：只允许真实 TaCZ 模型；资源缺失时使用显式占位标记（正式战斗入口已被拦截），不再静默回退 buildGun
+      const gun = (G.TaczRuntime && ((G.TaczRuntime.buildActorGun(id, { optic: this.optic, atts: this.atts || [] })) || (G.TaczRuntime.buildMissingMarker ? G.TaczRuntime.buildMissingMarker(id) : null))) || new THREE.Group();
+      gun.position.set(0.38, 1.17, -0.28); gun.rotation.y = -0.16;
       const _hi = this.mesh.userData && this.mesh.userData.hi;
       if (_hi) { const oi = _hi.indexOf(this.gun); if (oi >= 0) _hi.splice(oi, 1); _hi.push(gun); gun.visible = !this._lodFar; }
       this.mesh.add(gun); this.gun = gun; this.parts.gun = gun;
@@ -1930,28 +1932,30 @@ class Actor {
       p.arms[1].rotation.z = lerp(p.arms[1].rotation.z || 0, 0, Math.min(1, dt * 10));
     }
     if (gN) {
-      gN.rotation.x = this.pitch * 0.85; gN.rotation.y = 0; gN.rotation.z = 0; gN.position.x = 0.17; gN.position.y = 1.2; gN.position.z = -0.24;
-      if (useRig && sp > 0.6 && spv < 0.5 && !this.reloading && this.throwAnimT <= 0) { gN.rotation.x = this.pitch * 0.85 + Math.sin(this.animT * 2) * 0.05; gN.rotation.z = Math.sin(this.animT * 2) * 0.08; gN.position.y = 1.2 + Math.abs(Math.sin(this.animT)) * 0.03; }
-      if (sl > 0.01) { gN.rotation.z = sl * 0.30; gN.position.y = 1.2 - sl * 0.10; }
+      // v96：真实 TaCZ 第三人称枪改挂右肩外侧，基准与 buildOperator/setWeapon 一致，避免被躯干遮住
+      const gBX = useRig ? 0.17 : 0.38, gBY = useRig ? 1.2 : 1.17, gBZ = useRig ? -0.24 : -0.28, gBYaw = useRig ? 0.02 : -0.16;
+      gN.rotation.x = this.pitch * 0.85; gN.rotation.y = gBYaw; gN.rotation.z = 0; gN.position.x = gBX; gN.position.y = gBY; gN.position.z = gBZ;
+      if (useRig && sp > 0.6 && spv < 0.5 && !this.reloading && this.throwAnimT <= 0) { gN.rotation.x = this.pitch * 0.85 + Math.sin(this.animT * 2) * 0.05; gN.rotation.z = Math.sin(this.animT * 2) * 0.08; gN.position.y = gBY + Math.abs(Math.sin(this.animT)) * 0.03; }
+      if (sl > 0.01) { gN.rotation.z = sl * 0.30; gN.position.y = gBY - sl * 0.10; }
       if (_sprintPose) {
         const swA = Math.sin(this.animT);
         const oneW = spv * (1 - styV), twoW = spv * styV;
         if (oneW > 0.001) {
           // 0 单手举枪：右手把枪举到肩侧上方，枪口朝上 75°（第 61 批），随跑步轻微起伏
-          gN.position.x = lerp(gN.position.x, 0.29, oneW);
+          gN.position.x = lerp(gN.position.x, useRig ? 0.29 : 0.32, oneW);
           gN.position.y = lerp(gN.position.y, 1.52 + swA * 0.025, oneW);
-          gN.position.z = lerp(gN.position.z, -0.21, oneW);
+          gN.position.z = lerp(gN.position.z, useRig ? -0.21 : -0.25, oneW);
           gN.rotation.x = lerp(gN.rotation.x, this.pitch * 0.12 + 1.3089969, oneW);
           gN.rotation.y = lerp(gN.rotation.y, 0.08, oneW);
           gN.rotation.z = lerp(gN.rotation.z, -0.18, oneW);
         }
         if (twoW > 0.001) {
           // 1 双手持枪：第 61 批恢复原先的奔跑持枪动作——枪压低在右腰前、随跑步起伏，不再横抱胸前
-          gN.position.x = lerp(gN.position.x, 0.19, twoW);
+          gN.position.x = lerp(gN.position.x, useRig ? 0.19 : 0.36, twoW);
           gN.position.y = lerp(gN.position.y, 1.15 + swA * 0.025, twoW);
-          gN.position.z = lerp(gN.position.z, -0.25, twoW);
+          gN.position.z = lerp(gN.position.z, useRig ? -0.25 : -0.29, twoW);
           gN.rotation.x = lerp(gN.rotation.x, this.pitch * 0.85 + 0.04, twoW);
-          gN.rotation.y = lerp(gN.rotation.y, 0.06, twoW);
+          gN.rotation.y = lerp(gN.rotation.y, useRig ? 0.06 : -0.14, twoW);
           gN.rotation.z = lerp(gN.rotation.z, 0.05, twoW);
         }
       }
@@ -1965,19 +1969,19 @@ class Actor {
         const sw = Math.sin(k * Math.PI);
         const magK = (k > 0.12 && k < 0.42) ? Math.sin((k - 0.12) / 0.3 * Math.PI) : 0;
         const boltK = (k > 0.8) ? Math.sin(clamp((k - 0.8) / 0.16, 0, 1) * Math.PI) : 0;
-        gN.position.y = 1.2 - sw * 0.17;
+        gN.position.y = gBY - sw * 0.17;
         gN.rotation.z = sw * 0.6;
         gN.rotation.x = this.pitch * 0.85 + sw * 0.34 - boltK * 0.16;
-        gN.position.z = -0.24 - sw * 0.03 + boltK * 0.05;
+        gN.position.z = gBZ - sw * 0.03 + boltK * 0.05;
         if (p.arms && this.meleeAnimT <= 0 && this.throwAnimT <= 0 && this.medT <= 0) {
           p.arms[1].rotation.x = this.pitch * 0.22 + sw * 0.5 + magK * 0.25;
           p.arms[0].rotation.x = this.pitch * 0.22 - sw * 0.32 + magK * 0.3;
         }
-      } else if (!_sprintPose) { gN.position.z = -0.24; }
+      } else if (!_sprintPose) { gN.position.z = gBZ; }
       if (this.medT > 0) {
         const mk2 = 1 - clamp(this.medT / (this.medT0 || 1.45), 0, 1);
         const up2 = Math.sin(clamp(mk2 / 0.16, 0, 1) * Math.PI * 0.5) * Math.min(1, Math.max(0, (1 - mk2) / 0.16));
-        gN.position.y = 1.2 - up2 * 0.20; gN.position.z = -0.24 + up2 * 0.05;
+        gN.position.y = gBY - up2 * 0.20; gN.position.z = gBZ + up2 * 0.05;
         gN.rotation.x = this.pitch * 0.55 + up2 * 0.35; gN.rotation.z = up2 * 0.55;
       }
       // 第 56 批：贴墙收枪（第三人称）—— 前方探测到墙体 / 掩体时把枪口下压并收回胸前，避免枪管穿墙
@@ -2191,6 +2195,8 @@ class Player extends Actor {
     const _trSw = (G.weaponTrait ? G.weaponTrait(this.defForSlot(target)) : null);
     this.pendingSlot = target; this.switchT = 0.34 * ((_trSw && _trSw.id === 'quick') ? 0.75 : 1) * ((this.perks && this.perks.indexOf('sleight') >= 0) ? 0.65 : 1);   // 第 43/59 批：速换特性 +25% / 战术速拔切枪 +35%
     this.reloading = false; this.reloadT = 0;
+    // v96：切枪期间先播放 TaCZ 原始 put_away 收枪动画/音效，到点再 rebuild 新枪并播 draw
+    if (this.isPlayer && G.TaczRuntime && G.TaczRuntime.requestPutAway) { try { G.TaczRuntime.requestPutAway(this.weapon); } catch (e) {} }
     sfx('ui');
   }
   respawnFull(x, z, yaw) {

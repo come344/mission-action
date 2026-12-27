@@ -52,3 +52,12 @@
 - CI：最终增量 `d1b8fea` 的 push `52061171500` / PR `52061177321` 均 **success**；合并后 main 运行 `52062153239` 与 tag `v95` 运行 `52062176704` 均 **success**；发布记录文档提交后 main 最新推送 CI 结果见 GitHub Actions。
 - Git：GitHub Release `v95`（https://github.com/come344/mission-action/releases/tag/v95），资产 `mission-action-v95.html`（2,916,133 字节）+ `mission-action-v95.sha256`；线上 release `7723849756849736921`（**finished**，覆盖 `app_17mdm67kryn`）。
 - 回退：上一稳定线上版本为 v94（tag `v94`、main `652f5ae`、线上 release `7723780762999278803` finished）；GitHub Release 提供 `mission-action-v94.html` 回滚下载能力（以该 Release 实际资产为准）。
+
+## v96 主线开发检查点（未发布线上）
+
+- **状态**：仅本地开发分支 `feature/v96-core-modernization` 里程碑提交；未覆盖线上 `app_17mdm67kryn`、未移动 tag `v96`、未创建 GitHub Release。
+- **M1（四把官方 TaCZ 枪闭环）**：
+  - 公开构建 `使命行动.html`：**2,932,336** 字节，SHA-256 `9538826d96c36d27c2260f92d8801f039a40478958f65cd5005dd9b51369178c`（不含任何 TaCZ/第三方资源；缺资源进入战斗会被拦截并提示导入）。
+  - 本地完整版 `dist-local/mission-action-v96-m1.html`：**11,343,974** 字节，SHA-256 `b03b67a786d02000f3d7c93395be688f8a68c0ee728c0141b0f8b74dd109bbdc`（内联本地 `v96-m1.bundle.json`，不入库）。
+  - 验证：`t152_v96_m1.mjs` 双端 **56/56 PASS**；`check.sh` / `preflight.sh` 通过。详见 `CHANGELOG.md` 与 `docs/V96_PROGRESS.md`。
+

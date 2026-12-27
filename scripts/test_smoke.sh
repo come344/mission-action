@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# 冒烟/快速验收：check + build + 核心 7 个双端测试（t143 第92批载具装甲/武器槽/变焦/地狱火 / t142 第91批奖励上限/枪械改装/冲刺键位 / t141 第90批载具驾驶/骷髅 / t140 第89批工程优化 / t139 第88批 / t107 碰撞地图 / t137 地图池与账号同步）
-# 可用 SMOKE_TESTS 覆盖测试列表；CI 与本地提交通用，默认约 10–13 分钟。
+# 冒烟/快速验收：check + build + v96 公开版可运行的核心双端测试。
+# v96 起公开构建不含 TaCZ 资源，正式战斗入口会被拦截；旧 t107–t151 回归依赖无资源开战，将在 M2/M7 按 v96 需求收敛替换。
+# 本地若存在 dist-local/mission-action-v96-m1.html，t152 还会自动执行四枪完整版双端闭环。可用 SMOKE_TESTS 覆盖列表。
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 bash scripts/check.sh
 bash scripts/build.sh
-TESTS="${SMOKE_TESTS:-t143_batch92.mjs t142_batch91.mjs t141_batch90.mjs t140_batch89.mjs t139_batch88.mjs t107_clip_fix.mjs t137_batch86.mjs}"
+TESTS="${SMOKE_TESTS:-t152_v96_m1.mjs}"
 ok=0; fail=0; TOTAL=0
 for t in $TESTS; do
   TOTAL=$((TOTAL+1))

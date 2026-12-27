@@ -45,9 +45,11 @@
   };
   for (const [n, id] of Object.entries(NAME_ALIAS_RAW)) NAME_ALIAS[normWeaponName(n)] = id;
 
+  const activeRosterCount = () => (typeof G.ACTIVE_WEAPON_ROSTER !== 'undefined' ? G.ACTIVE_WEAPON_ROSTER.length : 0);
   const RT = G.TaczRuntime = {
     ready: false, guns: {}, bundles: [], events: {}, warnings: [], errors: [],
     active: false, imported: 0, _vmRec: null, _actorCache: new Map(), _models: new Map(),
+    cacheState: 'idle', cacheError: '', cacheReady: Promise.resolve(null), _cacheDB: 'tacz_rt_cache_v1',
     anchor: { pos: [0.17, -0.15, -0.40], rot: [0.02, -0.055, 0.015], ads: [-0.012, -0.105, -0.34] },
 
     init() {
@@ -60,7 +62,92 @@
           this.registerBundle(b, { source: 'inline-bundle' });
         }
       } catch (e) { this.errors.push('bundle: ' + String(e && e.message || e)); }
+      // v96：公开构建无内联资源时，尝试从 IndexedDB 恢复此前本地导入过的官方枪包（离线可用）。
+      try { if (!this.hasAllActiveResources() && typeof indexedDB !== 'undefined') { this.cacheState = 'loading'; this.cacheReady = this._loadCachedBundle(); } } catch (e2) { this.cacheState = 'unavailable'; this.cacheError = String(e2 && e2.message || e2); }
       return this;
+    },
+
+    activeMissing() {
+      const map = (typeof G.TACZ_WEAPON_MAP !== 'undefined') ? G.TACZ_WEAPON_MAP : {};
+      const out = [];
+      for (const game of Object.keys(map)) {
+        const tz = map[game];
+        if (!this.guns[tz]) { const w = G.WMAP && G.WMAP[game]; out.push({ game, tacz: tz, name: (w && w.name) || game }); }
+      }
+      return out;
+    },
+    hasAllActiveResources() { return this.active && this.activeMissing().length === 0; },
+
+    /* 显式缺失占位标记：仅用于开发/异常诊断，绝不伪装成程序化旧枪模。正式战斗入口在缺资源时会被拦截。 */
+    buildMissingMarker(wid) {
+      const wrap = new THREE.Group(); wrap.name = 'missing_tacz_' + wid;
+      const geo = new THREE.BoxGeometry(0.36, 0.055, 0.10);
+      const mat = new THREE.MeshBasicMaterial({ color: 0xff00aa, wireframe: false });
+      const box = new THREE.Mesh(geo, mat); box.name = 'MISSING_TACZ_PLACEHOLDER'; wrap.add(box);
+      const geo2 = new THREE.BoxGeometry(0.12, 0.075, 0.115); const mat2 = new THREE.MeshBasicMaterial({ color: 0x111111 });
+      const grp = new THREE.Mesh(geo2, mat2); grp.position.set(0.05, -0.025, 0); wrap.add(grp);
+      const mz = new THREE.Object3D(); mz.name = 'muzzle'; mz.position.set(0, 0, -0.30); wrap.add(mz);
+      wrap.userData.missingTacz = true; wrap.userData.tacz = false; wrap.userData.wid = wid; wrap.userData.muzzle = mz;
+      return wrap;
+    },
+
+    /* UI 预览：只返回真实 TaCZ 模型；无资源返回 null 由 UI 显示导入提示，不生成旧枪模 */
+    buildPreviewGun(wid, opts) { return this.buildActorGun(wid, opts || {}); },
+
+    _idbOpen() {
+      return new Promise((resolve, reject) => {
+        if (typeof indexedDB === 'undefined') return reject(new Error('IndexedDB 不可用'));
+        let req; try { req = indexedDB.open(this._cacheDB, 1); } catch (e) { return reject(e); }
+        req.onupgradeneeded = () => { try { if (!req.result.objectStoreNames.contains('bundles')) req.result.createObjectStore('bundles', { keyPath: 'key' }); } catch (e) {} };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+      });
+    },
+    async cacheBundle(bundle) {
+      if (!bundle || !bundle.guns || typeof indexedDB === 'undefined') return false;
+      try {
+        const db = await this._idbOpen();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction('bundles', 'readwrite'); const st = tx.objectStore('bundles');
+          const key = String((bundle.source && bundle.source.pack) || 'local') + ':' + Object.keys(bundle.guns).sort().join(',');
+          st.put({ key, at: Date.now(), bundle });
+          tx.oncomplete = () => resolve(true); tx.onerror = () => reject(tx.error || new Error('cache put failed')); tx.onabort = () => reject(tx.error || new Error('cache aborted'));
+        });
+        try { db.close(); } catch (e) {}
+        this.cacheState = 'saved'; this.cacheError = '';
+        return true;
+      } catch (e) { this.cacheState = 'save-failed'; this.cacheError = String(e && e.message || e); this.errors.push('cacheBundle: ' + this.cacheError); return false; }
+    },
+    async _loadCachedBundle() {
+      try {
+        const db = await this._idbOpen();
+        const rows = await new Promise((resolve, reject) => {
+          const tx = db.transaction('bundles', 'readonly'); const rq = tx.objectStore('bundles').getAll();
+          rq.onsuccess = () => resolve(rq.result || []); rq.onerror = () => reject(rq.error || new Error('cache read failed'));
+        });
+        try { db.close(); } catch (e) {}
+        rows.sort((a, b) => (b.at || 0) - (a.at || 0));
+        let loaded = 0;
+        for (const row of rows) { if (row && row.bundle && row.bundle.guns && this.missingActive().length) { const r = this.registerBundle(row.bundle, { source: 'indexeddb-cache' }); if (r && r.ok) loaded += r.guns; } }
+        this.cacheState = loaded ? 'restored' : 'empty';
+        const st = (typeof document !== 'undefined') ? document.getElementById('taczImportStatus') : null;
+        if (st) st.textContent = this.hasAllActiveResources() ? ('✓ 已从本机缓存恢复 TaCZ 枪械资源：' + Object.keys(this.guns).length + ' 把（离线可用；模型/动画/原始音效）') : this._importStatusText();
+        return loaded;
+      } catch (e) { this.cacheState = 'unavailable'; this.cacheError = String(e && e.message || e); return 0; }
+    },
+    async clearBundleCache() {
+      try {
+        if (typeof indexedDB === 'undefined') return false;
+        const db = await this._idbOpen(); db.close();
+        await new Promise((resolve, reject) => { const rq = indexedDB.deleteDatabase(this._cacheDB); rq.onsuccess = () => resolve(true); rq.onerror = () => reject(rq.error || new Error('delete failed')); rq.onblocked = () => resolve(false); });
+        this.cacheState = 'cleared'; return true;
+      } catch (e) { this.errors.push('clearBundleCache: ' + String(e && e.message || e)); return false; }
+    },
+    _importStatusText() {
+      const miss = this.activeMissing();
+      if (this.hasAllActiveResources()) return '✓ 已启用 TaCZ 正式枪械资源：' + Object.keys(this.guns).length + ' 把已载入，当前正式白名单 ' + activeRosterCount() + ' 把全部就绪（模型/骨骼动画/原始音效；伤害与射速仍由本游戏管理）';
+      if (this.active && miss.length) return '⚠ 已载入 ' + Object.keys(this.guns).length + ' 把，但仍缺少正式武器：' + miss.map(m => m.name + '（' + m.tacz + '）').join('、') + '；请导入包含这些枪械的官方 TaCZ 枪包。';
+      return '未加载 TaCZ 枪械资源（正式战斗已禁用旧程序化枪模）。请在下方导入官方 TaCZ 1.20.1 默认枪包 ZIP / JAR；导入成功后将保存在本机 IndexedDB，断网刷新仍可用。';
     },
 
     registerBundle(bundle, info) {
@@ -120,9 +207,9 @@
       try { geo = CORE.buildGeometry(src.model, tex, { lod: !!opts.lod, anisotropy: opts.lod ? 2 : 4, frustumCulled: opts.frustumCulled }); } catch (e) { this.errors.push('buildModel ' + wid + ': ' + String(e && e.message || e)); return null; }
       geo.modelKey = key; geo.gunId = gun.id; geo.isLod = !!opts.lod;
       this.resetIntegratedBones(geo);
-      // 自动归一缩放：以模型最大尺寸计（不同枪模型单位均为 1/16 方块，范围接近，仅做温和归一）
-      const sz = geo.bounds.size; const maxDim = Math.max(sz[0], sz[1], sz[2]) || 1;
-      geo.autoScale = opts.scale != null ? opts.scale : Math.max(0.18, Math.min(2.4, 0.62 / maxDim));
+      // v96：官方 TaCZ 模型原始几何单位约为米（四枪实测 长/原长 比值 0.30–0.35），统一 0.32 保持真实枪长比例；
+      // 旧逻辑把所有枪强行归一成最长 0.62m，导致 0.20m 的格洛克被放大 3 倍、步枪反而偏短。
+      geo.autoScale = opts.scale != null ? opts.scale : 0.32;
       if (opts.cache !== false) this._models.set(key, geo);
       return geo;
     },
@@ -218,6 +305,14 @@
       mesh.name = 'tacz_barrel_proxy'; mesh.rotation.x = Math.PI / 2; mesh.position.z = -len * 0.5; mesh.userData.proxy = true;
       (geo.muzzle || geo.root).add(mesh); return mesh;
     },
+    requestPutAway(wid) {
+      const rec = this._vmRec; if (!rec || rec.lastWid !== this.resolveId(wid) || !rec.animator) return false;
+      const hasClip = !!(rec.gun.anim && rec.gun.anim.clips && rec.gun.anim.clips.put_away);
+      if (hasClip) rec.animator.play('put_away', { loop: false, fade: 0.06, restart: true });
+      rec.state = 'put_away';
+      if (!G.TaczAudio.hasClipAudio(rec.gun, 'put_away')) G.TaczAudio.playDisplay(rec.gun, 'put_away');
+      return true;
+    },
     requestInspect(wid, mag) {
       const rec = this._vmRec; if (!rec || rec.lastWid !== this.resolveId(wid) || !rec.animator) return false;
       const name = (mag <= 0 && rec.gun.anim.clips.inspect_empty) ? 'inspect_empty' : 'inspect';
@@ -238,7 +333,11 @@
       fit.scale.setScalar(s);
       const c = geo.bounds; const cx = (c.min[0] + c.max[0]) * 0.5, cy = (c.min[1] + c.max[1]) * 0.5, cz = (c.min[2] + c.max[2]) * 0.5;
       // 居中位移必须放在被缩放组内部（position 不随 fit.scale 缩放）
-      const modelWrap = new THREE.Group(); modelWrap.position.set(-cx, -cy, -cz); modelWrap.add(geo.root);
+      // v96：向前平移 36% 枪长，让枪托后缘离相机约 0.3m，避免枪托贴到近裁剪面被透视放大占满右下角
+      const isPistol = (c.size[1] > c.size[2] * 0.55) || (c.size[0] < 0.18 && c.size[2] < 1.2);
+      const hold = isPistol ? { pos: [0.17, -0.17, -0.42], ads: [-0.005, -0.10, -0.30], rot: [0.03, -0.05, 0.0] } : this.anchor;
+      const fpShift = c.size[2] * s * (isPistol ? 0.20 : 0.36);
+      const modelWrap = new THREE.Group(); modelWrap.position.set(-cx, -cy, -cz - fpShift); modelWrap.add(geo.root);
       fit.add(modelWrap); anchor.add(fit);
       // 世界坐标下枪口位置（用于火光/音效定位，可选）
       const muzzle = new THREE.Object3D(); muzzle.name = 'tacz_fp_muzzle';
@@ -246,10 +345,16 @@
         geo.root.updateMatrixWorld(true);
         const wp = new THREE.Vector3(); geo.muzzle.getWorldPosition(wp);
         // 相对 fit 局部（未缩放）：wp + fit.position；换算到 anchor 局部需 * s - center*s
-        const local = new THREE.Vector3((wp.x - cx) * s, (wp.y - cy) * s, (wp.z - cz) * s);
+        const local = new THREE.Vector3((wp.x - cx) * s, (wp.y - cy) * s, (wp.z - cz) * s - fpShift);
         muzzle.position.copy(local);
       } catch (e) { muzzle.position.set(0, 0, -0.5); }
       anchor.add(muzzle);
+      // v96：第一人称枪口火光挂在 TACZ 锚点枪口上，供 game.viewRoot.userData.flash / 弹道曳光取世界坐标
+      let flash = null;
+      try {
+        const fmat = new THREE.SpriteMaterial({ map: (typeof muzzleTex === 'function' ? muzzleTex() : null), color: 0xffd28a, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+        flash = new THREE.Sprite(fmat); flash.name = 'tacz_fp_flash'; flash.scale.setScalar(0.42); flash.position.copy(muzzle.position); flash.visible = false; anchor.add(flash);
+      } catch (e) {}
       // 配件：通用映射游戏六槽改装；缺失项记录 skipped，不静默丢关键配置
       const attIds = this.attachmentIdsFor(gun, opts);
       const att = this.attachParts(geo, gun, attIds); att.proxyBarrel = this.addBarrelProxy(geo, opts);
@@ -257,7 +362,7 @@
       // 初始姿态：static_idle / idle
       const idleName = ['static_idle', 'idle', 'idle_stand'].find(n => gun.anim && gun.anim.clips[n]);
       if (idleName) animator.play(idleName, { loop: true, silent: true });
-      return { gun, geo, anchor, fit, muzzle, animator, idleName, state: 'idle', lastFireT: -99, lastReloading: false, lastWid: gun.id, att, autoScale: s, presentationKey: this.presentationKey(opts), created: performance.now() };
+      return { gun, geo, anchor, fit, muzzle, flash, animator, idleName, state: 'idle', lastFireT: (opts.lastFireT != null ? opts.lastFireT : -99), lastReloading: false, lastWid: gun.id, att, autoScale: s, isPistol, hold, presentationKey: this.presentationKey(opts), created: performance.now() };
     },
 
     /* 第一人称每帧更新：由 Game.syncViewmodel 末尾调用；返回 true 表示已接管显示（隐藏原程序化枪模） */
@@ -269,17 +374,18 @@
       if (third) { if (this._vmRec && this._vmRec.anchor) this._vmRec.anchor.visible = false; return false; }
       const presKey = this.presentationKey(p);
       if (!this._vmRec || this._vmRec.lastWid !== gun.id || this._vmRec.presentationKey !== presKey) {
-        if (this._vmRec) G.TaczAudio.playDisplay(this._vmRec.gun, 'put_away');
+        if (this._vmRec && this._vmRec.state !== 'put_away') G.TaczAudio.playDisplay(this._vmRec.gun, 'put_away');
         this._destroyVm();
-        const rec = this.makeFirstPerson(gun.id, { weapon: p.weapon, optic: p.optic, atts: p.atts }); if (!rec) return false;
+        const rec = this.makeFirstPerson(gun.id, { weapon: p.weapon, optic: p.optic, atts: p.atts, lastFireT: p.lastFireT }); if (!rec) return false;
         game.camera.add(rec.anchor);
         this._vmRec = rec;
+        if (vm) vm.userData.flash = rec.flash;
         // 首次取出播放 draw 动画与 display 原始 draw 音效（事件音存在时不重复）
         if (rec.animator.play('draw', { loop: false, fade: 0.08 })) { rec.state = 'draw'; if (!G.TaczAudio.hasClipAudio(gun, 'draw')) G.TaczAudio.playDisplay(gun, 'draw'); }
       }
       const rec = this._vmRec; const a = rec.anchor;
       const ads = clamp(p.adsK || 0, 0, 1);
-      const basePos = this.anchor.pos, adsPos = this.anchor.ads, baseRot = this.anchor.rot;
+      const hold = rec.hold || this.anchor; const basePos = hold.pos, adsPos = hold.ads, baseRot = hold.rot;
       // 背景/状态偏移（轻量程序化叠加，保留原游戏操作手感；原始动画负责机械部件与换弹/拉栓）
       const t = game.time || 0;
       const moving = p.speedNow > 0.4 && p.stance === 'stand';
@@ -326,18 +432,27 @@
           else rec.state = 'fire';
         }
       }
-      // 原始行走/奔跑/开镜/检视状态机：仅在非换弹、非切枪、非开火窗口接管；动作节奏独立于逻辑帧率
+      // 原始行走/奔跑/开镜/检视状态机：换弹/切枪优先；开镜 > 奔跑 > 行走 > idle，ADS_up 播完保持瞄准末帧等待 ADS_down
       if (!reloading && rec.state !== 'draw') {
-        if (rec.state === 'inspect' && (fireDt < 0.12 || p.switchT > 0 || moving || ads > 0.72 || (p.sprinting && sf > 0.30))) { if (has(rec.idleName)) A.play(rec.idleName, { loop: true, fade: 0.08 }); rec.state = 'idle'; }
-        if (rec.state !== 'inspect') {
-          let desired = null, nextState = 'idle';
+        if (rec.state === 'put_away') { /* 等收枪动画播完或切枪计时到点换新枪 */ }
+        else if (rec.state === 'inspect' && (fireDt < 0.12 || p.switchT > 0 || moving || ads > 0.72 || (p.sprinting && sf > 0.30))) { if (has(rec.idleName)) A.play(rec.idleName, { loop: true, fade: 0.08 }); rec.state = 'idle'; }
+        if (rec.state !== 'inspect' && rec.state !== 'put_away') {
+          const holdingAim = rec.state === 'ads' && ads > 0.72;
+          const playingAimDown = rec.state === 'adsDown' && A.currentName === 'ADS_down' && !A.finished;
+          const playingShoot = rec.state === 'fire' && A.currentName === 'shoot' && !A.finished;
+          let desired = null, nextState = 'idle', loop = true;
           if (fireDt < 0.14) { /* shoot 保持 */ }
-          else if (p.sprinting && sf > 0.30 && has('run')) { desired = 'run'; nextState = 'move'; }
-          else if (moving && has('walk_forward')) { desired = 'walk_forward'; nextState = 'move'; }
-          else if (ads > 0.72 && rec.state !== 'ads' && has('ADS_up')) { desired = 'ADS_up'; nextState = 'ads'; }
-          else if (rec.state === 'ads' && ads < 0.35 && has('ADS_down')) { desired = 'ADS_down'; nextState = 'idle'; }
-          else if (rec.state !== 'ads' || ads < 0.35) desired = rec.idleName;
-          if (desired && (A.currentName !== desired || (!A.current && !A.finished))) { A.play(desired, { loop: desired === 'run' || desired === 'walk_forward' || desired === rec.idleName, fade: 0.10 }); rec.state = nextState; }
+          else if (playingShoot || playingAimDown || holdingAim) { /* 等当前非循环动作播完 / 保持瞄准末帧 */ }
+          else if (ads > 0.72) {
+            if (has('ADS_up')) { desired = 'ADS_up'; nextState = 'ads'; loop = false; }
+            else { desired = rec.idleName; nextState = 'ads'; loop = true; }
+          } else if (rec.state === 'ads' || rec.state === 'adsDown') {
+            if (has('ADS_down')) { desired = 'ADS_down'; nextState = 'adsDown'; loop = false; }
+            else { desired = rec.idleName; nextState = 'idle'; loop = true; }
+          } else if (p.sprinting && sf > 0.30 && has('run')) { desired = 'run'; nextState = 'move'; loop = true; }
+          else if (moving && has('walk_forward')) { desired = 'walk_forward'; nextState = 'move'; loop = true; }
+          else { desired = rec.idleName; nextState = 'idle'; loop = true; }
+          if (desired && (A.currentName !== desired || (!A.current && !A.finished))) { A.play(desired, { loop, fade: 0.10 }); rec.state = nextState; }
         }
       }
       let evOut = null;
@@ -345,6 +460,7 @@
       // 非循环动画结束回落 idle（draw / fire / reload 结束后）
       if (A.finished && rec.state !== 'idle') {
         if (rec.state === 'reload' && reloading) { /* 换弹动画比游戏换弹时长略短时保持末帧 */ if (A.current && A.time < (A.current.length || 0) - 1e-3) { /* still */ } else { A.time = A.current ? A.current.length : 0; CORE.applyPose(rec.geo, CORE.sampleClip(A.current, A.time), 1); } }
+        else if (rec.state === 'ads' && ads > 0.5 && A.currentName === 'ADS_up') { /* 开镜保持 ADS_up 末帧，等待松镜播 ADS_down */ if (A.current) { A.time = A.current.length || 0; CORE.applyPose(rec.geo, CORE.sampleClip(A.current, A.time), 1); } }
         else if (rec.state !== 'reload' || !reloading) {
           if (has(rec.idleName)) A.play(rec.idleName, { loop: true, fade: 0.12 });
           rec.state = 'idle';
@@ -361,6 +477,12 @@
       const show = !(scoped && ads > 0.78 && !iron);
       a.visible = show;
       rec.geo.root.visible = true;
+      if (rec.flash) {
+        const fm = (p.lastFireT != null && t - p.lastFireT >= 0 && t - p.lastFireT < 0.055 && !reloading && rec.state !== 'draw');
+        rec.flash.visible = show && fm;
+        if (fm) { rec.flash.position.copy(rec.muzzle.position); rec.flash.material.rotation = (p.lastFireT * 97.0) % 6.28318; }
+      }
+      if (vm) vm.userData.flash = rec.flash;
       // 记录调试指标
       rec.lastPos = [px, py, pz]; rec.lastAds = ads;
       return true;
@@ -369,12 +491,11 @@
     releaseFirstPerson() { try { this._destroyVm(); } catch (e) {} },
     _destroyVm() {
       const rec = this._vmRec; if (!rec) return;
-      try { if (rec.anchor && rec.anchor.parent) rec.anchor.parent.remove(rec.anchor); } catch (e) {}
-      try { if (rec.geo && rec.geo.root) rec.geo.root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } catch (e2) {}
+      try { if (rec.anchor) { if (rec.anchor.parent) rec.anchor.parent.remove(rec.anchor); rec.anchor.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isSprite && o.material) o.material.dispose(); else if (o.material && !o.isSprite) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => { try { m.dispose(); } catch (e) {} }); } }); } } catch (e) {}
       this._vmRec = null;
     },
 
-    /* 第三人称/角色挂枪：返回含 userData.muzzle 的轻量 Group（使用 LOD 模型并合并渲染）；无资源返回 null 由旧 buildGun 兜底 */
+    /* 第三人称/角色挂枪：返回含 userData.muzzle 的轻量 Group（使用 LOD 模型并合并渲染）；正式无资源时由调用方显式放缺失标记，绝不回退旧程序化枪模 */
     buildActorGun(wid, opts) {
       opts = opts || {};
       if (!this.active) return null;
@@ -410,6 +531,7 @@
       try {
         const bundle = await packToBundle(files, opts);
         const r = this.registerBundle(bundle, { source: 'local-import' });
+        if (r && r.ok) { try { r.cached = await this.cacheBundle(bundle); } catch (eC) { r.cached = false; } }
         this.lastImport = { source: bundle.source, guns: Object.fromEntries(Object.entries(bundle.guns).map(([id, g]) => { const rg = this.guns[id] || g; return [id, { namespace: CORE.splitRef(g.display && g.display.model || '').ns, clips: Object.keys(g.anim && g.anim.clips || {}).length, soundRefs: Object.values(g.sounds || {}).reduce((n, a) => n + (Array.isArray(a) ? a.length : 0), 0), sounds: Object.values(rg.sounds || {}).reduce((n, a) => n + (Array.isArray(a) ? a.length : 0), 0), attachments: Object.values(g.attachments || {}).reduce((n, a) => n + a.length, 0), warnings: g.warnings || [] }]; })) };
         r.source = bundle.source; r.report = this.lastImport;
         return r;
@@ -418,7 +540,7 @@
 
     stats() {
       const ids = Object.keys(this.guns);
-      return { active: this.active, guns: ids.length, ids, mapped: this.mappedGuns(), bundles: this.bundles.length, warnings: this.warnings.length, errors: this.errors.slice(0, 8), audio: G.TaczAudio ? G.TaczAudio.stats() : null, vm: this._vmRec ? { wid: this._vmRec.lastWid, state: this._vmRec.state, clip: this._vmRec.animator.currentName, bones: this._vmRec.geo.stats } : null };
+      return { active: this.active, guns: ids.length, ids, mapped: this.mappedGuns(), missingActive: this.activeMissing(), readyActive: this.hasAllActiveResources(), cacheState: this.cacheState, bundles: this.bundles.length, warnings: this.warnings.length, errors: this.errors.slice(0, 8), audio: G.TaczAudio ? G.TaczAudio.stats() : null, vm: this._vmRec ? { wid: this._vmRec.lastWid, state: this._vmRec.state, clip: this._vmRec.animator.currentName, bones: this._vmRec.geo.stats } : null };
     }
   };
 
@@ -792,9 +914,16 @@
       const f = inp.files && inp.files[0]; if (!f) return;
       if (G.UI && G.UI.toast) G.UI.toast('📦 正在解析本地 TaCZ 枪包…');
       const r = await RT.importZip(f, {});
-      if (G.UI && G.UI.toast) G.UI.toast(r.ok ? ('✓ TaCZ 枪包已导入：' + r.guns + ' 把武器模型/动画/音效已启用') : ('✗ 导入失败：' + (r.error || '未知错误')));
-      const st = document.getElementById('taczImportStatus'); if (st) st.textContent = r.ok ? ('已导入 ' + Object.keys(RT.guns).length + ' 把 · 映射 ' + RT.mappedGuns().length + ' 把') : ('导入失败：' + (r.error || ''));
+      const miss = RT.activeMissing();
+      if (G.UI && G.UI.toast) {
+        if (!r.ok) G.UI.toast('✗ 导入失败：' + (r.error || '未知错误'));
+        else if (miss.length) G.UI.toast('⚠ 已导入 ' + Object.keys(RT.guns).length + ' 把，但仍缺少正式武器：' + miss.map(m => m.name).join('、'));
+        else G.UI.toast('✓ TaCZ 官方枪械已导入：' + Object.keys(RT.guns).length + ' 把可用' + (r.cached ? '（已缓存，断网刷新仍可用）' : ''));
+      }
+      const st = document.getElementById('taczImportStatus'); if (st) st.textContent = r.ok ? RT._importStatusText() : ('导入失败：' + (r.error || ''));
       inp.value = '';
+      try { RT.bindImportUI(); } catch (e) {}
+      if (G.UI && G.UI.refreshMenu && r.ok && !miss.length) { try { G.UI.refreshMenu(); } catch (e2) {} }
     });
   };
 

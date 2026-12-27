@@ -1355,8 +1355,10 @@ const Game = G.Game = {
     else if (m === 'shotgun') weapon = choice(MODE_WEAPON.shotgun);   // 第 94 批：霰弹对决全员随机霰弹枪
     else if (m === 'armor' || m === 'war') {
       // 第 15/60 批：大战场 / 装甲模式按手感偏好随机携带武器，并以高概率带一把随机火箭筒（可反载具、可打玩家）
-      if (Math.random() < (m === 'armor' ? 0.46 : 0.26)) weapon = _pick(WEAPONS.filter(w => w.cls === '火箭筒')).id;
-      else weapon = _pick(WEAPONS.filter(w => w.cls !== '近战' && w.cls !== '手枪' && w.cls !== '火箭筒')).id;
+      const _rpP = WEAPONS.filter(w => w.cls === '火箭筒');
+      const _nmP = WEAPONS.filter(w => !w.melee && w.cls !== '手枪' && w.cls !== '火箭筒');
+      if (Math.random() < (m === 'armor' ? 0.46 : 0.26) && _rpP.length) weapon = _pick(_rpP).id;
+      else weapon = (_pick(_nmP.length ? _nmP : WEAPONS.filter(w => !w.melee)) || WEAPONS.find(w => !w.melee)).id;
     }
     else {
       // 第 25/60 批：常规模式人机有小概率携带近战武器；其余按手感偏好从随机枪械池挑选
@@ -1508,9 +1510,17 @@ const Game = G.Game = {
   startBattle(cfg) {
     if (G.Perf) G.Perf.mark('battleStart:' + (cfg && cfg.mode || ''));
     if (G.UI && G.UI.$) { const _tb = G.UI.$('toast'); if (_tb) _tb.innerHTML = ''; }
+    // v96：正式战斗入口严格依赖真实 TaCZ 正式白名单资源。无资源时明确弹窗引导导入，绝不静默进入旧程序化枪模战斗。
+    const _tz = G.TaczRuntime;
+    if (_tz && _tz.hasAllActiveResources && !_tz.hasAllActiveResources()) {
+      const _miss = _tz.activeMissing ? _tz.activeMissing() : [];
+      if (G.UI && G.UI.showTaczRequired) G.UI.showTaczRequired(_miss);
+      else if (G.UI && G.UI.toast) G.UI.toast('缺少 TaCZ 枪械资源：请到设置导入官方枪包（已禁用旧程序化枪模）');
+      return false;
+    }
     audioInit();
-    const mdef0 = MMAP[cfg.mode];
-    if (!mdef0) return;
+    const mdef0 = cfg && MMAP[cfg.mode];
+    if (!mdef0) return false;
     this.state = 'battle';
     this.cfg = Object.assign({ mode: 'tdm', mapId: 'desert', diff: 1, ranked: false, training: false }, cfg);
     const mode = this.cfg.mode, mdef = MMAP[mode];
@@ -1802,10 +1812,10 @@ const Game = G.Game = {
   buildViewmodel() {
     if (this.viewRoot) { this.camera.remove(this.viewRoot); this.viewRoot = null; }
     const p = this.player, w = p.wdef;
-    // 第 16 批：优先使用玩家在背包为该武器装备的皮肤（100 款像素皮肤），未装备则原厂涂装（按品质着色点缀）
-    const skin = (G.equippedGunSkin && G.equippedGunSkin(p.weapon)) || (w.rarity !== 'common' ? parseInt(RARITY[w.rarity].slice(1), 16) : undefined);
-    const vm = buildViewmodel(p.weapon, skin, w.optic, w.atts);
+    // v96：正式第一人称视模完全由 TaCZ Runtime 接管（相机上的真实枪模锚点）；这里只保留无枪的宿主组（火光/弹道坐标代理）与手雷/打针手模
+    const vm = new THREE.Group(); vm.name = 'tacz_fp_host'; vm.visible = false;
     this.viewWeaponId = p.weapon;
+    if (G.TaczRuntime && G.TaczRuntime._vmRec && G.TaczRuntime._vmRec.flash) vm.userData.flash = G.TaczRuntime._vmRec.flash;
     this.camera.add(vm); this.viewRoot = vm;
     // 第 24 批：第一人称丢雷手模（右手 + 手雷 + 拉环）—— 长按 G 握雷蓄力、松开 G 甩臂抛出
     if (!this._nadeHand) {
@@ -3267,11 +3277,10 @@ const Game = G.Game = {
     const glow = new THREE.Mesh(UNIT_SPH, new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0.9 })); glow.scale.setScalar(0.16); glow.position.y = 0.86; grp.add(glow);
     const o = (optic && OPTICS[optic]) ? optic : (w.zoom > 2 ? 'sniper' : 'iron');
     try {
-      const gm = buildGun(wid, skin || (G.randomGunSkin ? G.randomGunSkin(wid) : null), o);
+      // v96：地面掉落枪使用真实 TaCZ 第三人称模型；资源缺失显示显式占位，不生成程序化枪
+      const gm = (G.TaczRuntime && ((G.TaczRuntime.buildActorGun(wid, { optic: o, atts: atts || [] })) || (G.TaczRuntime.buildMissingMarker ? G.TaczRuntime.buildMissingMarker(wid) : null))) || new THREE.Group();
       gm.position.set(0, 0.46, 0); gm.rotation.set(0.18, 0.55, 0); gm.scale.multiplyScalar(0.92);
-      let shown = null;
-      try { shown = buildOperatorLOD(gm); shown.position.copy(gm.position); shown.rotation.copy(gm.rotation); shown.scale.copy(gm.scale); shown.visible = true; if (G.disposeOwnedGeometry) G.disposeOwnedGeometry(gm); } catch (e2) { shown = gm; }   // 第 95 批：烘焙 LOD 后释放临时枪模合批几何体
-      grp.add(shown);
+      grp.add(gm);
     } catch (e) {}
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.72, 22), new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; grp.add(ring);
@@ -4516,7 +4525,7 @@ const Game = G.Game = {
     const map = this.map, p = this.player;
     if (!this.supplyDrops) this.supplyDrops = [];
     if (!map || !p) return;
-    const poolW = WEAPONS.filter(w => w && !w.melee && (w.cls === '步枪' || w.cls === '冲锋枪' || w.cls === '散弹枪' || w.cls === '狙击枪' || w.cls === '轻机枪' || w.cls === '射手步枪' || w.cls === '火箭筒'));
+    const poolW = WEAPONS.filter(w => w && !w.melee && (w.cls === '突击步枪' || w.cls === '冲锋枪' || w.cls === '霰弹枪' || w.cls === '狙击枪' || w.cls === '轻机枪' || w.cls === '射手步枪' || w.cls === '火箭筒'));
     const half = (map.size || 120) / 2 - 4;
     const baseX = p.pos.x, baseZ = p.pos.z;
     // 2 个武器箱 + 2 个补给箱，围绕玩家 4.5~9m 的合理落点投放
@@ -4551,7 +4560,8 @@ const Game = G.Game = {
       const c2 = new THREE.Mesh(UNIT_BOX, new THREE.MeshBasicMaterial({ color: 0x8dffb0 })); c2.scale.set(0.11, 0.06, 0.34); c2.position.y = 0.78; grp.add(c2);
     } else if (wid && WMAP[wid]) {
       try {
-        const w = WMAP[wid]; const gm = buildGun(wid, null, w.zoom > 2 ? 'sniper' : 'iron', []);
+        const w = WMAP[wid]; const _sdOptic = w.zoom > 2 ? 'sniper' : 'iron';
+        const gm = (G.TaczRuntime && ((G.TaczRuntime.buildActorGun(wid, { optic: _sdOptic, atts: G.rollAtts ? G.rollAtts(wid, 1) : [] })) || (G.TaczRuntime.buildMissingMarker ? G.TaczRuntime.buildMissingMarker(wid) : null))) || new THREE.Group();
         gm.position.set(0, 0.92, 0); gm.rotation.set(0.16, 0.55, 0); gm.scale.multiplyScalar(0.84); grp.add(gm);
       } catch (e) { }
     }
@@ -5775,105 +5785,23 @@ const Game = G.Game = {
         if (mh && mh.visible) mh.visible = false;
       }
     }
-    const moving = p.speedNow > 0.5 ? 1 : 0;
-    const bobX = Math.cos(p.bobT) * 0.014 * moving * (1 - ads * 0.85);
-    const bobY = Math.sin(p.bobT * 2) * 0.014 * moving * (1 - ads * 0.85);
-    _e1.copy(vm.userData.basePos); _e1.lerp(vm.userData.adsPos, ads);
-    // 第 12 批：删除旧的红点 / 全息 / 高倍镜额外偏移 —— adsPos 已由 buildViewmodel 按瞄具真实准点计算，准点精确落在相机中心轴
-    if (p.stance === 'crouch') _e1.y -= 0.02;
-    else if (p.stance === 'prone') _e1.y -= 0.045;
-    // 换弹动作（三段）：低枪侧倾 → 拔/推弹匣（弹匣与左手同步运动、中段隐藏换新匣）→ 拉栓上膛震动
-    let lower = 0, tiltZ = 0, tiltY = 0, magDrop = 0, boltKick = 0, relMagVis = true;
-    // 第 13 批：第一人称滑铲 —— 枪模压低 3.5cm 并侧倾 0.16rad，配合 eyeH 下沉（镜头高度由 updateStanceVis 压低 0.44m）
-    const slv = clamp(p._slideVis || 0, 0, 1);
-    if (slv > 0.001) { _e1.y -= slv * 0.03; _e1.x += slv * 0.018; lower += slv * 0.035; tiltZ += slv * 0.16; }
-    if (p.switchT > 0) lower = Math.sin(clamp(1 - p.switchT / 0.34, 0, 1) * Math.PI) * 0.17;
-    if (p.reloading) {
-      const k = clamp(1 - p.reloadT / (p.reloadT0 || 1), 0, 1);
-      const sw = Math.sin(k * Math.PI);
-      lower = sw * 0.17;
-      tiltZ = sw * 0.62; tiltY = sw * 0.28;
-      if (k >= 0.1 && k < 0.38) magDrop = (k - 0.1) / 0.28;
-      else if (k >= 0.38 && k < 0.6) relMagVis = false;
-      else if (k >= 0.6 && k < 0.86) magDrop = 1 - (k - 0.6) / 0.26;
-      else magDrop = 0;
-      if (k > 0.84) boltKick = Math.sin(clamp((k - 0.84) / 0.16, 0, 1) * Math.PI);
-    }
-    // 第 24 批：握雷蓄力 / 投掷时枪模下压侧倾，避免挡住手雷手模
+    // v96：旧程序化枪模/动作已从正式第一人称路径移除。这里只保留玩法驱动信号（冲刺/滑铲/翻墙/打针/贴墙），模型与动画全由 TaCZ 负责。
     {
-      const ng = this.input.grenadeHold ? 1 : ((p._fpThrowT || 0) > 0 ? Math.sin(clamp(1 - (p._fpThrowT || 0) / 0.42, 0, 1) * Math.PI) : 0);
-      if (ng > 0.001) { lower += ng * 0.075; tiltZ += ng * 0.30; tiltY += ng * 0.10; }
-    }
-    // 第 29 批：打针时枪模下压侧倾，给注射手模让出视野
-    if (p.medT > 0) {
-      const mk = 1 - clamp(p.medT / (p.medT0 || 1.45), 0, 1);
-      const mUp = Math.sin(clamp(mk / 0.18, 0, 1) * Math.PI * 0.5) * Math.min(1, Math.max(0, (1 - mk) / 0.16));
-      lower += mUp * 0.19; tiltZ += mUp * 0.58; tiltY += mUp * 0.24;
-    }
-    // 第 42 批：翻越时第一人称枪模随身体前倾下压，避免遮挡跨越视野
-    if (p.vaultT > 0) {
-      const vk = 1 - clamp(p.vaultT / (p.vaultDur || 0.55), 0, 1);
-      const vsw = Math.sin(vk * Math.PI);
-      lower += vsw * 0.085; tiltZ += vsw * 0.42; tiltY += vsw * 0.20;
-    }
-    // 第 55 批：第一人称两套冲刺动作（与第三人称共用 p._sprintStyle；每次开始冲刺单手举枪 ↔ 双手拿枪交替）
-    {
-      const _wantSpF = (p.sprinting && p.speedNow > 1.4 && p.slideT <= 0 && p.stance === 'stand' && (p._stVis || 0) < 0.35) ? 1 : 0;
+      const holdG = !!(this.input && this.input.grenadeHold);
+      const _wantSpF = (p.sprinting && p.speedNow > 1.4 && (p.slideT || 0) <= 0 && p.stance === 'stand' && (p._stVis || 0) < 0.35) ? 1 : 0;
       p._sprintVis = lerp(p._sprintVis || 0, _wantSpF, Math.min(1, dt * 8));
       p._sprintStyVis = lerp(p._sprintStyVis || 0, (p._sprintStyle === 1 ? 1 : 0), Math.min(1, dt * 9));
       let _sf = clamp(p._sprintVis || 0, 0, 1);
-      if (p.reloading || p.medT > 0 || p.vaultT > 0 || p.slideT > 0 || p.switchT > 0 || (p._fpThrowT || 0) > 0 || this.input.grenadeHold) _sf = 0;
+      if (p.reloading || p.medT > 0 || p.vaultT > 0 || (p.slideT || 0) > 0 || p.switchT > 0 || (p._fpThrowT || 0) > 0 || holdG) _sf = 0;
       const _s1 = clamp(p._sprintStyVis || 0, 0, 1);
-      vm.userData._spOne = _sf * (1 - _s1); vm.userData._spTwo = _sf * _s1;
+      vm.userData._spOne = 0; vm.userData._spTwo = 0; vm.userData._sf = _sf * (1 - _s1) + _sf * _s1;
     }
-    const _oneF = vm.userData._spOne || 0, _twoF = vm.userData._spTwo || 0;
-    let _spX = 0, _spY = 0, _spZ = 0, _spRX = 0, _spRY = 0, _spRZ = 0;
-    const _SP_UP75 = Math.PI * 75 / 180;   // 第 61 批：单手举枪枪口朝上 75°（≈1.309 rad）
-    if (_oneF > 0.001) {
-      // 0 单手举枪：右手在右上方把枪举起、枪口朝上 75°，左手完全放下不露出
-      const wv = Math.sin(p.bobT * 2) * 0.020;
-      _spX += _oneF * 0.095; _spY += _oneF * (0.015 + wv); _spZ += _oneF * 0.03;
-      _spRX += _oneF * _SP_UP75; _spRY += _oneF * 0.06; _spRZ += _oneF * 0.14;
-    }
-    if (_twoF > 0.001) {
-      // 1 双手拿枪：第 61 批恢复原先的奔跑持枪动作——枪压低在右腰前，随跑步上下起伏，不再横抱胸前
-      const wv = Math.sin(p.bobT * 2 + 0.8) * 0.016;
-      _spX += _twoF * -0.045; _spY += _twoF * (-0.075 + wv); _spZ += _twoF * 0.04;
-      _spRX += _twoF * -0.14; _spRY += _twoF * 0.12; _spRZ += _twoF * 0.22;
-    }
-    vm.userData._spOff = { x: _spX, y: _spY, z: _spZ, rx: _spRX, ry: _spRY, rz: _spRZ };
-    vm.position.set(_e1.x + bobX - tiltY * 0.1 + _spX, _e1.y - lower + bobY - Math.abs(p.kick) * 0.28 + boltKick * 0.025 + _spY, _e1.z + p.kick * 2.2 + boltKick * 0.05 + _spZ);
-    vm.rotation.set(p.kick * 3.0 - tiltY * 0.4 + boltKick * 0.12 + _spRX, tiltY * 0.45 + _spRY, tiltZ + _spRZ);
-    // 弹匣 & 左手动作
-    const gMag = vm.userData.mag;
-    if (gMag) {
-      const my = vm.userData.magY || 0, mz = vm.userData.magZ || 0, mr = vm.userData.magRX || 0;
-      gMag.position.y = my - magDrop * 0.3;
-      gMag.position.z = mz + magDrop * 0.1;
-      gMag.rotation.x = mr + magDrop * 0.55;
-      gMag.visible = !p.reloading || relMagVis;
-    }
-    const hL = vm.userData.handL;
-    if (hL) {
-      const _hLX = vm.userData.handLX != null ? vm.userData.handLX : -0.12;
-      const _relY = (p.reloading ? magDrop * 0.16 + Math.sin(clamp(1 - p.reloadT / (p.reloadT0 || 1), 0, 1) * Math.PI) * 0.07 : 0);
-      const _relZ = (p.reloading ? magDrop * 0.16 : 0);
-      hL.position.x = _hLX - _oneF * 0.10;
-      hL.position.y = (vm.userData.handLY || -0.13) + _relY - _oneF * 0.12;
-      hL.position.z = (vm.userData.handLZ || 0.1) - _relZ - _oneF * 0.12;
-      hL.visible = _oneF < 0.55;   // 单手举枪时左臂完全放下隐藏；双手拿枪时左手保持原先托枪位置
-    }
-    if (p.swingT > 0 && w.melee) {
-      const k = 1 - clamp(p.swingT / 0.28, 0, 1);
-      vm.rotation.y = -Math.sin(k * Math.PI) * 0.95; vm.rotation.z = Math.sin(k * Math.PI) * 0.55;
-      vm.position.z -= Math.sin(k * Math.PI) * 0.24;
-    }
-    // 第 56 批：修复枪械模型穿墙（第一人称）—— 视线前方 / 右侧贴近墙体或掩体时，枪模按距离平滑下压、收向胸前，枪管不再插进墙里
+    // 第 56 批：枪模贴近墙体时收枪，避免穿墙 —— 仅采样并写入信号，TaCZ updateFirstPerson 应用姿态偏移
     if (!w.melee && this.map && this.map.colliders && !this._wallTuckOff && this.subState === 'playing') {
       const cp = this.camera.position;
       p._wallRayT = (p._wallRayT || 0) - dt;
       if (p._wallRayT <= 0) {
-        p._wallRayT = 0.055;   // 第 56 批：约 18Hz 更新墙体距离采样，降低每帧射线开销
+        p._wallRayT = 0.055;
         const _cp = Math.cos(p.pitch);
         const fx = -Math.sin(p.yaw) * _cp, fy = Math.sin(p.pitch), fz = -Math.cos(p.yaw) * _cp;
         const hitF = G.rayWorld(this.map.colliders, { x: cp.x, y: cp.y, z: cp.z }, { x: fx, y: fy, z: fz }, 1.7);
@@ -5884,30 +5812,13 @@ const Game = G.Game = {
         p._wallBlockTgt = bk;
       }
       p._wallBlockVis = lerp(p._wallBlockVis || 0, p._wallBlockTgt || 0, Math.min(1, dt * 12));
-      const wb = clamp(p._wallBlockVis || 0, 0, 1);
-      if (wb > 0.01) {
-        vm.position.y -= wb * 0.13;
-        vm.position.z += wb * 0.37;
-        vm.position.x -= wb * 0.04;
-        vm.rotation.x -= wb * 1.42;
-        vm.rotation.z += wb * 0.20;
-      }
     } else if (p._wallBlockVis) { p._wallBlockVis = 0; p._wallBlockTgt = 0; p._wallRayT = 0; }
-    const f = vm.userData.flash;
-    if (f) {
-      const show = (this.time - p.lastFireT) < 0.05 && p.mag >= 0 && !p.reloading;
-      f.material.opacity = show ? 1 : 0;
-      if (show) { f.material.rotation = (this.time * 131) % TAU; f.scale.setScalar(0.32 + (this.time * 57 % 1) * 0.3); }
-    }
-    // 第 62 批：机械瞄具（含高倍狙击枪装回机瞄）开镜保持枪模可见，仅靠机械瞄具瞄准
-    const _ironVm = !w.optic || w.optic === 'iron';
-    vm.visible = !(scoped && ads > 0.78 && !_ironVm);
-    // 第 93 批：TaCZ 第一人称视模覆盖层（原始模型/骨骼动画/换弹/拉栓/事件音效）；接管时隐藏旧的程序化枪模，保留手雷/打针手模
+    vm.visible = false;
+    let taczOn = false;
     if (G.TaczRuntime && G.TaczRuntime.active) {
-      let taczOn = false;
       try { taczOn = G.TaczRuntime.updateFirstPerson(this, dt, p, vm, scoped, false); } catch (e) { if (G.TaczRuntime.errors) G.TaczRuntime.errors.push('fp: ' + String(e && e.message || e)); }
-      if (taczOn) vm.visible = false;
     }
+    if (!taczOn) { vm.userData.flash = null; if (G.TaczRuntime && G.TaczRuntime._vmRec && G.TaczRuntime._vmRec.anchor) G.TaczRuntime._vmRec.anchor.visible = false; }
   },
 
   /* ---------------- 人机目标（导航） ---------------- */
@@ -5942,10 +5853,10 @@ const Game = G.Game = {
     const gunPool = WEAPONS.filter(w => w.cls !== '近战' && w.cls !== '手枪' && w.cls !== '火箭筒').map(w => w.id);
     const nL = armorMode ? 36 : 28;
     for (let i = 0; i < nL; i++) { const kind = kinds[i % kinds.length]; const p = this.randOpenSpot(); this.addLoot(kind, p.x, p.z, kind === 'weapon' ? choice(gunPool) : null); }
-    // 第 15 批：装甲模式额外投放 8 把随机火箭筒（玩家与人机都能捡来反载具）
+    // 第 15 批：装甲模式额外投放 8 把随机火箭筒（玩家与人机都能捡来反载具）；v96 白名单暂无火箭筒时跳过，避免 undefined 掉落
     if (armorMode) {
       const rpPool = WEAPONS.filter(w => w.cls === '火箭筒').map(w => w.id);
-      for (let i = 0; i < 8; i++) { const p = this.randOpenSpot(); this.addLoot('weapon', p.x, p.z, choice(rpPool)); }
+      if (rpPool.length) for (let i = 0; i < 8; i++) { const p = this.randOpenSpot(); this.addLoot('weapon', p.x, p.z, choice(rpPool)); }
     }
   },
   addLoot(kind, x, z, wid) {
@@ -5961,17 +5872,10 @@ const Game = G.Game = {
     const lSkin = kind === 'weapon' && wid && WMAP[wid] ? G.randomGunSkin(wid) : null;   // 第 16 批：掉落武器同样随机皮肤
     if (kind === 'weapon' && wid && WMAP[wid]) {
       try {
-        const gm = buildGun(wid, lSkin, lOptic);
+        // v96：地面掉落武器展示真实 TaCZ 模型（保留原始贴图与配件），不再使用旧程序化枪/LOD 烘焙
+        const gm = (G.TaczRuntime && ((G.TaczRuntime.buildActorGun(wid, { optic: lOptic, atts: G.rollAtts ? G.rollAtts(wid, 1) : [] })) || (G.TaczRuntime.buildMissingMarker ? G.TaczRuntime.buildMissingMarker(wid) : null))) || new THREE.Group();
         gm.position.y = 0.56; gm.rotation.set(0.25, 0.6, 0); gm.scale.multiplyScalar(0.85);
-        // 第 19 批：地面掉落武器属于纯装饰物 → 烘成单网格顶点色模型（1 次 draw call，原 5~8 次）
-        let shown = null;
-        try {
-          shown = buildOperatorLOD(gm);
-          shown.position.copy(gm.position); shown.rotation.copy(gm.rotation); shown.scale.copy(gm.scale);
-          shown.visible = true;
-          if (G.disposeOwnedGeometry) G.disposeOwnedGeometry(gm);   // 第 95 批：源枪仅用于烘焙 LOD，烘焙后立即释放其合批几何体
-        } catch (e2) { shown = gm; }
-        grp.add(shown); glow.position.y = gy;
+        grp.add(gm); glow.position.y = gy;
       } catch (e) { glow.position.y = 0.62; }
     }
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.8, 22), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
@@ -6069,7 +5973,7 @@ const Game = G.Game = {
       for (let n = 0; n < 2 && this.loots.length < (this.mode === 'armor' ? 42 : 28); n++) {
         const kind = choice(['weapon', 'weapon', 'weapon', 'armor', 'medkit', 'ammo', 'lethal', 'tactical']);
         const pt = this.randOpenSpot();
-        this.addLoot(kind, pt.x, pt.z, kind === 'weapon' ? choice(WEAPONS.filter(w => w.cls !== '近战' && w.cls !== '手枪')).id : null);
+        this.addLoot(kind, pt.x, pt.z, kind === 'weapon' ? (choice(WEAPONS.filter(w => !w.melee && w.cls !== '手枪')) || {}).id : null);
       }
     }
   },

@@ -3179,10 +3179,11 @@ function buildOperator(opt) {
     group.add(sh); parts.arms.push(sh);
   }
   // 枪（贴在右胸前，枪托抵肩）
-  // 第 93 批：优先 TaCZ LOD 挂枪（本地导入/离线 bundle 命中时）；否则回退原程序化枪模
-  const gun = (G.TaczRuntime && G.TaczRuntime.buildActorGun && G.TaczRuntime.buildActorGun(opt.weapon || 'm4a1', { optic: opt.optic })) || buildGun(opt.weapon || 'm4a1', opt.skin, opt.optic, opt.atts);
-  gun.position.set(0.17, 1.2, -0.24);
-  gun.rotation.y = 0.02;
+  // v96：正式路径只允许真实 TaCZ 模型；缺资源时显示显式缺失标记，绝不回退旧程序化枪模
+  const _wOp = opt.weapon || 'm4a1';
+  const gun = (G.TaczRuntime && ((G.TaczRuntime.buildActorGun(_wOp, { optic: opt.optic, atts: opt.atts || [] })) || (G.TaczRuntime.buildMissingMarker ? G.TaczRuntime.buildMissingMarker(_wOp) : null))) || new THREE.Group();
+  gun.position.set(0.38, 1.17, -0.28);
+  gun.rotation.y = -0.16;
   group.add(gun);
   parts.gun = gun;
 
