@@ -55,10 +55,10 @@
 ## 最终工程与发布
 - [x] 同步全部任务文档、测试矩阵、版本号和 CHANGELOG（v95 公开构建 2,916,133 字节，SHA-256 `2f9ec801c01e1b236603c39e1e89d4b0e5be9265000993d867823dec2178ac90`）。
 - [x] 阶段提交 `1c6b9e8` 已推送 `feature/rendering-tacz-overhaul`，PR #1 已更新；push/PR 两条 CI（`52042798921` / `52042801701`）均 **success**，含静态、构建、核心单测与双端 smoke。
-- [ ] Modern Warfare 实测、最终全量报告和文档形成后续增量提交，并等待最终提交 CI。
-- [ ] CI 通过后合并 main，创建新 tag/GitHub Release。
-- [ ] 重新读取 html skill，发布**无第三方资源**的公开构建并验证 release finished。
-- [ ] 最终仅交付最新 online_url 与简洁验收摘要，不交付本地 ARR/CC 资源包。
+- [x] Modern Warfare 实测、最终全量报告和文档形成最终增量提交 `d1b8fea` 并推送；最终增量 push `52061171500` / PR `52061177321` 两条 CI 均 **success**。
+- [x] CI 通过后 PR #1 已合并 main（合并提交 `14d0139`），创建并推送注解 tag `v95`，GitHub Release v95 已创建并附加 `mission-action-v95.html`（2,916,133 字节）+ `mission-action-v95.sha256`。
+- [x] 重新读取 html skill 后，使用 `scripts/deploy.sh` 将**无第三方资源**公开构建覆盖发布到 `app_17mdm67kryn`，线上 release `7723849756849736921` 状态 **finished**。
+- [x] 最终仅交付最新 online_url（经 present_files）与简洁验收摘要，不交付本地 ARR/CC 资源包；线上链接未再做浏览器访问检查。
 
 ## 阻塞与边界
 - 官方资源 CC BY-NC-ND 4.0、LesRaisins/Modern Warfare 为 ARR；公开仓库和公开 HTML 均不得携带这些资源。

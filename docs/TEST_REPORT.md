@@ -85,5 +85,5 @@
 ## 常规回归与发布
 
 - 全量回归 `t102–t150`（49 项，最终源码）：**49/49 全部通过，0 失败**（`tests/logs/full_20261227_121128.log` / `.summary.txt`）。
-- 阶段提交 `1c6b9e8` 的 push/PR CI 均已 **success**（run `52042798921`、`52042801701`），含双端 smoke。
-- 最终增量提交、CI、PR 合并、GitHub tag/Release 与线上发布记录：见 `docs/HANDOFF.md` 与 `docs/RELEASES.md`（随实际结果同步，不提前标记未完成项）。
+- 阶段提交 `1c6b9e8` 的 push/PR CI 均 **success**（run `52042798921`、`52042801701`）；最终增量 `d1b8fea` 的 push/PR CI（run `52061171500`、`52061177321`）均 **success**，含静态检查/构建/核心单测/双端 smoke。
+- 交付：PR #1 合并到 main（`14d013961224cc0a79e0c5e4a69d0af736fb0c05`）；注解 tag `v95`；GitHub Release `v95` 资产 `mission-action-v95.html`（2,916,133 字节）+ `mission-action-v95.sha256`；公开无资源版覆盖发布 `app_17mdm67kryn`，线上 release `7723849756849736921` **finished**；回退基线为 v94（tag `v94` / main `652f5ae` / 线上 release `7723780762999278803`）。

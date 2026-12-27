@@ -5,7 +5,7 @@
 
 | 批次 / tag | 主要主题 | 产物字节数 | release_id | 状态 |
 | --- | --- | ---: | --- | --- |
-| v95（PR #1，基于 v94） | 渲染与 TaCZ 资源基础统一升级：WebGL2 渲染核心、官方 76 配置→42 模型精确映射、真实 LesRaisins JAR 与 Modern Warfare v2.0.0 ZIP 本地验收、共享池/PCM LRU、双端压力与 8 次进退资源释放修复、公开构建零第三方资源 | 2,916,133 | 未发布（合并/部署后更新） | 专项与全量 49/49 通过 |
+| v95（tag `v95`，PR #1 合并 `14d0139`） | 渲染与 TaCZ 资源基础统一升级：WebGL2 渲染核心、官方 76 配置→42 模型精确映射、真实 LesRaisins JAR 与 Modern Warfare v2.0.0 ZIP 本地验收、共享池/PCM LRU、双端压力与 8 次进退资源释放修复、公开构建零第三方资源 | 2,916,133 | `7723849756849736921` | finished |
 | v92 | 第 92 批：地面载具除小型车外装甲 ×3（tank 4800 / ifv 3300 / mlrs 2550）；坦克/步战车 1 主炮 2 同轴机枪；武装直升机 1 机炮 2 火箭弹 3 可锁定地狱火导弹；载具右键 0.5× 变焦 + HUD 武器槽/锁定显示 + 3 个新专属音效 | 2,813,871 | `7723673048683400413` | finished |
 | v91 | 第 91 批：抽奖 CP ≤80 / 抽奖强化晶体 ≤50 / 单场结算强化晶体 ≤25；签到第 7/14/21 天 +50/+100/+150；枪械改装删选择枪械（左栏六类标签 + 向下选配件）；左 Shift 双手抱枪冲刺 / 左 Ctrl 单手举枪冲刺 / 冲刺键 + C 滑铲（单独 C 蹲下） | 2,791,818 | `7723644227334654945` | finished |
 | v90 | 第 90 批：载具改为车体朝向驾驶（W/S 前进/自由倒车、左右只转向不驱动、触屏摇杆上下油门/左右转向）；骷髅眼窝分开 0.6 | 2,789,359 | `7723601065568668904` | finished |
@@ -38,3 +38,16 @@
 - Git tag：`v93`（commit `33423e1`，见 `docs/HANDOFF.md`）
 - 变更：取消「未知信号」隐藏发现奖励 + 5 张隐藏专属名片（CARDS 372 张全部为普通名片）；删除大厅 `btnHidden`/`hiddenBadge`、`UI.openHidden`、`spawnHiddenCache/updateHiddenCache/collectHiddenCache`、`HIDDEN_CARDS/grantHiddenReward/hiddenRewardStatus`；`migrateSave/loadSave/mergeSaves` 清理旧版 `hiddenFound/hiddenLog` 遗留字段；新手指引第 3 步改为任务/通行证。
 - 验证：`t139_batch88.mjs` 43/0 双端；`t140_batch89.mjs` 21/0；`balance_report --no-match` issues=0（cards 372 / publicCards 372 / hiddenCards 0）；`test_smoke.sh` **7/7 通过**（t143/t142/t141/t140/t139/t107/t137）；`check.sh`/`preflight.sh` 通过；线上 release `7723763086020955351`（finished）。
+
+## 当前基线校验值（v95）
+
+- 源码构建产物：`使命行动.html`（**不包含任何 TaCZ 官方或第三方资源**；公开构建 `TaczRuntime.active=false`）
+- 大小：**2,916,133** 字节
+- sha256：`2f9ec801c01e1b236603c39e1e89d4b0e5be9265000993d867823dec2178ac90`
+- Git tag：`v95`（注解 tag 指向合并提交 `14d013961224cc0a79e0c5e4a69d0af736fb0c05`；PR #1 合并自 `feature/rendering-tacz-overhaul`，阶段提交 `1c6b9e8` + 最终增量 `d1b8fea`；上一基线 `v94` = `9388670` / main `652f5ae`）
+- 构建：`bash scripts/build.sh`（未配置 `--cloud-api`；客户端回退旧版公共 ntfy 并标记 legacy；持久化后端部署方式见 `server/README.md`）
+- 变更：新增 `G.RenderCore`（WebGL2 主后端/能力探测/上下文恢复/整帧统计，WebGPU 仅探测）、`G.TaczCore`、`G.TaczRuntime`、`G.TaczAudio`、本地 ZIP/JAR 多 namespace 导入与 CLI 转换/报告；官方 76 配置→42 不同模型精确映射；真实 LesRaisins JAR（76 条目）与 Modern Warfare v2.0.0 ZIP（31 枪）本地验收；修复大战场反复进退的既有渲染资源泄漏（合批原零件/瞄镜透明片/阴影片/名牌贴图/换枪旧枪/掉落物/空投/角色像素材质 LRU 512，D-013）。
+- 验证：最终源码全量 `t102–t150` **49/49 全部通过，0 失败**（`tests/logs/full_20261227_121128.log`）；t144 35/35、t146 24/24、t147 24/24、t148 16/16、t149 24/24、t150 26/26；核心单测 5/5；`tests/logs/full_20261227_121128.summary.txt`；`check.sh`/`preflight.sh` 通过；t150 8 次进退 v95 几何持平、纹理收敛（v94 对照线性增长）；SwiftShader 数据不代表真机帧率/发热/续航。
+- CI：最终增量 `d1b8fea` 的 push `52061171500` / PR `52061177321` 均 **success**；合并后 main 运行 `52062153239` 与 tag `v95` 运行 `52062176704` 均 **success**；发布记录文档提交后 main 最新推送 CI 结果见 GitHub Actions。
+- Git：GitHub Release `v95`（https://github.com/come344/mission-action/releases/tag/v95），资产 `mission-action-v95.html`（2,916,133 字节）+ `mission-action-v95.sha256`；线上 release `7723849756849736921`（**finished**，覆盖 `app_17mdm67kryn`）。
+- 回退：上一稳定线上版本为 v94（tag `v94`、main `652f5ae`、线上 release `7723780762999278803` finished）；GitHub Release 提供 `mission-action-v94.html` 回滚下载能力（以该 Release 实际资产为准）。
