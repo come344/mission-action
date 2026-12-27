@@ -67,3 +67,9 @@
 - CLI `--report` 输出不含 Base64 的轻量 JSON：逐枪骨骼/立方体/clips/音效/事件/配件统计，以及 `gltfAnimations`、`unresolvedSounds` 和包体字节数；完整 bundle 仍只在 gitignore 的本机缓存。
 - 枪械 display、动画事件与**配件 display** 的缺失声音引用都登记到同一清单。早期 CLI 少记的 3 个 `tacz:attachments/*` 引用已补齐，避免与浏览器导入报告产生统计假差异。
 - `render-matrix.mjs` 只读取 t146 的实际浏览器 JSON 生成 Markdown，不用 CLI 转换成功替代第一/第三人称实跑，也不把“有任意声音”写成“有可用 shoot”。
+
+## D-013 实战反复进退资源生命周期修复（第 95 批）
+- 现象：t150 首次实测暴露大战场每进出一局桌面约 `+72 geometries / +73 textures` 线性增长（v94 同曲线复现，属既有问题而非 TaCZ 引入）。
+- 根因（CDP 包装 THREE 构造函数 + dispose 调用栈定位）：① `mergeStaticMeshes` 合批后只把原零件从场景树摘除，独占几何体（瞄镜筒/环/镜头/掉落枪等）从未 `dispose`，且 `skinGeo` 缓存几何体未标共享；② `disposeMenuOperator` 用不存在的 `isPlaneGeometry` 判定阴影片导致永不释放，且 `!isMesh` 早退让名牌 Sprite/贴图永不释放，透明瞄镜片等未合批几何体也漏；③ `Actor.setWeapon` 换枪不释放旧程序化枪合批几何与枪口 Sprite 材质；④ `cleanupBattle` 先把 `player.mesh=null` 再遍历 `actors` 导致玩家网格被跳过，掉落物/弹药箱/补给箱移除时只摘树不释放；⑤ 250 套角色随机登场使 `OP_TEX_CACHE/OP_MAT_CACHE` 无上限增长。
+- 修复：合批后 `doneOrig` 去重释放 `!og.__shared` 原零件几何；`skinGeo`/`_lodMat`/`skinMats` 标 `__shared`；`disposeMenuOperator` 先处理 Sprite（`__owned` 名牌贴图）再释放所有非共享几何体；`makeNameplate` 标 `tex.__owned`；`setWeapon`/掉落物/枪掉落/弹药箱/空投/补给箱（含拾取/驱逐路径）统一释放；`buildOperatorLOD(gm)` 烘焙后释放临时枪模；`opPixelTex/opMat` 改为 LRU 上限 512（淘汰时释放并联动清纹理缓存）。
+- 验证：t150 改为 8 次进退。v94 桌面几何 298→795、纹理 258→808（线性）；v95 桌面几何 214→212（波动 ≤8）、纹理 236→426 后收敛（后段仅 +5~12/局，受 512 LRU 约束）；手机 v94 几何 294→801 / 纹理 257→793，v95 几何 212→220（波动 ≤8）/ 纹理 225→410（后段 +7~17/局）。同环境 70 帧采样：桌面加载 3242.1ms（v94 3479.6ms）、帧均 115.94ms（v94 116.42ms）、p95 166.7ms（v94 183.3ms）；手机加载 1973.6ms（v94 1934.3ms）、帧均 67.63ms（v94 68.6ms）、p95 116.7ms（v94 116.6ms）。差异为 SwiftShader 单次采样，仅用于资源/回归对照，不据此宣称普遍硬件提速；真实硬件 GPU 显存与真机发热/续航仍需设备验证。

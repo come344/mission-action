@@ -1457,9 +1457,12 @@ const Game = G.Game = {
   cleanupBattle() {
     this.clearProtectRings();   // 第 77 批：退出 / 重开战斗时销毁光圈对象池
     const _free = (g) => { if (g && G.disposeOwnedGeometry) G.disposeOwnedGeometry(g); };
+    // 第 95 批：掉落物/补给箱等每局重建的临时场景组 —— 释放全部非共享几何体/材质/独占贴图（UNIT_BOX 与缓存材质 __shared 保留）
+    const _freeGrp = (g) => { if (!g) return; if (G.disposeMapGroup) G.disposeMapGroup(g); _free(g); };
     if (this.playerMesh) { _free(this.playerMesh); this.scene.remove(this.playerMesh); this.playerMesh = null; }
-    if (this.player) { this.player.mesh = null; this.player.parts = null; this.player.gun = null; this.player.flash = null; }
+    // 第 95 批：先释放所有角色网格再清空 player 引用（原先先置空 player.mesh 导致玩家网格被跳过泄漏）
     for (const a of this.actors || []) if (a.mesh) { _free(a.mesh); this.scene.remove(a.mesh); }
+    if (this.player) { this.player.mesh = null; this.player.parts = null; this.player.gun = null; this.player.flash = null; }
     if (this.map) {
       if (this.map.dir && this.map.dir.target && this.map.dir.target.parent === this.scene) this.scene.remove(this.map.dir.target);
       if (this.map.dir) this.map.dir.castShadow = false;
@@ -1476,18 +1479,18 @@ const Game = G.Game = {
     this.hideFpMed();   // 第 47 批：退出战斗时清理第一人称打针/投掷手模
     this.actors = []; this.projectiles = []; this.helis = []; this.artillery = []; this.fxZones = [];
     this.rockets = []; this.drones = []; this.turrets = []; this.jets = []; this.empRings = [];
-    for (const d of (this.ammoDrops || [])) if (d.grp && d.grp.parent) d.grp.parent.remove(d.grp);
+    for (const d of (this.ammoDrops || [])) if (d.grp) { _freeGrp(d.grp); if (d.grp.parent) d.grp.parent.remove(d.grp); }
     this.ammoDrops = [];
-    for (const gd of (this.gunDrops || [])) { if (gd.grp) { _free(gd.grp); if (gd.grp.parent) gd.grp.parent.remove(gd.grp); } }
+    for (const gd of (this.gunDrops || [])) { if (gd.grp) { if (gd.grp.parent) gd.grp.parent.remove(gd.grp); _freeGrp(gd.grp); } }
     this.gunDrops = []; this.nearGunDrop = null; if (G.UI && G.UI.hidePickupTip) G.UI.hidePickupTip();
-    for (const sd of (this.supplyDrops || [])) { if (sd.grp) { _free(sd.grp); if (sd.grp.parent) sd.grp.parent.remove(sd.grp); } }
+    for (const sd of (this.supplyDrops || [])) { if (sd.grp) { if (sd.grp.parent) sd.grp.parent.remove(sd.grp); _freeGrp(sd.grp); } }
     this.supplyDrops = [];
     this.clusterBombs = []; this.revealZones = [];
     this.kcTags = []; this.kothZone = null; this._mk = null;
     if (this.bombMesh) { this.bombMesh = null; }
-    if (this.airdrop) { this.fxGroup.remove(this.airdrop.grp); }
+    if (this.airdrop) { if (this.airdrop.grp) { if (this.airdrop.grp.parent) this.airdrop.grp.parent.remove(this.airdrop.grp); _freeGrp(this.airdrop.grp); } }
     this.airdrop = null; this.nextAirdropT = 40;
-    for (const lt of (this.loots || [])) if (lt.grp) this.fxGroup.remove(lt.grp);
+    for (const lt of (this.loots || [])) if (lt.grp) { if (lt.grp.parent) lt.grp.parent.remove(lt.grp); _freeGrp(lt.grp); }
     this.loots = []; this.lootRespawnT = 3;
     // 第 15 批：清理载具与载具弹道
     for (const v of (this.vehicles || [])) { if (v.group) { _free(v.group); if (v.group.parent) v.group.parent.remove(v.group); } if (v.ring && v.ring.parent) v.ring.parent.remove(v.ring); }
@@ -3219,7 +3222,7 @@ const Game = G.Game = {
     try { mergeStaticMeshes(grp, { skipGroups: [glow, ring] }); } catch (e) {}   // 第 19 批：弹药盒合批
     grp.position.set(px, 0, pz); this.fxGroup.add(grp);
     this.ammoDrops.push({ x: px, z: pz, grp, glow, ring, t: 0, life: 30 });
-    while (this.ammoDrops.length > 12) { const old = this.ammoDrops.shift(); if (old.grp && old.grp.parent) old.grp.parent.remove(old.grp); }
+    while (this.ammoDrops.length > 12) { const old = this.ammoDrops.shift(); if (old.grp) { if (old.grp.parent) old.grp.parent.remove(old.grp); if (G.disposeMapGroup) G.disposeMapGroup(old.grp); } }
   },
   updateAmmoDrops(dt) {
     const ds = this.ammoDrops; if (!ds || !ds.length) return;
@@ -3231,7 +3234,7 @@ const Game = G.Game = {
       const k = 1 + (d.t % 1.1) * 0.95; d.ring.scale.set(k, k, 1); d.ring.material.opacity = Math.max(0.05, 0.65 - (d.t % 1.1) * 0.52);
       let done = d.t > d.life;
       if (!done && p && p.alive && !this.playerLocked && dist2(p.pos.x, p.pos.z, d.x, d.z) < 2.1) done = this.takeAmmoDrop(d);
-      if (done) { if (d.grp && d.grp.parent) d.grp.parent.remove(d.grp); ds.splice(i, 1); }
+      if (done) { if (d.grp) { if (d.grp.parent) d.grp.parent.remove(d.grp); if (G.disposeMapGroup) G.disposeMapGroup(d.grp); } ds.splice(i, 1); }
     }
   },
   takeAmmoDrop(d) {
@@ -3267,7 +3270,7 @@ const Game = G.Game = {
       const gm = buildGun(wid, skin || (G.randomGunSkin ? G.randomGunSkin(wid) : null), o);
       gm.position.set(0, 0.46, 0); gm.rotation.set(0.18, 0.55, 0); gm.scale.multiplyScalar(0.92);
       let shown = null;
-      try { shown = buildOperatorLOD(gm); shown.position.copy(gm.position); shown.rotation.copy(gm.rotation); shown.scale.copy(gm.scale); shown.visible = true; } catch (e2) { shown = gm; }
+      try { shown = buildOperatorLOD(gm); shown.position.copy(gm.position); shown.rotation.copy(gm.rotation); shown.scale.copy(gm.scale); shown.visible = true; if (G.disposeOwnedGeometry) G.disposeOwnedGeometry(gm); } catch (e2) { shown = gm; }   // 第 95 批：烘焙 LOD 后释放临时枪模合批几何体
       grp.add(shown);
     } catch (e) {}
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.72, 22), new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false }));
@@ -3275,12 +3278,12 @@ const Game = G.Game = {
     grp.position.set(px, 0, pz); this.fxGroup.add(grp);
     const d = { x: px, z: pz, wid, atts: (atts || []).slice(), optic: o, skin: skin || null, grp, glow, ring, t: 0, life: 50, alive: true };
     this.gunDrops.push(d);
-    while (this.gunDrops.length > 16) { const old = this.gunDrops.shift(); if (old.grp && old.grp.parent) old.grp.parent.remove(old.grp); if (this.nearGunDrop === old) this.nearGunDrop = null; }
+    while (this.gunDrops.length > 16) { const old = this.gunDrops.shift(); if (old.grp) { if (old.grp.parent) old.grp.parent.remove(old.grp); if (G.disposeMapGroup) G.disposeMapGroup(old.grp); } if (this.nearGunDrop === old) this.nearGunDrop = null; }
     return d;
   },
   removeGunDrop(d) {
     if (!d) return; d.alive = false;
-    if (d.grp && d.grp.parent) d.grp.parent.remove(d.grp);
+    if (d.grp) { if (d.grp.parent) d.grp.parent.remove(d.grp); if (G.disposeMapGroup) G.disposeMapGroup(d.grp); }   // 第 95 批：移除掉落枪时释放 LOD/光环几何体
     const i = (this.gunDrops || []).indexOf(d); if (i >= 0) this.gunDrops.splice(i, 1);
     if (this.nearGunDrop === d) { this.nearGunDrop = null; if (G.UI && G.UI.hidePickupTip) G.UI.hidePickupTip(); }
   },
@@ -4560,7 +4563,7 @@ const Game = G.Game = {
   },
   removeSupplyDrop(d) {
     if (!d || !d.alive) return; d.alive = false;
-    if (d.grp && d.grp.parent) d.grp.parent.remove(d.grp);
+    if (d.grp) { if (d.grp.parent) d.grp.parent.remove(d.grp); if (G.disposeMapGroup) G.disposeMapGroup(d.grp); }   // 第 95 批：移除补给箱时释放光环/模型几何体
     const i = (this.supplyDrops || []).indexOf(d); if (i >= 0) this.supplyDrops.splice(i, 1);
   },
   takeSupplyDrop(a, d) {
@@ -5966,6 +5969,7 @@ const Game = G.Game = {
           shown = buildOperatorLOD(gm);
           shown.position.copy(gm.position); shown.rotation.copy(gm.rotation); shown.scale.copy(gm.scale);
           shown.visible = true;
+          if (G.disposeOwnedGeometry) G.disposeOwnedGeometry(gm);   // 第 95 批：源枪仅用于烘焙 LOD，烘焙后立即释放其合批几何体
         } catch (e2) { shown = gm; }
         grp.add(shown); glow.position.y = gy;
       } catch (e) { glow.position.y = 0.62; }
@@ -5976,7 +5980,14 @@ const Game = G.Game = {
     const lt = { kind, x, z, wid: kind === 'weapon' ? wid : null, atts: kind === 'weapon' ? G.rollAtts(wid, rndInt(1, 2)) : [], optic: lOptic, skin: lSkin, grp, glow, ring, col, gy, t: rnd(0, 6), alive: true };
     this.loots.push(lt); return lt;
   },
-  removeLoot(lt) { lt.alive = false; if (lt.grp) this.fxGroup.remove(lt.grp); const i = this.loots.indexOf(lt); if (i >= 0) this.loots.splice(i, 1); },
+  removeLoot(lt) {
+    lt.alive = false;
+    if (lt.grp) {
+      if (lt.grp.parent) lt.grp.parent.remove(lt.grp);
+      if (G.disposeMapGroup) G.disposeMapGroup(lt.grp);   // 第 95 批：拾取/刷新移除掉落物时释放光环/基座/LOD 几何体
+    }
+    const i = this.loots.indexOf(lt); if (i >= 0) this.loots.splice(i, 1);
+  },
   lootUseful(a, lt) {
     if (!lt.alive) return false;
     if (lt.kind === 'weapon') { const w = WMAP[lt.wid]; if (!w) return false; const nv = this.gunScore(w); if (a.isPlayer) { const s0 = this.gunScore(a.defForSlot(0)), s1 = this.gunScore(a.defForSlot(1)); return nv > Math.min(s0, s1) * 1.02; } return nv > this.gunScore(a.wdef) * 1.04; }

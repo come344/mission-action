@@ -22,7 +22,7 @@
 - **存档兼容**：新增/修改存档字段时递增 `G.SAVE_VERSION` 并在 `SAVE_MIGRATIONS` 加幂等迁移；旧档 fixtures 测试在 `t140_batch89.mjs`。验收必须保证回退/跨端合并安全。
 - **云存档**：正式环境用 `server/cloud-sync.mjs` 持久化后端（`--cloud-api` 写入 meta）；客户端保持端到端 AES-GCM 加密，不存明文密码/明文存档；未配置时才回退旧版公共 ntfy 中转（不得把正式功能重新绑死到公共中转）。
 - **性能可观测性**：保留 `?debug=1` 的 `G.Perf` 面板、`lobbyReady/mapBuild/battleStart` 标记与 `scripts/balance_report.mjs`；不要提交性能退化而不记录数据。
-- **TaCZ 资源许可**：官方资源 CC BY-NC-ND 4.0，LesRaisins/Modern Warfare 为 ARR；原始包、OGG/Base64、bundle 和带资源 HTML 只能留在本机 `.tacz-cache/` / `dist-local/`，公开仓库与公开 HTML 不得内嵌。转换成功不等于实跑通过，必须以 t144/t146/t147/t148 报告为准。
+- **TaCZ 资源许可**：官方资源 CC BY-NC-ND 4.0，LesRaisins/Modern Warfare 为 ARR；原始包、OGG/Base64、bundle 和带资源 HTML 只能留在本机 `.tacz-cache/` / `dist-local/`，公开仓库与公开 HTML 不得内嵌。转换成功不等于实跑通过，必须以 t144/t146/t147/t148/t149 报告为准。
 - **新手指引**：`btnGuide` / `openGuide` / `maybeShowGuide`；自动化环境（`navigator.webdriver`）不自动弹窗，避免打断回归，手动按钮与 `openGuide(true)` 仍可用。
 - **不修改 `archive/`**：本地历史归档且 Git 忽略；不要把旧原型或探针脚本重新混入活跃目录。
 - **不要手写硬编码本机绝对路径**：源码/测试/脚本必须相对仓库根解析（`scripts/check.sh` 会检查）。
@@ -38,7 +38,7 @@
    bash scripts/build.sh
    ```
 5. **写/更新测试**：
-   - 新批次新增 `tests/regression/tNNN_batchXX.mjs`，编号从当前最大号递增：当前最后是 `t148_tacz_stress.mjs`；其中 t144/t146/t147/t148 是本地 TaCZ 专项，常规批次仍需新增自己的双端回归。
+   - 新批次新增 `tests/regression/tNNN_batchXX.mjs`，编号从当前最大号递增：当前最后是 `t150_render_perf_comparison.mjs`；其中 t144/t146/t147/t148/t149 是本地 TaCZ 专项，t150 需要本地 v94 基线，常规批次仍需新增自己的双端回归。
    - 若改了地图数/模式数/静态文案/资源共享/存档版本等，同步更新既有断言（常见 `t107/t108/t137/t138/t139/t140`）。
    - 用 `bash scripts/test_one.sh tNNN_batchXX.mjs` 双端跑通；再跑 `bash scripts/test_smoke.sh`（当前含 `t143/t142/t141/t140/t139/t107/t137` 共 7 项）。
 6. **全量回归**：`bash scripts/test_full.sh`（约 40–60 分钟；偶发先读日志单跑复核，已知偶发见 `docs/TESTING.md`）。

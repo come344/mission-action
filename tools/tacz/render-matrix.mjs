@@ -26,7 +26,7 @@ for (const r of desktop.rows) {
   const m = mb.get(r.id) || {};
   lines.push(`| \`${r.id}\` | \`${r.game}\` | ${r.bones} | ${r.tris} | ${r.clips} | ${ok(r.fp)}/${ok(r.tp)}/${ok(r.decoded)} | ${ok(m.fp)}/${ok(m.tp)}/${ok(m.decoded)} |`);
 }
-lines.push('', '完整逐枪原始数据见 `TACZ_DESKTOP_MATRIX.json` 与 `TACZ_MOBILE_MATRIX.json`；真实第三方 LesRaisins JAR 见 `TACZ_LRADD_IMPORT.json`，两者不可混为同一兼容率。', '');
+lines.push('', '完整逐枪原始数据见 `TACZ_DESKTOP_MATRIX.json` 与 `TACZ_MOBILE_MATRIX.json`；真实第三方 LesRaisins JAR 与 Modern Warfare ZIP 分别见 `TACZ_LRADD_IMPORT.json`、`TACZ_MW_IMPORT.json`，官方与第三方、独立与组合环境不可混为同一兼容率。', '');
 lines.push('## 明确边界', '');
 lines.push('- 不执行 TaCZ Lua；复杂 Molang 与粒子时间轴不完整；glTF 动画暂不支持并列入缺失清单。');
 lines.push('- 瞄镜折射未实现；ACOG 分划辅助网格不进入普通腰射外观。长/重枪管仍为本游戏参数化 proxy，不冒充官方独立 barrel 资源。');

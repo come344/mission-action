@@ -9,7 +9,7 @@
 - 桌面 1280×680：42/42 的元数据、贴图、第一/第三人称、muzzle、LOD 与原始 shoot 解码通过。
 - 手机模拟 844×390：42/42 同项通过。
 - 每端额外实际播放前 8 把枪：桌面 8/8，手机 8/8；六槽配件、xmag 动画、H 检视、消音音源、PCM LRU 与退出释放由 t146 专项断言覆盖。
-- 矩阵时间：桌面 2026-12-27T02:00:13.671Z；手机 2026-12-27T02:00:50.231Z。
+- 矩阵时间：桌面 2026-12-27T05:03:14.122Z；手机 2026-12-27T05:03:36.941Z。
 
 ## 逐枪结果
 
@@ -58,7 +58,7 @@
 | `kar98` | `w59_sr36` | 58 | 5364 | 34 | ✓/✓/✓ | ✓/✓/✓ |
 | `rpk` | `w59_lmg06` | 95 | 6572 | 41 | ✓/✓/✓ | ✓/✓/✓ |
 
-完整逐枪原始数据见 `TACZ_DESKTOP_MATRIX.json` 与 `TACZ_MOBILE_MATRIX.json`；真实第三方 LesRaisins JAR 见 `TACZ_LRADD_IMPORT.json`，两者不可混为同一兼容率。
+完整逐枪原始数据见 `TACZ_DESKTOP_MATRIX.json` 与 `TACZ_MOBILE_MATRIX.json`；真实第三方 LesRaisins JAR 与 Modern Warfare ZIP 分别见 `TACZ_LRADD_IMPORT.json`、`TACZ_MW_IMPORT.json`，官方与第三方、独立与组合环境不可混为同一兼容率。
 
 ## 明确边界
 

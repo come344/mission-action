@@ -111,7 +111,7 @@ three.min.js  (r157，内联为独立 <script>)
 ## 4. 测试与工具架构
 
 - `tests/lib/cdp.mjs`：零依赖 CDP 驱动；**默认固定 `Math.random` 种子 0x88C0FFEE**（mulberry32，可由 `launch({seed})` 覆盖、`seed:false` 关闭）并标记 `navigator.webdriver=true`（自动化环境跳过新手引导自动弹窗，避免阻塞既有测试）；`shot()` 自动 `mkdir -p`；返回 `seed/resetRandom`。
-- `tests/regression/t102–t143`：42 个双端批次验收，各自解析 `ROOT/FILE/DIR`，不硬编码机器路径。
+- `tests/regression/t102–t150`：49 个双端/专项验收（常规批次双端；t144/t146/t147/t148/t149/t150 为本地 TaCZ 资源或 v94 基线专项），各自解析 `ROOT/FILE/DIR`，不硬编码机器路径。
 - `scripts/check.sh`：node syntax + python syntax + 测试语法 + 跨文件顶层声明冲突 + ESLint（`no-redeclare/no-undef/no-dupe-keys/no-unreachable/no-constant-condition/no-func-assign/no-obj-calls/no-unsafe-negation/valid-typeof`）+ 硬编码路径检查。
 - `scripts/preflight.sh`：改动 `src/` 时强制同一批修改 `docs/HANDOFF.md / CHANGELOG.md / docs/RELEASES.md / package.json / tests/regression/*`，并阻止构建产物/归档/截图日志进入暂存区。
 - `scripts/test_smoke.sh`：默认 `t143_batch92 + t142_batch91 + t141_batch90 + t140_batch89 + t139_batch88 + t107_clip_fix + t137_batch86`（7 个核心测试，约 10–13 分钟）；GitHub Actions `smoke` job 使用 Chromium 执行。
@@ -124,7 +124,7 @@ three.min.js  (r157，内联为独立 <script>)
 3. **大战场大图 1.45 倍**：固定坐标布局需随 `S` 缩放（见 `laySkyport`）。
 4. **拆分后的源文件**：同一组的碎片拼在同一个 `<script>` 中；不要把 `g4_setup`/`g5_defs` 等移出组或不更新 manifest；跨文件重复 `function` 会静默覆盖（`check.sh` 会拦）。
 5. **`buildOperator` 与 `buildOperatorRig` 要同步**：背心前板 `-Z`、背包 `+Z`。
-6. **内存释放**：独占几何/材质/贴图用完即释放；共享资源标 `__shared`；地图缓存单图 LRU；`cleanupBattle` 重置隐藏信号/太阳/星空/载具状态。
+6. **内存释放**：独占几何/材质/贴图用完即释放；共享资源标 `__shared`；地图缓存单图 LRU；`cleanupBattle` 重置隐藏信号/太阳/星空/载具状态。第 95 批补齐实战进退泄漏修复：`mergeStaticMeshes` 合批后释放非共享原零件几何体；`disposeMenuOperator` 先处理 Sprite（`__owned` 名牌贴图），再释放全部 `!__shared` 网格几何体（含瞄镜透明片/阴影片）；`Actor.setWeapon` 释放旧程序化枪与枪口 Sprite 材质；掉落物/枪掉落/弹药箱/空投/补给箱拾取或驱逐时 `disposeMapGroup`；`opPixelTex/opMat` 贴图与材质缓存加 LRU 上限 512（淘汰时 `dispose`）；`_lodMat` 与 `skinMats` 标 `__shared`。改动释放逻辑后必须跑 `t150_render_perf_comparison.mjs`（8 次进退几何/纹理曲线）。
 7. **贴图滤镜**：`pixelSky` `_noAniso` 不进 8x 各向异性；2D 云/天空不要加各向异性。
 8. **`grantRandomMissing` 本身不 `persist()`**：由调用方统一持久化。
 9. **云港物流城黄色导流线**：`laySkyport` 中央地台顶 y=0.08，黄色导流线若与地台同高会 Z-fighting；现为 `h=0.025, y=0.10`（底距 0.02m），灰色传送带 `h=0.015, y=0.10`，修改时保持错层。

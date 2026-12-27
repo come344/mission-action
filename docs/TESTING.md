@@ -1,11 +1,11 @@
-# 测试与验收指南（v89）
+# 测试与验收指南（v95）
 
 ## 1. 测试目录与分层
 
 ```text
 tests/
 ├── lib/cdp.mjs          # 零依赖 CDP 驱动（Chromium + WebSocket；默认固定随机种子）
-├── regression/          # 活跃回归测试 t102–t148（47 个 .mjs；t144/t146/t147/t148 含本地 TaCZ 专项）
+├── regression/          # 活跃回归测试 t102–t150（49 个 .mjs；t144/t146/t147/t148/t149 含本地 TaCZ 专项，t150 含本地 v94 基线）
 ├── screenshots/         # 测试输出截图（Git 忽略；保留 .gitkeep）
 └── logs/                # test_full/test_one/balance 输出（Git 忽略；保留 .gitkeep）
 server/cloud-sync.test.mjs   # 云后端 Node 内置测试（无需浏览器）
@@ -28,7 +28,7 @@ bash scripts/preflight.sh                    # AI 交接门禁（改 src/ 必须
 bash scripts/build.sh                        # 构建仓库根 使命行动.html（可加 --out / --cloud-api）
 bash scripts/test_one.sh t140_batch89.mjs    # 单跑（双端；日志写入 tests/logs/）
 bash scripts/test_smoke.sh                   # check+build+t143+t142+t141+t140+t139+t107+t137（约 10–13 分钟）
-bash scripts/test_full.sh                    # 全量 t102–t148（顺序；本地 TaCZ 专项需按下文准备资源）
+bash scripts/test_full.sh                    # 全量 t102–t150（顺序；本地 TaCZ 专项需按下文准备资源）
 bash scripts/test_full.sh t143_batch92.mjs t142_batch91.mjs
 node --test server/cloud-sync.test.mjs       # 云后端自测
 node --test tests/tacz/tacz_core.test.mjs    # TaCZ 解析/动画/CLI 合成包单测（CI 也执行，无需外部资源）
@@ -38,11 +38,11 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 
 - `scripts/test_full.sh` 不因单个失败中止，会把每个日志写入 `tests/logs/full_<时间>.log` 与 `.summary.txt`；失败退出码非 0。
 - 不要并行跑多个浏览器测试（机器负载高会拖慢并放大超时）；CI 的 `smoke` job 顺序跑 7 个核心测试（t143/t142/t141/t140/t139/t107/t137）。
-- 本地全量中的 t144/t146/t148 分别读取 `dist-local/tacz-acceptance.html` 与 `dist-local/tacz-all-mapped.html`；t147 读取 `.tacz-cache/third-party/lradd-1.20.1-0.3.0.jar`。准备命令见 README；这些资源均 gitignore，CI 不上传、不执行真实资源段。
-- 官方整包测试后用 `node tools/tacz/render-matrix.mjs` 重建可读矩阵；第三方与压力报告分别写入 `docs/TACZ_LRADD_IMPORT.json`、`docs/TACZ_STRESS_REPORT.json`。
+- 本地全量中的 t144/t146/t148 分别读取 `dist-local/tacz-acceptance.html` 与 `dist-local/tacz-all-mapped.html`；t147 读取 `.tacz-cache/third-party/lradd-1.20.1-0.3.0.jar`，t149 读取 `.tacz-cache/third-party/mw19_guns_addon_v200.zip`；t150 读取 `dist-local/v94-baseline.html`。准备命令见 README；这些资源均 gitignore，CI 不上传、不执行真实资源段。
+- 官方整包测试后用 `node tools/tacz/render-matrix.mjs` 重建可读矩阵；第三方与压力报告分别写入 `docs/TACZ_LRADD_IMPORT.json`、`docs/TACZ_MW_IMPORT.json`、`docs/TACZ_STRESS_REPORT.json`；v94→v95 大战场性能对照写入 `docs/RENDER_PERF_COMPARISON.json`。
 - `scripts/balance_report.mjs` 输出写入 `tests/logs/balance_report.json`，不发送遥测；`--no-match` 仅做数据/地图检查（约 10 秒）。
 
-## 3. 活跃回归清单（t102–t148）
+## 3. 活跃回归清单（t102–t150）
 
 | 测试文件 | 验收主题（取自文件头注释） |
 | --- | --- |
@@ -93,6 +93,8 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 | `t146_tacz_expansion.mjs` | 官方 76 配置精确映射到 42 个不同模型；双端逐枪第一/第三人称、LOD/muzzle、shoot 解码、六槽配件、xmag、检视、消音、分划与 PCM LRU。 |
 | `t147_lradd_import.mjs` | 真实 LesRaisins JAR 独立与官方预载两环境；多 namespace、跨包依赖、辅助 cube、可用 shoot、LRU 与释放。ARR 仅本机。 |
 | `t148_tacz_stress.mjs` | 双端 42 枪两轮快速切换、100 次并发枪声、后台 AudioContext 恢复、WebGL 丢失/恢复、四次反复进退战斗与资源唯一性。 |
+| `t149_modern_warfare_import.mjs` | 真实 Modern Warfare v2.0.0 ZIP 独立与官方 42 枪预载两环境；31 枪索引、跨包依赖、辅助 cube、可用 shoot、LRU 与释放。ARR 仅本机。 |
+| `t150_render_perf_comparison.mjs` | v94/v95 相同种子与双端视口的云港大战场对照；70 帧整帧 Draw/三角形/帧间隔、加载耗时、GC 后堆及 **8 次进退**资源稳定性（v95 断言几何波动 ≤16、纹理受 512 LRU 约束收敛；v94 对照应复现线性增长）。SwiftShader 不冒充真机性能。 |
 
 ## 4. 已知偶发失败与处理
 
@@ -109,7 +111,7 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 
 ## 5. 如何为新批次写验收测试
 
-1. 命名：当前最后是 `t148_tacz_stress.mjs`，下一项从 `tests/regression/t149_*.mjs` 递增；新功能必须新增自己的双端断言，不能只复用 TaCZ 专项。
+1. 命名：当前最后是 `t150_render_perf_comparison.mjs`，下一项从 `tests/regression/t151_*.mjs` 递增；新功能必须新增自己的双端断言，不能只复用 TaCZ 专项。
 2. 文件头统一路径头（复制即可，禁止写绝对路径）：
 
 ```js

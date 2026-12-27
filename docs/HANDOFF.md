@@ -6,16 +6,16 @@
 
 | 项目 | 值 |
 | --- | --- |
-| 当前分支 / PR | **`feature/rendering-tacz-overhaul`**；已本地合并 v94（`86b13b1`），该合并及后续最新代码尚未推送；PR #1 https://github.com/come344/mission-action/pull/1 仍是旧阶段 |
-| 稳定线上基线 | main `652f5ae` / tag `v94`；线上 release `7723780762999278803` finished。线上不是 overhaul 完成版 |
+| 当前分支 / PR | **`feature/rendering-tacz-overhaul`**；已本地合并 v94（`86b13b1`）；阶段提交 **`1c6b9e8`** + 最终增量提交已推送；PR #1 https://github.com/come344/mission-action/pull/1；最终 CI/合并/发布记录见 §4 第 95 批 |
+| 稳定线上基线 | main `652f5ae` / tag `v94`；线上 release `7723780762999278803` finished。v95 合并与发布状态见 §4 第 95 批（不提前写完成） |
 | 任务书与恢复 | 用户附件《游戏架构与TaCZ全面升级任务.md》；先读 **`docs/TASK_STATUS.md`**、`docs/OVERHAUL_PLAN.md`、`docs/TECHNICAL_DECISIONS.md`，不要依赖聊天摘要复刻工具语法 |
 | 官方资源进度 | 真实武器库 **76 个配置精确映射至 42 把不同官方模型**；共享声音/附件池、PCM LRU、内嵌弹匣/OEM 枪托、六槽配件、H 检视、消音与原始 display 音效回退已实现。t146 双端 **24/24**、t144 **35/35** 通过 |
-| 第三方进度 | 真实 LesRaisins JAR **76 条目（lradd 29 + lrl 47）**；t147 **24/24**：独立 76/76 双视角、37/37 shoot；官方预载 8/8 代表条目双视角、6/6 shoot。23 个 glTF 动画明确不支持 |
-| 视觉与压力 | ACOG 分划与第三方定位 cube 均不再误入普通外观，最新截图已人工复核。t148 双端 **16/16**：快速切枪、并发音频、后台/WebGL 恢复和四次进退战斗通过 |
-| 当前构建 | 公开 HTML **2,912,166 字节**，sha256 `df5d9a138838f268da3dd99d42ff66fb96e036c92535307015247554873d4984`；四枪验收 11,854,285 字节；42 枪验收 59,655,928 字节；官方 42 枪 bundle 56,743,937 字节 |
-| 关键文件 | `src/g8_render.js`、`src/g8_tacz_core.js`、`src/g8_tacz.js`、`src/g3_actors.js`、`src/g4_game.js`、`tools/tacz/{build-bundle,render-matrix}.mjs`、`tests/regression/t144_batch93.mjs`、`t146_tacz_expansion.mjs`、`t147_lradd_import.mjs`、`t148_tacz_stress.mjs` |
-| 本地资源（不入库） | 官方：`~/.cache/tacz/TACZ` HEAD `b971bad7ea7d61c7b9b2b8d3a5ab28b058e9eb2a`；bundle：`.tacz-cache/bundles/{multi4,all-mapped}.bundle.json`；第三方：`.tacz-cache/third-party/lradd-1.20.1-0.3.0.jar`（ARR，仅本地）；验收 HTML：`dist-local/` |
-| 必做剩余 | **t102–t148 全量回归执行中**；随后常规 smoke、提交/推送/PR CI；合并 main、v95 tag/GitHub Release；重读 html skill 后发布无资源公开版并更新 TEST_REPORT/RELEASES |
+| 第三方进度 | LesRaisins JAR **76 条目（lradd 29 + lrl 47）**；t147 **24/24**：独立 76/76 双视角、37/37 shoot；官方预载 8/8 代表条目双视角、6/6 shoot。Modern Warfare v2.0.0 真实 ZIP（31 枪，CLI 31/31，2 个 glTF 不支持）；t149 **24/24**：独立 31/31 双视角/模型/贴图、3 把包内可用 shoot 全解码（其余 28 把缺官方依赖、265 条缺失引用如实登记）；预载官方 42 枪后 31/31 有音源、8/8 代表条目双视角与 shoot 实跑，复用声音 94 / 动画 6、未解析声音 171 |
+| 视觉与压力 | ACOG 分划与第三方定位 cube 均不再误入普通外观，最新截图（含 t149/t150）已人工复核。t148 双端 **16/16**；t150 双端 **26/26**：8 次云港大战场进退几何波动 ≤8、纹理收敛（v94 基线线性增长），既有资源泄漏已修复（D-013） |
+| 当前构建 | 公开 HTML **2,916,133 字节**，sha256 `2f9ec801c01e1b236603c39e1e89d4b0e5be9265000993d867823dec2178ac90`；四枪验收 11,854,285 字节；42 枪验收 59,655,928 字节；官方 42 枪 bundle 56,743,937 字节；MW bundle 11,485,773 字节 |
+| 关键文件 | `src/g8_render.js`、`src/g8_tacz_core.js`、`src/g8_tacz.js`、`src/g2_world.js`、`src/g3_actors.js`、`src/g4_game.js`、`tools/tacz/{build-bundle,render-matrix}.mjs`、`tests/regression/t144_batch93.mjs`、`t146_tacz_expansion.mjs`、`t147_lradd_import.mjs`、`t148_tacz_stress.mjs`、`t149_modern_warfare_import.mjs`、`t150_render_perf_comparison.mjs` |
+| 本地资源（不入库） | 官方：`~/.cache/tacz/TACZ` HEAD `b971bad7ea7d61c7b9b2b8d3a5ab28b058e9eb2a`；bundle：`.tacz-cache/bundles/{multi4,all-mapped,mw19-all}.bundle.json`；第三方：`.tacz-cache/third-party/lradd-1.20.1-0.3.0.jar`、`mw19_guns_addon_v200.zip`（均 ARR，仅本地）；验收 HTML 与 `dist-local/v94-baseline.html`（2,806,176 字节，SHA `2dc88227…f46d355`）均不入库 |
+| 必做剩余 | 最终增量提交推送与 CI success → 合并 PR 到 main → `v95` 注解 tag、GitHub Release（`mission-action-v95.html` + `.sha256`）→ 重读 html SKILL.md 后覆盖发布 `app_17mdm67kryn` 并核验 finished → 追加发布记录文档提交并推送 main |
 | 交接注意 | ① 官方 CC BY-NC-ND、第三方 ARR，绝不 commit 或公开部署资源；② WebGL2 是主后端，WebGPU 仅探测；③ 不要改回朴素 cube 旋转（D-006）；④ 不把 glTF/折射/Lua/长重枪管 proxy 写成完整支持；⑤ 真机 GPU/发热/续航无证据；⑥ 全量结果必须读取本次 `tests/logs/full_*.summary.txt`，不能沿用专项结果代替 |
 
 ## 1. 当前快照（v95 开发候选）
@@ -23,21 +23,21 @@
 | 项目 | 值 |
 | --- | --- |
 | 当前批次 / 版本 | **第 95 批：渲染与 TaCZ 资源基础统一升级 / package 95.0.0** |
-| Git 基线 | `origin` = `https://github.com/come344/mission-action`（Public）；稳定 main/tag 仍为 v94；开发分支与本地 v94 合并提交尚待推送 |
+| Git 基线 | `origin` = `https://github.com/come344/mission-action`（Public）；稳定 main/tag 为 v94；开发分支阶段提交 `1c6b9e8` + 最终增量提交已推送，合并/发布详见 §4 第 95 批 |
 | 线上应用 | `app_17mdm67kryn`（https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn） |
-| 当前线上 release | **v94：`7723780762999278803`（finished）**；v95 尚未发布 |
+| 当前线上 release | 发布前：**v94 `7723780762999278803`（finished）**；v95 发布结果见 §4 第 95 批与 `docs/RELEASES.md` |
 | 构建产物 | 仓库根 `使命行动.html`（Git 忽略；`bash scripts/build.sh` 生成）；本地带资源验收包只在 `dist-local/` |
-| 产物大小 / sha256（v95 候选） | **2,912,166 字节** / `df5d9a138838f268da3dd99d42ff66fb96e036c92535307015247554873d4984` |
+| 产物大小 / sha256（v95） | **2,916,133 字节** / `2f9ec801c01e1b236603c39e1e89d4b0e5be9265000993d867823dec2178ac90` |
 | 更新时间 | 2026-12-27（UTC+8） |
-| 当前工作区 | 功能代码冻结，t102–t148 全量回归执行中；最终结果后提交，不把工作区状态伪写为干净 |
+| 当前工作区 | 功能代码冻结；最终源码 t102–t150 全量 **49/49 全部通过**；t149/t150 专项 **24/24、26/26**；文档与报告已同步，随后执行最终 CI/合并/发布 |
 
 ## 2. 当前游戏与工程规模
 
 - 地图 **35** 张：`STD 27 / ARMOR 8 / WAR 7`；v94 已修复云港物流城黄色地面横条 Z-fighting。
 - 大厅模式 **14** 种，包含 v94 新增“霰弹对决”；原有排位、大战场、装甲、生存等逻辑保持回归。
 - 隐藏发现奖励已取消；普通名片、武器、角色、皮肤等既有数据与存档迁移继续由 t139/t140 等回归覆盖。
-- 源码由 `src/build.manifest.json` 分组拼接；当前 `scripts/check.sh` 检查 15 个源码文件及构建/测试脚本；活跃回归为 **t102–t148 共 47 个文件**。
-- TaCZ 本地验收新增 4 个专项：t144 四枪闭环、t146 官方 42 模型、t147 真实第三方 JAR、t148 压力恢复；公开 CI 不携带这些本地资源。
+- 源码由 `src/build.manifest.json` 分组拼接；当前 `scripts/check.sh` 检查 15 个源码文件及构建/测试脚本；活跃回归为 **t102–t150 共 49 个文件**。
+- 本地新增 6 个专项：t144 四枪闭环、t146 官方 42 模型、t147 LesRaisins JAR、t148 压力恢复、t149 Modern Warfare ZIP、t150 v94→v95 大战场性能与资源对照；公开 CI 不携带这些本地资源或基线。
 
 ## 3. 第 92 批（v92）完成内容
 
@@ -63,6 +63,14 @@
    - 回归受影响：`t141` **33/0**、`t137` **49/0**、`t130` **22/0**、`t132` **31/0**；`test_smoke.sh` 默认加入 `t143_batch92`（现 7 项：t143/t142/t141/t140/t139/t107/t137）。
 
 ## 4. 验证记录
+
+### 第 95 批（2026-12-27）
+- **需求/任务书**：附件《游戏架构与TaCZ全面升级任务.md》——渲染架构与 TaCZ 模型/动画/配件/音效统一移植、官方 42 模型与真实第三方（LesRaisins、Modern Warfare）本地验收、双端性能/压力对照、GitHub PR/Release 与线上发布；公开仓库/线上不携带 CC/ARR 资源。
+- **实现**：`G.RenderCore`（WebGL2 主后端、WebGPU 仅探测、上下文恢复、整帧统计，D-001）；`G.TaczCore` 原始格式解析（宽容 JSON、Bedrock geometry/rotation/UV、动画采样/事件、FSM、共享缓存）；`G.TaczRuntime` 第一人称独立视模/第三人称 LOD/muzzle/六槽配件/ACOG 分划隔离/辅助 cube 隐藏/内嵌弹匣与枪托骨骼；`G.TaczAudio` 原始 OGG 解码、3D 定位、低通遮挡、声部优先级、PCM LRU；本地 ZIP/JAR 多 namespace 导入与显式官方依赖复用；CLI 转换/报告与矩阵生成脚本。
+- **资源泄漏修复（第 95 批增量）**：t150 暴露既有进退线性增长；修复 `mergeStaticMeshes` 合批原零件释放、`skinGeo`/`_lodMat`/`skinMats` 共享标记、`disposeMenuOperator` Sprite+全非共享几何释放、`makeNameplate` 独占贴图标记、`Actor.setWeapon` 旧枪释放、`cleanupBattle` 玩家网格顺序与掉落/弹药/枪掉落/空投/补给清理、`opPixelTex/opMat` LRU 512（D-013）。
+- **验证**：最终源码全量 **49/49 全部通过，0 失败**（`tests/logs/full_20261227_121128.log`）；t144 **35/35**、t146 **24/24**、t147 **24/24**、t148 **16/16**、t149 **24/24**、t150 **26/26**；核心单测 5/5；`check.sh` 通过；截图人工复核。t150（8 次进退）：桌面 v94 几何 298→795 / 纹理 258→808，v95 几何 214→212 / 纹理 236→426；手机 v94 294→801 / 257→793，v95 212→220 / 225→410。重新生成 `TA_CZ_COMPAT_MATRIX.md` 与 `TACZ_MW_IMPORT.json`、`RENDER_PERF_COMPARISON.json`。
+- **构建与发布**：公开构建 **2,916,133 字节**，SHA-256 `2f9ec801c01e1b236603c39e1e89d4b0e5be9265000993d867823dec2178ac90`（无 TaCZ/第三方资源）；本地验收包 11,854,285 / 59,655,928 字节（gitignore）。最终增量提交、最终 CI、PR #1 合并、`v95` tag/GitHub Release 与线上 release 结果在执行后追加到本节（未完成前不写成功）。
+- **未验证/边界**：真实硬件 GPU、真机发热/续航/30 分钟压力无证据；WebGPU 未启用；Lua 不执行；复杂 Molang/粒子时间轴不完整；glTF 动画不支持（MW 2 个）；瞄镜折射未实现；长/重枪管为 proxy；第三人称沿用现有角色姿态+TaCZ LOD。
 
 ### 第 92 批（2026-12-27）
 - `tests/regression/t143_batch92.mjs`：**69/0 双端通过**（pc 1280×680 + mobile 844×390）。
@@ -170,6 +178,7 @@
 ## 6. 已知问题 / 注意
 
 - **公网持久化云后端未部署**：仓库已提供服务端代码/镜像/本地测试，客户端支持 `--cloud-api`；线上当前仍可用旧版 ntfy 兼容回退。下一步部署后端后重新构建即可。
+- **第 95 批设计取舍**：① WebGL2 为主后端，WebGPU 只探测不启用（D-001）；② TaCZ 资源 CC BY-NC-ND/ARR 仅本机导入，公开构建与线上零第三方资源；③ 转换成功不冒充实跑：第三方独立导入缺官方依赖的枪无音源（MW 28/31 在独立环境无 shoot、LesRaisins 428 条缺失引用），不伪造音效；④ t150 的 70 帧/进退数据为 SwiftShader 单次对照，不宣称真机提速，真机 30 分钟压力/发热/续航保留未验证；⑤ 资源释放改动后必跑 t150（8 次进退）与 t144–t149。
 - **第 92 批设计取舍**：
   - 「装甲强度 ×3」实现为载具 HP ×3（tank 4800 / ifv 3300 / mlrs 2550），小型车 jeep 与直升机 heli 保持 900；`damageVehicle` 的子弹/爆炸减伤倍率未改。若后续要改为「减伤倍率」实现，需要同步 `t133/t143`。
   - 载具武器槽为“按键切换 + 左键开火”（与人物 1/2/3 切枪一致），不是按一下键直接开火；HUD 有可点击武器按钮供触屏点选。
@@ -197,6 +206,14 @@
 ---
 
 ## 8. 交接更新日志
+
+### 第 95 批（2026-12-27，渲染架构与 TaCZ 资源基础统一升级）
+- 版本 / tag：v95（待合并提交后创建 tag；上一 tag `v94` = `9388670` / main `652f5ae`）
+- 需求摘要：完整执行《游戏架构与TaCZ全面升级任务.md》——统一渲染/TaCZ 基础，官方 42 模型 + 真实 LesRaisins JAR + Modern Warfare ZIP 本地验收，双端回归与 v94→v95 性能/资源对照，修复发现的进退资源泄漏，公开无资源构建，PR/CI/tag/Release/线上发布。
+- 源码改动：`src/g8_render.js`、`src/g8_tacz_core.js`、`src/g8_tacz.js`、`src/g2_world.js`、`src/g3_actors.js`、`src/g4_game.js`、`src/g5_ui.js`、`src/01_head.html`、`src/02_ui.html`、`src/build.py`、`src/build.manifest.json`；工具 `tools/tacz/{build-bundle,render-matrix}.mjs`；测试 `t144`–`t150`、`tests/tacz/tacz_core.test.mjs`。
+- 验证结果：全量 `t102–t150` **49/49 通过，0 失败**；专项 t144 35/35、t146 24/24、t147 24/24、t148 16/16、t149 24/24、t150 26/26；核心单测 5/5；`check.sh` 通过；t150 资源泄漏修复后几何持平、纹理收敛。
+- 构建与发布：公开构建 **2,916,133 字节** / `2f9ec801c01e1b236603c39e1e89d4b0e5be9265000993d867823dec2178ac90`；PR 合并、CI、v95 tag/Release 与线上发布结果在执行后追加。
+- 已知问题 / 下一步：见上方 §0 与 D-013；真机 GPU/发热/续航/长时压力待设备验证。
 
 ### 第 92 批（2026-12-27，载具装甲 ×3 + 武器槽 + 0.5× 变焦 + 地狱火锁定）
 - 版本 / tag：v92（`b04c6ad`；上一 tag `v91` = `1dcfb80`）

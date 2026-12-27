@@ -15,12 +15,14 @@
 - 真实 LesRaisins JAR **76 条目（lradd 29 + lrl 47）**；t147 **24/24** 通过。独立环境逐枪 76/76 双视角与 37/37 shoot；组合环境只宣称 8 个代表条目双视角、6 个 shoot 实测。
 - ACOG 分划与第三方定位 cube 已修复并人工复核；t148 双端 **16/16** 通过快速切枪、音频并发、后台/WebGL 恢复和反复进退。
 - CLI `--report` 与浏览器缺失音效清单已统一；官方/第三方转换报告、双端逐枪矩阵、第三方报告和压力报告均已生成。
-- 当前功能代码冻结，**t102–t148 全量回归执行中**。最新源码尚未提交推送；PR #1、CI、main 合并、v95 tag/Release 和公开部署仍待完成。公开版继续默认无 TaCZ 资源。
+- Modern Warfare Gun Pack v2.0.0 真实 ZIP 已下载并校验；CLI **31/31** 转换完成，t149 浏览器专项 **24/24**：独立 31/31 条目第一/第三人称与模型/贴图通过，3 把包内可用 shoot 全解码（其余 28 把缺官方依赖、265 条缺失引用如实登记）；预载官方 42 枪后 31/31 全部有音源、8/8 代表条目双视角与 shoot 实跑通过，复用官方音效 94 / 动画 6，未解析声音降至 171。
+- 已从 v94 tag 独立构建性能基线，t150 **26/26**：双端云港大战场 70 帧整帧采样、加载耗时、GC 后堆与 **8 次**进退资源稳定性。发现并修复既有资源泄漏（D-013）：桌面 v94 几何 298→795 / 纹理 258→808 线性增长，v95 几何 214→212（波动 ≤8）/ 纹理 236→426 收敛；手机 v94 294→801 / 257→793，v95 212→220 / 225→410。数据见 `RENDER_PERF_COMPARISON.json`。
+- 最终源码全量回归 **t102–t150 49/49 全部通过（0 失败）**（`tests/logs/full_20261227_121128.log`），含 t144/t146/t147/t148/t149/t150；公开构建 **2,916,133 字节**，SHA-256 `2f9ec801c01e1b236603c39e1e89d4b0e5be9265000993d867823dec2178ac90`（零 TaCZ/第三方资源）。阶段提交 `1c6b9e8` 与最终增量提交均推送 PR #1；CI、main 合并、v95 tag/Release 与线上发布按 `docs/HANDOFF.md` §4 第 95 批记录执行并如实更新。
 
 ## 1. P0 审查结论（基线）
 - 引擎：Three.js r157 经典全局构建 `src/vendor/three.min.js`（648KB，内联进单文件 HTML），渲染器 `THREE.WebGLRenderer`（WebGL2/WebGL1），SMAA 自定义后处理 `fxTarget/fxEdgeTarget/fxEdgeMat`、阴影、天空、2D 云、Sprite 粒子、程序化低模角色/枪械/载具。
 - 构建：`src/build.py` 按 `src/build.manifest.json` 拼接 6 组脚本 + 3 个 vendor → 单文件 `使命行动.html`（v92 2,813,871 字节）。
-- 自动化：`tests/lib/cdp.mjs` 自研 CDP + 固定随机种子；当前 47 个活跃回归（t102–t148）、smoke 7 项、GitHub Actions（check-and-build + smoke）。本地 TaCZ 专项需要忽略目录内的真实资源，公开 CI 不运行这些资源段。
+- 自动化：`tests/lib/cdp.mjs` 自研 CDP + 固定随机种子；当前 49 个活跃回归（t102–t150）、smoke 7 项、GitHub Actions（check-and-build + smoke）。本地 TaCZ 专项需要忽略目录内的真实资源，公开 CI 不运行这些资源段。
 - 基准性能/兼容性见 [`TEST_REPORT.md`](TEST_REPORT.md)。
 - 枪械表现：程序化 `buildGun()`（盒体/圆柱） + `buildViewmodel()` + `syncViewmodel()` 程序化摆动/后坐/换弹动画 + `sfx()` WebAudio 合成音效；第三人称角色 `buildOperator()`/`setWeapon()` 调用 `buildGun()`。→ P3 以 TaCZ 导入模型/动画/音效做覆盖层，保留逻辑与回退。
 

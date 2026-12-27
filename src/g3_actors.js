@@ -562,6 +562,7 @@ function makeNameplate(name, sub, color, tierLabel, tierColor) {
     c.lineWidth = 5; c.strokeText(tierLabel, cx, 82); c.fillStyle = tierColor || '#ffd24a'; c.fillText(tierLabel, cx, 82);
   }
   const tex = new THREE.CanvasTexture(cv);
+  tex.__owned = true;   // 第 95 批：每个角色独立名牌贴图，退出/换人时随角色释放
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
   if (ranked) { sp.scale.set(2.56, 0.74, 1); sp.position.y = 2.34; }
   else { sp.scale.set(1.9, 0.54, 1); sp.position.y = 2.22; }
@@ -820,6 +821,9 @@ class Actor {
         this.mesh.remove(this.gun);
         // TaCZ 每把角色挂枪都是独立 BufferGeometry；换枪时立即释放，贴图仍由 TaczCore 缓存共享。
         if (this.gun.userData && this.gun.userData.tacz) this.gun.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+        // 第 95 批：程序化枪身合批几何体（mergedStatic）与枪口火光 Sprite 材质在换枪时同样释放，避免每场战斗累积
+        if (G.disposeOwnedGeometry) G.disposeOwnedGeometry(this.gun);
+        this.gun.traverse(o => { if (o.isSprite && o.material) { try { o.material.dispose(); } catch (e) {} } });
       }
       const gun = (G.TaczRuntime && G.TaczRuntime.buildActorGun && G.TaczRuntime.buildActorGun(id, { optic: this.optic, atts: this.atts || [] })) || buildGun(id, this.isBot ? this.skin : (G.equippedGunSkin(id) || null), this.optic, this.atts);
       gun.position.set(0.17, 1.2, -0.24); gun.rotation.y = 0.02;
