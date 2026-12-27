@@ -5,6 +5,7 @@
 
 | 批次 / tag | 主要主题 | 产物字节数 | release_id | 状态 |
 | --- | --- | ---: | --- | --- |
+| v96-M5 checkpoint（分支 `feature/v96-core-modernization`，未发布） | M5 WebGPU 最小真实原型（Three r180 官方 WebGPURenderer + 真实 TaCZ m4a1/Bot/沙漠小镇片段 + WebGL2 forceWebGL 同场景对照 + benchmark + device lost/失败回退）+ RenderCore 可选后端/状态/重建（默认 WebGL2 稳定，公开版不内嵌 WebGPU/TaCZ）；原型独立 `dist-local` 不入库 | 2,859,930 | — | 未发布（dev） |
 | v96-M4 checkpoint（分支 `feature/v96-core-modernization`，未发布） | 本地档案优先 + 可选云备份：本地备份码导出/导入/撤销；`G.Acc.init` 延后非阻塞；移除旧 ntfy 上传与自动同步（仅只读恢复旧云档）；设置「本地档案与可选云备份」；离线 0 请求验证（2.85MB 公开版 / 48.91MB 本地版） | 2,852,000 | — | 未发布（dev） |
 | v96-M3 checkpoint（分支 `feature/v96-core-modernization`，未发布） | 单机化剪枝（虚拟榜单/玩家聊天移除）+ 个人战绩中心 + 本地化；SAVE_VERSION=5；离线 0 请求验证 | 2,842,587 | — | 未发布（dev） |
 | v96-M2 checkpoint（分支 `feature/v96-core-modernization`，未发布） | 旧枪表现/枪声剪枝 + 32 把官方 TaCZ 白名单 + 近战 FP/TP + 音频 LRU pin | 2,884,877 | — | 未发布（dev） |

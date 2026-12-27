@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>使命行动 v96 M5 · WebGPU 最小真实原型</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b111c;color:#e8eef7;font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;overflow:hidden}
+  #protoStage{position:absolute;inset:0;background:#0b111c}
+  #protoCanvasWrap{position:absolute;inset:0}
+  #protoTop{position:absolute;left:0;top:0;right:0;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:linear-gradient(180deg,rgba(5,10,18,.9),rgba(5,10,18,.45) 75%,transparent);z-index:3;font-size:13px}
+  #protoTop b{font-size:15px;letter-spacing:.5px;color:#ffd27a}
+  #protoTop .tag{font-size:11px;color:#9fb3cc;border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:2px 8px}
+  button{background:#1a2940;color:#e8eef7;border:1px solid #375173;border-radius:8px;padding:6px 11px;font-size:12px;cursor:pointer;transition:.15s}
+  button:hover{background:#243b5a;border-color:#5d85bb}
+  button.pri{background:#2563eb;border-color:#60a5fa}
+  button.warn{background:#7c2d12;border-color:#ea580c}
+  #protoHud{position:absolute;left:12px;top:64px;max-width:min(660px,calc(100vw - 24px));background:rgba(7,13,24,.82);border:1px solid rgba(125,170,230,.25);border-radius:10px;padding:9px 12px;z-index:2;font-size:12px;line-height:1.65;backdrop-filter:blur(6px)}
+  .phRow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:1px 0}
+  .phBadge{display:inline-block;padding:1px 8px;border-radius:999px;background:#334155;color:#dbeafe;font-weight:600}
+  .phBadge.ok{background:#166534;color:#dcfce7}
+  .phRow.err{color:#fca5a5}
+  #protoLegend{position:absolute;left:12px;bottom:10px;z-index:2;font-size:11px;color:#a9bdd6;background:rgba(7,13,24,.72);border:1px solid rgba(125,170,230,.18);border-radius:8px;padding:7px 10px;max-width:min(700px,calc(100vw - 24px));line-height:1.55}
+  #protoLegend b{color:#ffd27a}
+  #protoLog{position:absolute;right:10px;top:64px;width:min(330px,42vw);max-height:34vh;overflow:auto;z-index:2;font-size:11px;line-height:1.45;background:rgba(7,13,24,.72);border:1px solid rgba(125,170,230,.18);border-radius:8px;padding:6px 8px;color:#b9c9dd;white-space:pre-wrap}
+  #protoBench{position:absolute;right:10px;bottom:10px;width:min(330px,42vw);max-height:30vh;overflow:auto;z-index:2;font-size:10px;line-height:1.4;background:rgba(7,13,24,.85);border:1px solid rgba(125,170,230,.25);border-radius:8px;padding:6px 8px;color:#c7d7ea;margin:0;white-space:pre-wrap;display:none}
+  @media (max-width:760px){#protoHud{top:94px;font-size:11px}#protoLog{display:none}#protoTop{font-size:12px}button{padding:5px 8px}}
+</style></head>
+<body>
+<div id="protoStage"><div id="protoCanvasWrap"></div></div>
+<div id="protoTop">
+  <b>使命行动 · v96 M5 WebGPU 最小原型</b><span class="tag">独立运行 · 不影响正式 WebGL2 后端</span>
+  <span style="flex:1"></span>
+  <button id="bWebGL">WebGL 对照</button>
+  <button id="bWebGPU" class="pri">WebGPU 实验</button>
+  <button id="bLost" class="warn">模拟 device lost</button>
+  <button id="bAnim">暂停动画</button>
+  <button id="bBench">跑对照基准</button>
+</div>
+<div id="protoHud">正在加载…</div>
+<div id="protoLegend"><b>真实资产：</b>TaCZ 官方 m4a1（bundle 原始几何/贴图/骨骼 + idle 姿态）· Bot 士兵 · 沙漠小镇地图片段（layDesert 街区参数）。<br><b>已迁移：</b>基础地图静态几何、TaCZ 枪模型/贴图/骨骼姿态、Bot 不透明材质、普通 Lambert 材质与基础灯光（Three.js r180 官方 WebGPURenderer + WebGL2 fallback 同场景对照）。<br><b>未迁移（仅 WebGL 正式后端）：</b>SMAA/后处理、阴影、透明特效/枪口火/粒子、自定义 Shader（角色装备细节/天空/水/镜片）、完整 HUD 与全图玩法。本页为可选实验后端原型。</div>
+<div id="protoLog"></div><pre id="protoBench"></pre>
+<script>window.__TACZ_CORE_SRC__ = __TACZ_CORE_JSON__;</script>
+<script type="application/json" id="tacz-proto-bundle">__TACZ_SUBSET_JSON__</script>
+<script type="module">
+__WEBGPU_APP__
+</script>
+</body></html>

@@ -7,8 +7,11 @@
 'use strict';
 (function () {
   const RC = G.RenderCore = {
-    version: '1.0.0',
+    version: '1.1.0',
     backend: 'webgl2',
+    preferredBackend: 'webgl',
+    webgpuRuntime: null,
+    _webgpu: null,
     renderer: null,
     game: null,
     attached: false,
@@ -17,7 +20,7 @@
       maxTextureSize: 0, maxAnisotropy: 1, maxTextures: 0, deviceMemory: 0, hardwareConcurrency: 0,
       touch: false, ua: '', probed: false
     },
-    state: { contextLost: false, lostCount: 0, restoredCount: 0, lastRestoreAt: 0, frame: 0, backendReason: '', lastDrawCalls: 0, lastTriangles: 0 },
+    state: { contextLost: false, lostCount: 0, restoredCount: 0, lastRestoreAt: 0, frame: 0, backendReason: '', lastDrawCalls: 0, lastTriangles: 0, fallbackReason: '', lastBackendError: '', backendSwitchCount: 0, backendLostCount: 0, deviceLostHooked: false },
     _acc: { t: 0, n: 0, maxDt: 0 },
 
     /* 同步能力探测：WebGL2 上下文 + 设备信息。WebGPU 需要异步 requestAdapter，由 probeWebGPU() 单独上报 */
@@ -64,10 +67,124 @@
       return this._gpuProbe;
     },
 
+    /* ===== v96 M5：可选 WebGPU 后端接入点（默认仍保持稳定 WebGL2；主游戏不内嵌 WebGPU/TaCZ 运行时） ===== */
+    setBackendPreference(kind) {
+      this.preferredBackend = kind === 'webgpu' ? 'webgpu' : 'webgl';
+      return this.backendState();
+    },
+    /* 外部 WebGPU 运行时协议：{ name, create(canvas, opts) -> { renderer, device?, dispose? }, dispose?(out), onLost?(cb) }
+     * 主游戏公开构建不注册任何 runtime；只有显式接入并验证通过的原型/未来运行时才会尝试 webgpu。 */
+    attachWebGPURuntime(runtime) {
+      if (!runtime || typeof runtime.create !== 'function') return false;
+      this.webgpuRuntime = runtime;
+      return true;
+    },
+    detachWebGPURuntime() { this.webgpuRuntime = null; if (this.preferredBackend === 'webgpu') this.preferredBackend = 'webgl'; },
+    resolveBackend(opts) {
+      opts = opts || {};
+      const want = opts.backend || this.preferredBackend || 'webgl';
+      if (want !== 'webgpu') return { kind: 'webgl', fallback: !!opts.backend && opts.backend === 'webgpu', reason: '默认稳定后端 WebGL2' };
+      if (!this.capabilities.probed) this.probe();
+      if (!this.capabilities.webgpuApi) return { kind: 'webgl', fallback: true, reason: 'navigator.gpu 不可用，回退 WebGL2' };
+      if (!this.webgpuRuntime) return { kind: 'webgl', fallback: true, reason: '未接入 WebGPU 运行时（主游戏保持 WebGL2 稳定后端；独立原型见 dist-local）' };
+      return { kind: 'webgpu', fallback: false, reason: 'WebGPU 可选运行时已接入' };
+    },
+    backendState() {
+      const st = this.state;
+      return {
+        preferredBackend: this.preferredBackend || 'webgl',
+        activeBackend: this.backend,
+        backendKind: this.backend === 'webgpu' ? 'webgpu' : 'webgl',
+        runtime: this.webgpuRuntime ? String(this.webgpuRuntime.name || 'custom') : '',
+        webgpuApi: !!this.capabilities.webgpuApi,
+        webgpuAdapter: !!this.capabilities.webgpuAdapter,
+        fallbackReason: st.fallbackReason || '',
+        lastBackendError: st.lastBackendError || '',
+        lostCount: st.backendLostCount || 0,
+        switchCount: st.backendSwitchCount || 0,
+        deviceLostHooked: !!st.deviceLostHooked
+      };
+    },
+    _hookWebGPUDevice(out) {
+      try {
+        const dev = out && out.device;
+        if (dev && dev.lost && typeof dev.lost.then === 'function') {
+          this.state.deviceLostHooked = true;
+          dev.lost.then((info) => this.handleWebGPUDeviceLost((info && (info.message || info.reason)) || 'GPU device lost')).catch(() => {});
+        } else if (this.webgpuRuntime && typeof this.webgpuRuntime.onLost === 'function') {
+          this.state.deviceLostHooked = true;
+          this.webgpuRuntime.onLost((info) => this.handleWebGPUDeviceLost((info && (info.message || info.reason)) || String(info || 'GPU device lost')));
+        }
+      } catch (e) {}
+    },
+    /* WebGPU device lost：退出实验后端、销毁旧 renderer/context，重建画布并恢复 WebGL2 */
+    handleWebGPUDeviceLost(message) {
+      if (this.backend !== 'webgpu') return false;
+      this.state.backendLostCount++;
+      this.state.lastBackendError = 'device_lost: ' + (message || 'GPU device lost');
+      return this.rebuildRenderer('webgl', this.state.lastBackendError);
+    },
+    /* 手动或自动切换后端：销毁旧 renderer/context → 重建 canvas → 创建新后端 renderer → 重新绑定 */
+    switchBackend(kind) {
+      const target = kind === 'webgpu' ? 'webgpu' : 'webgl';
+      this.setBackendPreference(target);
+      return this.rebuildRenderer(target, target === 'webgpu' ? '手动切换 WebGPU 实验后端' : '手动切换 WebGL2 后端', null);
+    },
+    rebuildRenderer(kind, reason, opts) {
+      const target = kind === 'webgpu' ? 'webgpu' : 'webgl';
+      const game = this.game, old = this.renderer;
+      const prev = this._webgpu || {};
+      const oldCanvas = (old && old.domElement) || prev.canvas || (game && game.canvas) || null;
+      const mergeOpts = Object.assign({}, prev.opts || {}, opts || {}, { backend: target });
+      try { if (prev.out) { if (typeof prev.out.dispose === 'function') prev.out.dispose(); else if (this.webgpuRuntime && typeof this.webgpuRuntime.dispose === 'function') this.webgpuRuntime.dispose(prev.out); } } catch (e) {}
+      try { if (old && typeof old.dispose === 'function') old.dispose(); } catch (e) {}
+      let newCanvas = oldCanvas;
+      if (oldCanvas && oldCanvas.parentNode) {
+        const nc = oldCanvas.cloneNode(false);
+        try { nc.width = oldCanvas.width || nc.width; nc.height = oldCanvas.height || nc.height; if (oldCanvas.style && nc.style) nc.style.cssText = oldCanvas.style.cssText; } catch (e) {}
+        oldCanvas.parentNode.replaceChild(nc, oldCanvas);
+        newCanvas = nc;
+      } else if (!oldCanvas && typeof document !== 'undefined') {
+        newCanvas = document.createElement('canvas');
+      }
+      this.renderer = null; this.attached = false; this._webgpu = null;
+      if (target !== 'webgpu') this.preferredBackend = 'webgl';
+      if (game) game.canvas = newCanvas;
+      const r = this.createRenderer(newCanvas, mergeOpts);
+      if (game) { game.renderer = r; this.attach(game, r); }
+      this.state.backendSwitchCount = (this.state.backendSwitchCount || 0) + 1;
+      if (reason) this.state.fallbackReason = reason;
+      try { if (this.backend === 'webgpu' && old && typeof old.dispose === 'function') old.dispose(); } catch (e) {}
+      try { if (G.UI && G.UI.toast) G.UI.toast(this.backend === 'webgl2' ? '✓ 已恢复 WebGL2 渲染后端' : '⚡ 已切换渲染后端：' + this.backend); } catch (e) {}
+      return { ok: true, backend: this.backend, canvas: newCanvas, fallbackReason: this.state.fallbackReason || '' };
+    },
+
     /* 渲染器创建统一入口：所有 Three.js 渲染器实例经过能力探测与配置 */
     createRenderer(canvas, opts) {
       opts = opts || {};
       this.probe();
+      const picked = this.resolveBackend(opts);
+      if (picked.kind === 'webgpu') {
+        try {
+          const out = this.webgpuRuntime.create(canvas, opts);
+          const rr = out && (out.renderer || out);
+          if (!rr || typeof rr.render !== 'function') throw new Error('WebGPU runtime 未返回有效 renderer');
+          this.renderer = rr; this.backend = 'webgpu';
+          this.state.backendReason = 'webgpu (可选实验后端: ' + String(this.webgpuRuntime.name || 'runtime') + ')';
+          this.state.fallbackReason = '';
+          this._webgpu = { out: out && out.renderer ? out : { renderer: rr }, canvas, opts };
+          this._hookWebGPUDevice(this._webgpu.out);
+          return rr;
+        } catch (e) {
+          this.state.fallbackReason = 'WebGPU 初始化失败，已回退 WebGL2：' + String(e && e.message || e);
+          this.state.lastBackendError = this.state.fallbackReason;
+          this.preferredBackend = 'webgl';
+          this._webgpu = null;
+        }
+      } else if (picked.fallback) {
+        this.state.fallbackReason = picked.reason;
+      }
+
       const quality = (opts.quality || (G.S && G.S.settings && G.S.settings.quality) || 'mid');
       const aa = opts.antialias != null ? !!opts.antialias : ['high', 'ultra', 'cinematic'].indexOf(quality) >= 0;
       const r = new THREE.WebGLRenderer({ canvas, antialias: aa, powerPreference: 'high-performance', alpha: false, stencil: false });
@@ -148,6 +265,9 @@
         dpr: g && g._dprNow ? g._dprNow : (r && r.getPixelRatio ? r.getPixelRatio() : 1),
         renderScale: g && g._perf ? g._perf.scale : 1,
         canvas: r && r.domElement ? [r.domElement.width, r.domElement.height] : [0, 0],
+        preferredBackend: (this.backendState().preferredBackend), activeBackend: this.backend,
+        backendKind: this.backend === 'webgpu' ? 'webgpu' : 'webgl', fallbackReason: this.state.fallbackReason || '',
+        backendState: this.backendState(),
         capabilities: Object.assign({}, this.capabilities)
       };
     },

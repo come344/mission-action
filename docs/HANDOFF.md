@@ -2,6 +2,16 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## v96 主线（2026-12-27）—— M5 完成：WebGPU 最小真实原型 + RenderCore 可选后端
+
+| 项目 | 值 |
+| --- | --- |
+| 分支 / 提交 | `feature/v96-core-modernization`；M0 `163ce75`、M1 `6891306`、M2/M3/M4 `539c836`、M5 见 `git log --oneline` |
+| 进度 | 以 **`docs/V96_PROGRESS.md`** 为准；M0–M5 ✅，下一步 M6 逐枪深验 |
+| M5 完成项 | 独立原型 `src/webgpu_proto/` + `scripts/build_webgpu_proto.mjs`（three@0.180.0 官方 `WebGPURenderer`，真实 TaCZ m4a1 + Bot + 沙漠小镇片段，显式 requestAdapter→requestDevice→device、`device.lost`/失败回退/新画布恢复、WebGL2 `forceWebGL` 同场景对照 + benchmark）；`G.RenderCore` v1.1.0 可选后端协议/状态/失败回退/device lost 重建（默认仍 WebGL2，公开版不内嵌 WebGPU runtime 或 TaCZ 资源）；设置显示后端状态；主游戏仍用 r157 WebGL 稳定后端 |
+| 测试 / 构建 | `t156_v96_m5.mjs` **36/36 PASS**（`tests/logs/v96_m5_t156.log`）；回归 t155 27/27、t154 40/40、t153 38/38（M5 本地包）；公开 `使命行动.html` 2,859,930 字节 SHA-256 `34a15c23...b7f9290e`；本地 `dist-local/mission-action-v96-m5.html` 48,918,453 字节；原型 `dist-local/mission-action-webgpu-proto.html` 1,773,347 字节（不入库）；`scripts/test_smoke.sh` 默认 t153 + t154 + t155 + t156；`npm run build:webgpu-proto` |
+| 边界 / 下一步 | 未覆盖线上（无授权）；SwiftShader 结果不作真实 GPU 性能结论（真实 GPU 对照待实机）；旧 t107–t151 待 M7 收敛；下一步 M6 24–36 把官方精选枪逐枪深验（见 `docs/V96_WEBGPU_TASKS.md` §5） |
+
 ## v96 主线（2026-12-27）—— M4 完成：本地档案优先 + 可选云备份
 
 | 项目 | 值 |

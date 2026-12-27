@@ -1,8 +1,8 @@
 {
   "name": "mission-action",
-  "version": "96.4.0",
+  "version": "96.5.0",
   "private": true,
-  "description": "《使命行动》单文件 Three.js 横屏射击游戏 —— 源码、回归测试与 AI 交接仓库（v96 M3：单机化剪枝 + 个人战绩中心 + 本地化）",
+  "description": "《使命行动》单文件 Three.js 横屏射击游戏 —— 源码、回归测试与 AI 交接仓库（v96 M5：WebGPU 最小真实原型 + RenderCore 可选后端；主游戏默认 WebGL2）",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -20,10 +20,13 @@
     "report:tacz": "node tools/tacz/render-matrix.mjs",
     "balance": "node scripts/balance_report.mjs",
     "server": "node server/cloud-sync.mjs",
-    "release:github": "bash scripts/release_github.sh"
+    "release:github": "bash scripts/release_github.sh",
+    "build:webgpu-proto": "node scripts/build_webgpu_proto.mjs"
   },
   "devDependencies": {
+    "esbuild": "^0.25.12",
     "eslint": "^9.39.4",
-    "globals": "^15.15.0"
+    "globals": "^15.15.0",
+    "three": "^0.180.0"
   }
 }

@@ -27,7 +27,8 @@ export async function launch(opts = {}) {
     '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist',
     '--enable-webgl', '--disable-background-networking', '--no-first-run', '--no-default-browser-check',
     '--mute-audio', '--autoplay-policy=no-user-gesture-required',
-    `--window-size=${width},${height}`, `--remote-debugging-port=${port}`, `--user-data-dir=${udd}`, 'about:blank'
+    `--window-size=${width},${height}`, `--remote-debugging-port=${port}`, `--user-data-dir=${udd}`,
+    ...((opts.extraArgs && Array.isArray(opts.extraArgs)) ? opts.extraArgs : []), 'about:blank'
   ];
   const proc = spawn(CHROME_BIN, args, { stdio: 'ignore' });
   let list = null;

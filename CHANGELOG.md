@@ -3,6 +3,14 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v96-M5 — WebGPU 最小真实原型 + RenderCore 可选后端（2026-12-27，开发分支）
+- **独立原型**：`src/webgpu_proto/entry.js` / `index.template.html` + `scripts/build_webgpu_proto.mjs`（esbuild 打包，`three@0.180.0` 官方 `three/webgpu` `WebGPURenderer`）；仅输出本地 `dist-local/mission-action-webgpu-proto.html`（约 1.77MB，不入库，不进入公开构建）。
+- **真实链路**：显式 `navigator.gpu.requestAdapter()` → `adapter.requestDevice()` → `WebGPURenderer({canvas, device})` → WebGPU 后端 `getContext('webgpu')`/`configure()`/depth/render pass/command buffer；`device.lost` + `uncapturederror` 监听；`?backend=webgl` 用同一 r180 `forceWebGL:true` 做同场景 WebGL2 对照。
+- **真实场景**：TaCZ 官方 m4a1（81 骨骼 / 37 网格 / 9466 三角 / 128×128 贴图 / idle 姿态）、Bot 士兵、按 `layDesert` 重建的沙漠小镇片段（16×14×6.5）、透视相机 + 基础灯光 + ACES 色调映射；145 网格 / 21,330 三角 / 43 材质；WebGPU 与 WebGL2 双端截图均正常且平均色接近。
+- **失败/丢失恢复**：`device.lost` → 销毁旧 renderer → 重建新 canvas → 恢复 WebGL2 继续渲染；`requestAdapter()` 返回 null 自动回退 WebGL2；benchmark 输出 CPU avg/P50/P95/P99、GPU 队列等待（可测时）、Draw/Triangles/纹理/几何体/适配器信息（SwiftShader 仅自动化链路验证，不作真实 GPU 性能结论，真实 GPU 待实机）。
+- **RenderCore**：`src/g8_render.js` 新增 `preferredBackend`（默认 webgl）、`resolveBackend`、`attachWebGPURuntime/detachWebGPURuntime`、`backendState`、`handleWebGPUDeviceLost`、`rebuildRenderer`、`switchBackend`；失败回退真实 WebGL2 并记录原因；`stats()` 增加后端状态；设置页显示当前后端/WebGPU 原型提示。公开版默认仍稳定 WebGL2，不内嵌 TaCZ/WebGPU 运行时。
+- **测试/构建**：新增 `t156_v96_m5.mjs` **36/36 PASS**（`tests/logs/v96_m5_t156.log`）；回归 t155 27/27、t154 40/40、t153 38/38（M5 本地包）；公开 `使命行动.html` 2,859,930 字节 SHA-256 `34a15c23e171658e0c41cfcc8cf40f628a9fc2d69ca184c2d6cb7861b7f9290e`；本地 `dist-local/mission-action-v96-m5.html` 48,918,453 字节；原型 `dist-local/mission-action-webgpu-proto.html` 1,773,347 字节（均不入库）。详见 `docs/V96_WEBGPU_TASKS.md`。
+
 ## v96-M4 — 本地档案优先 + 可选云备份（2026-12-27，开发分支）
 - **本地档案默认**：`UI.init` 中账号初始化改为 `setTimeout(..., 80)` 延后异步，不阻塞大厅/开局/结算；`persist()` 记录最近保存时间 `G._lastLocalSaveAt`；实测把 `G.Acc.init` 延迟 60 秒时，本地 32 枪完整版仍可离线开局、结算、保存并在刷新后恢复（0 网络请求）。
 - **离线本地备份码**：`g1_data.js` 新增 `exportLocalBackup / importLocalBackup / localSaveInfo / hasPreImportSave / restorePreImportBackup`；备份码格式 `CODLOCAL1:` + Base64 UTF-8 JSON；导入前原档自动保存到 `cod_op_save_preimport_v1`，可一键撤销；非法备份码拒绝且不破坏当前存档；支持复制、下载 `.json`。
