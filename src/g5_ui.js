@@ -394,6 +394,7 @@ const UI = G.UI = {
       case 'sniper': return '4v4 · 狙击 ' + n + ' 杀';
       case 'melee': return '4v4 · 近战 ' + n + ' 杀';
       case 'pistol': return '4v4 · 手枪 ' + n + ' 杀';
+      case 'shotgun': return '4v4 · 霰弹 ' + n + ' 杀';
       case 'surv': return '单人 · 无尽波次';
       case 'war': return '24 人 · 三方混战';
       case 'armor': return '16 人 · 装甲载具';

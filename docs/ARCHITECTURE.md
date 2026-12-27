@@ -35,7 +35,7 @@ three.min.js  (r157，内联为独立 <script>)
 ## 2. 模块职责与常用改动入口
 
 ### `src/01_head.html` / `src/02_ui.html`
-- 全部 CSS 与静态 DOM；`btnQuick` 文案「13 种模式 · 35 张地图」、`quickModeCount`、侧边菜单（`btnCard` / `btnGuide` 等；第 93 批已删除 `btnHidden`）、弹窗骨架、触屏按钮。
+- 全部 CSS 与静态 DOM；`btnQuick` 文案「14 种模式 · 35 张地图」、`quickModeCount`、侧边菜单（`btnCard` / `btnGuide` 等；第 93 批已删除 `btnHidden`）、弹窗骨架、触屏按钮。
 - **静态计数文案不随 MODES/MAPS 自动更新**，改数量时必须同步，旧测试会断言。
 
 ### `src/g1_data.js`（约 5440 行）
@@ -100,7 +100,7 @@ three.min.js  (r157，内联为独立 <script>)
 
 ## 3. 数据与接口速查
 
-- **新增模式**：`g1_data.js` 的 `MODES`/`MODE_WEAPON`/`NO_SKILL_MODES` → `g4_game.js` 的 `makeProfile/rollRoster/startBattle/noHex/onKill/checkMatchEnd/getHudScore/scoreText/canZone/拾取/切配装` → `g5_ui.js` 的 `modeSub/deploy` → `02_ui.html` 静态计数 + `01_head.html` 高亮 → 更新模式数断言测试。
+- **新增模式**：`g1_data.js` 的 `MODES`/`MODE_WEAPON`/`NO_SKILL_MODES` → `g4_game.js` 的 `makeProfile/rollRoster/startBattle/noHex/ggFair/onKill/checkMatchEnd/getHudScore/scoreText/canZone/拾取/切配装/复活` → `g5_ui.js` 的 `modeSub/deploy` → `02_ui.html` 静态计数 + `01_head.html` 高亮 → 更新模式数断言测试。第 94 批新增 `shotgun` 霰弹对决（4v4/300s/40 杀/排位，`MODE_WEAPON.shotgun` 36 把、`NO_SKILL_MODES` 含 shotgun、`ggFair` 统一规则、`applyShotgunWeapon` 复活三槽统一）。
 - **新增地图**：`g1_data.js` 的 `MAPS`（+池数组）→ `g2_world.js` 的 `BLD_STYLE/DOM_EXTRA/theme` + `layXxx` → 跑 `G.validateMapConnectivity` + `t107/t108/t137/t140`；大战场加宽布局必须按 `S` 缩放或使用 `armorVariantLayout`。
 - **新增存档字段**：`defaultSave` 默认值 → `loadSave` 规范化 → `G.SAVE_VERSION++` + `SAVE_MIGRATIONS[旧版本]` → `mergeSaves` 合并规则 → fixtures 测试。
 - **新增稀有奖励（第 93 批后）**：数据表 + 发奖入口 + 持久化字段 + `mergeSaves` + 弹窗入口 + 测试；不要再恢复「未知信号/隐藏发现」这类局内隐藏奖励。
@@ -120,14 +120,15 @@ three.min.js  (r157，内联为独立 <script>)
 ## 5. 历史坑点（改动前必读）
 
 1. **UI/聊天禁止“人机”字样**：用「敌方 / 对手 / 队友 / 干员 / 随机档案」等替代。
-2. **静态 HTML 计数不会自动跟随 MODES/MAPS**：`02_ui.html` 的「13 种模式 · 35 张地图」、`quickModeCount` 必须手改。
+2. **静态 HTML 计数不会自动跟随 MODES/MAPS**：`02_ui.html` 的「14 种模式 · 35 张地图」、`quickModeCount` 必须手改。
 3. **大战场大图 1.45 倍**：固定坐标布局需随 `S` 缩放（见 `laySkyport`）。
 4. **拆分后的源文件**：同一组的碎片拼在同一个 `<script>` 中；不要把 `g4_setup`/`g5_defs` 等移出组或不更新 manifest；跨文件重复 `function` 会静默覆盖（`check.sh` 会拦）。
 5. **`buildOperator` 与 `buildOperatorRig` 要同步**：背心前板 `-Z`、背包 `+Z`。
 6. **内存释放**：独占几何/材质/贴图用完即释放；共享资源标 `__shared`；地图缓存单图 LRU；`cleanupBattle` 重置隐藏信号/太阳/星空/载具状态。
 7. **贴图滤镜**：`pixelSky` `_noAniso` 不进 8x 各向异性；2D 云/天空不要加各向异性。
 8. **`grantRandomMissing` 本身不 `persist()`**：由调用方统一持久化。
-9. **名片池**：第 93 批已取消隐藏专属名片，`CARDS` 372 张全部可解锁/随机；`PUBLIC_CARDS` 与 `CARDS` 相同；不要重新引入 `hidden` 字段或 `HIDDEN_CARDS`。
+9. **云港物流城黄色导流线**：`laySkyport` 中央地台顶 y=0.08，黄色导流线若与地台同高会 Z-fighting；现为 `h=0.025, y=0.10`（底距 0.02m），灰色传送带 `h=0.015, y=0.10`，修改时保持错层。
+10. **名片池**：第 93 批已取消隐藏专属名片，`CARDS` 372 张全部可解锁/随机；`PUBLIC_CARDS` 与 `CARDS` 相同；不要重新引入 `hidden` 字段或 `HIDDEN_CARDS`。
 10. **存档迁移**：`migrateSave` 在 `loadSave`、`mergeSaves`、`applySave` 都会运行；旧档字段缺失除迁移外仍由 `loadSave` 深合并兜底。新增字段要同步三处与 fixtures。
 11. **测试随机源**：默认固定种子后，新测试不要依赖 `Date.now()` 做唯一命名（用 tag/索引）；需要变化的随机分布测试显式 `b.resetRandom(seed)`。
 12. **新手指引自动弹窗**：仅在非 webdriver 环境自动出现；测试通过 `G.UI.openGuide(true)` 显式验证。

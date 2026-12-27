@@ -1349,6 +1349,7 @@ const Game = G.Game = {
     else if (m === 'gg') weapon = MODE_WEAPON.gg[0];
     else if (m === 'melee') weapon = choice(MODE_WEAPON.melee);   // 第 87 批：近战对决全员随机近战武器
     else if (m === 'pistol') weapon = choice(MODE_WEAPON.pistol);   // 第 88 批：手枪对决全员随机手枪
+    else if (m === 'shotgun') weapon = choice(MODE_WEAPON.shotgun);   // 第 94 批：霰弹对决全员随机霰弹枪
     else if (m === 'armor' || m === 'war') {
       // 第 15/60 批：大战场 / 装甲模式按手感偏好随机携带武器，并以高概率带一把随机火箭筒（可反载具、可打玩家）
       if (Math.random() < (m === 'armor' ? 0.46 : 0.26)) weapon = _pick(WEAPONS.filter(w => w.cls === '火箭筒')).id;
@@ -1371,8 +1372,8 @@ const Game = G.Game = {
     const old = this.cfg; this.cfg = cfg;
     const nA = this.allyCount(), nB = this.foeCount();
     const allies = [], foes = [];
-    for (let i = 0; i < nA; i++) { const p = this.makeProfile(cfg.mode === 'surv'); if (cfg.mode === 'sniper') p.weapon = choice(MODE_WEAPON.sniper); if (cfg.mode === 'gg') p.weapon = MODE_WEAPON.gg[0]; if (cfg.mode === 'melee') p.weapon = choice(MODE_WEAPON.melee); if (cfg.mode === 'pistol') p.weapon = choice(MODE_WEAPON.pistol); allies.push(p); }
-    for (let i = 0; i < nB; i++) { const p = this.makeProfile(); if (cfg.mode === 'melee') p.weapon = choice(MODE_WEAPON.melee); if (cfg.mode === 'pistol') p.weapon = choice(MODE_WEAPON.pistol); foes.push(p); }
+    for (let i = 0; i < nA; i++) { const p = this.makeProfile(cfg.mode === 'surv'); if (cfg.mode === 'sniper') p.weapon = choice(MODE_WEAPON.sniper); if (cfg.mode === 'gg') p.weapon = MODE_WEAPON.gg[0]; if (cfg.mode === 'melee') p.weapon = choice(MODE_WEAPON.melee); if (cfg.mode === 'pistol') p.weapon = choice(MODE_WEAPON.pistol); if (cfg.mode === 'shotgun') p.weapon = choice(MODE_WEAPON.shotgun); allies.push(p); }
+    for (let i = 0; i < nB; i++) { const p = this.makeProfile(); if (cfg.mode === 'melee') p.weapon = choice(MODE_WEAPON.melee); if (cfg.mode === 'pistol') p.weapon = choice(MODE_WEAPON.pistol); if (cfg.mode === 'shotgun') p.weapon = choice(MODE_WEAPON.shotgun); foes.push(p); }
     const third = [];
     if (cfg.mode === 'war') for (let i = 0; i < 8; i++) third.push(this.makeProfile());
     if (cfg.mode === 'armor') for (let i = 0; i < 5; i++) third.push(this.makeProfile());   // 第 82 批：沙暴 5 人（三方 16 人）
@@ -1597,10 +1598,11 @@ const Game = G.Game = {
     } else if (mode === 'gg') { primary = MODE_WEAPON.gg[0]; secondary = 'glock'; }
     else if (mode === 'melee') { primary = 'knife'; secondary = 'knife'; }   // 第 87 批：近战对决初始占位，下方统一换成随机近战
     else if (mode === 'pistol') { const _pist = (WMAP[secondary] && WMAP[secondary].cls === '手枪') ? secondary : 'glock'; primary = _pist; secondary = _pist; }   // 第 88 批：手枪对决 —— 主副同为自己背包里的手枪（默认格洛克）
+    else if (mode === 'shotgun') { const _sg = (WMAP[primary] && WMAP[primary].cls === '霰弹枪') ? primary : choice(MODE_WEAPON.shotgun); primary = _sg; secondary = _sg; this._shotgunInitId = _sg; }   // 第 94 批：霰弹对决 —— 玩家优先背包霰弹枪，否则随机霰弹枪
     player.setLoadout(primary, secondary, G.S.loadout.melee);
     // 第 25 批：军备竞赛「统一规则」—— 禁用随机武器 / 随机配件 / 随机瞄具 / 技能 / 海克斯；爆破模式禁用海克斯（技能已由 noSkills 禁用）
-    this.ggFair = (mode === 'gg' || mode === 'melee');   // 第 87 批：近战对决同样走统一规则（无养成/无被动/100 血/无配件）
-    this.noHex = (mode === 'gg' || mode === 'sd' || mode === 'melee' || mode === 'pistol' || !!this.cfg.ranked);   // 第 88 批：手枪对决禁海克斯
+    this.ggFair = (mode === 'gg' || mode === 'melee' || mode === 'shotgun');   // 第 87/94 批：近战/霰弹对决同样走统一规则（无养成/无被动/100 血/无配件）
+    this.noHex = (mode === 'gg' || mode === 'sd' || mode === 'melee' || mode === 'pistol' || mode === 'shotgun' || !!this.cfg.ranked);   // 第 88/94 批：手枪/霰弹对决禁海克斯
     if (this.ggFair) {
       player.setSlotAtts(0, []); player.setSlotAtts(1, []);
       player.setSlotOptic(0, this.ggOptic(primary));
@@ -1647,6 +1649,12 @@ const Game = G.Game = {
         player.slot = 0; player.pendingSlot = -1; player.applySlot(0);
         _mainOptic = 'iron'; _mainName = '近战 · ' + ((WMAP[_mw] || {}).name || '随机近战');
         this._meleeInitId = _mw;
+      } else if (mode === 'shotgun') {
+        // 第 94 批：霰弹对决 —— 三槽统一霰弹枪（玩家优先背包主武器中的霰弹，否则随机），无配件/无被动/100 生命
+        const _sg = primary;
+        player.equipSlot(0, _sg, [], 'iron'); player.equipSlot(1, _sg, [], 'iron'); player.equipSlot(2, _sg, [], 'iron');
+        player.slot = 0; player.pendingSlot = -1; player.applySlot(0);
+        _mainOptic = 'iron'; _mainName = '霰弹 · ' + ((WMAP[_sg] || {}).name || '霰弹枪');
       }
       this.startAtts = { main: [], sub: [] };
       this.startOptics = { main: _mainOptic, sub: _mainOptic, mainName: _mainName, subName: _mainName };
@@ -1775,7 +1783,8 @@ const Game = G.Game = {
       const w0 = player.slotW[0], w1 = player.slotW[1];
       const fmtGs = w => w ? ((w.attName ? w.attName : '原厂') + '（' + (w.opticName || '机瞄') + '）') : '—';
       if (this.ggFair) {
-        setTimeout(() => { try { G.UI.toast('⚔ 军备竞赛统一规则 → 固定武器 · 固定瞄具 · 禁用一切配件与强化'); } catch (e) {} }, 2900);
+        const _fairTip = this.mode === 'gg' ? '⚔ 军备竞赛统一规则 → 固定武器 · 固定瞄具 · 禁用一切配件与强化' : (this.mode === 'shotgun' ? '🔫 霰弹对决统一规则 → 仅霰弹枪 · 100 生命 · 禁用技能/海克斯/被动' : '🔪 近战对决统一规则 → 随机近战 · 无养成/被动/配件');
+        setTimeout(() => { try { G.UI.toast(_fairTip); } catch (e) {} }, 2900);
       } else {
         const gsTxt = '🔧 本局改装 → 主武器：' + (w0 && w0.name ? w0.name : '') + ' · ' + fmtGs(w0) + '　副武器：' + (w1 && w1.name ? w1.name : '') + ' · ' + fmtGs(w1);
         setTimeout(() => { try { G.UI.toast(gsTxt); } catch (e) {} }, 2900);
@@ -1965,7 +1974,7 @@ const Game = G.Game = {
       if (e.code === 'ShiftLeft' && !this.playerLocked && p.alive && !p.vehicle) { this.input.sprintShift = true; this.input.sprintHeld = true; this.input.sprintStyle = 1; return; }
       if (e.code === 'ControlLeft' && !this.playerLocked && p.alive && !p.vehicle) { e.preventDefault(); this.input.sprintCtrl = true; this.input.sprintHeld = true; this.input.sprintStyle = 0; return; }
       // 第 12 批：海克斯三选一改为 Alt 键呼出（原 H 键位偏远）；呼出时主动释放鼠标指针
-      if (isAlt) { if (!ui.modalOpen && !this.playerLocked) { if (this.noHex) G.UI.toast('⛔ ' + (this.cfg.ranked ? '排位赛' : (this.mode === 'melee' ? '近战对决' : this.mode === 'pistol' ? '手枪对决' : '爆破 / 军备竞赛模式')) + '已禁用海克斯强化'); else ui.openHexChoice(); } return; }
+      if (isAlt) { if (!ui.modalOpen && !this.playerLocked) { if (this.noHex) G.UI.toast('⛔ ' + (this.cfg.ranked ? '排位赛' : (this.mode === 'melee' ? '近战对决' : this.mode === 'pistol' ? '手枪对决' : this.mode === 'shotgun' ? '霰弹对决' : '爆破 / 军备竞赛模式')) + '已禁用海克斯强化'); else ui.openHexChoice(); } return; }
       if (e.code === 'KeyV') this.toggleView();
       if (e.code === 'KeyF') {
         if (this.subState === 'spectate') this.spectateNext();
@@ -2095,7 +2104,7 @@ const Game = G.Game = {
       this.updateWorldFx(dt);
       if (this.countdown <= 0) {
         this.subState = 'playing'; this.frozenAI = false; this.playerLocked = false;
-        if (G.UI && G.UI.showGroupTip && this.mode !== 'melee' && this.mode !== 'pistol') G.UI.showGroupTip(5);   // 第 76 批：开局提示 5 秒配装切换；第 87/88 批统一武器对决不显示
+        if (G.UI && G.UI.showGroupTip && this.mode !== 'melee' && this.mode !== 'pistol' && this.mode !== 'shotgun') G.UI.showGroupTip(5);   // 第 76 批：开局提示 5 秒配装切换；第 87/88 批统一武器对决不显示
         G.UI.showCountdown(0);
         if (this.mode === 'sd') this.ms.roundTime = 95;
       }
@@ -3280,6 +3289,7 @@ const Game = G.Game = {
       return false;
     }
     if (this.mode === 'pistol' && w.cls !== '手枪') { if (manual && a.isPlayer && G.UI && G.UI.toast) G.UI.toast('🔫 手枪对决仅可拾取手枪'); return false; }   // 第 88 批
+    if (this.mode === 'shotgun' && w.cls !== '霰弹枪') { if (manual && a.isPlayer && G.UI && G.UI.toast) G.UI.toast('🔫 霰弹对决仅可拾取霰弹枪'); return false; }   // 第 94 批
     const atts = (d.atts && d.atts.length) ? d.atts : (G.rollAtts ? G.rollAtts(d.wid, 1) : []);
     const tr = G.weaponTrait(w);
     if (a.isPlayer) {
@@ -3310,6 +3320,7 @@ const Game = G.Game = {
       const w = WMAP[lt.wid]; if (!w) return false;
       if (this.mode === 'sniper' && w.cls !== '狙击枪' && w.cls !== '射手步枪') { if (G.UI && G.UI.toast) G.UI.toast('⛔ 狙击对决仅可拾取狙击枪 / 射手步枪'); return false; }
       if (this.mode === 'pistol' && w.cls !== '手枪') { if (G.UI && G.UI.toast) G.UI.toast('🔫 手枪对决仅可拾取手枪'); return false; }   // 第 88 批
+      if (this.mode === 'shotgun' && w.cls !== '霰弹枪') { if (G.UI && G.UI.toast) G.UI.toast('🔫 霰弹对决仅可拾取霰弹枪'); return false; }   // 第 94 批
       if (this.applyLoot(p, lt, true)) {
         FX.burst(lt.x, 0.7, lt.z, 10, 0xffc94a, 4, 0.07, 0.3, { up: 0.8 });
         this.removeLoot(lt); this.nearGunDrop = null; if (G.UI && G.UI.hidePickupTip) G.UI.hidePickupTip(); return true;
@@ -3524,7 +3535,7 @@ const Game = G.Game = {
     }
     // 模式计分
     if (killer && killer !== victim) {
-      if (this.mode === 'tdm' || this.mode === 'sniper' || this.mode === 'melee' || this.mode === 'pistol') {
+      if (this.mode === 'tdm' || this.mode === 'sniper' || this.mode === 'melee' || this.mode === 'pistol' || this.mode === 'shotgun') {
         if (killer.team === 0) this.ms.scoreA++; else this.ms.scoreB++;
       }
       if (this.mode === 'war' || this.mode === 'armor') {
@@ -3540,7 +3551,7 @@ const Game = G.Game = {
       this.startKillcam(killer, opts);
     }
     if (this.mode === 'sd' && this.ms.roundPhase !== 'ended' && this.subState !== 'killcam') this.sdCheckRoundEnd();
-    if (this.mode === 'tdm' || this.mode === 'sniper' || this.mode === 'melee' || this.mode === 'pistol' || this.mode === 'ffa' || this.mode === 'gg' || this.mode === 'dom' || this.mode === 'koth' || this.mode === 'kc' || this.mode === 'war' || this.mode === 'armor') this.checkMatchEnd();
+    if (this.mode === 'tdm' || this.mode === 'sniper' || this.mode === 'melee' || this.mode === 'pistol' || this.mode === 'shotgun' || this.mode === 'ffa' || this.mode === 'gg' || this.mode === 'dom' || this.mode === 'koth' || this.mode === 'kc' || this.mode === 'war' || this.mode === 'armor') this.checkMatchEnd();
   },
   /* ============ 第 7 批：海克斯能量（每 4 杀 1 次三选一；每 8 杀自动随机强化） ============ */
   onPlayerHexKill(p) {
@@ -3883,6 +3894,7 @@ const Game = G.Game = {
     if (this.mode === 'gg') { if (G.UI && G.UI.toast) G.UI.toast('🔒 军备竞赛统一规则：本模式不能切换配装组'); return; }
     if (this.mode === 'melee') { if (G.UI && G.UI.toast) G.UI.toast('🔒 近战对决统一规则：本模式不能切换配装组'); return; }
     if (this.mode === 'pistol') { if (G.UI && G.UI.toast) G.UI.toast('🔒 手枪对决仅限手枪：本模式不能切换配装组'); return; }   // 第 88 批
+    if (this.mode === 'shotgun') { if (G.UI && G.UI.toast) G.UI.toast('🔒 霰弹对决仅限霰弹枪：本模式不能切换配装组'); return; }   // 第 94 批
     const arr = (G.S && Array.isArray(G.S.loadouts) && G.S.loadouts.length) ? G.S.loadouts : null;
     if (!arr) return;
     const cur = Math.max(0, Math.min(arr.length - 1, this.activeGroup != null ? this.activeGroup : (G.S.loadoutIdx | 0)));
@@ -3907,7 +3919,7 @@ const Game = G.Game = {
     const p = this.player; if (!p) return false;
     const idx = this.pendingGroup;
     if (idx == null || idx === this.activeGroup) { this.pendingGroup = null; return false; }
-    if (this.mode === 'gg' || this.mode === 'melee' || this.mode === 'pistol') { this.pendingGroup = null; return false; }
+    if (this.mode === 'gg' || this.mode === 'melee' || this.mode === 'pistol' || this.mode === 'shotgun') { this.pendingGroup = null; return false; }
     const arr = (G.S && Array.isArray(G.S.loadouts)) ? G.S.loadouts : [];
     const lo = arr[idx]; if (!lo) { this.pendingGroup = null; return false; }
     // 先切换存档当前组，使 setLoadout 读取该组的 4 个被动，并让大厅背包记住最后使用的组
@@ -3946,6 +3958,7 @@ const Game = G.Game = {
     p.sprinting = false; this.input.sprintTouch = false; this.input.sprintLatch = false; this.input.wTapT = 0; this.input.grenadeHold = false;   // 第 23/24 批：重生后取消奔跑锁定与投掷蓄力
     if (this.mode === 'gg') this.applyGGWeapon(p);
     else if (this.mode === 'melee') this.applyMeleeWeapon(p);   // 第 87 批：近战对决每次复活重新随机近战武器
+    else if (this.mode === 'shotgun') this.applyShotgunWeapon(p);   // 第 94 批：霰弹对决复活统一霰弹枪（优先背包霰弹，否则本局随机霰弹）
     this.subState = 'playing'; this.playerLocked = false; this.frozenAI = false;
     G.UI.showSpawnOv(null); G.UI.flashSpawn();
     this.camSnap = true;
@@ -3954,7 +3967,7 @@ const Game = G.Game = {
     if (p.mesh) { p.mesh.visible = !!G.S.settings.thirdPerson && !!p.alive; if (p.mesh.visible) { p.mesh.position.set(p.pos.x, p.pos.y, p.pos.z); p.mesh.rotation.set(0, p.yaw, 0); } }
     sfx('respawn');
     if (G.UI && G.UI.medal) G.UI.medal('🛡 安全区复活 · ' + (G.SPAWN_PROTECT || 3) + ' 秒保护', 'cy');
-    if (G.UI && G.UI.showGroupTip && this.mode !== 'melee' && this.mode !== 'pistol') G.UI.showGroupTip(5);   // 第 76 批：重生后提示 5 秒配装切换；第 87/88 批对决不显示
+    if (G.UI && G.UI.showGroupTip && this.mode !== 'melee' && this.mode !== 'pistol' && this.mode !== 'shotgun') G.UI.showGroupTip(5);   // 第 76 批：重生后提示 5 秒配装切换；第 87/88 批对决不显示
     if (_grpSw && G.UI && G.UI.toast) {
       const _gl = (G.S.loadouts && G.S.loadouts[this.activeGroup]) || G.S.loadout || {};
       G.UI.toast('🎒 新配装已生效：配装' + (this.activeGroup + 1) + '「' + (_gl.name || '') + '」· 主武器 ' + ((WMAP[p.weapon] || {}).name || '') + ' · 投掷物 ' + ((LETHALS.find(l => l.id === p.lethal) || {}).name || ''));
@@ -3973,7 +3986,7 @@ const Game = G.Game = {
      *  2) 打分 = 离最近敌人/敌方载具越远越好 − 最近刚有人复活过的位置惩罚 − 同队扎堆惩罚 + 随机扰动；
      *  3) 从得分最高的前 5 个候选里按权重随机抽取（不再固定取前 3 的随机，也不会永远落在同一个点）。 */
     const zonePts = [];
-    const canZone = !this.ffa && this.mode !== 'surv' && this.mode !== 'sd' && this.mode !== 'gg' && this.mode !== 'sniper' && this.mode !== 'gunfight' && this.mode !== 'melee' && this.mode !== 'pistol';
+    const canZone = !this.ffa && this.mode !== 'surv' && this.mode !== 'sd' && this.mode !== 'gg' && this.mode !== 'sniper' && this.mode !== 'gunfight' && this.mode !== 'melee' && this.mode !== 'pistol' && this.mode !== 'shotgun';
     if (canZone) {
       const own = team === 0 ? 1 : team === 1 ? 2 : 3;
       const half = (this.map.size || 120) / 2 - 4;
@@ -4119,6 +4132,8 @@ const Game = G.Game = {
               else { const seq = MODE_WEAPON.gg; const _wid = seq[Math.min(a.ggLevel || 0, seq.length - 1)]; a.setWeapon(_wid, [], this.ggOptic(_wid)); }
             } else if (this.mode === 'melee') {
               a.setWeapon(choice(MODE_WEAPON.melee), [], 'iron');   // 第 87 批：近战对决人机复活随机近战
+            } else if (this.mode === 'shotgun') {
+              a.setWeapon(choice(MODE_WEAPON.shotgun), [], 'iron');   // 第 94 批：霰弹对决人机复活随机霰弹枪
             }
           }
         }
@@ -4154,6 +4169,24 @@ const Game = G.Game = {
       if (p.snapshotOwnLoadout) p.snapshotOwnLoadout(true);
       if (this.buildViewmodel) this.buildViewmodel();
       if (G.UI && G.UI.toast) G.UI.toast('🔪 近战对决：本次随机近战武器「' + ((WMAP[id] || {}).name || '近战') + '」');
+    } else { p.setWeapon(id, [], 'iron'); }
+    return id;
+  },
+
+  /* 第 94 批：霰弹对决 —— 每次复活统一霰弹枪（玩家优先背包主武器中的霰弹枪，否则沿用本局随机霰弹；三槽同步） */
+  applyShotgunWeapon(p) {
+    const pool = MODE_WEAPON.shotgun;
+    let id = 'm870';
+    if (p.isPlayer) {
+      const lo = (G.S && G.S.loadouts && G.S.loadouts[this.activeGroup]) || (G.S && G.S.loadout) || {};
+      const bp = lo.primary && WMAP[lo.primary] && WMAP[lo.primary].cls === '霰弹枪' ? lo.primary : '';
+      id = bp || (this._shotgunInitId && WMAP[this._shotgunInitId] && WMAP[this._shotgunInitId].cls === '霰弹枪' ? this._shotgunInitId : pool[Math.floor(Math.random() * pool.length)]);
+      if (p.syncSlot) p.syncSlot();
+      p.equipSlot(0, id, [], 'iron'); p.equipSlot(1, id, [], 'iron'); p.equipSlot(2, id, [], 'iron');
+      p.slot = 0; p.pendingSlot = -1; p.applySlot(0);
+      if (p.snapshotOwnLoadout) p.snapshotOwnLoadout(true);
+      if (this.buildViewmodel) this.buildViewmodel();
+      if (G.UI && G.UI.toast) G.UI.toast('🔫 霰弹对决：本局武器「' + ((WMAP[id] || {}).name || '霰弹枪') + '」');
     } else { p.setWeapon(id, [], 'iron'); }
     return id;
   },
@@ -4759,7 +4792,7 @@ const Game = G.Game = {
     if (!ms || (this.subState === 'ended' && this.state === 'results')) return;
     if (this.subState === 'ended') return;
     const timeUp = (mode !== 'sd' && mode !== 'surv') && ms.timeLeft <= 0;
-    if (mode === 'tdm' || mode === 'sniper' || mode === 'melee' || mode === 'pistol') {
+    if (mode === 'tdm' || mode === 'sniper' || mode === 'melee' || mode === 'pistol' || mode === 'shotgun') {
       if (ms.scoreA >= ms.target) return this.endMatch(true);
       if (ms.scoreB >= ms.target) return this.endMatch(false);
       if (timeUp) this.endMatch(ms.scoreA > ms.scoreB, { draw: ms.scoreA === ms.scoreB });
@@ -5951,6 +5984,7 @@ const Game = G.Game = {
         if (this.mode === 'gg') { if (manual && G.UI && G.UI.toast) G.UI.toast('⛔ 军备竞赛统一武器规则，不能拾取更换'); return false; }
         if (this.mode === 'sniper' && w.cls !== '狙击枪' && w.cls !== '射手步枪') { if (manual && G.UI && G.UI.toast) G.UI.toast('⛔ 狙击对决仅可拾取狙击枪 / 射手步枪'); return false; }
         if (this.mode === 'pistol' && w.cls !== '手枪') { if (manual && G.UI && G.UI.toast) G.UI.toast('🔫 手枪对决仅可拾取手枪'); return false; }   // 第 88 批
+        if (this.mode === 'shotgun' && w.cls !== '霰弹枪') { if (manual && G.UI && G.UI.toast) G.UI.toast('🔫 霰弹对决仅可拾取霰弹枪'); return false; }   // 第 94 批
         const s0 = this.gunScore(a.defForSlot(0)), s1 = this.gunScore(a.defForSlot(1)), nv = this.gunScore(w);
         let idx = -1;
         if (manual) idx = (a.slot === 1) ? 1 : 0;   // 第 43 批：手动 F 任意拾起更换
@@ -6554,9 +6588,9 @@ const Game = G.Game = {
   getHudScore() {
     const ms = this.ms, mode = this.mode, p = this.player;
     let a = 0, b = 0, time = '', obj = '';
-    if (mode === 'tdm' || mode === 'sniper' || mode === 'melee' || mode === 'pistol') {
+    if (mode === 'tdm' || mode === 'sniper' || mode === 'melee' || mode === 'pistol' || mode === 'shotgun') {
       a = ms.scoreA; b = ms.scoreB; time = fmtTime(ms.timeLeft);
-      obj = (mode === 'sniper' ? '狙击对决' : mode === 'melee' ? '🔪 近战对决 · 随机近战武器' : mode === 'pistol' ? '🔫 手枪对决 · 仅手枪' : '团队死斗') + ' · 目标 ' + ms.target + ' 击杀';
+      obj = (mode === 'sniper' ? '狙击对决' : mode === 'melee' ? '🔪 近战对决 · 随机近战武器' : mode === 'pistol' ? '🔫 手枪对决 · 仅手枪' : mode === 'shotgun' ? '🔫 霰弹对决 · 仅霰弹枪' : '团队死斗') + ' · 目标 ' + ms.target + ' 击杀';
     } else if (mode === 'dom') {
       a = Math.floor(ms.scoreA); b = Math.floor(ms.scoreB); time = fmtTime(ms.timeLeft);
       const own = this.map.zones.filter(z => z.owner === 1).length, foe = this.map.zones.filter(z => z.owner === 2).length;
@@ -6754,7 +6788,7 @@ const Game = G.Game = {
     }));
     rows.sort((x, y) => (y.score - x.score) || (y.kills - x.kills));
     let scoreText = '';
-    if (mode === 'tdm' || mode === 'sniper' || mode === 'melee' || mode === 'pistol' || mode === 'dom' || mode === 'koth' || mode === 'kc') scoreText = Math.floor(ms.scoreA) + ' : ' + Math.floor(ms.scoreB);
+    if (mode === 'tdm' || mode === 'sniper' || mode === 'melee' || mode === 'pistol' || mode === 'shotgun' || mode === 'dom' || mode === 'koth' || mode === 'kc') scoreText = Math.floor(ms.scoreA) + ' : ' + Math.floor(ms.scoreB);
     else if (mode === 'sd') scoreText = ms.winsA + ' : ' + ms.winsB;
     else if (mode === 'ffa') { let top = 0; this.actors.forEach(a => { if (a.kills > top) top = a.kills; }); scoreText = pm.kills + ' 杀 · 全场最高 ' + top; }
     else if (mode === 'gg') scoreText = '武器等级 ' + Math.min(p.ggLevel + 1, MODE_WEAPON.gg.length) + ' / ' + MODE_WEAPON.gg.length;

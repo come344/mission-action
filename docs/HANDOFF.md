@@ -2,6 +2,16 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. 第 94 批（新增「霰弹对决」模式 + 云港物流城横条闪烁修复）— 2026-12-27
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **第 94 批：新增模式「霰弹对决」shotgun + 修复 skyport 地面黄色横条闪烁 / v94**（基于 v93 `b4a2171`，分支 `feat/batch94-shotgun-mode-skyport-fix`） |
+| 新玩法 | `MODES` 新增 `shotgun`（14 种）：4v4 / 300s / 40 杀 / 排位；`MODE_WEAPON.shotgun`=全部 36 把霰弹枪；`NO_SKILL_MODES` 含 shotgun；`ggFair` 无养成/无被动/无配件/100 血；`noHex`；禁切配装/禁拾取非霰弹/不可占点；玩家优先背包主武器霰弹枪（否则随机霰弹，三槽统一，复活走 `applyShotgunWeapon`），人机随机霰弹、复活重随机；HUD/计分/结算/排行榜/modeSub/大厅高亮/静态计数 14 种同步。 |
+| 地图修复 | `src/g2_world.js` `laySkyport`：5 条黄色导流线由 `h=0.08`（顶 y=0.08 与中央地台共面 Z-fighting）改为 `h=0.025, y=0.10`（底距地台 0.02m，顶 0.125）；灰色分拣传送带 `h=0.015, y=0.10`（顶 0.115，低于黄条 0.01m）；大战场 1.45× 缩放底距 0.029m。 |
+| 测试 | 新增 `tests/regression/t145_batch94.mjs` 双端 **28/0**（含普通 94m / 加宽 136m 导流线几何高度拦截校验）；适配 `t138/t139/t140` 模式数 13→14；截图 `tests/screenshots/t145_shotgun_pc.png`、`t145_skyport_ground_pc.png`。 |
+| 注意 | 不要再把 skyport 黄条改回 y=0.08/与地台同高；`shotgun` 模式与 melee/pistol 类似但走 `ggFair`（比 pistol 更严格：无随机配件/无被动）；`01_head.html` `.qchip[data-mode="shotgun"]` 高亮、`02_ui.html` 静态计数已改 14。 |
+
 ## 0. 第 93 批（取消隐藏发现奖励）— 2026-12-27
 
 | 项目 | 值 |
