@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# 全量回归（默认 t102–t139 共 38 个文件，顺序执行；可传测试文件名只跑指定项）
+# 全量回归（默认按版本号顺序执行 tests/regression 内全部 t102+ 活跃专项；可传测试文件名只跑指定项）
+# 本地 TaCZ 专项 t144/t146/t147/t148 需要按 docs/HANDOFF.md 准备 gitignore 的验收包与真实 JAR；CI 不运行这些本地资源专项。
 # 用法：
 #   bash scripts/test_full.sh                 # 全量
 #   bash scripts/test_full.sh t139_batch88.mjs t137_batch86.mjs

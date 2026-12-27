@@ -1,7 +1,7 @@
 # 渲染架构与 TaCZ 枪械系统升级计划（Overhaul Plan）
 
 > 任务书：用户附件《游戏架构与TaCZ全面升级任务.md》（2026-12-27）。
-> 稳定基线：`v92`（main `07c64ad`，tag `v92` = `b04c6ad`，全量 42/42、冒烟 7/7、线上 release `7723673048683400413`）。
+> 稳定基线：`v94`（main `652f5ae`，线上 release `7723780762999278803`）；开发分支已本地合并 v94（`86b13b1`）。
 > 开发分支：`feature/rendering-tacz-overhaul`。上下文丢失时先读本文件与 [`TASK_STATUS.md`](TASK_STATUS.md)、[`TECHNICAL_DECISIONS.md`](TECHNICAL_DECISIONS.md)。
 
 ## 0. 范围与原则
@@ -10,10 +10,17 @@
 - 公开仓库不存放/上传 TaCZ 原始或转换后的第三方资源（TaCZ 资源许可 CC BY-NC-ND 4.0）；资源通过官方来源本地下载 + 本地导入/离线打包（`.tacz-cache/`、`dist-local/` 均已 gitignore）。
 - 每阶段有验证证据，不把未验证项标为完成。
 
+## 0.1 当前实施快照（2026-12-27）
+- 官方精确映射 **76 配置 / 42 不同模型**；t144 **35/35**、t146 双端 **24/24** 已通过，P2/P3 软件验收完成。
+- 真实 LesRaisins JAR **76 条目（lradd 29 + lrl 47）**；t147 **24/24** 通过。独立环境逐枪 76/76 双视角与 37/37 shoot；组合环境只宣称 8 个代表条目双视角、6 个 shoot 实测。
+- ACOG 分划与第三方定位 cube 已修复并人工复核；t148 双端 **16/16** 通过快速切枪、音频并发、后台/WebGL 恢复和反复进退。
+- CLI `--report` 与浏览器缺失音效清单已统一；官方/第三方转换报告、双端逐枪矩阵、第三方报告和压力报告均已生成。
+- 当前功能代码冻结，**t102–t148 全量回归执行中**。最新源码尚未提交推送；PR #1、CI、main 合并、v95 tag/Release 和公开部署仍待完成。公开版继续默认无 TaCZ 资源。
+
 ## 1. P0 审查结论（基线）
 - 引擎：Three.js r157 经典全局构建 `src/vendor/three.min.js`（648KB，内联进单文件 HTML），渲染器 `THREE.WebGLRenderer`（WebGL2/WebGL1），SMAA 自定义后处理 `fxTarget/fxEdgeTarget/fxEdgeMat`、阴影、天空、2D 云、Sprite 粒子、程序化低模角色/枪械/载具。
 - 构建：`src/build.py` 按 `src/build.manifest.json` 拼接 6 组脚本 + 3 个 vendor → 单文件 `使命行动.html`（v92 2,813,871 字节）。
-- 自动化：`tests/lib/cdp.mjs` 自研 CDP + 固定随机种子；42 个双端回归（t102–t143）、smoke 7 项、GitHub Actions（check-and-build + smoke）。
+- 自动化：`tests/lib/cdp.mjs` 自研 CDP + 固定随机种子；当前 47 个活跃回归（t102–t148）、smoke 7 项、GitHub Actions（check-and-build + smoke）。本地 TaCZ 专项需要忽略目录内的真实资源，公开 CI 不运行这些资源段。
 - 基准性能/兼容性见 [`TEST_REPORT.md`](TEST_REPORT.md)。
 - 枪械表现：程序化 `buildGun()`（盒体/圆柱） + `buildViewmodel()` + `syncViewmodel()` 程序化摆动/后坐/换弹动画 + `sfx()` WebAudio 合成音效；第三人称角色 `buildOperator()`/`setWeapon()` 调用 `buildGun()`。→ P3 以 TaCZ 导入模型/动画/音效做覆盖层，保留逻辑与回退。
 

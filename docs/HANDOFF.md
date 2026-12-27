@@ -2,37 +2,42 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
-## 0. 第 93 批 overhaul 进行中（先读这里）
+## 0. 渲染 + TaCZ overhaul 当前主线（先读这里）
 
 | 项目 | 值 |
 | --- | --- |
-| 当前分支 / PR | **`feature/rendering-tacz-overhaul`**（从 main `07c64ad` 切出；基线 `14ae103`，实现提交 `49dd4f7`）；**PR #1** https://github.com/come344/mission-action/pull/1 |
-| 任务书 | 用户附件《游戏架构与TaCZ全面升级任务.md》；实施状态见 **`docs/TASK_STATUS.md`**，兼容矩阵见 **`docs/TA_CZ_COMPAT_MATRIX.md`** |
-| 已完成 | P0；P1 RenderCore（WebGL2 主后端 + WebGPU 仅探测上报，D-001）；P2 自适应枪包层/第一人称视模/动画/音效/第三人称 LOD/本地 ZIP 导入/m4a1 闭环；P3 CLI 批量转换 + 官方默认包 30 把映射校验（30/30）+ 4 把代表枪双端实跑；P4 合成 ZIP 导入链路（真实第三方包未测）；P5 双端 SwiftShader 实跑与退出释放，测试/文档已更新 |
-| 关键新增文件 | `src/g8_render.js`、`src/g8_tacz_core.js`、`src/g8_tacz.js`、`tools/tacz/build-bundle.mjs`、`tests/tacz/tacz_core.test.mjs`、`tests/regression/t144_batch93.mjs` |
-| 本地资源/构建（不入库） | `~/.cache/tacz/TACZ`（TaCZ 1.20.1 HEAD `b971bad7ea7d61c7b9b2b8d3a5ab28b058e9eb2a`）；`node tools/tacz/build-bundle.mjs --pack ~/.cache/tacz/TACZ/src/main/resources/assets/tacz/custom/tacz_default_gun --defaults ~/.cache/tacz/TACZ/src/main/resources/assets/tacz/animations --guns m4a1,ak47,glock_17,ai_awp --out .tacz-cache/bundles/multi4.bundle.json`；`python3 src/build.py --out dist-local/tacz-acceptance.html --tacz-bundle .tacz-cache/bundles/multi4.bundle.json`；公开构建 `bash scripts/build.sh` 永远不含 TaCZ 资源 |
-| 已跑验证 | `check.sh` OK；`tacz_core.test.mjs` 5/5；`t144_batch93.mjs`（带本地 4 枪 bundle）双端 **35/0**；公开构建 2,897,696 字节 sha `c051ef4d...`，启动无错；未跑原 42 个全量回归/冒烟（时间所限，PR CI 会跑 smoke，合并前需补全量） |
-| 交接注意 | ① TaCZ 资源 CC BY-NC-ND 4.0，绝不 commit/公开部署 `.tacz-cache/` 与 `dist-local/`；② `G.RenderCore` 接管 renderer.info.autoReset=false，`frame()` 在帧首结算上一帧 draw/tri 并 reset；③ `g8_tacz_core.js` cube 旋转按 TaCZ Y-up 等价公式（D-006），不要改回朴素 Z→Y→X；④ `audioInit` 会调用 `TaczAudio.onAudioReady()` 预解码；⑤ `quitBattle` 调 `releaseFirstPerson()`；⑥ 未完成项在 TASK_STATUS 中如实标 `[ ]`（P4 真实第三方包、其余 26 把枪逐把实跑、非映射武器、真机性能/30 分钟压力、全量回归） |
+| 当前分支 / PR | **`feature/rendering-tacz-overhaul`**；已本地合并 v94（`86b13b1`），该合并及后续最新代码尚未推送；PR #1 https://github.com/come344/mission-action/pull/1 仍是旧阶段 |
+| 稳定线上基线 | main `652f5ae` / tag `v94`；线上 release `7723780762999278803` finished。线上不是 overhaul 完成版 |
+| 任务书与恢复 | 用户附件《游戏架构与TaCZ全面升级任务.md》；先读 **`docs/TASK_STATUS.md`**、`docs/OVERHAUL_PLAN.md`、`docs/TECHNICAL_DECISIONS.md`，不要依赖聊天摘要复刻工具语法 |
+| 官方资源进度 | 真实武器库 **76 个配置精确映射至 42 把不同官方模型**；共享声音/附件池、PCM LRU、内嵌弹匣/OEM 枪托、六槽配件、H 检视、消音与原始 display 音效回退已实现。t146 双端 **24/24**、t144 **35/35** 通过 |
+| 第三方进度 | 真实 LesRaisins JAR **76 条目（lradd 29 + lrl 47）**；t147 **24/24**：独立 76/76 双视角、37/37 shoot；官方预载 8/8 代表条目双视角、6/6 shoot。23 个 glTF 动画明确不支持 |
+| 视觉与压力 | ACOG 分划与第三方定位 cube 均不再误入普通外观，最新截图已人工复核。t148 双端 **16/16**：快速切枪、并发音频、后台/WebGL 恢复和四次进退战斗通过 |
+| 当前构建 | 公开 HTML **2,912,166 字节**，sha256 `df5d9a138838f268da3dd99d42ff66fb96e036c92535307015247554873d4984`；四枪验收 11,854,285 字节；42 枪验收 59,655,928 字节；官方 42 枪 bundle 56,743,937 字节 |
+| 关键文件 | `src/g8_render.js`、`src/g8_tacz_core.js`、`src/g8_tacz.js`、`src/g3_actors.js`、`src/g4_game.js`、`tools/tacz/{build-bundle,render-matrix}.mjs`、`tests/regression/t144_batch93.mjs`、`t146_tacz_expansion.mjs`、`t147_lradd_import.mjs`、`t148_tacz_stress.mjs` |
+| 本地资源（不入库） | 官方：`~/.cache/tacz/TACZ` HEAD `b971bad7ea7d61c7b9b2b8d3a5ab28b058e9eb2a`；bundle：`.tacz-cache/bundles/{multi4,all-mapped}.bundle.json`；第三方：`.tacz-cache/third-party/lradd-1.20.1-0.3.0.jar`（ARR，仅本地）；验收 HTML：`dist-local/` |
+| 必做剩余 | **t102–t148 全量回归执行中**；随后常规 smoke、提交/推送/PR CI；合并 main、v95 tag/GitHub Release；重读 html skill 后发布无资源公开版并更新 TEST_REPORT/RELEASES |
+| 交接注意 | ① 官方 CC BY-NC-ND、第三方 ARR，绝不 commit 或公开部署资源；② WebGL2 是主后端，WebGPU 仅探测；③ 不要改回朴素 cube 旋转（D-006）；④ 不把 glTF/折射/Lua/长重枪管 proxy 写成完整支持；⑤ 真机 GPU/发热/续航无证据；⑥ 全量结果必须读取本次 `tests/logs/full_*.summary.txt`，不能沿用专项结果代替 |
 
-## 1. 当前快照（v92 基线）
+## 1. 当前快照（v95 开发候选）
 
 | 项目 | 值 |
 | --- | --- |
-| 当前批次 / 版本 | **第 92 批（载具装甲 ×3 + 坦克/步战车/直升机武器槽 + 0.5× 变焦 + 地狱火锁定导弹）/ v92** |
-| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；tag `v92` = `b04c6ad`；上一 tag `v91` = `1dcfb80` |
+| 当前批次 / 版本 | **第 95 批：渲染与 TaCZ 资源基础统一升级 / package 95.0.0** |
+| Git 基线 | `origin` = `https://github.com/come344/mission-action`（Public）；稳定 main/tag 仍为 v94；开发分支与本地 v94 合并提交尚待推送 |
 | 线上应用 | `app_17mdm67kryn`（https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn） |
-| 当前线上 release | **v92：`7723673048683400413`（finished）**；上一版 v91：`7723644227334654945` |
-| 构建产物 | 仓库根 `使命行动.html`（Git 忽略；`bash scripts/build.sh` 生成） |
-| 产物大小 / sha256（v92） | **2,813,871 字节** / `8693c19f0cdf3536d77ef75dd56ec2990f3746437d7fea721f4049359539d633` |
+| 当前线上 release | **v94：`7723780762999278803`（finished）**；v95 尚未发布 |
+| 构建产物 | 仓库根 `使命行动.html`（Git 忽略；`bash scripts/build.sh` 生成）；本地带资源验收包只在 `dist-local/` |
+| 产物大小 / sha256（v95 候选） | **2,912,166 字节** / `df5d9a138838f268da3dd99d42ff66fb96e036c92535307015247554873d4984` |
 | 更新时间 | 2026-12-27（UTC+8） |
-| 当前工作区 | v92 提交并推送后保持干净（含交接文档） |
+| 当前工作区 | 功能代码冻结，t102–t148 全量回归执行中；最终结果后提交，不把工作区状态伪写为干净 |
 
-## 2. 当前游戏规模（未变）
+## 2. 当前游戏与工程规模
 
-- 地图 **35** 张：`G.STD_MAPS = 27`、`G.ARMOR_MAPS = 8`、`G.WAR_MAPS = 7`；42 项连通性（35 图 + 7 大战场加宽版）通过。
-- 模式 **13** 种：`tdm, dom, sd, koth, kc, ffa, gg, sniper, melee, pistol, surv, war, armor`。
-- 数据池：武器 **328**、名片 **377**（公开 372 + 隐藏 5）、枪皮肤 **320**、角色/服装 **386**；存档版本 `G.SAVE_VERSION = 3`。
-- 源码：`build.manifest.json` 6 组共 12 个 JS 文件 + 2 个 HTML + build.py；`g4_game` 拆为 4 段、`g5_ui` 拆为 4 段；活跃回归 **42 个（t102–t143）**。
+- 地图 **35** 张：`STD 27 / ARMOR 8 / WAR 7`；v94 已修复云港物流城黄色地面横条 Z-fighting。
+- 大厅模式 **14** 种，包含 v94 新增“霰弹对决”；原有排位、大战场、装甲、生存等逻辑保持回归。
+- 隐藏发现奖励已取消；普通名片、武器、角色、皮肤等既有数据与存档迁移继续由 t139/t140 等回归覆盖。
+- 源码由 `src/build.manifest.json` 分组拼接；当前 `scripts/check.sh` 检查 15 个源码文件及构建/测试脚本；活跃回归为 **t102–t148 共 47 个文件**。
+- TaCZ 本地验收新增 4 个专项：t144 四枪闭环、t146 官方 42 模型、t147 真实第三方 JAR、t148 压力恢复；公开 CI 不携带这些本地资源。
 
 ## 3. 第 92 批（v92）完成内容
 

@@ -1,52 +1,62 @@
 # 任务状态清单（TASK_STATUS）
 
-> 每阶段完成后更新；勾选项必须有测试/提交证据。基线：v92（main `07c64ad`）；开发分支：`feature/rendering-tacz-overhaul`。
-> 最近同步：2026-12-27（第 93 批 overhaul 第一轮实现，见 `docs/HANDOFF.md` §3、`docs/TEST_REPORT.md`、`docs/TA_CZ_COMPAT_MATRIX.md`）。
+> 每阶段完成后更新；勾选项必须有测试/提交证据。稳定线上基线：v94（main `652f5ae`）；开发分支：`feature/rendering-tacz-overhaul`。
+> 最近同步：2026-12-27。恢复顺序：本文件 → `OVERHAUL_PLAN.md` → `HANDOFF.md` → `TEST_REPORT.md` → `TA_CZ_COMPAT_MATRIX.md`。
 
 ## P0 审查与基线
-- [x] 仓库/分支/文档/构建/测试基线检查（v92 42/42 全量、7/7 冒烟；产物 2,813,871 字节）
-- [x] 创建 `feature/rendering-tacz-overhaul` 分支与基线文档（commit `14ae103`）
-- [x] 官方 TaCZ 1.20.1 源码格式调查（gun/display/data/geo/anim/sound/attachment/state machine）
-- [x] 基线性能/兼容性采集（见 TEST_REPORT.md）
+- [x] 仓库、分支、文档、构建、测试与正式发布流程检查。
+- [x] 创建 `feature/rendering-tacz-overhaul`；本地合并 v94（`86b13b1`），保留第 94 批霰弹对决与云港地面闪烁修复。
+- [x] 调查 TaCZ 1.20.1 官方 index/display/data/geometry/animation/sound/attachment/state machine 格式。
+- [x] 记录图形后端选择、资源许可、性能环境和降级边界。
 
 ## P1 图形 API 与共用基础
-- [x] `G.RenderCore` 能力探测/WebGL2 后端/上下文丢失恢复/统一统计（`src/g8_render.js`，接入 Game.init/loop；draw/tri 统计为整帧累计）
-- [x] 动态内部渲染分辨率沿用既有 Game.applyDpr/_perf（RenderCore 统一读取上报）；已记录 D-001 不迁移 WebGPURenderer 的依据，`navigator.gpu` 仅探测上报
-- [x] 共用模型/骨骼动画/事件/资源缓存接口（`G.TaczCore`，供 P2 复用）
-- [x] P1 回归与性能对比（t144 公开构建 RenderCore 项；TEST_REPORT 记录 SwiftShader 数据）
-- [ ] 真实硬件 GPU 上的前后性能/帧率对比与长时间压力（当前环境无 GPU，明确未验证）
+- [x] `G.RenderCore`：WebGL2 主后端、能力探测、统计、上下文丢失恢复；WebGPU 仅探测，未启用（D-001）。
+- [x] 后端无关的模型/骨骼动画/事件/资源缓存接口 `G.TaczCore`，TaCZ 与现有渲染共用。
+- [x] 动态分辨率、画质档位、既有 SMAA/阴影/LOD 与统计保持兼容。
+- [ ] 真实硬件 GPU、真实手机发热/续航/GPU 帧率：当前云环境无法验证，不能标完成。
 
 ## P2 通用枪包兼容层与单枪闭环
-- [x] 宽容 JSON 解析（//、/* */、尾逗号、字符串保护）、错误报告 `{ok,value,error}`
-- [x] Bedrock geometry → Three.js（1/16 单位、骨骼层级、pivot、cube 旋转与 TaCZ Y-up 等价变换、逐面 UV/box UV）
-- [x] Bedrock 动画采样/线性插值/fade 混合/事件触发/声明式 FSM（idle/draw/shoot/reload_tactical/reload_empty；Lua 不执行）
-- [x] 第一人称独立视模层（相机挂点、ADS/冲刺/打针/翻墙/贴墙收枪叠加，高倍镜开镜隐藏）；原程序化枪模保留兜底并隐藏
-- [x] 第三人称 LOD 挂枪（buildOperator / Actor.setWeapon 优先 TaCZ，保留 muzzle 挂点与原 flash sprite）
-- [x] 原始音效与动画事件音画同步（`G.TaczAudio`：OGG decode 缓存、shoot/shoot_3p 样本、距离衰减/低通/左右声像/26ms 节流/声部池/压缩限幅；未映射回退 `sfx()`）
-- [x] 配件节点（scope_acog_ta31 / scope_standard_8x / sight_rmr_dot 挂到 scope_pos；muzzle/grip/stock/laser/extended_mag 数据已收集，游戏侧视觉挂载待扩展）
-- [x] m4a1 单枪闭环：桌面+手机实跑（81 骨骼/9490 三角形/36 clips/原始 OGG 24 缓冲；draw→static_idle、reload_empty 动画+3 事件音、acog 附加、第三人称 LOD、退出释放；截图 `tests/screenshots/t144_batch93_*.png`）
-- [x] 本地 ZIP 导入（零依赖 EOCD/中央目录解析，store/deflate）→ 合成标准包 `demo_carbine` 导入并注册/挂枪（t144）
+- [x] 宽容 JSON、Bedrock geometry、骨骼层级/pivot/cube 旋转、逐面 UV/box UV。
+- [x] Bedrock 动画采样、fade、事件音、idle/draw/fire/reload/run/walk/ADS/inspect 状态映射；Lua 不执行。
+- [x] 第一人称原始模型接管与配件变化重建；第三人称 LOD、muzzle、配件语义与换枪几何释放。
+- [x] 原始 OGG、空间音频、遮挡低通、声部池、限幅、后台恢复；无资源时回退程序化模型/合成音。
+- [x] 六槽配件语义映射，扩容弹匣选择 `reload_*_xmag`，H 键检视，消音枪声。
+- [x] 内嵌 `mag_standard/mag_extended_N/oem_stock_*` 骨骼显隐；无事件音枪械使用其原始 display 换弹/检视音，而非静默或伪造事件。
+- [x] ACOG `division/division2/division_illuminated` 与普通网格分离；修复截图已人工复核，t146 双端整包断言通过。
+- [x] 本地 ZIP/文件夹导入，stored/deflate；共享声音/附件池与按需音频解码。
 
-## P3 官方默认枪包批量 + 音效
-- [x] CLI `tools/tacz/build-bundle.mjs` 批量生成 bundle：官方 70 把中映射游戏武器 **30 把**（默认包 42.9%），30/30 `validateGun` 通过，0 警告（`docs/TA_CZ_COMPAT_MATRIX.md`，69.3 MiB 本地全量 bundle）
-- [x] 4 把代表枪（m4a1/ak47/glock_17/ai_awp）在双端本地 bundle 实跑替换旧表现：模型/动画/换弹/音效/切枪/配件/第三人称（t144 35/0）
-- [x] 原始 OGG、动画事件音画同步、距离低通/声像/声部池/限幅（4 枪 95 个样本解码 0 失败；t144 实跑）
-- [ ] 其余 26 把映射枪逐把浏览器实跑与截图（已过元数据校验，未逐把进浏览器验收）
-- [ ] 全部非映射游戏武器（289−30=259 把）需扩展别名/第三方枪包或保留程序化表现（当前公开构建全部保留程序化表现）
-- [ ] 5 把枪（uzi/mk14/aa12/rpg7/ump45）动画事件表为空 → 事件音需补映射或合成兜底；xmag 扩容换弹动画/枪管/弹夹/握把/枪托/枪口视觉附件未接线
-- [x] 公开构建不内嵌任何 TaCZ 资源；本地 bundle 构建走 `--tacz-bundle` 输出 `dist-local/`，默认公开构建 ~2.9MiB 保持不变
+## P3 官方默认枪包批量接入
+- [x] 真实武器库精确映射 **76 个配置 → 42 把不同官方模型**；排除 TAC-50/timeless50、M200/mrad 等错误型号。
+- [x] 42 枪 CLI 转换、共享池去重；全量 bundle 约 54 MiB，四枪 bundle 约 8.5 MiB，均 gitignore。
+- [x] 最新源码 t146 双端 **24/24**：42/42 第一人称、42/42 第三人称 LOD/muzzle、42/42 原始 shoot 解码、分划板断言、双端矩阵更新；手机声部抢占复验通过。
+- [x] 最新源码 t144 **35/35**：四枪完整配件/动画/音频/合成 ZIP 与公开回退通过；旧“恰好 4 个映射”断言已按精确同族映射修正。
+- [x] 非映射武器继续使用原程序化表现；不把官方未覆盖武器写成已移植。
+- [x] 公开构建不内嵌任何官方或第三方 TaCZ 资源；本地验收包仅在 `dist-local/`。
 
-## P4 第三方枪包兼容
-- [x] 合成标准结构枪包 ZIP（store）在浏览器走完整导入/解析/注册/挂枪链路（t144）
-- [ ] **未完成**：真实第三方 CC 许可枪包（CurseForge/GitHub 开源包）实际下载导入与兼容率统计；当前只有官方默认包 30 把 + 合成包证据，不把合成包当第三方实测
+## P4 真实第三方枪包兼容
+- [x] 真实 LesRaisins Append Pack 1.20.1-0.3.0 JAR 已下载、SHA-256 校验、解压并记录 ARR 许可。
+- [x] CLI 通用 namespace 转换试验；浏览器原始 JAR 独立导入 **76 个条目（lradd 29 + lrl 47）**，不是合成包。
+- [x] 浏览器多 namespace 索引、跨包音效/Bedrock 动画显式复用、glTF 不支持清单、共享池、战斗中导入旧视模释放。
+- [x] t147 最终复跑 **24/24**：独立环境 76/76 第一/第三人称、37/37 可用 shoot 解码；官方预载环境 8/8 代表条目双视角、6/6 shoot 解码；辅助网格、LRU 与退出释放通过。
+- [x] 23 个 glTF 动画明确标记不支持；缺失官方依赖不计作独立包内资源。完整 Bedrock/模型/音效兼容率以 `TACZ_LRADD_IMPORT.json` 为准。
+- [x] ARR 第三方资源不提交、不公开上传、不进入线上 HTML。
 
-## P5 性能、跨平台与验收
-- [x] 桌面 1280×680 + 手机 844×390 SwiftShader 双端实跑（公开构建回退 + 本地 4 枪 bundle：t144 35/0；t144 截图）
-- [x] 退出战斗释放第一人称视模（camera 无 tacz_fp_anchor 残留），模型构建缓存/单帧统计；本地 bundle 启动无脚本报错
-- [x] 文档/测试/资源完整性：`tests/tacz/tacz_core.test.mjs` 5/5；`t144` 35/0；`check.sh` 通过；兼容矩阵/决策/资源来源/交接/CHANGELOG/RELEASES 已更新
-- [x] GitHub：overhaul 源码/测试/工具/文档提交到 `feature/rendering-tacz-overhaul` 并推送，创建 PR（见 HANDOFF 最新提交与 PR）
-- [ ] **未完成**：真实手机 GPU/桌面 GPU 性能对比、30 分钟以上长时间压力/内存曲线、WebGPU 启用（不启用，仅记录依据）、公开部署（任务约束不公开部署第三方资源；是否部署无 bundle 公开版待 PR 合并后按常规流程处理）
+## P5 双端回归、性能与资源释放
+- [x] 已有双端 1280×680 / 844×390 SwiftShader 测试体系与固定随机种子。
+- [x] PCM LRU：桌面 192 MiB、触屏 96 MiB；此前整包实测未超上限，手机模拟端发生回收且解码无失败。
+- [ ] 最新源码常规 smoke、t102–t148 全量回归。
+- [x] t148 双端 **16/16**：42 枪两轮快速切换、100 次并发枪声、后台 AudioContext 恢复、WebGL 丢失/恢复、四次反复进退战斗；视模唯一、PCM 不越界、无未处理异常。
+- [x] 最新官方与第三方双端/实跑截图人工复核；性能数据以 SwiftShader 报告为限，不冒充真机结果。
+- [ ] 真实硬件 30 分钟压力：当前环境不具备验证条件，保留为明确的设备验证项，不阻塞软件验收结论但也不伪报完成。
 
-## 阻塞与说明
-- 公开仓库不存放 TaCZ 资源（CC BY-NC-ND 4.0）；真实官方资源测试在本地 `~/.cache/tacz/TACZ` + `.tacz-cache/bundles/` 执行并记录 commit 与结果；CI 无本地资源时 t144 跳过真资源段（保留合成 ZIP 与公开回退段），本地验收 35/0 含全部真资源段。
-- 当前环境为云端 Linux + Chromium headless SwiftShader（无硬件 GPU）；真实设备性能/发热/续航未验证，不标记完成。
+## 最终工程与发布
+- [ ] 同步全部任务文档、测试矩阵、版本号和 CHANGELOG。
+- [ ] 阶段提交并推送 `feature/rendering-tacz-overhaul`，更新 PR #1，等待当前提交 CI。
+- [ ] CI 通过后合并 main，创建新 tag/GitHub Release。
+- [ ] 重新读取 html skill，发布**无第三方资源**的公开构建并验证 release finished。
+- [ ] 最终仅交付最新 online_url 与简洁验收摘要，不交付本地 ARR/CC 资源包。
+
+## 阻塞与边界
+- 官方资源 CC BY-NC-ND 4.0、LesRaisins/Modern Warfare 为 ARR；公开仓库和公开 HTML 均不得携带这些资源。
+- 当前环境为 Linux headless Chromium + SwiftShader；真实硬件 GPU/手机性能、发热和续航没有证据。
+- TaCZ Lua 不执行；复杂 Molang/粒子时间轴不完整；glTF 动画未支持；瞄镜折射未实现；长/重枪管为明确 proxy；第三人称使用现有角色姿态和 TaCZ LOD，而非完整 TaCZ 第三人称动画系统。

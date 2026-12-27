@@ -81,8 +81,12 @@ test('CLI tools/tacz/build-bundle.mjs：合成官方格式枪包 → tacz-web-bu
   assert.equal(g.model.bones.length, 2);
   assert.equal(g.anim.clips.loop === undefined, true);
   assert.equal(g.anim.clips.static_idle.loop, true);
-  assert.equal(g.sounds.shoot.length, 1); assert.ok(g.sounds.shoot[0].startsWith('data:audio/ogg;base64,'));
-  assert.ok(g.events['tacz:demo/demo_fire'] && g.events['tacz:demo/demo_fire'][0].startsWith('data:audio/ogg'));
+  assert.equal(g.sounds.shoot.length, 1); assert.ok(g.sounds.shoot[0].$sound);
+  assert.ok(b.soundData[g.sounds.shoot[0].$sound].startsWith('data:audio/ogg;base64,'));
+  assert.ok(g.events['tacz:demo/demo_fire'] && g.events['tacz:demo/demo_fire'][0].$sound);
+  assert.ok(b.soundData[g.events['tacz:demo/demo_fire'][0].$sound].startsWith('data:audio/ogg'));
+  // 同一事件的枪级与包级引用必须共享同一个声音池键，不能重复存 Base64。
+  assert.equal(g.events['tacz:demo/demo_fire'][0].$sound, b.events['tacz:demo/demo_fire'][0].$sound);
   assert.equal(C.validateGun(g).ok, true);
   fs.rmSync(tmp, { recursive: true, force: true });
 });

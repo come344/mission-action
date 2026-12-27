@@ -89,7 +89,7 @@ if (!fs.existsSync(LOCAL)) {
       for (let i = 0; i < 300; i++) { if (await ev('!!(window.G&&G.Game&&G.UI&&G.UI.screen==="menu")')) break; await wait(100); }
       chk(tag + ' 本地 bundle 启动无脚本错误', b.errors.length === 0, b.errors.slice(0, 3));
       const boot = J(await ev(`JSON.stringify((()=>{ const s=G.TaczRuntime.stats(); return {active:s.active,guns:s.guns,ids:s.ids,mapped:s.mapped.map(x=>x.game+'→'+x.tacz),warn:s.warnings,err:s.errors,len:document.getElementById('tacz-bundle').textContent.length}; })())`));
-      chk(tag + ' 内联 bundle 已加载：4 把原始枪（m4a1/ak47/glock_17/ai_awp）+ 4 个游戏武器映射，0 警告 0 错误', boot.active && boot.guns === 4 && ['m4a1', 'ak47', 'glock_17', 'ai_awp'].every(x => boot.ids.includes(x)) && boot.mapped.length === 4 && boot.warn === 0 && boot.err.length === 0, boot);
+      chk(tag + ' 内联 bundle 已加载：4 把原始枪（m4a1/ak47/glock_17/ai_awp），精确同族映射不少于 4，0 警告 0 错误', boot.active && boot.guns === 4 && ['m4a1', 'ak47', 'glock_17', 'ai_awp'].every(x => boot.ids.includes(x)) && boot.mapped.length >= 4 && boot.mapped.every(x => boot.ids.includes(x.split('→')[1])) && boot.warn === 0 && boot.err.length === 0, boot);
       const val = J(await ev(`JSON.stringify(Object.values(G.TaczRuntime.guns).map(g=>{const v=G.TaczCore.validateGun(g); return {id:g.id,ok:v.ok,clips:Object.keys(g.anim.clips).length,bones:g.model.bones.length,mesh:g.model.bones.reduce((a,x)=>a+x.cubes.length,0),snd:Object.keys(g.sounds).length,ev:Object.keys(g.events).length,att:Object.values(g.attachments).reduce((a,x)=>a+x.length,0)};}))`));
       chk(tag + ' 4 把枪元数据齐全：模型骨骼/立方体、36± 动画 clips、多音效、动画事件、配件（scope/muzzle/grip/stock/...）', val.every(v => v.ok && v.bones > 40 && v.clips >= 20 && v.snd >= 5 && v.ev >= 20 && v.att >= 6), val);
 

@@ -236,7 +236,10 @@
       // 3) 每骨骼合并 cubes 几何
       const tex = textureSrc ? this.makeTexture(textureSrc, { lod: opts.lod, anisotropy: opts.anisotropy }) : null;
       const mat = new THREE.MeshLambertMaterial({ map: tex || null, color: tex ? 0xffffff : 0x8b95a0, side: THREE.DoubleSide, transparent: false, alphaTest: 0.02 });
-      let meshes = 0, tris = 0, cubesN = 0;
+      let meshes = 0, tris = 0, cubesN = 0, helperMeshes = 0;
+      // TaCZ 用带 cube 的定位骨骼保存挂点/相机/视角。官方贴图常让这些标记透明，
+      // 第三方皮肤却会把它们渲染成巨大色块；只隐藏网格，保留骨骼供动画和配件定位。
+      const isHelperBone = name => /(?:^|_)pos$/.test(name) || /^(?:muzzle_flash|camera|positioning2?|thirdperson_hand|ground|fixed|view|idle_view|iron_view|constraint|shell2?)$/.test(name) || /^refit_.*_view$/.test(name);
       const box = new THREE.Box3();
       for (const item of boneList) {
         const b = item.def; const bp = b.pivot || [0, 0, 0];
@@ -287,14 +290,16 @@
           g.computeBoundingSphere(); g.computeBoundingBox();
           const m = new THREE.Mesh(g, mat);
           m.frustumCulled = opts.frustumCulled !== false;
-          m.userData.taczMesh = true; m.userData.bone = b.name;
-          item.grp.add(m); meshes++; tris += idx.length / 3;
+          const helper = isHelperBone(b.name);
+          m.visible = !helper; m.userData.taczMesh = true; m.userData.bone = b.name; m.userData.taczHelper = helper;
+          item.grp.add(m); if (helper) helperMeshes++; else { meshes++; tris += idx.length / 3; }
         }
       }
       root.updateMatrixWorld(true);
-      // 真实世界包围盒（含骨骼枢轴链 + 旋转）
-      const wbox = new THREE.Box3().setFromObject(root);
-      if (wbox.min && isFinite(wbox.min.x) && isFinite(wbox.max.x)) box.copy(wbox);
+      // 真实世界包围盒（含骨骼枢轴链 + 旋转），排除定位/视角辅助网格。
+      const wbox = new THREE.Box3();
+      root.traverse(o => { if (o.isMesh && !o.userData.taczHelper && o.geometry && o.geometry.boundingBox) wbox.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); });
+      if (!wbox.isEmpty() && isFinite(wbox.min.x) && isFinite(wbox.max.x)) box.copy(wbox);
       // 4) 枪口 / 瞄具挂点（优先模型骨骼；否则按 -Z 包围盒端点）
       const findBone = (names) => { for (const n of names) if (boneMap[n]) return boneMap[n]; return null; };
       let muzzleNode = findBone(['muzzle_pos', 'muzzle', 'muzzle_flash']);
@@ -306,7 +311,7 @@
       const lensBone = findBone(['scope', 'lens', 'ocular', 'scope_view', 'red_illuminated']);
       const bounds = { min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z], size: [0, 0, 0] };
       bounds.size = [Math.max(0.01, box.max.x - box.min.x), Math.max(0.01, box.max.y - box.min.y), Math.max(0.01, box.max.z - box.min.z)];
-      const stats = { bones: srcBones.length, cubes: cubesN, meshes, triangles: Math.round(tris), material: 1 };
+      const stats = { bones: srcBones.length, cubes: cubesN, meshes, helperMeshes, triangles: Math.round(tris), material: 1 };
       return { root, boneMap, bones: boneList, muzzle: muzzleNode, scopeBone, lensBone, bounds, stats, material: mat, texture: tex };
     },
 

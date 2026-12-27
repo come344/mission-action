@@ -1978,6 +1978,8 @@ const Game = G.Game = {
       if (e.code === 'ControlLeft' && !this.playerLocked && p.alive && !p.vehicle) { e.preventDefault(); this.input.sprintCtrl = true; this.input.sprintHeld = true; this.input.sprintStyle = 0; return; }
       // 第 12 批：海克斯三选一改为 Alt 键呼出（原 H 键位偏远）；呼出时主动释放鼠标指针
       if (isAlt) { if (!ui.modalOpen && !this.playerLocked) { if (this.noHex) G.UI.toast('⛔ ' + (this.cfg.ranked ? '排位赛' : (this.mode === 'melee' ? '近战对决' : this.mode === 'pistol' ? '手枪对决' : this.mode === 'shotgun' ? '霰弹对决' : '爆破 / 军备竞赛模式')) + '已禁用海克斯强化'); else ui.openHexChoice(); } return; }
+      // TaCZ 本地资源启用时：H 检视（仅表现层；无原始动画/资源的武器不触发、不改变数值与其他键位）
+      if (e.code === 'KeyH' && !this.playerLocked && p.alive && !p.vehicle && !p.reloading && p.switchT <= 0 && G.TaczRuntime && G.TaczRuntime.requestInspect) G.TaczRuntime.requestInspect(p.weapon, p.mag);
       if (e.code === 'KeyV') this.toggleView();
       if (e.code === 'KeyF') {
         if (this.subState === 'spectate') this.spectateNext();

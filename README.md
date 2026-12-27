@@ -54,12 +54,24 @@ node tools/tacz/build-bundle.mjs --pack <TACZ>/src/main/resources/assets/tacz/cu
   --guns m4a1,ak47,glock_17,ai_awp --out .tacz-cache/bundles/multi4.bundle.json
 # 3) 构建本地带资源版本（输出到 dist-local/，不入库）
 python3 src/build.py --out dist-local/tacz-acceptance.html --tacz-bundle .tacz-cache/bundles/multi4.bundle.json
-# 4) 跑专项（桌面+手机；无本地 bundle 时自动跳过真资源段，仅测公开回退与合成 ZIP 导入）
+# 4) 跑四枪专项（桌面+手机；无本地 bundle 时自动跳过真资源段，仅测公开回退与合成 ZIP 导入）
 node tests/regression/t144_batch93.mjs
 node --test tests/tacz/tacz_core.test.mjs
+
+# 5) 可选：生成并验收当前 76 配置 / 42 官方模型整包
+node tools/tacz/build-bundle.mjs --pack <TACZ>/src/main/resources/assets/tacz/custom/tacz_default_gun \
+  --defaults <TACZ>/src/main/resources/assets/tacz/animations --guns all --out .tacz-cache/bundles/all-mapped.bundle.json
+python3 src/build.py --out dist-local/tacz-all-mapped.html --tacz-bundle .tacz-cache/bundles/all-mapped.bundle.json
+node tests/regression/t146_tacz_expansion.mjs
+node tests/regression/t148_tacz_stress.mjs   # 快速切枪/并发音频/后台与 WebGL 恢复/反复进退
+node tools/tacz/render-matrix.mjs           # 从 t146 实测 JSON 重建 42 枪 Markdown 矩阵
+
+# 6) 可选：真实第三方 JAR 验收（ARR，仅本地；需先准备对应文件）
+# .tacz-cache/third-party/lradd-1.20.1-0.3.0.jar
+node tests/regression/t147_lradd_import.mjs
 ```
 
-运行游戏后可在「设置 → 🔫 TaCZ 枪械资源」直接导入本地枪包 ZIP（仅保存在本机浏览器内存）。详细设计/兼容矩阵/未完成项见 `docs/TECHNICAL_DECISIONS.md`、`docs/TA_CZ_COMPAT_MATRIX.md`、`docs/TASK_STATUS.md`。
+运行游戏后可在「设置 → 🔫 TaCZ 枪械资源」直接导入本地枪包 ZIP/JAR（仅保存在本机浏览器内存）。支持同一包内多个 namespace；引用其他包的音效/动画时，只有对应资源已经加载才会复用并记录依赖。glTF 动画、Lua、复杂 Molang、粒子时间轴与瞄镜折射的边界见兼容矩阵。详细设计/兼容矩阵/未完成项见 `docs/TECHNICAL_DECISIONS.md`、`docs/TA_CZ_COMPAT_MATRIX.md`、`docs/TASK_STATUS.md`。
 
 ## 云存档后端
 
