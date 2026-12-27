@@ -5,7 +5,7 @@
 ```text
 tests/
 ├── lib/cdp.mjs          # 零依赖 CDP 驱动（Chromium + WebSocket；默认固定随机种子）
-├── regression/          # v96 活跃套件 t153–t159（M2–M6 + M7.1）；t152 为 M1 历史四枪验收；t102–t151 为 v95 及更早历史回归（不再默认执行）
+├── regression/          # v96 活跃套件 t153–t160（M2–M6 + M7.1 + M7.2）；t152 为 M1 历史四枪验收；t102–t151 为 v95 及更早历史回归（不再默认执行）
 ├── screenshots/         # 测试输出截图（Git 忽略；保留 .gitkeep）
 └── logs/                # test_full/test_one/输出矩阵（Git 忽略；保留 .gitkeep）
 server/cloud-sync.test.mjs   # 云后端 Node 内置测试（无需浏览器）
@@ -31,18 +31,18 @@ bash scripts/check.sh                        # 语法 + ESLint + 跨文件声明
 bash scripts/preflight.sh                    # AI 交接门禁（改 src/ 必须同步文档/版本/测试）
 bash scripts/build.sh                        # 构建仓库根 使命行动.html（公开，零 TaCZ 资源）
 bash scripts/test_one.sh t157_v96_m6.mjs     # 单跑（日志写入 tests/logs/t157_v96_m6.log）
-bash scripts/test_smoke.sh                   # check + build + 公开/本地 smoke：t153–t159（本地有 M6 构建时自动复用）
-bash scripts/test_full.sh                    # v96 全量验收：默认 t153–t159（可传文件名只跑指定项）
+bash scripts/test_smoke.sh                   # check + build + 公开/本地 smoke：t153–t160（本地有 M6 31 枪构建时自动复用）
+bash scripts/test_full.sh                    # v96 全量验收：默认 t153–t160（可传文件名只跑指定项）
 node --test server/cloud-sync.test.mjs       # 云后端自测
 node --test tests/tacz/tacz_core.test.mjs    # TaCZ 解析/动画/CLI 合成包单测
 node scripts/balance_report.mjs              # 平衡/地图体检（--no-match 跳过 30s 自动对局）
 TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 ```
 
-- `scripts/test_smoke.sh` 默认 `t153_v96_m2.mjs t154_v96_m3.mjs t155_v96_m4.mjs t156_v96_m5.mjs t157_v96_m6.mjs t158_v96_m71.mjs t159_v96_m71_modes.mjs`；若存在 `dist-local/mission-action-v96-m6.html` 则自动 export `COD_TACZ_TEST_HTML` 统一使用 31 枪完整版；若本地有 `node_modules/three` 且存在 `.tacz-cache/bundles/v96-selected.bundle.json` 则构建 WebGPU 原型供 t156 验证；无本地原型产物时 t156 明确打印 `SKIP` 并只跑公开版与 RenderCore 断言（CI 友好，不误报失败也不伪造原型通过）。
-- `scripts/test_full.sh` 不因单个失败中止，日志写入 `tests/logs/full_<时间>.log` 与 `.summary.txt`；失败退出码非 0。默认不再跑旧 t102–t151（它们断言 v95 的旧枪程序化/榜单/玩家聊天/公开无资源直接开战等已删除行为；v96 以 t153–t159 作为替代功能验收，不靠只删测试制造全绿）。t158 在缺少 `.tacz-cache/official/tacz_default_gun_b971bad7.jar` 时明确 SKIP 真实 JAR 浏览器段（保留静态/单测断言），t159 在缺少本地 31 枪完整版时明确 SKIP 本地 14 模式段（保留公开拦截断言）。本地存在 `dist-local/mission-action-v96-m6.html` 时自动 export `COD_TACZ_TEST_HTML` 统一复用；t153/t154/t155/t157 默认本地构建也统一指向该 M6 文件；公开/CI 无本地资源时自动 `SKIP` 本地段。
+- `scripts/test_smoke.sh` 默认 `t153_v96_m2.mjs t154_v96_m3.mjs t155_v96_m4.mjs t156_v96_m5.mjs t157_v96_m6.mjs t158_v96_m71.mjs t159_v96_m71_modes.mjs t160_v96_m72_pc_hints.mjs`；若存在 `dist-local/mission-action-v96-m6.html` 则自动 export `COD_TACZ_TEST_HTML` 统一使用 31 枪完整版；若本地有 `node_modules/three` 且存在 `.tacz-cache/bundles/v96-selected.bundle.json` 则构建 WebGPU 原型供 t156 验证；无本地原型产物时 t156 明确打印 `SKIP` 并只跑公开版与 RenderCore 断言（CI 友好，不误报失败也不伪造原型通过）。
+- `scripts/test_full.sh` 不因单个失败中止，日志写入 `tests/logs/full_<时间>.log` 与 `.summary.txt`；失败退出码非 0。默认不再跑旧 t102–t151（它们断言 v95 的旧枪程序化/榜单/玩家聊天/公开无资源直接开战等已删除行为；v96 以 t153–t160 作为替代功能验收，不靠只删测试制造全绿）。t158 在缺少 `.tacz-cache/official/tacz_default_gun_b971bad7.jar` 时明确 SKIP 真实 JAR 浏览器段（保留静态/单测断言），t159 在缺少本地 31 枪完整版时明确 SKIP 本地 14 模式段（保留公开拦截断言）。t160 在缺少本地 31 枪完整版时明确 SKIP 桌面/手机真实开局段（保留公开静态断言）。本地存在 `dist-local/mission-action-v96-m6.html` 时自动 export `COD_TACZ_TEST_HTML` 统一复用；t153/t154/t155/t157/t160 默认本地构建也统一指向该 M6 文件；公开/CI 无本地资源时自动 `SKIP` 本地段。
 - t157 三轮反复进退段在 M7 已隔离随机首次贴图懒加载（临时固定 Bot 武器/配件/瞄具/枪皮与回大厅随机轮换，仅测退出释放与逐轮差分；探针确认共享 `TaczCore._texCache` 为会话级有界缓存，`geo=84` 稳定，不是泄漏）；逐枪段/随机 Bot/大厅随机行为不变。
-- CI 的 `smoke` job 在无本地受限资源环境顺序运行 t153–t159 的公开/静态/跳过分支（t156 跳过原型独立页与原型产物断言，t158 跳过真实官方 JAR 段，t159 跳过本地 14 模式段，保留公开版/静态完整断言）；`check-and-build` 额外运行 `server/cloud-sync.test.mjs` 与 `tests/tacz/tacz_core.test.mjs`。
+- CI 的 `smoke` job 在无本地受限资源环境顺序运行 t153–t160 的公开/静态/跳过分支（t156 跳过原型独立页与原型产物断言，t158 跳过真实官方 JAR 段，t159 跳过本地 14 模式段，t160 跳过本地桌面/手机开局段，保留公开版/静态完整断言）；`check-and-build` 额外运行 `server/cloud-sync.test.mjs` 与 `tests/tacz/tacz_core.test.mjs`。
 
 ## 3. v96 活跃回归清单
 
@@ -55,6 +55,7 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 | `t157_v96_m6.mjs` | M6：31 枪逐枪深验——资源/模型/贴图/动作清单/核心 OGG 解码、TP LOD+常用配件（≥1 真实可见、0 fallback）、FP draw→idle、26 枪 ADS clip + 5 手枪 ADS idle 兜底状态、玩家实射扣弹/火光/OGG、战术+空仓换弹 clip+事件音+回落、put_away、Bot setWeapon→fireAt 实射+第三人称 OGG、31 枪急速轮切与真实槽位切换、3 轮反复进退几何/贴图稳定、退出释放、双端 0 错误（35 项） |
 | `t158_v96_m71.mjs` | M7.1：`_texCache` 有界/完整源键防碰撞/owner 安全释放/统计静态与单测；真实官方 TaCZ JAR 导入、重复导入、同页刷新恢复、干净进程恢复、清除与 GC 堆内存、真实资源四枪构建与 TDM 安全释放（18 项；无本地官方 JAR 时 SKIP 浏览器段） |
 | `t159_v96_m71_modes.mjs` | M7.1：当前全部 14 模式轻量 Smoke —— 公开无资源版全拦截；本地 31 枪完整版逐模式初始化（玩家/Bot/队伍/武器池/模式状态/禁用标志/FP 视模）、2 帧推进、退出清理与贴图缓存有界保护（8 项；无本地 31 枪完整版时 SKIP 本地段） |
+| `t160_v96_m72_pc_hints.mjs` | M7.2：电脑端游戏内取消操作提示 —— 静态断言移除开镜/收镜、双击 W 奔跑、长按 G 握雷等 toast；PC 视角/载具变焦/登车/载具 HUD/配装条/海克斯/连杀键位文案清理；本地 31 枪完整版桌面真实输入模拟（功能正常、0 toast、事件提示保留）与手机端触屏 ADS/提示保留（18 项；无本地 31 枪完整版时 SKIP 桌面/手机段） |
 | `t152_v96_m1.mjs` | 历史 M1 四枪闭环验收（其四枪白名单/SAVE_VERSION=4 断言被后续里程碑取代，仅作历史参考，不纳入默认套件） |
 
 - 旧 t102–t151 保留在仓库作为 v95 行为与问题定位的历史参考；其断言依赖旧程序化枪械、已删除的虚拟榜单/玩家聊天或公开无资源直接开战，v96 不适用也不伪造通过。
@@ -68,7 +69,7 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 
 ## 5. 如何为新批次写验收测试
 
-1. 命名：v96 当前最后一个为 `t159_v96_m71_modes.mjs`，下一项从 `t160_*.mjs` 递增；新功能必须新增自己的双端断言，不能只复用既有专项。
+1. 命名：v96 当前最后一个为 `t160_v96_m72_pc_hints.mjs`，下一项从 `t161_*.mjs` 递增；新功能必须新增自己的双端断言，不能只复用既有专项。
 2. 文件头统一路径头（`import { launch } from '../lib/cdp.mjs';` + `fileURLToPath` 解析根），禁止写绝对路径；断言函数 `chk(name, ok, info)`，结尾打印 `[名称] pass / total PASS` 并按 fail 退出。
 3. 同时覆盖桌面 `1280×680` 与手机横屏 `844×390`（`launch({ mobile:true })`）；本地资源测试用 `COD_TACZ_TEST_HTML || path.join(ROOT,'dist-local',...)` 并在缺失时 `SKIP` 而不是 FAIL/伪造 PASS。
 4. 等待用轮询（如 `for (let i=0;i<300;i++){ if(await ev(...)) break; await wait(100); }`），避免固定 sleep 在高负载下偶发；`ev` 返回结构化值，字符串取回请用 `J(await ev(\`JSON.stringify(...)\`))`，避免二次 JSON.parse。

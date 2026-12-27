@@ -2,6 +2,16 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## v96 主线（2026-12-28）—— M7.2 小修：电脑端取消游戏内操作提示
+
+| 项目 | 值 |
+| --- | --- |
+| 分支 / 提交 | `feature/v96-core-modernization`；M7.2 实现提交（`v96 M7.2: remove PC in-game operation prompts while keeping event and touch feedback`，commit 见 `git log -1`）；不改 main、不移动 `v96` tag、不线上发布 |
+| 进度 | **M0–M7.2 ✅ 完成**；按用户 2026-12-28 截图反馈，取消电脑端游戏内操作提示（「开镜 / 开镜关闭」等）；保留事件/战斗提示与手机触屏反馈；未改 31 枪白名单/平衡/单机化；继续暂停新增功能，等待真实设备 D1–D8 |
+| M7.2 完成项 | `src/g4_game.js`：移除右键开镜/收镜 toast（「🔭 开镜」「开镜关闭」）、双击 W「🏃 奔跑！」、长按 G「🔥 手雷已握紧」toast；视角切换 toast 仅触屏端显示；配装切换/海克斯/连杀提示 PC 文案去掉键位括注（按 ~ / 按 Alt / 按 E），触屏提示保留。`src/g4_vehicles.js`：PC 登车 toast 只保留「已登上『载具名』」；右键/HUD 0.5× 变焦 toast 仅触屏显示；地狱火锁定 toast PC 去掉「左键发射」；无车提示去掉键位。`src/g5_ui.js`：载具 HUD PC 不再显示「左键开火 · 1/2/3 切武器 · 右键变焦 · F 下车」，近车/装甲开场提示去掉 F / 点击键位，配装条 PC 去掉「按 ~ 切换 / ~ 继续切换」；触屏 HUD 与提示保留。新增 `tests/regression/t160_v96_m72_pc_hints.mjs`；`scripts/test_smoke.sh`、`scripts/test_full.sh` 默认列表加入 t160（公开/CI 无本地 31 枪版时明确 SKIP 桌面/手机开局段，保留静态/公开断言） |
+| 测试 / 构建 | `t160` 本地 **18/18 PASS**（桌面真实 TDM 输入模拟：右键开/收镜、双击 W 奔跑、长按 G 握雷、V 视角、载具变焦全部生效但 0 toast、0 错误；配装提示条保留配装信息无键位；事件配装 toast 保留；手机触屏 ADS 按钮与提示保留）；公开无本地资源 **5/5 + 2 SKIP**；`tacz_core.test.mjs` **8/8**；`server/cloud-sync.test.mjs` **1/1**；`bash scripts/test_smoke.sh` **8/8 PASS**（`tests/logs/v96_m72_smoke.log`）；`bash scripts/test_full.sh` **8/8 PASS**（`tests/logs/full_20261228_003710.log` / `.summary.txt`：t153 38/38、t154 40/40、t155 27/27、t156 36/36、t157 35/35、t158 18/18、t159 8/8、t160 18/18）；公开 `使命行动.html` 2,867,948 字节 SHA-256 `f375830d0a831786a3a83fb293ddc058d16cd769a9cbf4ad3a03356a9294f27e`；本地 31 枪 `dist-local/mission-action-v96-m6.html` 48,106,800 字节 SHA-256 `28ee04592fac083431f3a5f65c60328086c2027ffa1e78130b479a8a9e8cf9cb`（gitignore）；WebGPU 原型 1,786,597 字节 SHA-256 `59a946caf573617ecc8e70cb65b4b07fdeea872b113be6fccf8ef6603c10a9e2`；package **96.7.1**；GitHub Actions 待推送后回填 |
+| 边界 / 下一步 | 未覆盖线上、未建 Release、未移动 `v96` tag、未合并 main；受限 TaCZ 资源不入库；31 枪私有本地构建仅通过云电脑私有文件交付；M7.1 最终报告/真机清单保持有效，下一步仍等待用户按 `docs/V96_REAL_DEVICE_CHECKLIST.md` 执行 D1–D8 |
+
 ## v96 主线（2026-12-27）—— M7.1 完成：缓存加固、真实官方 JAR 导入、全模式 Smoke 与私有本地构建收口
 
 | 项目 | 值 |

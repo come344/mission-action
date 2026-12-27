@@ -1943,7 +1943,7 @@ const Game = G.Game = {
       }
       // 第 24 批：长按 G 蓄力、松开再扔（轻点 G 也照常投出）；蓄力期间显示引臂姿态，松开后播放甩臂动作
       if (e.code === 'KeyG' && !this.playerLocked && !p.vehicle && p.alive) {
-        if (p.lethalCd <= 0 && !this.noSkills) { this.input.grenadeHold = true; p.adsHeld = false; p.fireHeld = false; sfx('ui'); if (G.UI && G.UI.toast) G.UI.toast('🔥 手雷已握紧 · 松开 G 投出'); }
+        if (p.lethalCd <= 0 && !this.noSkills) { this.input.grenadeHold = true; p.adsHeld = false; p.fireHeld = false; sfx('ui'); }
         else if (p.lethalCd > 0) { if (G.UI && G.UI.toast) G.UI.toast('投掷物冷却中 ' + Math.ceil(p.lethalCd) + 's'); }
       }
       if (e.code === 'KeyQ' && !this.playerLocked && !p.vehicle) p.throwGrenade('tactical');
@@ -1951,7 +1951,7 @@ const Game = G.Game = {
       if (e.code === 'KeyW' && !this.playerLocked && p.alive && !p.vehicle) {
         const _now = performance.now();
         if (this.input.sprintLatch) { /* 已奔跑中 */ }
-        else if (_now - (this.input.wTapT || 0) < 320) { this.input.sprintLatch = true; this.input.wTapT = 0; if (G.UI && G.UI.toast) G.UI.toast('🏃 奔跑！'); sfx('step'); }
+        else if (_now - (this.input.wTapT || 0) < 320) { this.input.sprintLatch = true; this.input.wTapT = 0; sfx('step'); }
         else this.input.wTapT = _now;
       }
       if (e.code === 'KeyE' && !this.playerLocked && !p.vehicle) this.useStreak();
@@ -2035,7 +2035,6 @@ const Game = G.Game = {
           this.toggleVehicleZoom(p.vehicle);
         } else if (p.alive && !this.playerLocked && !p.wdef.melee && !p.reloading) {
           p.adsHeld = !p.adsHeld;
-          if (G.UI && G.UI.toast) G.UI.toast(p.adsHeld ? '🔭 开镜' : '开镜关闭');
           sfx('ui');
         }
       }
@@ -2863,7 +2862,7 @@ const Game = G.Game = {
       this.camSnap = true;
     } else if (p && p.mesh) { p.mesh.visible = false; }
     sfx('ui');
-    if (G.UI && G.UI.toast) G.UI.toast(next ? '👁 已切换第三人称越肩视角（十字准心保持显示，V 键可切换）' : '👁 已切换第一人称视角（V 键可切换）');
+    if (G.UI && G.UI.toast && this.isTouch) G.UI.toast(next ? '👁 已切换第三人称越肩视角' : '👁 已切换第一人称视角');
     if (G.UI && G.UI.syncViewBtn) G.UI.syncViewBtn();
     return next;
   },
@@ -3561,7 +3560,7 @@ const Game = G.Game = {
       p.hexCharges++;
       p.hexKillNext = k + STEP;
       p.hexNextAt = this.time + (G.HEX_CHARGE_CD || 12);
-      G.UI.toast('◈ 海克斯能量 +1（当前 ' + p.hexCharges + '/' + MAXC + ' 次 · 每 ' + STEP + ' 杀 +1，' + (G.HEX_CHARGE_CD || 12) + ' 秒冷却 · 已选 ' + (p.hexPicks || 0) + '/' + MAXP + ' 次 · ' + (this.isTouch ? '点左侧「海克斯」' : '按 Alt') + ' 三选一）');
+      G.UI.toast('◈ 海克斯能量 +1（当前 ' + p.hexCharges + '/' + MAXC + ' 次 · 每 ' + STEP + ' 杀 +1，' + (G.HEX_CHARGE_CD || 12) + ' 秒冷却 · 已选 ' + (p.hexPicks || 0) + '/' + MAXP + ' 次' + (this.isTouch ? ' · 点左侧「海克斯」三选一' : '') + '）');
       sfx('rank');
     }
     if (k >= p.hexAutoNext) {
@@ -3636,7 +3635,7 @@ const Game = G.Game = {
       if (_need !== s) continue;
       if (p.streaksReady.includes(sk.id)) continue;
       p.streaksReady.push(sk.id);
-      G.UI.toast('连杀奖励就绪：' + sk.name + ' — ' + sk.desc + (this.isTouch ? '（点右侧按钮使用）' : '（按 E 使用）'));
+      G.UI.toast('连杀奖励就绪：' + sk.name + ' — ' + sk.desc + (this.isTouch ? '（点右侧按钮使用）' : ''));
       sfx('rank');
     }
   },
@@ -3902,7 +3901,7 @@ const Game = G.Game = {
     const wn = id => (WMAP[id] && WMAP[id].name) || '—';
     const nm = '配装' + (sel + 1) + '「' + ((lo && lo.name) || '') + '」';
     if (this.pendingGroup != null) {
-      if (G.UI && G.UI.toast) G.UI.toast('🎒 已选 ' + nm + '：主 ' + wn(lo.primary) + ' / 副 ' + wn(lo.secondary) + ' / 近战 ' + wn(lo.melee) + ' · 阵亡后下次复活生效（再按 ~ 继续切换）');
+      if (G.UI && G.UI.toast) G.UI.toast('🎒 已选 ' + nm + '：主 ' + wn(lo.primary) + ' / 副 ' + wn(lo.secondary) + ' / 近战 ' + wn(lo.melee) + ' · 阵亡后下次复活生效' + (this.isTouch ? '（再点配装条继续切换）' : ''));
     } else {
       if (G.UI && G.UI.toast) G.UI.toast('🎒 取消切换 · 继续使用 ' + nm + '（当前这条命不变）');
     }

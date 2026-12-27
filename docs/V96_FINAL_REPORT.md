@@ -1,4 +1,4 @@
-# 《使命行动》v96 最终集成报告（M0–M7 + M7.1 收尾）
+# 《使命行动》v96 最终集成报告（M0–M7 + M7.1 收尾 + M7.2 PC 提示修复）
 
 - **执行日期**：2026-12-27（UTC+8，云电脑 `vm` Linux 串行会话）
 - **任务书**：《使命行动_v96_云电脑连续开发执行版_终审.md》（附件）
@@ -6,6 +6,16 @@
 - **基线 commit**：`b9cafdb`（`origin/main`，含第 96 批「战地 V 骷髅」；`v96` 轻量 tag 指向它）
 - **最终 commit**：M7 功能与验收提交 `33399a1`；M7.1 小范围收尾提交 `3509420`（`v96 M7.1: bound TaCZ texture cache, verify official JAR import and all-mode smoke`，含缓存加固、真实官方 JAR 导入验证、全模式 Smoke、报告 M1/D5 修正、私有本地构建脚本与测试；其后的 docs-only 提交回填本报告 CI 结果，分支 tip 以 `git log -1 feature/v96-core-modernization` 为准）
 - **线上状态**：**未发布、未覆盖** `app_17mdm67kryn`（`https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn`），未建 Release，未移动 `v96` tag（本轮无线上发布授权）
+
+## 0. M7.2 增量（2026-12-28，最新）
+
+> 本节记录 M7.2 小范围修复；第 1 节及之后保留 M7.1 时点报告内容，两者不一致处（构建哈希、测试数量、提交）以本节与 `docs/HANDOFF.md` / `CHANGELOG.md` 为准。
+
+- **触发与范围**：用户 2026-12-28 截图反馈电脑端游戏内出现「开镜 / 开镜关闭」操作提示，要求取消图中等 PC 提示；未改 31 枪白名单、武器平衡、单机化、缓存、模式/地图；未覆盖 `main`、未移动 `v96` tag、未线上发布。
+- **修改内容**：`src/g4_game.js` 移除右键开镜/收镜、双击 W 奔跑、长按 G 握雷 toast，视角切换 toast 仅触屏端显示，配装/海克斯/连杀 PC 文案去掉键位括注；`src/g4_vehicles.js` PC 登车 toast 仅保留载具名、0.5× 变焦 toast 仅触屏端、地狱火锁定/无车提示去掉 PC 键位；`src/g5_ui.js` 载具 HUD PC 去掉键位操作提示，近车/装甲开场与配装条 PC 去掉键位文案；事件/战斗提示与手机触控/提示保留。
+- **验收**：新增 `tests/regression/t160_v96_m72_pc_hints.mjs` 本地 **18/18 PASS**（桌面真实 TDM 输入模拟功能正常、0 toast、0 错误；事件 toast 保留；配装条保留配装信息无「按 ~」；手机触屏 ADS 按钮/提示保留）；公开无本地资源 **5/5 + 2 SKIP**；`tacz_core.test.mjs` 8/8、`server/cloud-sync.test.mjs` 1/1；`test_smoke.sh` **8/8 PASS**（`tests/logs/v96_m72_smoke.log`）；`test_full.sh` **8/8 PASS**（`tests/logs/full_20261228_003710.log` / `.summary.txt`）。
+- **最新构建**：公开 `使命行动.html` 2,867,948 字节 SHA-256 `f375830d0a831786a3a83fb293ddc058d16cd769a9cbf4ad3a03356a9294f27e`；本地 31 枪 `dist-local/mission-action-v96-m6.html` 48,106,800 字节 SHA-256 `28ee04592fac083431f3a5f65c60328086c2027ffa1e78130b479a8a9e8cf9cb`；WebGPU 原型 1,786,597 字节 SHA-256 `59a946caf573617ecc8e70cb65b4b07fdeea872b113be6fccf8ef6603c10a9e2`（后三者不入库）。
+- **提交/CI**：M7.2 实现提交（见 `git log -1`）；GitHub Actions 待推送后回填；下一步仍为等待真实设备 D1–D8。
 
 ## 1. 里程碑与提交
 

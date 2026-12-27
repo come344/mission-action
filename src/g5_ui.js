@@ -3895,14 +3895,14 @@ const UI = G.UI = {
           }
           const slotsHtml = ws.map(w => `<button type="button" class="vSlot${sel === w.slot ? ' on' : ''}" data-vslot="${w.slot}">${w.slot} ${w.short}${w.lock && mv.locked ? ' 🔒' : ''}</button>`).join('');
           const zoomBtn = `<button type="button" class="vSlot vZoom${mv.zoomOn ? ' on' : ''}" data-vzoom="1">🔭 0.5×${mv.zoomOn ? ' ✓' : ''}</button>`;
-          const tip = mv.def.id === 'heli' && sel === 3 ? (mv.locked ? '已锁定 · 左键发射' : '自动锁定中…') : (touchUI ? '点武器键切换' : '左键开火 · 1/2/3 切武器 · 右键变焦 · F 下车');
+          const tip = mv.def.id === 'heli' && sel === 3 ? (mv.locked ? (touchUI ? '已锁定 · 点发射' : '已锁定') : '自动锁定中…') : (touchUI ? '点武器键切换' : '');
           html = '<b>' + mv.def.icon + ' ' + mv.def.name + '</b><i class="' + (pct < 35 ? 'low' : '') + '"><u style="width:' + pct.toFixed(0) + '%"></u></i><span>' + Math.max(0, Math.round(mv.hp)) + ' / ' + mv.maxHp + ' · ' + cd + '</span><span class="vSlots">' + slotsHtml + zoomBtn + '</span><span>' + tip + '</span>';
           cls = 'on ride';
         } else if (near && p.alive && G_.subState === 'playing') {
-          html = '🚗 「' + near.def.icon + ' ' + near.def.name + '」' + (touchUI ? '点「上车」' : '按 F / 点「上车」') + '驾驶 · ' + near.def.desc;
+          html = '🚗 「' + near.def.icon + ' ' + near.def.name + '」' + (touchUI ? '点「上车」驾驶 · ' : '可驾驶 · ') + near.def.desc;
           cls = 'on';
         } else if (p.alive && G_.mode === 'armor' && G_.subState === 'playing' && G_.time < 12) {
-          html = '🛡 装甲战场：停机坪彩色圆环处可驾驶 5 种载具（' + (touchUI ? '靠近后点「上车」' : 'F 上下车') + '） · 被毁 5 秒后原地刷新';
+          html = '🛡 装甲战场：停机坪彩色圆环处可驾驶 5 种载具' + (touchUI ? '（靠近后点「上车」）' : '') + ' · 被毁 5 秒后原地刷新';
           cls = 'on';
         }
         if (vh._cls !== cls) { vh._cls = cls; vh.className = cls; }
@@ -3914,7 +3914,7 @@ const UI = G.UI = {
         if (mv && p.alive && mv.def.id === 'heli' && (mv.selWeapon || 1) === 3) {
           const info = G_.heliLockInfo ? G_.heliLockInfo(mv) : null;
           if (info && info.target) {
-            if (info.locked) { txt = '🔒 已锁定：' + info.name + ' · 左键发射地狱火'; cls = 'on locked'; }
+            if (info.locked) { txt = '🔒 已锁定：' + info.name + (touchUI ? ' · 点发射地狱火' : ''); cls = 'on locked'; }
             else { txt = '🎯 锁定中：' + info.name + ' ' + Math.round(info.prog * 100) + '%'; cls = 'on'; }
           } else { txt = '🎯 地狱火：将准星对准敌方目标自动锁定'; cls = 'on'; }
         }
@@ -4045,11 +4045,11 @@ const UI = G.UI = {
     if (G_.mode === 'gg') { txt = '🎒 军备竞赛 · 统一武器（配装切换已禁用）'; }
     else if (pend >= 0) {
       const gl = arr[pend] || {}; const w = WMAP[gl.primary] || {};
-      txt = '🎒 已选 配装' + (pend + 1) + '「' + (gl.name || '') + '」' + (w.name ? ' · ' + w.name : '') + ' · 下次复活生效（~ 继续切换）';
+      txt = '🎒 已选 配装' + (pend + 1) + '「' + (gl.name || '') + '」' + (w.name ? ' · ' + w.name : '') + ' · 下次复活生效' + (G_.isTouch ? '（再点继续切换）' : '');
       cls = ' pending';
     } else {
       const gl = arr[cur] || {}; const w = WMAP[gl.primary] || {};
-      txt = '🎒 配装' + (cur + 1) + '/' + arr.length + '「' + (gl.name || '') + '」' + (w.name ? ' · ' + w.name : '') + ' · 按 ~ 切换';
+      txt = '🎒 配装' + (cur + 1) + '/' + arr.length + '「' + (gl.name || '') + '」' + (w.name ? ' · ' + w.name : '') + (G_.isTouch ? ' · 点此切换' : '');
     }
     if (gt._t !== txt || gt._c !== cls) { gt._t = txt; gt._c = cls; gt.textContent = txt; gt.className = cls; }
   },
