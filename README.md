@@ -46,6 +46,15 @@ node scripts/balance_report.mjs --no-match
 
 TaCZ 官方默认包资源为 CC BY-NC-ND 4.0，**不提交、不内嵌到公开构建/线上发布**。需要本地体验真实模型/动画/音效时：
 
+**当前 v96 31 枪私有本地完整版（推荐）**：在已准备本地 bundle 的云电脑/开发机执行
+
+```bash
+bash scripts/build_local.sh            # 默认 .tacz-cache/bundles/v96-m6.bundle.json -> dist-local/mission-action-v96-m6.html
+# 等价 npm run build:local；脚本会校验产物内嵌恰好 31 枪并打印字节数/SHA-256
+```
+
+产物仅保存在本机 `dist-local/`（gitignore），**不要上传公开托管、GitHub Release 或线上**；通过云电脑的私有文件能力交付给用户。以下为旧版/通用本地 bundle 构建说明（保留作参考）：
+
 ```bash
 # 1) 将 TaCZ 1.20.1 官方源缓存到本机（例如 ~/.cache/tacz/TACZ，已 gitignore 的 .tacz-cache/ 亦可）
 # 2) 生成离线 bundle（仅本机）

@@ -92,7 +92,7 @@
         try { db.close(); } catch (e) {}
         rows.sort((a, b) => (b.at || 0) - (a.at || 0));
         let loaded = 0;
-        for (const row of rows) { if (row && row.bundle && row.bundle.guns && this.missingActive().length) { const r = this.registerBundle(row.bundle, { source: 'indexeddb-cache' }); if (r && r.ok) loaded += r.guns; } }
+        for (const row of rows) { if (row && row.bundle && row.bundle.guns && this.activeMissing().length) { const r = this.registerBundle(row.bundle, { source: 'indexeddb-cache' }); if (r && r.ok) loaded += r.guns; } }
         this.cacheState = loaded ? 'restored' : 'empty';
         const st = (typeof document !== 'undefined') ? document.getElementById('taczImportStatus') : null;
         if (st) st.textContent = this.hasAllActiveResources() ? ('✓ 已从本机缓存恢复 TaCZ 枪械资源：' + Object.keys(this.guns).length + ' 把（离线可用；模型/动画/原始音效）') : this._importStatusText();
@@ -116,7 +116,9 @@
 
     registerBundle(bundle, info) {
       if (!bundle || bundle.format !== CORE.FORMAT || !bundle.guns) { this.errors.push('registerBundle: 格式不是 ' + CORE.FORMAT); return { ok: false, guns: 0 }; }
-      this.bundles.push({ ...info, source: (info && info.source) || bundle.source || 'bundle' });
+      const meta = { ...(info || {}), source: (info && info.source) || bundle.source || 'bundle' };
+      const metaKey = JSON.stringify(meta);
+      if (!this.bundles.some(x => JSON.stringify(x) === metaKey)) this.bundles.push(meta);
       let n = 0;
       const soundPool = bundle.soundData || {}, attachmentPool = bundle.attachments || {};
       const resolveSound = v => typeof v === 'string' ? v : (v && v.$sound && soundPool[v.$sound]) || '';
@@ -130,7 +132,7 @@
           const ref = a && a.$attachment, full = ref && attachmentPool[ref]; if (!full) return a;
           return Object.assign({}, full, { sounds: Object.fromEntries(Object.entries(full.sounds || {}).map(([k, v]) => [k, resolveSound(v)]).filter(x => x[1])) });
         }).filter(a => a && a.id && (a.model || (a.display && a.display.adapter) || slot === 'extended_mag'))]));
-        g._bundle = bundle; g._warnings = (g._warnings || []).slice();
+        g._warnings = (g._warnings || []).slice();
         this.guns[g.id] = g; n++;
       }
       if (bundle.events) { const be = resolveSounds(bundle.events); for (const k of Object.keys(be)) { if (!this.events[k]) this.events[k] = []; this.events[k].push(...be[k].filter(x => !this.events[k].includes(x))); } }
@@ -164,8 +166,9 @@
       try { G.TaczAudio.preloadGun(gun); } catch (e) {}
       const src = opts.lod && gun.lod && gun.lod.model ? gun.lod : gun;
       const tex = (opts.lod && gun.lod && gun.lod.texture) ? gun.lod.texture : gun.texture;
+      const texOwner = 'gun:' + gun.id + ':' + ((opts.lod && gun.lod && gun.lod.texture) ? 'lod' : 'hi');
       let geo = null;
-      try { geo = CORE.buildGeometry(src.model, tex, { lod: !!opts.lod, anisotropy: opts.lod ? 2 : 4, frustumCulled: opts.frustumCulled }); } catch (e) { this.errors.push('buildModel ' + wid + ': ' + String(e && e.message || e)); return null; }
+      try { geo = CORE.buildGeometry(src.model, tex, { lod: !!opts.lod, anisotropy: opts.lod ? 2 : 4, frustumCulled: opts.frustumCulled, cacheKey: texOwner, protect: true, owner: texOwner }); } catch (e) { this.errors.push('buildModel ' + wid + ': ' + String(e && e.message || e)); return null; }
       geo.modelKey = key; geo.gunId = gun.id; geo.isLod = !!opts.lod;
       this.resetIntegratedBones(geo);
       // v96：官方 TaCZ 模型原始几何单位约为米（四枪实测 长/原长 比值 0.30–0.35），统一 0.32 保持真实枪长比例；
@@ -219,7 +222,8 @@
         }
         if (!ad) { out.skipped.push({ slot, id: aid, reason: '附件不存在' }); continue; }
         const boneName = (SLOT_BONES[slot] || ['attachment_adapter']).find(bn => geo.boneMap[bn]); if (!boneName) { out.skipped.push({ slot, id: aid, reason: '模型缺少安装骨骼' }); continue; }
-        let ag = null; try { ag = CORE.buildGeometry(ad.model, ad.texture, { anisotropy: 2 }); } catch (e) { this.errors.push('attach ' + ad.id + ': ' + String(e && e.message || e)); continue; }
+        const attOwner = 'att:' + (ad.namespace || 'tacz') + ':' + ad.id;
+        let ag = null; try { ag = CORE.buildGeometry(ad.model, ad.texture, { anisotropy: 2, cacheKey: attOwner, protect: true, owner: attOwner }); } catch (e) { this.errors.push('attach ' + ad.id + ': ' + String(e && e.message || e)); continue; }
         ag.root.scale.setScalar(1); ag.root.name = 'tacz_att_' + ad.id;
         // division* 是 TaCZ 瞄镜内分划板（含 100×100 的远平面），不是普通外观；当前游戏用独立开镜画面，不能随腰射模型渲染。
         ag.reticleBones = [];
@@ -524,7 +528,7 @@
 
     stats() {
       const ids = Object.keys(this.guns);
-      return { active: this.active, guns: ids.length, ids, mapped: this.mappedGuns(), missingActive: this.activeMissing(), readyActive: this.hasAllActiveResources(), cacheState: this.cacheState, bundles: this.bundles.length, warnings: this.warnings.length, errors: this.errors.slice(0, 8), audio: G.TaczAudio ? G.TaczAudio.stats() : null, vm: this._vmRec ? { wid: this._vmRec.lastWid, state: this._vmRec.state, clip: this._vmRec.animator.currentName, bones: this._vmRec.geo.stats } : null };
+      return { active: this.active, guns: ids.length, ids, mapped: this.mappedGuns(), missingActive: this.activeMissing(), readyActive: this.hasAllActiveResources(), cacheState: this.cacheState, bundles: this.bundles.length, warnings: this.warnings.length, errors: this.errors.slice(0, 8), audio: G.TaczAudio ? G.TaczAudio.stats() : null, texCache: CORE.texCacheStats ? CORE.texCacheStats() : null, vm: this._vmRec ? { wid: this._vmRec.lastWid, state: this._vmRec.state, clip: this._vmRec.animator.currentName, bones: this._vmRec.geo.stats } : null };
     }
   };
 

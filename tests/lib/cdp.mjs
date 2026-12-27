@@ -21,7 +21,7 @@ export const CHROME_BIN = resolveChrome();
 export async function launch(opts = {}) {
   const width = opts.width || 1280, height = opts.height || 640;
   const port = opts.port || (9400 + Math.floor(Math.random() * 400));
-  const udd = fs.mkdtempSync(path.join(os.tmpdir(), 'cod_cdp_'));
+  const udd = opts.userDataDir || fs.mkdtempSync(path.join(os.tmpdir(), 'cod_cdp_'));
   const args = [
     '--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--hide-scrollbars',
     '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist',

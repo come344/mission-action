@@ -10,6 +10,12 @@
     UNIT: 1 / 16,
     FORMAT: 'tacz-web-bundle/1',
     _texCache: typeof Map !== 'undefined' ? new Map() : null,
+    /* v96-M7.1：贴图缓存显式有界 + LRU + 资源 owner 保护；完整源内容哈希并逐字节比对，避免前缀键碰撞 */
+    _texOwner: typeof Map !== 'undefined' ? new Map() : null,
+    _texTick: 0,
+    _texBytes: 0,
+    texCacheConfig: { maxEntries: 128, maxBytes: 8 * 1024 * 1024 },
+    _texStats: { hits: 0, misses: 0, evictions: 0, protectedSkipped: 0, clears: 0, disposed: 0, collisions: 0 },
 
     /* 宽容 JSON：去掉 //、/* *​/ 注释与尾逗号（字符串内不处理），返回 {ok,value,error} */
     parseJSON(text) {
@@ -188,25 +194,111 @@
       };
     },
 
-    /* 取贴图：优先 dataURL 缓存；返回 THREE.Texture（像素风 Nearest） */
-    makeTexture(src, opts) {
-      if (!src || typeof THREE === 'undefined') return null;
-      const key = (opts && opts.cacheKey ? opts.cacheKey + '|' : '') + String(src).length + '|' + String(src).slice(0, 96);
-      let rec = this._texCache.get(key);
-      if (!rec) {
-        const img = new Image();
-        rec = { img, tex: new THREE.Texture(img), ready: false };
-        rec.tex.magFilter = THREE.NearestFilter;
-        rec.tex.minFilter = (opts && opts.lod) ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter;
-        rec.tex.generateMipmaps = !!(opts && opts.lod);
-        rec.tex.wrapS = rec.tex.wrapT = THREE.ClampToEdgeWrapping;
-        if (opts && opts.anisotropy && rec.tex.anisotropy != null) { try { rec.tex.anisotropy = opts.anisotropy; } catch (e) {} }
-        if (THREE.SRGBColorSpace != null && 'colorSpace' in rec.tex) { try { rec.tex.colorSpace = THREE.SRGBColorSpace; } catch (e2) {} }
-        img.onload = () => { rec.ready = true; rec.tex.needsUpdate = true; };
-        img.onerror = () => { rec.failed = true; };
-        img.src = src;
-        this._texCache.set(key, rec);
+    /* v96-M7.1 贴图缓存：全源双哈希 + 长度 + 渲染选项；桶内再以完整 src 比对，理论碰撞也不覆盖 */
+    _texHash(src) {
+      const s = String(src); let h1 = 0x811c9dc5, h2 = 0x9e3779b9;
+      for (let i = 0; i < s.length; i++) {
+        const c = s.charCodeAt(i);
+        h1 = Math.imul(h1 ^ c, 0x01000193);
+        h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b); h2 = (h2 << 13) | (h2 >>> 19);
       }
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 0x7feb352d); h2 = Math.imul(h2 ^ (h2 >>> 15), 0x846ca68b);
+      return (h1 >>> 0).toString(36) + '.' + (h2 >>> 0).toString(36);
+    },
+    _texKeyBase(src, opts) {
+      const o = opts || {}, s = String(src);
+      const lod = o.lod ? 1 : 0, aniso = Math.max(0, Math.min(16, Number(o.anisotropy) || 0));
+      return (o.cacheKey ? String(o.cacheKey) + '|' : '') + 'L' + s.length + '|' + this._texHash(s) + '|' + lod + '|' + aniso;
+    },
+    _texLookup(src, opts) {
+      const o = opts || {}, lod = !!o.lod, aniso = Math.max(0, Math.min(16, Number(o.anisotropy) || 0));
+      const base = this._texKeyBase(src, opts); let key = base, n = 0, rec = this._texCache.get(key);
+      while (rec) {
+        if (rec.src === src && rec.lod === lod && rec.aniso === aniso) return { rec, key };
+        n++; this._texStats.collisions++; key = base + '~' + n; rec = this._texCache.get(key);
+      }
+      return { rec: null, key };
+    },
+    _texBindOwner(rec, owner) {
+      if (!owner || !this._texOwner) return;
+      owner = String(owner);
+      const prevKey = this._texOwner.get(owner);
+      if (prevKey && prevKey !== rec.key) {
+        const prev = this._texCache.get(prevKey);
+        if (prev && prev.owners) { prev.owners.delete(owner); if (!prev.owners.size) this._texReclaim(); }
+      }
+      if (!rec.owners) rec.owners = new Set();
+      rec.owners.add(owner); this._texOwner.set(owner, rec.key);
+    },
+    _texDispose(rec) {
+      if (!rec || rec.disposed) return;
+      rec.disposed = true;
+      try { if (rec.img) { rec.img.onload = null; rec.img.onerror = null; } } catch (e) {}
+      try { if (rec.tex && rec.tex.dispose) rec.tex.dispose(); } catch (e2) {}
+      this._texStats.disposed++;
+    },
+    _texReclaim(keepKey) {
+      if (!this._texCache) return 0;
+      const cfg = this.texCacheConfig || {}; let removed = 0;
+      const over = () => this._texCache.size > cfg.maxEntries || this._texBytes > cfg.maxBytes;
+      while (over() && this._texCache.size > 0) {
+        let victim = null;
+        for (const rec of this._texCache.values()) {
+          if (rec.key === keepKey || (rec.owners && rec.owners.size)) continue;
+          if (!victim || rec.lastUsed < victim.lastUsed) victim = rec;
+        }
+        if (!victim) { this._texStats.protectedSkipped++; break; }
+        this._texCache.delete(victim.key); this._texBytes = Math.max(0, this._texBytes - victim.bytes);
+        this._texDispose(victim); this._texStats.evictions++; removed++;
+      }
+      return removed;
+    },
+    texCacheStats() {
+      let bytes = 0, protectedEntries = 0;
+      if (this._texCache) for (const rec of this._texCache.values()) { bytes += rec.bytes || 0; if (rec.owners && rec.owners.size) protectedEntries++; }
+      const cfg = this.texCacheConfig || { maxEntries: 0, maxBytes: 0 }, s = this._texStats, entries = this._texCache ? this._texCache.size : 0;
+      return { entries, bytes, maxEntries: cfg.maxEntries, maxBytes: cfg.maxBytes, protectedEntries, protectedOwners: this._texOwner ? this._texOwner.size : 0, overCap: entries > cfg.maxEntries || bytes > cfg.maxBytes, hits: s.hits, misses: s.misses, evictions: s.evictions, protectedSkipped: s.protectedSkipped, clears: s.clears, disposed: s.disposed, collisions: s.collisions };
+    },
+    configureTexCache(cfg) {
+      cfg = cfg || {};
+      if (cfg.maxEntries != null) this.texCacheConfig.maxEntries = Math.max(1, parseInt(cfg.maxEntries, 10) || 1);
+      if (cfg.maxBytes != null) this.texCacheConfig.maxBytes = Math.max(1, Math.floor(Number(cfg.maxBytes)) || 1);
+      this._texReclaim();
+      return this.texCacheStats();
+    },
+    releaseTextureOwner(owner) {
+      if (!owner || !this._texOwner) return false;
+      owner = String(owner); const key = this._texOwner.get(owner); if (!key) return false;
+      const rec = this._texCache && this._texCache.get(key);
+      if (rec && rec.owners) rec.owners.delete(owner);
+      this._texOwner.delete(owner); this._texReclaim(); return true;
+    },
+
+    /* 取贴图：优先 dataURL 缓存；返回 THREE.Texture（像素风 Nearest）
+     * opts: { cacheKey, lod, anisotropy, protect, owner }；owner 用于绑定正式枪械/配件资源，受保护条目不会被淘汰或默认清理 */
+    makeTexture(src, opts) {
+      if (!src || typeof THREE === 'undefined' || !this._texCache) return null;
+      opts = opts || {};
+      const fullSrc = String(src), hit = this._texLookup(fullSrc, opts);
+      if (hit.rec) {
+        hit.rec.lastUsed = ++this._texTick; this._texStats.hits++;
+        this._texBindOwner(hit.rec, opts.owner || (opts.protect ? opts.cacheKey : ''));
+        return hit.rec.tex;
+      }
+      const img = new Image(), lod = !!opts.lod, aniso = Math.max(0, Math.min(16, Number(opts.anisotropy) || 0));
+      const rec = { key: hit.key, src: fullSrc, lod, aniso, img, tex: new THREE.Texture(img), ready: false, failed: false, disposed: false, lastUsed: ++this._texTick, bytes: Math.max(1, fullSrc.length * 2), owners: new Set() };
+      rec.tex.magFilter = THREE.NearestFilter;
+      rec.tex.minFilter = lod ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter;
+      rec.tex.generateMipmaps = lod;
+      rec.tex.wrapS = rec.tex.wrapT = THREE.ClampToEdgeWrapping;
+      if (aniso && rec.tex.anisotropy != null) { try { rec.tex.anisotropy = aniso; } catch (e) {} }
+      if (THREE.SRGBColorSpace != null && 'colorSpace' in rec.tex) { try { rec.tex.colorSpace = THREE.SRGBColorSpace; } catch (e2) {} }
+      img.onload = () => { if (rec.disposed) return; rec.ready = true; rec.tex.needsUpdate = true; };
+      img.onerror = () => { if (rec.disposed) return; rec.failed = true; };
+      img.src = fullSrc;
+      this._texCache.set(hit.key, rec); this._texBytes += rec.bytes; this._texStats.misses++;
+      this._texBindOwner(rec, opts.owner || (opts.protect ? opts.cacheKey : ''));
+      this._texReclaim(hit.key);
       return rec.tex;
     },
 
@@ -234,7 +326,7 @@
         par.add(item.grp);
       }
       // 3) 每骨骼合并 cubes 几何
-      const tex = textureSrc ? this.makeTexture(textureSrc, { lod: opts.lod, anisotropy: opts.anisotropy }) : null;
+      const tex = textureSrc ? this.makeTexture(textureSrc, { lod: opts.lod, anisotropy: opts.anisotropy, cacheKey: opts.cacheKey, protect: opts.protect, owner: opts.owner }) : null;
       const mat = new THREE.MeshLambertMaterial({ map: tex || null, color: tex ? 0xffffff : 0x8b95a0, side: THREE.DoubleSide, transparent: false, alphaTest: 0.02 });
       let meshes = 0, tris = 0, cubesN = 0, helperMeshes = 0;
       // TaCZ 用带 cube 的定位骨骼保存挂点/相机/视角。官方贴图常让这些标记透明，
@@ -439,7 +531,23 @@
       return { ok: errs.length === 0, errors: errs, warnings: warns };
     },
 
-    /* 清理贴图缓存（释放用） */
-    clearCache() { if (this._texCache) { for (const rec of this._texCache.values()) { try { rec.tex.dispose(); } catch (e) {} } this._texCache.clear(); } }
+    /* 安全清理贴图缓存：默认仅释放未被正式资源 owner 保护的条目；显式 {force:true} 才可全量释放（须先确保无在用模型） */
+    clearCache(opts) {
+      const force = opts === true || !!(opts && opts.force);
+      let removed = 0, kept = 0;
+      if (this._texCache) {
+        for (const rec of Array.from(this._texCache.values())) {
+          if (!force && rec.owners && rec.owners.size) { kept++; this._texStats.protectedSkipped++; continue; }
+          this._texCache.delete(rec.key); this._texBytes = Math.max(0, this._texBytes - (rec.bytes || 0));
+          if (this._texOwner && rec.owners) for (const o of rec.owners) if (this._texOwner.get(o) === rec.key) this._texOwner.delete(o);
+          this._texDispose(rec); removed++;
+        }
+        if (force && this._texOwner) this._texOwner.clear();
+        this._texBytes = 0;
+        for (const rec of this._texCache.values()) this._texBytes += rec.bytes || 0;
+        this._texStats.clears++;
+      }
+      return { removed, kept, disposed: removed, forced: force, stats: this.texCacheStats() };
+    }
   };
 })();

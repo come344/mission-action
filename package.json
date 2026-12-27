@@ -1,8 +1,8 @@
 {
   "name": "mission-action",
-  "version": "96.6.0",
+  "version": "96.7.0",
   "private": true,
-  "description": "《使命行动》单文件 Three.js 横屏射击游戏 —— 源码、回归测试与 AI 交接仓库（v96 M6：31 把官方 TaCZ 精选枪逐枪深验与通用第三人称配件挂载修复；默认 WebGL2 + WebGPU 原型）",
+  "description": "《使命行动》单文件 Three.js 横屏射击游戏 —— 源码、回归测试与 AI 交接仓库（v96 M7.1：TaCZ 贴图缓存有界/防碰撞/安全释放、真实官方 JAR 导入验证与全 14 模式轻量 Smoke；默认 WebGL2 + WebGPU 原型）",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -12,6 +12,7 @@
     "lint": "bash scripts/check.sh",
     "preflight": "bash scripts/preflight.sh",
     "build": "bash scripts/build.sh",
+    "build:local": "bash scripts/build_local.sh",
     "test:one": "bash scripts/test_one.sh",
     "test:smoke": "bash scripts/test_smoke.sh",
     "test:full": "bash scripts/test_full.sh",

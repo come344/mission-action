@@ -2,8 +2,17 @@
 
 - **Base commit**: `b9cafdb`（origin/main，含第 96 批「战地 V 骷髅」`2091c7d`；旧 `v96` tag 已被第 96 批占用，不移动）
 - **Current branch**: `feature/v96-core-modernization`
-- **Current milestone**: M7 ✅ 完成 — 集成验收、旧回归收敛、CI 无本地资源兼容、离线/双端/全量回归（`test_full.sh` 5/5、`test_smoke.sh` 5/5）、真实设备清单与最终报告；M0–M7 全部完成，未线上发布（无授权）
+- **Current milestone**: M7.1 ✅ 完成 — 小范围 M7.1 收尾（不改白名单/平衡/单机化）：`_texCache` 有界 LRU/完整源键防碰撞/owner 保护安全释放/统计；真实官方 TaCZ JAR 浏览器导入（导入/重复导入/刷新恢复/清除/内存）；全 14 模式轻量 Smoke；报告 M1 四枪清单与 D5 验收表述修正；31 枪私有本地构建脚本与交付流程；未覆盖 main/未移动 v96 tag/未线上发布
 - **Current commit**: M7 提交 `33399a1`（`v96 M7: final integration validation, CI-safe skips, v96 test guide and final report`；M0 `163ce75`；M1 `6891306`；M2/M3/M4 `539c836`；M5 `02a4927`；M6 `7ecb8b9`）；其后的 docs-only 提交仅回填 CI 结果与最终文档，分支 tip 见 `git log -1`
+
+- **Last completed step（M7.1，当前）**：
+  - **TaCZ `_texCache` 加固（`src/g8_tacz_core.js`、`src/g8_tacz.js`）**：默认有界 `texCacheConfig={maxEntries:128,maxBytes:8*1024*1024}`（按 `src.length*2` 估算字节）；资源键改为双 32-bit 全源哈希 + 长度 + `cacheKey`/`lod`/`anisotropy`，桶内再逐条完整 `rec.src===src`/lod/aniso 比对，理论哈希碰撞以 `~n` 分桶不覆盖并计 `collisions`；LRU `lastUsed`；`_texOwner`/`rec.owners` 绑定正式枪械（`gun:<id>:hi|lod`）与配件（`att:<namespace>:<id>`）资源，`protect:true`；`_texReclaim(keepKey)` 仅淘汰无 owner 条目且跳过本次新贴图；`clearCache()` 默认只清理无 owner 条目并返回 `{removed,kept,disposed,forced,stats}`，`{force:true}` 才全量释放；新增 `texCacheStats()`、`configureTexCache()`、`releaseTextureOwner()`，`TaczRuntime.stats().texCache` 暴露统计。未释放任何使用中的正式枪械贴图。
+  - **真实官方 TaCZ JAR 导入（`tests/regression/t158_v96_m71.mjs`，18/18 PASS）**：使用官方仓库 `b971bad7` 默认枪包原始文件打包的 `.tacz-cache/official/tacz_default_gun_b971bad7.jar`（61,276,881 字节，SHA-256 `140c30dae63dd516a22bd46a48451334d9ef306e3eba02c09c8baeecbb54345c`，70 把枪 index、含 M1 四枪；本地 gitignore）。真实 Chromium 发现并修复刷新恢复崩溃：`_loadCachedBundle` 的 `this.missingActive()` → `this.activeMissing()`；重复导入不再保留无用整包 `g._bundle` 引用，bundle 元数据按 JSON 去重保持 1 条。实测：公开无资源版首次导入真实 JAR → 31 枪、cacheState=saved、0 错误、820 shared sounds/36 shared attachments、IndexedDB 1 条约 35MB；重复导入仍成功，bundles/IDB 保持 1、事件引用不增长、贴图缓存 entries 不增长；同页 reload 与干净进程同 profile 均从 IndexedDB 恢复 31 枪（cacheState=restored，模型可构建，0 错误）；`clearBundleCache()` 后重开恢复无资源基线（active=false、0 枪、缺 31、cacheState=empty、IDB 无残留、0 错误）。GC 后 JS 堆：基线 8MB → 首次导入 64MB → 重复导入 68MB（增量 4MB，<25%）→ 干净进程恢复 70–71MB → 清除重开 8MB；同页 reload 期间 CDP 可能保留旧上下文导致读数 134MB，故恢复/清除内存改以同一 profile 干净进程测量，结构恢复仍用同页 reload 验证。
+  - **全模式轻量 Smoke（`tests/regression/t159_v96_m71_modes.mjs`，8/8 PASS）**：当前完整模式 14 个：`tdm, dom, sd, koth, kc, ffa, gg, sniper, melee, pistol, shotgun, surv, war, armor`。公开无资源版 14 模式逐一 `startBattle` 全部被拦截并显示缺 31 把提示；本地 31 枪完整版逐一初始化并只推进 2 帧后退出（不完整打完）：玩家/队伍、Bot 数（tdm/dom/... 7、surv 1、war 23、armor 15 且三队）、模式武器池（melee/pistol/shotgun/sniper/gg 20 级）、模式状态（占点/爆破/生存/大战场/装甲载具等）、noSkills/noHex/ggFair、FP 视模与退出清理全部通过；全模式后贴图缓存 entries 10→40、bytes 191,592→1,067,280、protectedEntries=entries、hits 376、misses 40、evictions 0、overCap=false；默认 `clearCache()` removed=0/kept=protectedEntries；运行时 0 错误/0 模型残留/0 audioFailed/0 页面异常。
+  - **文档修正**：最终报告 M1 四枪按 `tests/regression/t152_v96_m1.mjs` 改为 `m4a1→m4a1、mp5→hk_mp5a5、awm→ai_awp、glock→glock_17`（旧文误写 glock/m4a1/ak47/m700）；D5 改为公开无资源版只验证离线大厅/设置/档案/UI 与资源拦截，不执行正式战斗，触控与 31 枪实际战斗由本地 31 枪完整版（D6）验证。
+  - **31 枪私有本地构建与交付流程**：新增 `scripts/build_local.sh`（`npm run build:local`），默认 `.tacz-cache/bundles/v96-m6.bundle.json` → `dist-local/mission-action-v96-m6.html`，构建后校验内嵌 `tacz-bundle` 为 31 枪并输出字节/SHA-256；产物仅留本机 gitignore，不入库/不公开托管/GitHub Release/线上，通过云电脑私有文件交付用户。`README.md`、`docs/TESTING.md`、`docs/V96_REAL_DEVICE_CHECKLIST.md` 同步。
+  - **M7.1 测试/构建**：`tacz_core.test.mjs` **8/8**（`tests/logs/v96_m71_tacz_core.log`）、t158 **18/18**、t159 **8/8**；`scripts/test_smoke.sh` 与 `scripts/test_full.sh` 默认列表加入 t158/t159（公开/CI 无本地官方 JAR 或 31 枪完整版时各自明确 SKIP 本地段并保留静态/公开断言）；公共同步为 2,868,458 字节 SHA-256 `121b9b31918deed923b0add09d6207d4254a248fdb04930528e81303b2e462b3`；本地 31 枪完整版 48,107,310 字节 SHA-256 `c9a761b074e7b7c3299b0b203b7a3142d65f40a06c8fcd6c8b9d58f5f52d50db`；WebGPU 原型随共享核心重建为 1,786,597 字节 SHA-256 `59a946caf573617ecc8e70cb65b4b07fdeea872b113be6fccf8ef6603c10a9e2`（t156 36/36）；package 版本 96.7.0。最终全量/冒烟日志：`tests/logs/full_20261227_232452.log` / `.summary.txt`、`tests/logs/v96_m71_smoke_final.log`。
+  - **边界与下一步**：未改 31 枪白名单/武器平衡/单机化；未覆盖 main、未移动旧 `v96` tag、未线上发布；已暂停新增功能，等待用户按 `docs/V96_REAL_DEVICE_CHECKLIST.md` 执行 D1–D8 真实设备验收。
 - **Last completed step（M7）**：
   - **最终全量验收 PASS**：`bash scripts/test_full.sh` → **5/5 通过**（t153 38/38、t154 40/40、t155 27/27、t156 36/36、t157 35/35；`tests/logs/full_20261227_205417.log/.summary.txt`）；`server/cloud-sync.test.mjs` 1/1、`tests/tacz/tacz_core.test.mjs` 5/5；`scripts/test_smoke.sh` 最终复跑结果见下方证据。
   - **CI 无本地资源兼容修复**：M5/M6 CI 的 t156 因公开仓库无本地 WebGPU 原型产物而失败 3 项；M7 修改 `tests/regression/t156_v96_m5.mjs`：无 `dist-local/mission-action-webgpu-proto.html` 时明确 `SKIP` 原型产物断言与原型独立页整段（打印 2 个 SKIP），公开静态/桌面/手机/RenderCore 断言仍完整执行（本地有原型时仍 36/36）；`docs/TESTING.md` 同步。
@@ -56,7 +65,7 @@
 - **M5 双端/边界验证**：原型与主公开版自动化覆盖桌面 + 手机；真实 GPU 对照与真机交互步骤留待 M7 集中汇总。
 - **M4 offline/双端验证**：公开版桌面 1280×680 / 手机 844×390 在 CDP 离线网络仿真下启动与设置「本地档案与可选云备份」UI 全通过且启动 0 网络请求；本地 32 枪完整版在账号初始化被强制延迟 60 秒时仍可离线开局/结算/重载恢复；截图 `tests/screenshots/v96_m4_settings_desktop.png`、`v96_m4_settings_mobile.png`、`v96_m4_settings_local_desktop.png`（不入库）。
 - **Known blocker**: 无。线上覆盖发布仍无本轮授权；真实硬件验证集中最后。M7 已完成自动化与文档收口（云电脑无真实 GPU/手机）。
-- **Exact next action**: M0–M7 全部完成。下一步仅剩真实设备验收（按 `docs/V96_REAL_DEVICE_CHECKLIST.md` D1–D8 在 Windows RTX 4080 与 Android/iOS 实机记录，云电脑无法替代）；线上发布需另行明确授权后再执行，不移动旧 `v96` tag。
+- **Exact next action**: M7.1 已完成并暂停新功能。等待用户在真实设备按 `docs/V96_REAL_DEVICE_CHECKLIST.md` 执行 D1–D8 并记录结果（云电脑无法替代）；如用户提供实机结论，再评估后续改进或线上发布（需另行明确授权，不移动旧 `v96` tag）。
 
 ## 里程碑状态
 
@@ -70,6 +79,7 @@
 | M5 WebGPU 最小真实原型 | ✅ 完成 | t156 36/36；Three r180 官方 WebGPURenderer 真实 TaCZ m4a1+Bot+沙漠小镇片段，WebGL2 forceWebGL 对照、benchmark、device lost/失败回退、RenderCore 可选 runtime 与状态；公开 2.86MB / 本地 48.92MB / 原型 1.77MB（均不入库）；主游戏默认 WebGL2 |
 | M6 24–36 把官方枪逐一验收 | ✅ 完成 | 31 枪（移出无配件 db_long→aa12）；t157 双端 35/35；LOD 挂枪通用修复 + 5 手枪 ADS 状态修复；逐枪表见 `docs/TACZ_WEAPON_ROSTER.md` §5；公开 2.86MB / 本地 48.10MB |
 | M7 集成验收/离线/报告 | ✅ 完成 | 旧回归收敛 v96 t153–t157；CI 无本地资源自动 SKIP 兼容；t157 三轮进退固定随机隔离一次性懒加载（非泄漏）；最终全量 5/5、t157 35/35；真实设备 D1–D8 待实机；最终报告与清单入库；未线上发布 |
+| M7.1 收尾（缓存/真实 JAR 导入/模式 Smoke/本地构建） | ✅ 完成 | tacz_core 8/8、t158 18/18、t159 8/8；`_texCache` 有界+防碰撞+owner 安全释放；真实官方 JAR 导入/重复导入/刷新恢复/清除/内存全通过；14 模式轻量初始化+退出通过；报告 M1 四枪与 D5 修正；新增 `scripts/build_local.sh` 与 31 枪私有交付；未改白名单/平衡/单机化，等待 D1–D8 实机 |
 
 ## 重要约束记录
 

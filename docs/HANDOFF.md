@@ -2,6 +2,16 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## v96 主线（2026-12-27）—— M7.1 完成：缓存加固、真实官方 JAR 导入、全模式 Smoke 与私有本地构建收口
+
+| 项目 | 值 |
+| --- | --- |
+| 分支 / 提交 | `feature/v96-core-modernization`；M7.1 提交见 `git log --oneline -3`（不改 main、不移动 `v96` tag、不线上发布） |
+| 进度 | **M0–M7.1 ✅ 完成**；小范围 M7.1 收尾完成，已暂停新增功能，等待用户执行真实设备 D1–D8 |
+| M7.1 完成项 | `src/g8_tacz_core.js`：`_texCache` 默认有界 128 条/8MB、双哈希+完整 `src` 比对与碰撞分桶、LRU、owner 保护（正式枪械/配件贴图）、`texCacheStats/configureTexCache/releaseTextureOwner`、`clearCache()` 默认只清无 owner 条目/`{force:true}` 全量、`buildGeometry` 透传 cacheKey/protect/owner；`src/g8_tacz.js`：`buildModel/attachParts` 绑定 owner 并暴露 `stats().texCache`，真实 JAR 刷新恢复崩溃修复 `missingActive()`→`activeMissing()`，`registerBundle` 元数据去重、去掉无用 `_bundle` 整包引用。未改 31 枪白名单/平衡/单机化。新增 `t158_v96_m71.mjs`（真实官方 JAR 导入/重复/刷新恢复/清除/内存）与 `t159_v96_m71_modes.mjs`（14 模式轻量初始化/Smoke）；新增 `scripts/build_local.sh`（`npm run build:local`，31 枪私有本地构建并校验 31 枪、输出 SHA-256）；`test_smoke.sh`/`test_full.sh` 默认加 t158/t159（无本地资源自动 SKIP 本地段）；修正最终报告 M1 四枪清单与 D5 验收表述 |
+| 测试 / 构建 | `tacz_core.test.mjs` **8/8**；t158 **18/18**（真实官方 JAR 61,276,881B，70 index；导入 31 枪/820 sounds/36 attachments，0 错误；重复导入 bundles=1、事件不增、贴图不重复；同页 reload + 干净进程同 profile 恢复 31 枪；clear 后 empty/0 枪/缺 31；GC 堆 8→64→68→70–71→8MB）；t159 **8/8**（公开 14 模式全部拦截；本地 31 枪 14 模式逐一初始化+2 帧+退出，玩家/Bot/武器池/模式状态/视模/清理全通过，缓存 10→40 entries 全受保护无淘汰）；公开 `使命行动.html` 2,868,458 字节 SHA-256 `121b9b31918deed923b0add09d6207d4254a248fdb04930528e81303b2e462b3`；本地 31 枪 `dist-local/mission-action-v96-m6.html` 48,107,310 字节 SHA-256 `c9a761b074e7b7c3299b0b203b7a3142d65f40a06c8fcd6c8b9d58f5f52d50db`（不入库）；WebGPU 原型 1,786,597 字节 SHA-256 `59a946caf573617ecc8e70cb65b4b07fdeea872b113be6fccf8ef6603c10a9e2`（M7.1 共享核心重建，t156 36/36，不入库）；package 96.7.0；全量/冒烟最终日志：`tests/logs/full_20261227_232452.log` / `.summary.txt`、`tests/logs/v96_m71_smoke_final.log` |
+| 边界 / 下一步 | 未覆盖线上（无授权），线上仍 `app_17mdm67kryn` v96；未建 Release、未移动 `v96` tag、未合并 main；受限 TaCZ 资源绝不入库；私有本地构建仅通过云电脑私有文件交付，不公开托管；已暂停新功能，等待用户按 `docs/V96_REAL_DEVICE_CHECKLIST.md` 执行 D1–D8 并回填结果 |
+
 ## v96 主线（2026-12-27）—— M7 完成：最终集成验收、CI 兼容与交付收口
 
 | 项目 | 值 |

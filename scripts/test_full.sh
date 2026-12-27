@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# v96 全量验收（默认执行 v96 活跃套件 t153–t157；旧 t102–t151 针对 v95 及更早行为，已被 v96 功能替换，不再作为默认验收项；可传测试文件名只跑指定项）
+# v96 全量验收（默认执行 v96 活跃套件 t153–t159：M2–M6 + M7.1 缓存/真实官方 JAR 导入/全模式 Smoke；旧 t102–t151 针对 v95 及更早行为，不再作为默认验收项；可传测试文件名只跑指定项）
 # 本地 TaCZ 专项 t144/t146/t147/t148/t149 与性能基线专项 t150 需要按 docs/HANDOFF.md 准备 gitignore 的验收包、真实 JAR/ZIP 与 v94 HTML；CI 不运行这些本地资源专项。
+# t158 需要本地 .tacz-cache/official/tacz_default_gun_b971bad7.jar（真实官方 JAR）执行完整导入流程，t159 需要本地 31 枪完整版执行 14 模式初始化；缺失时两者显式 SKIP 本地段并保留静态/公开断言。
 # 用法：
 #   bash scripts/test_full.sh                 # 全量
 #   bash scripts/test_full.sh t139_batch88.mjs t137_batch86.mjs
@@ -23,9 +24,9 @@ if [ "$#" -gt 0 ]; then
     if [ -f "$t" ]; then TESTS+=("$t"); elif [ -f "$ROOT/tests/regression/$t" ]; then TESTS+=("$ROOT/tests/regression/$t"); else echo "找不到测试：$t" >&2; exit 2; fi
   done
 else
-  # v96 里程碑验收套件：覆盖 M2 旧枪剪枝+31 枪、M3 单机化、M4 离线/备份、M5 WebGPU、M6 逐枪深验
+  # v96 里程碑验收套件：覆盖 M2 旧枪剪枝+31 枪、M3 单机化、M4 离线/备份、M5 WebGPU、M6 逐枪深验、M7.1 贴图缓存/真实官方 JAR 导入/全模式 Smoke
   # （旧 t102–t151 断言 v95 的旧枪/榜单/聊天/无资源开战行为，已被这些新测试替换，不能只删测试制造全绿）
-  for n in t153_v96_m2.mjs t154_v96_m3.mjs t155_v96_m4.mjs t156_v96_m5.mjs t157_v96_m6.mjs; do
+  for n in t153_v96_m2.mjs t154_v96_m3.mjs t155_v96_m4.mjs t156_v96_m5.mjs t157_v96_m6.mjs t158_v96_m71.mjs t159_v96_m71_modes.mjs; do
     [ -f "$ROOT/tests/regression/$n" ] && TESTS+=("$ROOT/tests/regression/$n")
   done
 fi
