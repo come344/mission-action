@@ -4051,7 +4051,7 @@ function loadSave() {
 function persist() {
   const s = G.S;
   for (let tries = 0; tries < 10; tries++) {
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); if (G.Acc && G.Acc.onSave) { try { G.Acc.onSave(); } catch (e2) { } } return; } catch (e) {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); G._lastLocalSaveAt = Date.now(); if (G.Acc && G.Acc.onSave) { try { G.Acc.onSave(); } catch (e2) { } } return; } catch (e) {
       const h = s && s.stats && s.stats.history;
       if (!Array.isArray(h) || !h.length) return;
       let trimmed = false;
@@ -4068,6 +4068,49 @@ function persist() {
   }
 }
 G.defaultSave = defaultSave; G.persist = persist;
+G._PREIMPORT_KEY = 'cod_op_save_preimport_v1';
+G._lastLocalSaveAt = 0;
+function _b64EncBytes(bytes) { let bin = ''; const CH = 0x8000; for (let i = 0; i < bytes.length; i += CH) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH)); return btoa(bin); }
+function _b64DecBytes(b64) { const bin = atob(b64); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
+/* v96 M4：本地档案手动备份（无需账号 / 无需网络）：明文 JSON 的 Base64 文本，跨设备可导入。 */
+G.exportLocalBackup = function () {
+  try {
+    const payload = { magic: 'CODLOCAL1', v: G.SAVE_VERSION, at: Date.now(), save: G.S };
+    const bytes = new TextEncoder().encode(JSON.stringify(payload));
+    return { ok: true, text: 'CODLOCAL1:' + _b64EncBytes(bytes), bytes: bytes.length };
+  } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+};
+G.localSaveInfo = function () {
+  let bytes = 0, exists = false; try { const raw = localStorage.getItem(SAVE_KEY); exists = !!raw; bytes = raw ? new Blob([raw]).size : 0; } catch (e) { }
+  return { exists, bytes, lastSaved: G._lastLocalSaveAt || 0, preImport: G.hasPreImportSave() };
+};
+G.hasPreImportSave = function () { try { return !!localStorage.getItem(G._PREIMPORT_KEY); } catch (e) { return false; } };
+G.importLocalBackup = function (text) {
+  let t = String(text || '').trim(); if (!t) return { ok: false, error: '请先把本地备份码粘贴到文本框' };
+  if (t.indexOf('CODLOCAL1:') === 0) t = t.slice(10);
+  t = t.replace(/\s+/g, '');
+  let obj; try { obj = JSON.parse(new TextDecoder().decode(_b64DecBytes(t))); } catch (e) { return { ok: false, error: '备份码格式不正确或已损坏（粘贴不完整？）' }; }
+  if (!obj || typeof obj !== 'object') return { ok: false, error: '备份码内容无效' };
+  const rawSave = obj.magic === 'CODLOCAL1' ? obj.save : obj;
+  if (!rawSave || typeof rawSave !== 'object' || !rawSave.stats || typeof rawSave.stats !== 'object' || !rawSave.loadout) return { ok: false, error: '备份码中缺少有效存档（stats/loadout）' };
+  try {
+    const prev = localStorage.getItem(SAVE_KEY); if (prev) localStorage.setItem(G._PREIMPORT_KEY, prev);
+    localStorage.setItem(SAVE_KEY, JSON.stringify(rawSave));
+    const ns = loadSave();
+    G.S = ns; persist();
+    G._lastLocalSaveAt = Date.now();
+    return { ok: true, name: ns.name, matches: ns.matches, v: ns.v };
+  } catch (e) { return { ok: false, error: '导入失败：' + String(e && e.message || e) }; }
+};
+G.restorePreImportBackup = function () {
+  let raw = null; try { raw = localStorage.getItem(G._PREIMPORT_KEY); } catch (e) { }
+  if (!raw) return { ok: false, error: '没有可恢复的导入前存档' };
+  try {
+    localStorage.setItem(SAVE_KEY, raw); localStorage.removeItem(G._PREIMPORT_KEY);
+    const ns = loadSave(); G.S = ns; persist();
+    return { ok: true, name: ns.name, matches: ns.matches };
+  } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+};
 G.S = loadSave();
 G.save = persist;
 /* 第 46 批：切换当前配装组（大厅背包编辑 / 游戏内复活生效时调用），返回该组对象 */

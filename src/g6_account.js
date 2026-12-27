@@ -285,7 +285,22 @@
     }
     return out;
   }
-  async function fetchCloudRecord(u) {
+  /* v96 M4：旧版公共 ntfy 中转仅保留「只读恢复」——不再向公共 ntfy 上传，也不再自动同步；新备份走可选持久化云后端或本地备份码。 */
+  async function fetchLegacyCloudRecord(u) {
+    const topic = await topicOf(u);
+    const lists = await Promise.all(CLOUDS.map(async (base) => {
+      try {
+        const res = await fetchT(base + '/' + topic + '/json?poll=1&since=all', null, 4500);
+        if (!res.ok) { if (res.status === 429) ACC._down[base] = Date.now() + 60000; return []; }
+        return parseCloudText(await res.text());
+      } catch (e) { return []; }
+    }));
+    const all = []; lists.forEach(l => l.forEach(x => all.push(x)));
+    if (!all.length) return null;
+    all.sort((a, b) => (a.sid < b.sid ? 1 : a.sid > b.sid ? -1 : (b.time - a.time)));
+    return all[0].rec;
+  }
+  async function fetchCloudRecord(u, allowLegacy) {
     const topic = await topicOf(u);
     const _api = cloudApiBase();
     if (_api) {
@@ -298,59 +313,33 @@
       let rec; try { rec = await res.json(); } catch (e) { throw new Error('云存档数据损坏，无法解析'); }
       return (rec && rec.u && rec.saltPw && rec.wrappedPw) ? rec : null;
     }
-    // 兼容回退：未配置持久化后端时使用旧版公共 ntfy 中转（第三方节点，可能限流/过期）
-    // 并行向全部节点查询（单个节点失败/限流不影响其它节点），按 sid 降序取最新完整记录
-    const lists = await Promise.all(CLOUDS.map(async (base) => {
-      try {
-        const res = await fetchT(base + '/' + topic + '/json?poll=1&since=all', null, 6500);
-        if (!res.ok) { if (res.status === 429) ACC._down[base] = Date.now() + 60000; return []; }
-        return parseCloudText(await res.text());
-      } catch (e) { return []; }
-    }));
-    const all = []; lists.forEach(l => l.forEach(x => all.push(x)));
-    if (!all.length) return null;
-    all.sort((a, b) => (a.sid < b.sid ? 1 : a.sid > b.sid ? -1 : (b.time - a.time)));
-    return all[0].rec;
+    if (!allowLegacy) throw new Error('未配置可选云备份服务（本地档案与本地备份码可离线使用）');
+    return fetchLegacyCloudRecord(u);
+  }
+  async function fetchCloudQuick(u, allowLegacy, ms) {
+    let tm = null;
+    try {
+      return await Promise.race([
+        fetchCloudRecord(u, allowLegacy),
+        new Promise((_, rej) => { tm = setTimeout(() => rej(new Error('云备份服务超时（本地档案不受影响）')), ms || 2600); })
+      ]);
+    } finally { if (tm) clearTimeout(tm); }
   }
   async function putCloudRecord(u, rec) {
     const topic = await topicOf(u);
     const clean = cloudRecord(rec);
     const json = JSON.stringify(clean);
     const _api = cloudApiBase();
-    if (_api) {
-      let res;
-      try { res = await fetchT(_api + '/api/records/' + encodeURIComponent(topic), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: json }, 10000); }
-      catch (e) { throw new Error('云存档服务无法连接（' + _api + '），本机存档已保留，稍后会自动重试'); }
-      if (!res.ok) throw new Error('云端上传失败 HTTP ' + res.status + (res.status === 429 ? '（请求过于频繁，请稍后重试）' : ''));
-      let out = null; try { out = await res.json(); } catch (e) { }
-      return { sid: (out && out.topic) || topic, total: 1, bytes: json.length, server: _api };
+    if (!_api) {
+      const e = new Error('未配置可选云备份服务：存档已保存在本机，请使用「本地备份码」手动导出');
+      e.disabled = true; throw e;
     }
-    // 兼容回退：旧版公共 ntfy 中转（第三方节点，消息会过期/限流）
-    const chunks = []; for (let i = 0; i < json.length; i += CHUNK) chunks.push(json.slice(i, i + CHUNK));
-    const total = chunks.length;
-    const sid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    const now = Date.now();
-    // 候选顺序：从轮询游标开始；处于 429 冷却中的节点放到最后
-    const n = CLOUDS.length; const cur = ACC._srvCursor || 0; const order = [];
-    for (let k = 0; k < n; k++) order.push((cur + k) % n);
-    order.sort((a, b) => ((ACC._down[CLOUDS[a]] || 0) > now ? 1 : 0) - ((ACC._down[CLOUDS[b]] || 0) > now ? 1 : 0));
-    let lastErr = '';
-    for (const idx of order) {
-      const base = CLOUDS[idx]; let ok = true;
-      for (let i = 0; i < total; i++) {
-        const body = PREFIX + '|' + sid + '|' + i + '|' + total + '|' + chunks[i];
-        let r;
-        try { r = await fetchT(base + '/' + topic, { method: 'POST', body, headers: { 'X-Message-Expire': '7d' } }, 8000); }
-        catch (e) { ok = false; lastErr = '云端上传失败（网络不可用）'; break; }
-        if (!r.ok) { ok = false; lastErr = '云端上传失败 HTTP ' + r.status; if (r.status === 429) ACC._down[base] = Date.now() + 90000; break; }
-      }
-      if (ok) {
-        delete ACC._down[base];
-        ACC._srvCursor = (idx + 1) % n;   // 成功后轮换到下一个节点，均衡负载避免单节点限流
-        return { sid, total, bytes: json.length, server: base };
-      }
-    }
-    throw new Error(lastErr || '云端上传失败（所有中转节点暂不可用，请稍后重试）');
+    let res;
+    try { res = await fetchT(_api + '/api/records/' + encodeURIComponent(topic), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: json }, 10000); }
+    catch (e) { throw new Error('云存档服务无法连接（' + _api + '），本机存档已保留，稍后会自动重试'); }
+    if (!res.ok) throw new Error('云端上传失败 HTTP ' + res.status + (res.status === 429 ? '（请求过于频繁，请稍后重试）' : ''));
+    let out = null; try { out = await res.json(); } catch (e) { }
+    return { sid: (out && out.topic) || topic, total: 1, bytes: json.length, server: _api };
   }
 
   /* ---------------- 内部：写入本机账号 / 会话 ---------------- */
@@ -373,7 +362,7 @@
   };
   ACC.cloudMode = function () {
     const api = cloudApiBase();
-    return { mode: api ? 'persistent' : 'legacy', api, label: api ? '持久化云存档' : '旧版公共中转' };
+    return { mode: api ? 'persistent' : 'unconfigured', api, label: api ? '持久化云存档' : '未配置（仅本地档案 + 本地备份码）', legacyRead: !api };
   };
   ACC.status = function () {
     const s = ACC.session; const a = s ? (ACC._accounts || {})[s.u] : null; const act = ACC._active || {};
@@ -381,7 +370,7 @@
       logged: !!s, u: s ? s.u : '', email: a ? (a.email || '') : '', remember: !!(s && act.remember),
       autoSync: !!(s && s.autoSync), hasRec: !!(a && a.recCode), recCode: a ? (a.recCode || '') : '',
       lastSync: ACC._lastSync || (a && a.updatedAt) || 0, uploading: !!ACC._uploading, dirty: !!ACC._dirty,
-      lastError: ACC._lastError || ''
+      lastError: ACC._lastError || '', cloudConfigured: !!cloudApiBase(), cloudMode: ACC.cloudMode()
     };
   };
 
@@ -417,7 +406,7 @@
     const u = normUser(uRaw);
     if (u.length < 2) return { ok: false, error: '请输入账号（至少 2 个字符）' };
     let cloud = null, cloudErr = '';
-    try { cloud = await fetchCloudRecord(u); } catch (e) { cloudErr = String(e.message || e); }
+    try { cloud = await fetchCloudQuick(u, true, 2600); } catch (e) { cloudErr = String(e.message || e); }
     const local = (ACC._accounts || {})[u] || null;
     const rec = cloud || local;
     if (!rec) return { ok: false, error: cloudErr ? ('查询失败：' + cloudErr + '，本机也没有该账号') : '未找到该账号（请检查账号名，或先在原设备登录并上传云端）', cloudErr };
@@ -432,7 +421,7 @@
     if (pw.length < 4) return { ok: false, error: '密码至少 4 位' };
     if ((ACC._accounts || {})[u]) return { ok: false, error: '该账号已在本机注册，请直接登录' };
     let existingCloud = null, cloudErr = '';
-    try { existingCloud = await fetchCloudRecord(u); } catch (e) { cloudErr = String(e.message || e); }
+    try { existingCloud = await fetchCloudQuick(u, true, 2600); } catch (e) { cloudErr = String(e.message || e); }
     if (existingCloud) return { ok: false, error: '该账号已在云端存在，请直接登录或换一个账号名' };
 
     const saltPw = randB64(16), saltRec = randB64(16), dek = randBytes(32);
@@ -450,8 +439,10 @@
     setSession(u, dek, key, remember);
     saveAutoPref(u, true); ACC.session.autoSync = true; ACC._active.autoSync = true; saveActive();
     let cloudOk = true, cloudError = cloudErr || '';
-    try { await putCloudRecord(u, rec); ACC._lastSync = Date.now(); ACC._dirty = false; ACC._lastError = ''; }
-    catch (e) { cloudOk = false; cloudError = String(e.message || e); ACC._dirty = true; ACC._lastError = cloudError; }
+    if (cloudApiBase()) {
+      try { await putCloudRecord(u, rec); ACC._lastSync = Date.now(); ACC._dirty = false; ACC._lastError = ''; }
+      catch (e) { cloudOk = false; cloudError = String(e.message || e); ACC._dirty = true; ACC._lastError = cloudError; }
+    } else { cloudOk = false; cloudError = '未配置可选云备份服务（本机账号已保存，请导出备份码）'; }
     rec.updatedAt = Date.now(); storeLocal(u, rec);
     return { ok: true, u, recCode, remember: !!remember, cloudOk, cloudError, email: '' };
   };
@@ -462,7 +453,7 @@
     if (u.length < 2) return { ok: false, error: '请输入账号' };
     if (!pw) return { ok: false, error: '请输入密码' };
     let cloud = null, cloudErr = '';
-    try { cloud = await fetchCloudRecord(u); } catch (e) { cloudErr = String(e.message || e); }
+    try { cloud = await fetchCloudQuick(u, true, 2600); } catch (e) { cloudErr = String(e.message || e); }
     const local = (ACC._accounts || {})[u] || null;
     if (!cloud && !local) return { ok: false, error: cloudErr ? ('登录失败：' + cloudErr + '，且本机未保存该账号') : '账号不存在（云端与本机均未找到，请检查账号名或先注册）' };
     const cands = []; if (cloud) cands.push(cloud); if (local) cands.push(local);
@@ -523,7 +514,7 @@
 
   /* ---------------- 云端同步 ---------------- */
   ACC.scheduleSync = function (ms) {
-    if (!ACC.session || !ACC.session.autoSync) return;
+    if (!ACC.session || !ACC.session.autoSync || !cloudApiBase()) return;
     if (ACC._timer) clearTimeout(ACC._timer);
     ACC._timer = setTimeout(() => { ACC._timer = null; ACC.syncNow('auto').catch(() => { }); }, ms == null ? 2500 : ms);
   };
@@ -537,6 +528,7 @@
   ACC.syncNow = async function (reason) {
     if (!ACC.session) return { ok: false, error: '尚未登录账号' };
     if (!ACC.session.autoSync && reason === 'auto') return { ok: false, error: '自动云同步已关闭' };
+    if (!cloudApiBase()) return { ok: false, disabled: true, error: '未配置可选云备份服务（存档已保存在本机，请使用本地备份码）' };
     if (ACC._uploading) { ACC._dirty = true; return { ok: false, pending: true, error: '正在上传中，请稍候' }; }
     const u = ACC.session.u, dek = ACC.session.dek;
     const rec = (ACC._accounts || {})[u];
@@ -546,7 +538,7 @@
     try {
       // 第 86 批：上传前先拉云端最新记录并与本机合并（另一台设备的进度也会并入），再上传合并结果 —— 双端最终一致
       try {
-        const cloud = await fetchCloudRecord(u);
+        const cloud = await fetchCloudRecord(u, false);
         if (cloud) {
           const cdata = await decryptSave(cloud, dek);
           if (cdata && cdata.save) {
@@ -574,7 +566,7 @@
     } catch (e) {
       ACC._lastError = String(e.message || e); ACC._dirty = true;
       // 第 86 批：自动云同步失败自动重试（2.5s → 5s → 10s），网络恢复后自动补传，不再需要手动点上传
-      if (ACC.session && ACC.session.autoSync) {
+      if (ACC.session && ACC.session.autoSync && !e.disabled && cloudApiBase()) {
         ACC._retryN = (ACC._retryN || 0) + 1;
         if (ACC._retryN <= 3) {
           if (ACC._retryTimer) clearTimeout(ACC._retryTimer);
@@ -588,7 +580,7 @@
     if (!ACC.session) return { ok: false, error: '尚未登录账号' };
     const u = ACC.session.u, dek = ACC.session.dek;
     let cloud = null;
-    try { cloud = await fetchCloudRecord(u); } catch (e) { return { ok: false, error: String(e.message || e) }; }
+    try { cloud = await fetchCloudRecord(u, false); } catch (e) { return { ok: false, error: String(e.message || e) }; }
     if (!cloud) return { ok: false, error: '云端暂无可拉取的存档（可能已过期，请在本机点「立即上传云端」重新上传）' };
     const data = await decryptSave(cloud, dek);
     if (!data || !data.save) return { ok: false, error: '云端存档无法解密（账号密钥不匹配，请重新登录后再试）' };
@@ -612,7 +604,7 @@
     rec.email = email; rec.emailAt = Date.now(); rec.updatedAt = Date.now();
     try { rec.data = await encryptSave(rec, s.dek, G.S); } catch (e) { }
     storeLocal(s.u, rec);
-    const up = await ACC.syncNow('email');
+    const up = cloudApiBase() ? await ACC.syncNow('email') : { ok: false, error: '未配置可选云备份服务' };
     return { ok: true, email, cloudOk: up.ok, cloudError: up.error || '' };
   };
 
@@ -625,7 +617,7 @@
     if (u.length < 2) return { ok: false, error: '请输入账号' };
     if (newPw.length < 4) return { ok: false, error: '新密码至少 4 位' };
     let cloud = null;
-    try { cloud = await fetchCloudRecord(u); } catch (e) { }
+    try { cloud = await fetchCloudQuick(u, true, 2600); } catch (e) { }
     const local = (ACC._accounts || {})[u] || null;
     const rec = cloud || local;
     if (!rec) return { ok: false, error: '未找到该账号的云端或本机记录' };
@@ -664,8 +656,7 @@
       setSession(u, dek, key, opts.remember !== false);
       ACC._lastError = ''; ACC._dirty = false;
       let cloudOk = true, cloudError = '';
-      try { await putCloudRecord(u, full); ACC._lastSync = Date.now(); }
-      catch (e) { cloudOk = false; cloudError = String(e.message || e); ACC._dirty = true; }
+      if (cloudApiBase()) { try { await putCloudRecord(u, full); ACC._lastSync = Date.now(); } catch (e) { cloudOk = false; cloudError = String(e.message || e); ACC._dirty = true; } } else { cloudOk = false; cloudError = '未配置可选云备份服务'; }
       return { ok: true, mode: 'code', u, email: full.email || '', cloudOk, cloudError, recCode: full.recCode || '' };
     }
     // 方案 B：无找回码，邮箱验证后重建密钥（旧云端加密存档作废）
@@ -682,8 +673,7 @@
     storeLocal(u, rec2);
     setSession(u, newDek, key, opts.remember !== false);
     let cloudOk = true, cloudError = '';
-    try { await putCloudRecord(u, rec2); ACC._lastSync = Date.now(); }
-    catch (e) { cloudOk = false; cloudError = String(e.message || e); ACC._dirty = true; }
+    if (cloudApiBase()) { try { await putCloudRecord(u, rec2); ACC._lastSync = Date.now(); } catch (e) { cloudOk = false; cloudError = String(e.message || e); ACC._dirty = true; } } else { cloudOk = false; cloudError = '未配置可选云备份服务'; }
     return { ok: true, mode: 'reset', u, email, cloudOk, cloudError, recCode };
   };
 
@@ -711,16 +701,16 @@
 
   /* 定时续期：页面保持打开时每 5 小时自动上传一次，防止云端缓存过期 */
   ACC._keepTimer = setInterval(() => {
-    if (ACC.session && ACC.session.autoSync && !ACC._uploading) ACC.syncNow('keepalive').catch(() => { });
+    if (ACC.session && ACC.session.autoSync && !ACC._uploading && cloudApiBase()) ACC.syncNow('keepalive').catch(() => { });
   }, 5 * 3600 * 1000);
 
   /* 第 86 批：网络恢复 / 页面重新可见时自动补同步（上传前会合并云端，另一端更新也能拉回来） */
   try {
     if (typeof window !== 'undefined' && window.addEventListener) {
-      window.addEventListener('online', () => { ACC._retryN = 0; if (ACC.session && ACC.session.autoSync) { ACC.syncNow('auto').catch(() => { }); } });
+      window.addEventListener('online', () => { ACC._retryN = 0; if (ACC.session && ACC.session.autoSync && cloudApiBase()) { ACC.syncNow('auto').catch(() => { }); } });
       if (typeof document !== 'undefined' && document.addEventListener) {
         document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible' && ACC.session && ACC.session.autoSync) {
+          if (document.visibilityState === 'visible' && ACC.session && ACC.session.autoSync && cloudApiBase()) {
             const now = Date.now(); if (now - (ACC._lastAutoPullT || 0) < 6000) return; ACC._lastAutoPullT = now;
             ACC.syncNow('auto').catch(() => { });
           }
@@ -730,6 +720,6 @@
   } catch (e) { }
 
   ACC._down = {}; ACC._srvCursor = 0; ACC._retryN = 0; ACC._retryTimer = null;
-  ACC._debug = { CLOUDS, topicOf, fetchCloudRecord, putCloudRecord, cloudRecord, normRecCode, CHUNK, decryptSave, encryptSave, autoPrefFor, saveAutoPref };
+  ACC._debug = { CLOUDS, topicOf, fetchCloudRecord, fetchLegacyCloudRecord, putCloudRecord, cloudRecord, normRecCode, CHUNK, decryptSave, encryptSave, autoPrefFor, saveAutoPref };
   G.Acc = ACC;
 })();

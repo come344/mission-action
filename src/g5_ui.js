@@ -367,8 +367,8 @@ const UI = G.UI = {
     if (G.Perf && G.Perf.mark) G.Perf.mark('lobbyReady');
     // 第 89 批：首次进入大厅自动展示 3 步新手指引（自动化测试环境 webdriver 下不自动弹窗，避免打断既有回归）
     setTimeout(() => { try { this.maybeShowGuide(); } catch (e) { } }, 420);
-    // 第 26 批：账号初始化（读取本机账号；勾选「记住密码」时用本机设备密钥自动解锁）
-    if (G.Acc && G.Acc.init) G.Acc.init().then(() => { this.syncAutoButtons(true); if (this.modalOpen) this.refreshSettingsIfOpen(); }).catch(() => { });
+    // v96 M4：本地档案优先 —— 账号初始化延后到大厅就绪之后，异步读取本机记录，不阻塞启动/大厅/开局/结算；账号与云备份始终可选
+    setTimeout(() => { if (G.Acc && G.Acc.init) G.Acc.init().then(() => { this.syncAutoButtons(true); if (this.modalOpen) this.refreshSettingsIfOpen(); }).catch(() => { }); }, 80);
   },
 
   /* ============================ 菜单 ============================ */
@@ -1299,6 +1299,7 @@ const UI = G.UI = {
     if (t.id === 'accForgotUser') { this._accForgotUser = t.value; return; }
     if (t.id === 'accFRecCode') { this._accFRecCode = t.value; return; }
     if (t.id === 'accBackupBox') { this._accBackupText = t.value; return; }
+    if (t.id === 'accLocalBox') { this._localBackupText = t.value; return; }
     if (!t.dataset || !t.dataset.opt) return;
     const k = t.dataset.opt, v = parseFloat(t.value); const S = G.S;
     if (k === 'sens') S.settings.sens = Math.round(v * 100) / 100;
@@ -2282,7 +2283,7 @@ const UI = G.UI = {
   },
 
   /* ============================ 设置 ============================ */
-  /* ============================ 设置（第一栏游戏设置 / 第二栏账号与云同步） ============================ */
+  /* ============================ 设置（第一栏游戏设置 / 第二栏本地档案与可选云备份） ============================ */
   openSettings() {
     const st = G.S.settings;
     // 第 79 批：音量大小（0–100，默认 100）
@@ -2339,16 +2340,34 @@ const UI = G.UI = {
     const accOn = G.Acc && G.Acc.session;
     const tabBar = `<div class="setTabs">
       <button class="setTab${tab === 0 ? ' on' : ''}" data-act="settingsTab" data-val="0">🎮 游戏设置</button>
-      <button class="setTab${tab === 1 ? ' on' : ''}" data-act="settingsTab" data-val="1">☁ 账号与云同步${accOn ? ' · 已登录' : ''}</button>
+      <button class="setTab${tab === 1 ? ' on' : ''}" data-act="settingsTab" data-val="1">💾 本地档案与可选云备份${accOn ? ' · 已登录' : ''}</button>
     </div>`;
     const body = tabBar + (tab === 1 ? this.accBody() : gameBody);
-    const sub = tab === 1 ? '注册账号 / 密码登录 / 记住密码 / 忘记密码找回 / 绑定邮箱 / 电脑手机云同步' : '所有自动辅助默认关闭 · 只能在这里手动开启';
+    const sub = tab === 1 ? '本地档案（默认 · 断网可玩）· 本地备份码导出/导入 · 可选云备份（旧账号恢复 / 跨设备）' : '所有自动辅助默认关闭 · 只能在这里手动开启';
     this.openModal('设置', sub, body, [{ label: '完成', fn: () => { this.resetArmed = false; this.closeModal(); this.refreshMenu(); } }]);
   },
 
-  /* ============================ 第 26 批：设置第二栏「账号与云同步」 ============================ */
+  /* ============================ v96 M4：设置第二栏「本地档案与可选云备份」 ============================ */
+  localArchiveHtml() {
+    const S = G.S, info = G.localSaveInfo(), kb = (info.bytes / 1024).toFixed(1);
+    const r = G.rankInfo();
+    const last = info.lastSaved ? new Date(info.lastSaved).toLocaleString() : '本次启动已读入（自动保存后显示时间）';
+    return `<div class="accSub">💾 本地档案（默认 · 保存在本机 · 无需登录 / 无需网络）</div>
+      <div class="accCard" style="padding:8px 10px"><div class="accWho"><b>${escapeHtml(S.name || '狼牙')}</b><small>Lv.${r.rank} ${escapeHtml(r.name)} · 对局 ${S.matches || 0} 场 · 本地存档 ${kb} KB · 最近保存：${escapeHtml(last)}</small></div></div>
+      <div class="miniNote">本地档案是游戏主存档：开局、击杀、结算、奖励、设置与成长全部直接写入本机 <b>localStorage</b>，不等待账号初始化、不依赖云端；断网也能完整游玩。换设备 / 清理浏览器前可导出本地备份码保存。</div>
+      <textarea id="accLocalBox" class="accBox" rows="3" placeholder="点击「导出本地备份码」生成；换设备或重装后把备份码粘贴到这里再点「从备份码导入」">${escapeHtml(this._localBackupText || '')}</textarea>
+      <div class="accBtnRow">
+        <button class="accBtn" data-act="accLocalExport">📤 导出本地备份码</button>
+        <button class="accBtn" data-act="accLocalImport">📥 从备份码导入</button>
+        <button class="accBtn ghost" data-act="accLocalCopy">复制备份码</button>
+        <button class="accBtn ghost" data-act="accLocalDownload">💾 下载 .json</button>
+        ${info.preImport ? '<button class="accBtn ghost" data-act="accLocalRestore">↩ 恢复导入前档案</button>' : ''}
+      </div>
+      <div class="miniNote">本地备份码是明文存档（等级 / 战绩 / 解锁 / 设置），请妥善保存；导入会覆盖当前本地档案，导入前会自动在本机保留一份「导入前存档」，可一键恢复。</div>`;
+  },
+  /* ============================ 第 26 批：可选云备份 / 旧账号恢复 ============================ */
   accBackupHtml() {
-    return `<div class="accSub">💾 永久备份码（云端缓存约 12 小时；长期不玩或换设备时用它永久恢复）</div>
+    return `<div class="accSub">☁ 账号加密备份码（可选 · 含账号加密记录，导入后凭密码 / 找回码恢复）</div>
       <textarea id="accBackupBox" class="accBox" rows="3" placeholder="点击「导出到文本框」生成备份码；换设备时把备份码粘贴到这里再点「导入」">${escapeHtml(this._accBackupText || '')}</textarea>
       <div class="accBtnRow">
         <button class="accBtn" data-act="accExportBackup">📤 导出到文本框</button>
@@ -2359,14 +2378,18 @@ const UI = G.UI = {
   accBody() {
     const A = G.Acc; const st = A ? A.status() : { logged: false };
     const mode = this.accMode || 'login';
-    if (st.logged) return this.accLoggedHtml(st);
-    if (mode === 'forgot') return this.accForgotHtml();
+    const localBlock = this.localArchiveHtml();
+    const cm = A && A.cloudMode ? A.cloudMode() : { mode: 'unconfigured', label: '未配置（仅本地档案 + 本地备份码）', api: '' };
+    const cloudHead = `<div class="accSub" style="margin-top:10px;border-top:1px dashed rgba(255,255,255,.14);padding-top:8px">☁ 可选云备份（旧账号云档恢复 / 跨设备同步 · 不参与本地游玩）</div>
+      <div class="miniNote">${cm.api ? ('当前云备份服务：<b>' + escapeHtml(cm.label) + '</b>（' + escapeHtml(cm.api) + '）· 仅保存 AES-GCM 加密密文。') : '<b>当前未配置可选云备份服务</b>：本地档案与本地备份码完全不受影响；仍可登录本机已有账号或只读查询旧版云端账号并恢复到本地档案。'}</div>`;
+    if (st.logged) return localBlock + cloudHead + this.accLoggedHtml(st);
+    if (mode === 'forgot') return localBlock + cloudHead + this.accForgotHtml();
     const reg = mode === 'register';
-    return `<div class="accTabs">
+    return localBlock + cloudHead + `<div class="accTabs">
         <button class="accTab${!reg ? ' on' : ''}" data-act="accMode" data-val="login">登录</button>
         <button class="accTab${reg ? ' on' : ''}" data-act="accMode" data-val="register">注册新账号</button>
       </div>
-      <div class="miniNote">☁ 账号存档使用 <b>AES-GCM 加密</b>（密码与找回码各自派生密钥包裹，云端只存密文，无法看到你的账号内容），通过公共云端中转实现<b>电脑端 / 手机端跨端同步</b>。云端缓存约 12 小时，每次登录 / 对局 / 打开页面定时自动续期；长期不玩请导出永久备份码。</div>
+      <div class="miniNote">☁ 可选云备份使用 <b>AES-GCM 加密</b>（密码与找回码各自派生密钥包裹，云端只存密文）。登录旧账号可将旧云档恢复到当前本地档案；未配置云服务或断网时不阻塞本地游玩，请使用上方「本地备份码」在设备间转移进度。</div>
       <div class="accRow"><label>账号</label><input id="accUser" class="accInp" maxlength="20" placeholder="2-20 位字母 / 数字 / 中文 / 下划线" value="${escapeHtml(this._accUserDraft || '')}" autocomplete="username" data-acc-in="1"></div>
       <div class="accRow"><label>密码</label><input id="accPw" class="accInp" type="password" maxlength="32" placeholder="至少 4 位" autocomplete="${reg ? 'new-password' : 'current-password'}" data-acc-in="1"></div>
       ${reg ? `<div class="accRow"><label>确认密码</label><input id="accPw2" class="accInp" type="password" maxlength="32" placeholder="再输入一次密码" autocomplete="new-password" data-acc-in="1"></div>` : ''}
@@ -2391,7 +2414,7 @@ const UI = G.UI = {
     return `<div class="accCard">
         <div class="accAv">👤</div>
         <div class="accWho"><b>${escapeHtml(st.u)}</b>
-          <small>已登录 · ${st.autoSync ? '自动云同步开启' : '自动云同步关闭'} · ${syncTxt}</small>
+          <small>已登录（可选云备份）· ${st.autoSync ? '自动云同步开启' : '自动云同步关闭'} · ${syncTxt} · ${escapeHtml(st.cloudMode ? st.cloudMode.label : '')}</small>
           <small>上次同步：${escapeHtml(last)}</small>
         </div>
       </div>
@@ -2401,6 +2424,8 @@ const UI = G.UI = {
         <button class="accBtn ghost" data-act="accLogout">退出登录</button>
       </div>
       <div class="setRow"><span>自动云同步（对局结束 / 设置 / 装备变化后 2.5 秒自动上传最新存档）</span><div class="mini"><button class="miniB${st.autoSync ? ' on' : ''}" data-act="accAutoSync" data-val="1">开启</button><button class="miniB${!st.autoSync ? ' on' : ''}" data-act="accAutoSync" data-val="0">关闭</button></div></div>
+      ${!st.cloudConfigured ? '<div class="miniNote" style="color:#ffc46b">当前未配置可选云备份服务：账号与存档仅保存在本机，上传 / 拉取云备份不可用；请使用上方「本地备份码」或账号加密备份码导出保存。本地游玩不受影响。</div>' : ''}
+
       ${st.lastError ? `<div class="miniNote" style="color:#ff8a7a">上次云同步失败：${escapeHtml(st.lastError)}（本机存档已保存，将自动重试，也可点「立即上传云端」手动重试）</div>` : ''}
       <div class="accSub">📧 绑定邮箱（忘记密码 / 找回账号验证）</div>
       ${emailHtml}
@@ -2446,6 +2471,40 @@ const UI = G.UI = {
       A.logout(); this.accMode = 'login'; this._accEmailCode = ''; this._accEmailEdit = false; this._accEmailDraft = '';
       this.toast('已退出账号（本机存档保留，可随时重新登录）'); rerender(); return;
     }
+    if (act === 'accLocalExport') {
+      const r = G.exportLocalBackup();
+      if (!r.ok) { this.toast('导出失败：' + (r.error || '未知错误')); return; }
+      this._localBackupText = r.text; rerender(); this.toast('已导出本地备份码（' + r.text.length + ' 字符）· 请复制或下载保存'); return;
+    }
+    if (act === 'accLocalCopy') {
+      const txt = valOf('accLocalBox') || this._localBackupText || '';
+      if (!txt) { this.toast('请先点「导出本地备份码」'); return; }
+      try { await navigator.clipboard.writeText(txt); this.toast('本地备份码已复制'); }
+      catch (e) { const box = document.getElementById('accLocalBox'); if (box) { box.select(); try { document.execCommand('copy'); this.toast('本地备份码已复制'); } catch (e2) { this.toast('复制失败：请长按文本框全选复制'); } } }
+      return;
+    }
+    if (act === 'accLocalDownload') {
+      const r = G.exportLocalBackup();
+      if (!r.ok) { this.toast('导出失败：' + (r.error || '未知错误')); return; }
+      try { const dt = new Date(), pad = n => String(n).padStart(2, '0'); const fn = 'mission-action-local-backup-' + dt.getFullYear() + pad(dt.getMonth() + 1) + pad(dt.getDate()) + '-' + pad(dt.getHours()) + pad(dt.getMinutes()) + '.json'; const blob = new Blob([JSON.stringify({ magic: 'CODLOCAL1', v: G.SAVE_VERSION, at: Date.now(), save: G.S }, null, 1)], { type: 'application/json' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = fn; document.body.appendChild(a); a.click(); setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e2) { } if (a.parentNode) a.parentNode.removeChild(a); }, 300); this.toast('已下载本地档案文件：' + fn); } catch (e) { this.toast('下载失败：' + String(e && e.message || e)); }
+      return;
+    }
+    if (act === 'accLocalImport') {
+      const t = valOf('accLocalBox') || this._localBackupText || '';
+      if (!t.trim()) { this.toast('请先粘贴本地备份码'); return; }
+      const r = G.importLocalBackup(t);
+      if (!r.ok) { this.toast('导入失败：' + (r.error || '未知错误')); return; }
+      this._localBackupText = '';
+      try { this.refreshMenu(); this.syncAutoButtons(true); } catch (e) { }
+      rerender(); this.toast('已导入本地档案：' + r.name + ' · 对局 ' + r.matches + ' 场（已保留导入前存档）'); return;
+    }
+    if (act === 'accLocalRestore') {
+      const r = G.restorePreImportBackup();
+      if (!r.ok) { this.toast(r.error || '没有可恢复的导入前存档'); return; }
+      this._localBackupText = '';
+      try { this.refreshMenu(); this.syncAutoButtons(true); } catch (e) { }
+      rerender(); this.toast('已恢复导入前本地档案：' + r.name + ' · 对局 ' + r.matches + ' 场'); return;
+    }
     if (act === 'accCopyBackup') {
       const txt = valOf('accBackupBox') || this._accBackupText || '';
       if (!txt) { this.toast('请先点「导出到文本框」生成备份码'); return; }
@@ -2467,7 +2526,7 @@ const UI = G.UI = {
           const res = await A.register(u, pw, rem);
           if (!res.ok) { this.toast(res.error || '注册失败'); return; }
           sfx('rank'); this.accMode = 'login'; this._accUserDraft = '';
-          this.toast(res.cloudOk ? ('注册成功！已加密上传云端 · 找回码 ' + res.recCode + '（请抄写保存）') : ('已在本机注册成功 · 找回码 ' + res.recCode + ' · 云端暂不可用：' + res.cloudError));
+          this.toast(res.cloudOk ? ('注册成功！已加密上传可选云备份 · 找回码 ' + res.recCode + '（请抄写保存）') : ('已在本机注册成功 · 找回码 ' + res.recCode + ' · 云备份未启用/不可达（本地可玩，请导出备份码）'));
         } else {
           this.toast('正在登录并校验云端存档…');
           const res = await A.login(u, pw, rem);

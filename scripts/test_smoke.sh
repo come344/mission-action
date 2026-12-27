@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # 冒烟/快速验收：check + build + v96 公开版可运行的核心双端测试。
 # v96 起公开构建不含 TaCZ 资源，正式战斗入口会被拦截；旧 t107–t151 回归依赖无资源开战，将在 M7 按 v96 需求收敛替换。
-# 默认运行 t153（M2 32 枪完整版双端验收）与 t154（M3 单机化/个人战绩/离线）。可用 SMOKE_TESTS 覆盖列表。
+# 默认运行 t153（M2 32 枪完整版双端验收）、t154（M3 单机化/个人战绩/离线）与 t155（M4 本地档案/可选云备份/离线备份码）。可用 SMOKE_TESTS 覆盖列表。
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 bash scripts/check.sh
 bash scripts/build.sh
-TESTS="${SMOKE_TESTS:-t153_v96_m2.mjs t154_v96_m3.mjs}"
+TESTS="${SMOKE_TESTS:-t153_v96_m2.mjs t154_v96_m3.mjs t155_v96_m4.mjs}"
 ok=0; fail=0; TOTAL=0
 for t in $TESTS; do
   TOTAL=$((TOTAL+1))

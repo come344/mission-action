@@ -3,6 +3,13 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v96-M4 — 本地档案优先 + 可选云备份（2026-12-27，开发分支）
+- **本地档案默认**：`UI.init` 中账号初始化改为 `setTimeout(..., 80)` 延后异步，不阻塞大厅/开局/结算；`persist()` 记录最近保存时间 `G._lastLocalSaveAt`；实测把 `G.Acc.init` 延迟 60 秒时，本地 32 枪完整版仍可离线开局、结算、保存并在刷新后恢复（0 网络请求）。
+- **离线本地备份码**：`g1_data.js` 新增 `exportLocalBackup / importLocalBackup / localSaveInfo / hasPreImportSave / restorePreImportBackup`；备份码格式 `CODLOCAL1:` + Base64 UTF-8 JSON；导入前原档自动保存到 `cod_op_save_preimport_v1`，可一键撤销；非法备份码拒绝且不破坏当前存档；支持复制、下载 `.json`。
+- **可选云备份与旧 ntfy 收口**：`g6_account.js` 删除 ntfy 上传与自动同步，仅配置 `cod-cloud-api`（`server/cloud-sync.mjs`）时启用持久化云同步；未配置时 `cloudMode=unconfigured`、`syncNow` 立即返回 disabled 不重试；显式登录/找回仍可用 2.6s 超时只读查询旧 ntfy 恢复旧云档（GET only，0 POST）；账号加密备份码可离线新设备导入登录恢复。
+- **设置界面**：第二栏改为「💾 本地档案与可选云备份」，新增本地档案信息卡与导出/导入/复制/下载/恢复导入前存档按钮；云区域明确「可选云备份（不参与本地游玩）」及未配置提示；清理旧公共云端中转文案。
+- **测试/构建**：新增 `t155_v96_m4.mjs` 双端 **27/27 PASS**（`tests/logs/v96_m4_t155.log`）；回归 t153 38/38、t154 40/40、`node --test server/*.test.mjs` 通过；公开 `使命行动.html` 2,852,000 字节 SHA-256 `6156373c59f0383c27bd2b466778064bb35024d0006bd67ce30c2866860896a5`；本地 `dist-local/mission-action-v96-m4.html` 48,910,523 字节（不入库）。
+
 ## v96-M3 — 单机化剪枝 + 个人战绩中心 + 本地化（2026-12-27，开发分支）
 - **虚拟榜单彻底删除**：g1 删除周榜/段位榜/随机榜/人机档案生成器（`getWeeklyBoard/getTierBoard/getRandomKillBoard/getBotProfile/getBotProfiles/BOT_LANG_NAMES/RB_METRICS`）；g5 删除 `renderLobbyBoard/openBoards/openLeaderboard/openBotProfile`；02_ui 删除 `#lobbyBoard/btnLobbyBoard/btnBoards`；`syncWeek` 不再生成排名；`SAVE_VERSION=5`，v4→v5 迁移删除旧档 `board/virtualBoard/hiddenFound/hiddenLog` 并保留全部历史战绩。
 - **玩家自由聊天输入删除**：移除 `#chatBar/#btnChatTeam/#btnChatAll/#chatInputBar/#chatInput/#chatSendBtn/#chatCancelBtn` 及 CSS、`openChatInput/closeChatInput/sendChatInput`、KeyJ/KeyK、`playerSendChat`/`_pChatT`/`chatTyping`、触屏/自定义布局 chatBar；保留只读 `#botChat`、`chatPush`/`botEvent`/`scheduleReply`/`updateChat` 与 Bot 自主无线电、行为反馈。
