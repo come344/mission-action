@@ -3,6 +3,13 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v96-M6 — 31 把官方 TaCZ 精选枪逐枪深验 + 配件挂载/ADS 修复（2026-12-27，开发分支）
+- **白名单定稿 31 把**：8 突击 / 7 冲锋 / 3 轻机 / 3 狙击 / 4 射手 / 1 霰弹 / 5 手枪（24–36 区间）。`doublebarrel→db_long` 官方全模型/LOD 无任何可用可见或可挂载常用配件（仅 3 个无模型/无骨骼 extended_mag，全部 skipped），按“数量服从质量、不降标准凑数”移出正式 `TACZ_WEAPON_MAP`/`WEAPONS`，`migrateWeaponId('doublebarrel') → 'aa12'`，`TaczRuntime.resolveId('doublebarrel') === null`，历史战绩不改写；公开缺资源弹窗动态列 31 把。
+- **第三人称 LOD 配件挂载通用修复**：`src/g8_tacz.js` 扩展 `SLOT_BONES` 别名（`positioning_attachment`、`muzzle_flash`、`ld_grip`、`ld_stock`/`Stock`、`laser`、`mag_standard`）；新增 `_disposeGunGeo`、`_actorFit`；`buildActorGun` 在请求配件但 LOD 一个也挂不上时回退官方全模型再挂载（不写单枪特例），`userData.attachments` 记录 attached/skipped/requested/fallback 与 `lodFallback`。31 枪 TP 均至少挂载 1 个真实可见非 integrated 配件，0 枪触发 fallback。
+- **5 手枪 ADS 状态修复**：无独立 `ADS_up/ADS_down` 的手枪开镜时状态机因当前即 `static_idle` 未写入 `nextState`，停在 `idle`；修复为进入 `ads` + `static_idle` 姿态保持，松镜回落 `idle`（26 把有独立 ADS clip 不受影响）。
+- **逐枪深验**：新增 `tests/regression/t157_v96_m6.mjs` 双端 **35/35 PASS**：31/31 资源就绪、核心 OGG（shoot/shoot_3p/silence/silence_3p + 战术/空仓换弹事件音）逐枪解码、FP/TP 模型与配件、draw→idle、玩家开火扣弹+火光+OGG、战术/空仓换弹真实 clip+事件音（0.8s 观测窗覆盖 RPK 0.533s 首个可听事件）+回落、put_away、Bot setWeapon→fireAt 实射+TPS OGG、31 枪急速轮切+真实槽位切换、3 轮反复进退几何/贴图稳定、退出释放、双端 0 错误/0 解码失败。矩阵与截图写入 gitignore 的 `tests/logs/`、`tests/screenshots/`；逐枪验收表见 `docs/TACZ_WEAPON_ROSTER.md` §5。
+- **本地包/构建/测试**：`.tacz-cache/bundles/v96-m6.bundle.json` 31 枪 45,238,961 字节（不入库）；本地 `dist-local/mission-action-v96-m6.html` 48,100,332 字节；公开 `使命行动.html` 2,861,480 字节 SHA-256 `9e7fcec86338682f8edfccc615fc8b05f17da8054432c0627b3f1e9c74796a9e`（零 TaCZ/OGG 资源）；`t153_v96_m2.mjs` 同步 31 枪；`scripts/test_smoke.sh` 加 t157，`scripts/test_full.sh` 收敛为 v96 t153–t157；package 96.6.0。
+
 ## v96-M5 — WebGPU 最小真实原型 + RenderCore 可选后端（2026-12-27，开发分支）
 - **独立原型**：`src/webgpu_proto/entry.js` / `index.template.html` + `scripts/build_webgpu_proto.mjs`（esbuild 打包，`three@0.180.0` 官方 `three/webgpu` `WebGPURenderer`）；仅输出本地 `dist-local/mission-action-webgpu-proto.html`（约 1.77MB，不入库，不进入公开构建）。
 - **真实链路**：显式 `navigator.gpu.requestAdapter()` → `adapter.requestDevice()` → `WebGPURenderer({canvas, device})` → WebGPU 后端 `getContext('webgpu')`/`configure()`/depth/render pass/command buffer；`device.lost` + `uncapturederror` 监听；`?backend=webgl` 用同一 r180 `forceWebGL:true` 做同场景 WebGL2 对照。

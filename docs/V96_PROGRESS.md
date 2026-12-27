@@ -2,8 +2,16 @@
 
 - **Base commit**: `b9cafdb`（origin/main，含第 96 批「战地 V 骷髅」`2091c7d`；旧 `v96` tag 已被第 96 批占用，不移动）
 - **Current branch**: `feature/v96-core-modernization`
-- **Current milestone**: M5 ✅ 完成 — WebGPU 最小真实原型（Three r180 官方 WebGPURenderer，真实 TaCZ m4a1 + Bot + 沙漠小镇片段）+ RenderCore 可选后端/失败回退/device lost 重建；默认主游戏仍稳定 WebGL2
-- **Current commit**: M5 提交见 `git log -1`（M0 `163ce75`；M1 `6891306`；M2/M3/M4 `539c836`；M5 见 `git log --oneline`）
+- **Current milestone**: M6 ✅ 完成 — 31 把官方 TaCZ 精选枪逐枪深验（模型/FP/TP/动作/战术+空仓换弹/ADS/核心声音/常用配件/玩家+Bot 对局/连续切枪与进退/退出释放/双端）；`doublebarrel→db_long` 因无可用常用配件移出正式白名单并迁移 `aa12`；通用修复第三人称 LOD 配件挂载与 5 手枪 ADS 状态；M7 进行中（旧回归收敛、最终交叉验收与报告）
+- **Current commit**: M6 提交见 `git log -1`（M0 `163ce75`；M1 `6891306`；M2/M3/M4 `539c836`；M5 `02a4927`；M6 见 `git log --oneline`）
+- **Last completed step（M6）**：
+  - **31 把正式白名单定稿**：`TACZ_WEAPON_MAP` 删除 `doublebarrel: 'db_long'`（官方全模型/LOD 无任何可用可见或可挂载常用配件，仅有 3 个无模型/无骨骼 extended_mag，全部 skipped，不满足 C6 准入），按“数量服从质量、不降标准凑数”移出正式 `WEAPONS`，`migrateWeaponId('doublebarrel') → 'aa12'`，`TaczRuntime.resolveId('doublebarrel') === null`，历史战绩不改写；构成 8 突击 / 7 冲锋 / 3 轻机 / 3 狙击 / 4 射手 / 1 霰弹 / 5 手枪 = 31（24–36 区间）；公开缺资源弹窗动态列 31 把。
+  - **第三人称 LOD 挂枪通用修复（`src/g8_tacz.js`）**：扩展 `SLOT_BONES` LOD 别名（scope 加 `positioning_attachment`、muzzle 加 `muzzle_flash`、grip 加 `ld_grip`/`grip`、stock 加 `ld_stock`/`Stock`、laser、extended_mag `mag_standard`）；新增 `_disposeGunGeo`、`_actorFit`；`buildActorGun` 在请求配件但 LOD 一个也挂不上时按需回退官方全模型再挂载（无单枪特例），`userData.attachments` 记录 attached/skipped/requested/fallback、`lodFallback` 标志。31 把逐枪 TP 均至少挂载 1 个真实可见非 integrated 配件（红点+消音器为主，部分加握把；m1911 为消音器），0 枪触发 fallback。
+  - **ADS 修复**：5 把无独立 `ADS_up/ADS_down` 的手枪（glock/deagle/m1911/p320/beretta）开镜时状态机因 `desired` 与当前 `static_idle` 相同未写入 `nextState`，状态停在 idle；已修复为 `ads/static_idle` 保持与松镜回落 idle（26 把有独立 ADS clip 照常 `ADS_up` 保持末帧 → `ADS_down`）。
+  - **逐枪深验（`tests/regression/t157_v96_m6.mjs`，双端 1280×680 / 844×390，35/35 PASS）**：31/31 资源就绪 0 错误 0 警告；逐枪 FP 真实高模挂相机、TP LOD+可见配件、draw→static_idle；射击真实扣弹/`fire/shoot`/火光起灭/原始 OGG；战术+空仓换弹真实 clip 与事件音（观测窗 0.8s 覆盖 RPK 0.533s 首个可听事件）回落 idle；put_away；Bot 逐枪 setWeapon→fireAt 实射耗弹/火光/第三人称 OGG；31 枪急速轮切 + 真实 1↔2 槽位切换；3 轮反复进退渲染几何/贴图稳定、退出后 0 视模/0 锚点/0 模型；双端 0 错误/0 解码失败。矩阵与截图：`tests/logs/v96_m6_matrix_{desktop,mobile}.json`、`tests/screenshots/v96_m6_{desktop,mobile}.png`（均不入库）；逐枪验收表已写入 `docs/TACZ_WEAPON_ROSTER.md` §5。
+  - **本地 31 枪 bundle**：`.tacz-cache/bundles/v96-m6.bundle.json` 45,238,961 字节（由 32 枪 selected 删除 `guns.db_long` 并清理无引用 soundData/events；不入库）；本地完整版 `dist-local/mission-action-v96-m6.html` 48,100,332 字节（不入库）；公开 `使命行动.html` 2,861,480 字节（无任何 TaCZ/OGG 资源）。
+  - **回归/文档/脚本**：t153 已同步 31 枪白名单；`scripts/test_smoke.sh` 默认加 t157 并在存在本地 M6 构建时统一复用；`scripts/test_full.sh` 默认收敛为 v96 套件 t153–t157（旧 t102–t151 针对 v95 行为被替换，不伪造通过）；版本 96.6.0；详细验收见后文。M6 回归 t153–t156 在 M6 本地包上复测（见下方“M6 证据”）。
+- **M6 证据**：t157 35/35（`tests/logs/v96_m6_t157.log`）；t153 38/38（`tests/logs/v96_m6_t153_v96_m2.log`）；t154 40/40（`tests/logs/v96_m6_t154_v96_m3.log`）；t155 27/27（`tests/logs/v96_m6_t155_v96_m4.log`）；t156 36/36（`tests/logs/v96_m6_t156_v96_m5.log`），均在 M6 本地 31 枪包上通过。公开 `使命行动.html` 2,861,480 字节 SHA-256 `9e7fcec86338682f8edfccc615fc8b05f17da8054432c0627b3f1e9c74796a9e`；本地 `dist-local/mission-action-v96-m6.html` 48,100,332 字节 SHA-256 `4ca5b48c4b777b1ca4c0e9a2a02cc33c22c31e6fb2e96345d750cedb92f4a756`。
 - **Last completed step（M5）**：
   - **独立 WebGPU 真实原型（`src/webgpu_proto/` + `scripts/build_webgpu_proto.mjs`）**：不阻塞可玩版本、不切换主游戏渲染；锁定 `three@0.180.0` 官方 `three/webgpu` `WebGPURenderer`（devDependencies 加 `three@^0.180.0`、`esbuild@^0.25.12`；主游戏仍用 `src/vendor/three.min.js` r157 WebGL）。构建脚本读取本地 32 枪 bundle 的 m4a1 子集，esbuild 打包入口 + 复用 `src/g8_tacz_core.js` 源码，输出 `dist-local/mission-action-webgpu-proto.html`（1,773,347 字节，不入库；需 `.tacz-cache/bundles/v96-selected.bundle.json`）。
   - **真实调用链路**：页面 `?backend=webgpu` 显式执行 `navigator.gpu.requestAdapter()` → `adapter.requestDevice()` → `new THREE.WebGPURenderer({canvas, device})` → `await init()` → 校验 `backend.isWebGPUBackend`；由 Three r180 WebGPU 后端实际完成 canvas `getContext('webgpu')`、`GPUCanvasContext.configure()`、depth texture、render pass、command buffer 提交；`device.lost` 监听 + `uncapturederror` 收集。`?backend=webgl` 用同一 r180 `WebGPURenderer({forceWebGL:true})` 同场景 WebGL2 对照（非旧 r157 渲染器）。
@@ -39,7 +47,7 @@
 - **M5 双端/边界验证**：原型与主公开版自动化覆盖桌面 + 手机；真实 GPU 对照与真机交互步骤留待 M7 集中汇总。
 - **M4 offline/双端验证**：公开版桌面 1280×680 / 手机 844×390 在 CDP 离线网络仿真下启动与设置「本地档案与可选云备份」UI 全通过且启动 0 网络请求；本地 32 枪完整版在账号初始化被强制延迟 60 秒时仍可离线开局/结算/重载恢复；截图 `tests/screenshots/v96_m4_settings_desktop.png`、`v96_m4_settings_mobile.png`、`v96_m4_settings_local_desktop.png`（不入库）。
 - **Known blocker**: 无。线上覆盖发布仍无本轮授权；旧 t107–t151 依赖公开无资源直接开战，将在 M7 收敛为 v96 验收套件；真实硬件验证集中最后。
-- **Exact next action**: 立即执行 M6 — 24–36 把官方精选枪逐枪深验：读任务书 §M6，按 `docs/TACZ_WEAPON_ROSTER.md`/白名单逐枪核对模型/贴图/骨骼/核心 clip/开火与换弹事件音/配件挂载/FP+TP 切换/双端矩阵与资源性能，补齐缺口与逐枪验收记录；随后进入 M7（`scripts/test_full.sh` 旧测试收敛、离线/双端回归、最终报告与提交）。
+- **Exact next action**: M7 — 完成 t153–t156 在 M6 包上的回归记录；运行 `bash scripts/test_smoke.sh` 与 `bash scripts/test_full.sh`（v96 t153–t157）；完成离线/双端交叉验收记录、真实设备测试清单（明确云电脑无法执行真实 GPU/真机项）、`docs/V96_FINAL_REPORT.md`、TESTING/交接/发布记录/CHANGELOG 同步；最终 `check.sh` / `preflight.sh`，提交并 push `feature/v96-core-modernization`（不线上发布/不覆盖 app_17mdm67kryn）。
 
 ## 里程碑状态
 
@@ -51,8 +59,8 @@
 | M3 单机化剪枝/个人战绩/本地化 | ✅ 完成 | t154 双端 40/40；虚拟榜单/玩家聊天移除，Bot 无线电保留；个人战绩中心+模式/武器/20 场/成就；SAVE_VERSION=5；公开 2.84MB / 本地 48.90MB |
 | M4 本地档案优先/云备份 | ✅ 完成 | t155 双端 27/27；本地档案默认+离线备份码/导入撤销；账号初始化 80ms 延后非阻塞；旧 ntfy 上传/自动同步移除仅只读旧云档恢复；可选持久化云后端；公开 2.85MB / 本地 48.91MB |
 | M5 WebGPU 最小真实原型 | ✅ 完成 | t156 36/36；Three r180 官方 WebGPURenderer 真实 TaCZ m4a1+Bot+沙漠小镇片段，WebGL2 forceWebGL 对照、benchmark、device lost/失败回退、RenderCore 可选 runtime 与状态；公开 2.86MB / 本地 48.92MB / 原型 1.77MB（均不入库）；主游戏默认 WebGL2 |
-| M6 24–36 把官方枪逐一验收 | 🔄 下一步 | 32 枪资源已在 M2 落地，M6 补逐枪深测（配件/换弹/全事件/双端矩阵） |
-| M7 集成验收/离线/报告 | ⏳ 待办 | — |
+| M6 24–36 把官方枪逐一验收 | ✅ 完成 | 31 枪（移出无配件 db_long→aa12）；t157 双端 35/35；LOD 挂枪通用修复 + 5 手枪 ADS 状态修复；逐枪表见 `docs/TACZ_WEAPON_ROSTER.md` §5；公开 2.86MB / 本地 48.10MB |
+| M7 集成验收/离线/报告 | 🔄 进行中 | 收敛 test_full 为 v96 t153–t157、smoke/双端/离线最终回归、真实设备待办清单与最终报告 |
 
 ## 重要约束记录
 

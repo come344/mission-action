@@ -544,7 +544,7 @@ WEAPONS.push(
 
 const WMAP = {};
 WEAPONS.forEach(w => WMAP[w.id] = w);
-/* ============ v96 核心现代化：正式 TaCZ 武器白名单（M2 精选 32 把；旧表仅保留于 WMAP/迁移映射） ============
+/* ============ v96 核心现代化：正式 TaCZ 武器白名单（M2 精选 32 把 → M6 逐枪准入后 31 把；旧表仅保留于 WMAP/迁移映射） ============
  * ACTIVE_WEAPON_ROSTER：正式游戏可选的枪械游戏 ID（近战仍保留在 WEAPONS 末尾的独立近战槽，不属于枪械白名单）。
  * TACZ_WEAPON_MAP：游戏 ID → 官方 TaCZ 枪包内的真实 gun id（全部来自官方已转换 42 模型的完整动作/音效子集）。
  * 选取原则：每个枪系都有覆盖；全部具备 idle/draw/ADS/reload_tactical/reload_empty/shoot 核心动作与对应原始音效；
@@ -558,8 +558,8 @@ const TACZ_WEAPON_MAP = Object.freeze({
   m249: 'm249', pkm: 'pkm', w59_lmg06: 'rpk',
   // 狙击枪 / 射手步枪 7
   awm: 'ai_awp', m24: 'm700', barrett: 'm107', svd: 'svd', sks: 'sks_tactical', scarssr: 'scar_mk20', mk14: 'mk14',
-  // 霰弹枪 2
-  aa12: 'aa12', doublebarrel: 'db_long',
+  // 霰弹枪 1（M6：双管猎枪官方模型无任何可见/可挂载常用配件，不满足逐枪准入，移出正式白名单并迁移→aa12）
+  aa12: 'aa12',
   // 手枪 5
   glock: 'glock_17', deagle: 'deagle', m1911: 'm1911', p320: 'p320', beretta: 'm9a4'
 });

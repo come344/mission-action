@@ -1,8 +1,8 @@
 {
   "name": "mission-action",
-  "version": "96.5.0",
+  "version": "96.6.0",
   "private": true,
-  "description": "《使命行动》单文件 Three.js 横屏射击游戏 —— 源码、回归测试与 AI 交接仓库（v96 M5：WebGPU 最小真实原型 + RenderCore 可选后端；主游戏默认 WebGL2）",
+  "description": "《使命行动》单文件 Three.js 横屏射击游戏 —— 源码、回归测试与 AI 交接仓库（v96 M6：31 把官方 TaCZ 精选枪逐枪深验与通用第三人称配件挂载修复；默认 WebGL2 + WebGPU 原型）",
   "type": "module",
   "engines": {
     "node": ">=22"

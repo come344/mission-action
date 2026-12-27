@@ -204,8 +204,8 @@
       const out = { group: new THREE.Group(), attached: [], bones: [], skipped: [] };
       const atts = gun.attachments || {};
       const list = optIds || {};
-      // 附件-骨骼映射（TaCZ 模型的通用槽位骨骼名）
-      const SLOT_BONES = { scope: ['scope_pos', 'sight_illuminated', 'sight', 'attachment_adapter'], muzzle: ['muzzle_pos', 'attachment_adapter'], grip: ['grip_pos', 'attachment_adapter'], stock: ['stock_pos', 'attachment_adapter'], laser: ['laser_pos', 'attachment_adapter'], extended_mag: ['mag_standard', 'attachment_adapter'] };
+      // 附件-骨骼映射（TaCZ 模型的通用槽位骨骼名；v96-M6 补入 LOD 模型常见别名，避免第三人称挂枪静默丢配件）
+      const SLOT_BONES = { scope: ['scope_pos', 'sight_illuminated', 'sight', 'attachment_adapter', 'positioning_attachment'], muzzle: ['muzzle_pos', 'muzzle_flash', 'attachment_adapter'], grip: ['grip_pos', 'ld_grip', 'grip', 'attachment_adapter'], stock: ['stock_pos', 'ld_stock', 'Stock', 'attachment_adapter'], laser: ['laser_pos', 'attachment_adapter'], extended_mag: ['mag_standard', 'attachment_adapter'] };
       for (const slot of Object.keys(list)) {
         const aid = list[slot]; if (!aid) continue;
         const arr = atts[slot] || []; const ad = arr.find(x => x && (x.id === aid || x.short === aid));
@@ -413,7 +413,10 @@
           } else if (p.sprinting && sf > 0.30 && has('run')) { desired = 'run'; nextState = 'move'; loop = true; }
           else if (moving && has('walk_forward')) { desired = 'walk_forward'; nextState = 'move'; loop = true; }
           else { desired = rec.idleName; nextState = 'idle'; loop = true; }
-          if (desired && (A.currentName !== desired || (!A.current && !A.finished))) { A.play(desired, { loop, fade: 0.10 }); rec.state = nextState; }
+          if (desired) {
+            if (A.currentName !== desired || (!A.current && !A.finished)) A.play(desired, { loop, fade: 0.10 });
+            if (rec.state !== nextState) rec.state = nextState;
+          }
         }
       }
       let evOut = null;
@@ -457,6 +460,19 @@
     },
 
     /* 第三人称/角色挂枪：返回含 userData.muzzle 的轻量 Group（使用 LOD 模型并合并渲染）；正式无资源时由调用方显式放缺失标记，绝不回退旧程序化枪模 */
+    _disposeGunGeo(geo) {
+      if (!geo || !geo.root) return;
+      try { geo.root.traverse(o => { if (o.geometry) { try { o.geometry.dispose(); } catch (e) {} } if (o.material && !o.isSprite) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => { try { m.dispose(); } catch (e) {} }); } }); } catch (e) {}
+    },
+    _actorFit(geo, wrap) {
+      const s = Math.max(0.18, Math.min(2.4, 0.95 / Math.max(geo.bounds.size[0], geo.bounds.size[1], geo.bounds.size[2], 0.01)));
+      const c = geo.bounds; const cx = (c.min[0] + c.max[0]) * 0.5, cy = (c.min[1] + c.max[1]) * 0.5, cz = (c.min[2] + c.max[2]) * 0.5;
+      geo.root.scale.setScalar(s); geo.root.position.set(-cx * s, -cy * s, -cz * s);
+      if (wrap) wrap.add(geo.root);
+      const mz = new THREE.Object3D(); mz.name = 'muzzle';
+      try { const wp = new THREE.Vector3(); geo.root.updateMatrixWorld(true); geo.muzzle.getWorldPosition(wp); wp.multiplyScalar(s); mz.position.set(wp.x - cx * s, wp.y - cy * s, wp.z - cz * s); } catch (e) { mz.position.set(0, 0, -0.5); }
+      return { s, mz };
+    },
     buildActorGun(wid, opts) {
       opts = opts || {};
       if (!this.active) return null;
@@ -464,16 +480,23 @@
       let geo = null; try { geo = this.buildModel(gun.id, { lod: true, cache: false, anisotropy: 1, frustumCulled: false }); } catch (e) { return null; }
       if (!geo) return null;
       const wrap = new THREE.Group(); wrap.name = 'tacz_actor_' + gun.id;
-      const s = Math.max(0.18, Math.min(2.4, 0.95 / Math.max(geo.bounds.size[0], geo.bounds.size[1], geo.bounds.size[2], 0.01)));
-      const c = geo.bounds; const cx = (c.min[0] + c.max[0]) * 0.5, cy = (c.min[1] + c.max[1]) * 0.5, cz = (c.min[2] + c.max[2]) * 0.5;
-      geo.root.scale.setScalar(s); geo.root.position.set(-cx * s, -cy * s, -cz * s);
-      wrap.add(geo.root);
-      // 第三人称沿用同一配件语义；缺失的 LOD 安装点显式记录，不回退到错误模型。
-      const att = this.attachParts(geo, gun, this.attachmentIdsFor(gun, { weapon: wid, optic: opts.optic, atts: opts.atts || [] }));
-      wrap.userData.attachments = { attached: att.attached.map(a => ({ slot: a.slot, id: a.id, integrated: !!a.integrated })), skipped: att.skipped };
-      const mz = new THREE.Object3D(); mz.name = 'muzzle';
-      try { const wp = new THREE.Vector3(); geo.root.updateMatrixWorld(true); geo.muzzle.getWorldPosition(wp); wp.multiplyScalar(s); mz.position.set(wp.x - cx * s, wp.y - cy * s, wp.z - cz * s); } catch (e) { mz.position.set(0, 0, -0.5); }
-      wrap.add(mz); wrap.userData.muzzle = mz; wrap.userData.tacz = true; wrap.userData.wid = gun.id; wrap.userData.lod = true;
+      const req = this.attachmentIdsFor(gun, { weapon: wid, optic: opts.optic, atts: opts.atts || [] });
+      let fit = this._actorFit(geo, wrap);
+      // 第三人称沿用同一配件语义；LOD 缺安装点时按需回退到官方全模型（仅当请求了配件且 LOD 一个也挂不上），避免静默丢配件。
+      let att = this.attachParts(geo, gun, req);
+      let usedLod = true, fallback = false;
+      const requested = Object.keys(req).length;
+      if (requested > 0 && att.attached.length === 0) {
+        let full = null; try { full = this.buildModel(gun.id, { lod: false, cache: false, anisotropy: 1, frustumCulled: false }); } catch (e) {}
+        if (full) {
+          if (geo.root.parent) geo.root.parent.remove(geo.root); this._disposeGunGeo(geo);
+          geo = full; fit = this._actorFit(geo, wrap);
+          att = this.attachParts(geo, gun, req);
+          usedLod = false; fallback = true;
+        }
+      }
+      wrap.userData.attachments = { attached: att.attached.map(a => ({ slot: a.slot, id: a.id, integrated: !!a.integrated })), skipped: att.skipped, requested, fallback };
+      wrap.add(fit.mz); wrap.userData.muzzle = fit.mz; wrap.userData.tacz = true; wrap.userData.wid = gun.id; wrap.userData.lod = usedLod; wrap.userData.lodFallback = fallback;
       return wrap;
     },
 
