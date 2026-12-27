@@ -2,10 +2,14 @@
 
 - **Base commit**: `b9cafdb`（origin/main，含第 96 批「战地 V 骷髅」`2091c7d`；旧 `v96` tag 已被第 96 批占用，不移动）
 - **Current branch**: `feature/v96-core-modernization`
-- **Current milestone**: M7.2 ✅ 完成 — 按用户 2026-12-28 截图反馈，电脑端取消游戏内操作提示（「开镜 / 开镜关闭」等 toast，以及配装条/载具 HUD/登车/海克斯/连杀的 PC 键位文案）；保留事件/战斗提示与手机触屏反馈；未改 31 枪白名单/平衡/单机化；未覆盖 main/未移动 v96 tag/未线上发布；继续等待真实设备 D1–D8
-- **Current commit**: M7.2 提交 `6ff1d84`（`v96 M7.2: remove PC in-game operation prompts while keeping event and touch feedback`；此前 M7.1 `3509420`、M7 `33399a1`、M6 `7ecb8b9`、M5 `02a4927`、M2/M3/M4 `539c836`、M1 `6891306`、M0 `163ce75`）；其后的 docs-only 提交回填 CI 结果，分支 tip 见 `git log -1`
+- **Current milestone**: M7.3 ✅ 完成 — 大厅入口重排（主按钮区：快速作战/排位赛/训练场/排行榜/每日任务；右侧前三位：角色/背包/枪械改装并删除枪皮与每日任务入口）+ 本地生涯排行榜 + 枪械皮肤并入枪械改装第 7 分类；未改 31 枪白名单/平衡/单机化；未覆盖 main/未移动 v96 tag/未线上发布；继续等待真实设备 D1–D8
+- **Current commit**: M7.3 提交见 `git log -1`（`v96 M7.3: rework lobby entries, add local career board and merge skins into gunsmith`；此前 M7.2 `6ff1d84`、M7.1 `3509420`、M7 `33399a1`、M6 `7ecb8b9`、M5 `02a4927`、M2/M3/M4 `539c836`、M1 `6891306`、M0 `163ce75`）
 
-- **Last completed step（M7.2，当前）**：
+- **Last completed step（M7.3，当前）**：
+  - **大厅入口重排（`src/02_ui.html`、`src/g5_ui.js`、`src/01_head.html`）**：主按钮区 `.mBtns` 改为 快速作战 → 排位赛 → 训练场 → 排行榜 → 每日任务（删除 `btnLoadout2`/`btnSurvival`，原 `btnDaily` 移入主区并用 `.hasDailyReady` 高亮与「N 可领/每日刷新」副标签）；右侧 `.mSide` 删除 `btnSkins`/`skinBadge` 与 `btnDaily`，四组标题 `干员军械 / 个人档案 / 成长中心 / 设置与管理`，前三位为 `btnChar`（角色）→ `btnLoadout`（背包）→ `btnGunsmith`（枪械改装）。新增 `openRankBoard()` 本地生涯排行榜（真实本地 KPI/纪录/模式榜/武器榜前10/最近20场最佳5场，可跳个人战绩中心，无联网/虚构档案/人机字样）；`openGunsmith(widArg)` 左侧 7 分类（6 配件 + 🎨 枪械皮肤），皮肤分类含 320 卡片像素缩略图/标签筛选/随机装备/恢复原厂/写 `S.skins` 与 localStorage，右栏保留 360° 模型预览；`openSkins(wid)` 兼容转发并保持滚动与背包直达锁定枪械；近战武器跳过 3D 预览；未改 31 枪白名单/平衡/单机化。
+  - **测试/构建**：新增 `tests/regression/t161_v96_m73_lobby.mjs` **51/51 PASS**（静态 7 + 公开桌面/手机各 20 + 本地 31 枪完整版 4；`tests/logs/v96_m73_t161.log`）；`t154` 同步分组期望后 **40/40 PASS**；`bash scripts/test_full.sh` **9/9 PASS**（`tests/logs/full_20261228_012531.log` / `.summary.txt`：t153 38/38、t154 40/40、t155 27/27、t156 36/36、t157 35/35、t158 18/18、t159 8/8、t160 18/18、t161 51/51）；`bash scripts/test_smoke.sh` **9/9 PASS**（`tests/logs/v96_m73_smoke.log`）；`tacz_core.test.mjs` 8/8、`server/cloud-sync.test.mjs` 1/1、`scripts/check.sh` 通过；`test_smoke.sh`/`test_full.sh` 默认列表扩为 t153–t161，`docs/TESTING.md` 同步；公开 `使命行动.html` 2,882,249 字节 SHA-256 `4426885bc2c9fb2973c2ce261df714ad974c73e9d5438b4a92a4763d18870192`；本地 31 枪 `dist-local/mission-action-v96-m6.html` 48,121,101 字节 SHA-256 `2dfa78379f320a6949788b78ca83a34bd84143024b056d6682be4c15976d8f38`（gitignore）；WebGPU 原型 1,786,597 字节 SHA-256 `59a946caf573617ecc8e70cb65b4b07fdeea872b113be6fccf8ef6603c10a9e2`（gitignore）；package 96.7.2。
+  - **边界与下一步**：未覆盖线上/未移动 `v96` tag/未合并 main；31 枪私有本地构建仅云电脑私有交付；M7.3 后暂停新增功能，等待用户按 `docs/V96_REAL_DEVICE_CHECKLIST.md` 执行 D1–D8；GitHub Actions 与最终提交哈希由后续 docs 提交回填。
+- **Last completed step（M7.2，历史）**：
   - **电脑端取消游戏内操作提示（`src/g4_game.js`、`src/g4_vehicles.js`、`src/g5_ui.js`）**：按用户 2026-12-28 截图反馈，移除右键开镜/收镜 toast（「🔭 开镜」「开镜关闭」）、双击 W「🏃 奔跑！」、长按 G「🔥 手雷已握紧」提示；视角切换/载具 0.5× 变焦 toast 改为仅 `isTouch` 触屏端显示；PC 登车 toast 仅保留「已登上『载具名』」，地狱火锁定/无车/配装条/海克斯/连杀/近车/装甲开场提示去掉键位文案；载具 HUD PC 不再显示左键开火/1-2-3 切武器/右键变焦/F 下车。事件与战斗提示、手机端触控按钮与提示保留；未改 31 枪白名单/平衡/单机化。
   - **回归测试（`tests/regression/t160_v96_m72_pc_hints.mjs`，18/18 PASS）**：源码与公开构建静态断言；本地 31 枪完整版桌面真实 TDM 开局输入模拟（右键开/收镜、双击 W 奔跑、长按 G 握雷、V 视角切换、载具变焦全部生效且 0 toast/0 错误；配装条保留配装信息无键位；事件配装 toast 保留；`#pcHint`/`#autoHint` 仍隐藏）；手机 844×390 触屏 HUD/「开镜」按钮正常且视角/变焦提示保留；无本地 31 枪完整版时公开静态段 5/5 + 2 SKIP。`test_smoke.sh`/`test_full.sh` 默认列表扩为 t153–t160。
   - **测试/构建**：`tacz_core.test.mjs` **8/8**、`server/cloud-sync.test.mjs` **1/1**；`bash scripts/test_smoke.sh` **8/8 PASS**（`tests/logs/v96_m72_smoke.log`）；`bash scripts/test_full.sh` **8/8 PASS**（`tests/logs/full_20261228_003710.log` / `.summary.txt`：t153 38、t154 40、t155 27、t156 36、t157 35、t158 18、t159 8、t160 18）；公开 `使命行动.html` 2,867,948 字节 SHA-256 `f375830d0a831786a3a83fb293ddc058d16cd769a9cbf4ad3a03356a9294f27e`；本地 31 枪 `dist-local/mission-action-v96-m6.html` 48,106,800 字节 SHA-256 `28ee04592fac083431f3a5f65c60328086c2027ffa1e78130b479a8a9e8cf9cb`（gitignore）；WebGPU 原型 1,786,597 字节 SHA-256 `59a946caf573617ecc8e70cb65b4b07fdeea872b113be6fccf8ef6603c10a9e2`；package 96.7.1；`docs/TESTING.md` 同步 t160 与 M7.2 说明。
@@ -85,6 +89,7 @@
 | M6 24–36 把官方枪逐一验收 | ✅ 完成 | 31 枪（移出无配件 db_long→aa12）；t157 双端 35/35；LOD 挂枪通用修复 + 5 手枪 ADS 状态修复；逐枪表见 `docs/TACZ_WEAPON_ROSTER.md` §5；公开 2.86MB / 本地 48.10MB |
 | M7 集成验收/离线/报告 | ✅ 完成 | 旧回归收敛 v96 t153–t157；CI 无本地资源自动 SKIP 兼容；t157 三轮进退固定随机隔离一次性懒加载（非泄漏）；最终全量 5/5、t157 35/35；真实设备 D1–D8 待实机；最终报告与清单入库；未线上发布 |
 | M7.1 收尾（缓存/真实 JAR 导入/模式 Smoke/本地构建） | ✅ 完成 | tacz_core 8/8、t158 18/18、t159 8/8；`_texCache` 有界+防碰撞+owner 安全释放；真实官方 JAR 导入/重复导入/刷新恢复/清除/内存全通过；14 模式轻量初始化+退出通过；报告 M1 四枪与 D5 修正；新增 `scripts/build_local.sh` 与 31 枪私有交付；未改白名单/平衡/单机化，等待 D1–D8 实机 |
+| M7.3 大厅入口/排行榜/皮肤合并 | ✅ 完成 | t161 51/51、t154 40/40、全量 9/9；主按钮 快速作战/排位赛/训练场/排行榜/每日任务；右侧前三位 角色/背包/枪械改装且无枪皮/每日任务/排行榜；本地生涯排行榜（真实本地数据）；枪械皮肤并入枪械改装第 7 分类（320 卡片/筛选/随机/恢复原厂/360° 预览）；未改白名单/平衡/单机化，等待 D1–D8 实机 |
 
 ## 重要约束记录
 

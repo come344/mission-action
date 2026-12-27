@@ -92,6 +92,8 @@ h1,h2,h3,h4{font-weight:900;letter-spacing:.02em}
 .mBtns{display:grid;grid-template-columns:1.55fr 1fr 1fr;grid-auto-rows:56px;gap:9px;max-width:860px;pointer-events:auto}
 .mBtns .btn{font-size:14px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .mBtns .btn small{font-size:9px;font-weight:700;opacity:.72;letter-spacing:.1em}
+.mBtns .btn.hasDailyReady{border-color:rgba(255,200,90,.68);box-shadow:0 0 12px rgba(255,143,60,.16)}
+.mBtns .btn.hasDailyReady small{opacity:1;color:#ffd24a}
 .mBtns .btn.big{grid-row:span 2;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;font-size:17px}
 .mBtns .btn.big span{font-size:9px;font-weight:700;opacity:.75;letter-spacing:.12em}
 .mBtns .btn.big i{font-style:normal;font-size:26px;line-height:1}
@@ -1564,6 +1566,21 @@ html.forceLand #actCards .acHead{justify-content:center}
 .gsOptBtn i{font-style:normal;font-size:9px;line-height:1.35;opacity:.82;font-weight:600;white-space:normal}
 .gsWrapH .gsSlotTabs{row-gap:4px;margin-bottom:4px}
 .gsWrapH .gsSlotTabs .catTab i{font-size:8.5px;opacity:.78;max-width:78px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* v96 M7.3：枪械皮肤并入枪械改装（第 7 分类） */
+.gsWrapH .gsSkinTab{border-color:rgba(255,108,200,.42)}
+.gsWrapH .gsSkinTab.on{border-color:var(--or);background:rgba(255,143,60,.16)}
+.gsSkinOps{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 6px;font-size:9.5px;color:#93a9bb;line-height:1.4}
+.gsSkinOps>span{flex:1;min-width:130px}
+.gsSkinOps b{color:#ffd24a}
+.gsSkinOps .btn{height:27px;padding:0 8px;font-size:10px;flex:0 0 auto}
+.gsWrapH .gsSkGrid{grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:5px;margin-top:3px;max-height:328px;overflow:auto;padding:4px;border:1px solid rgba(255,255,255,.08);background:rgba(0,0,0,.16);border-radius:4px}
+.gsWrapH .gsSkGrid .skCard{padding:5px 3px 4px}
+.gsWrapH .gsSkGrid .skCard b{font-size:10px}
+.gsWrapH .gsSkGrid .skCv{width:40px;height:40px}
+@media(max-width:900px){
+  .gsWrapH .gsSkGrid{max-height:236px;grid-template-columns:repeat(auto-fill,minmax(74px,1fr))}
+  .gsWrapH .gsSkGrid .skCv{width:36px;height:36px}
+}
 .gsStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(94px,1fr));gap:6px;margin:6px 0 8px}
 .gsStat{border:1px solid rgba(126,158,184,.26);background:rgba(14,22,30,.82);border-radius:6px;padding:5px 7px;font-size:10px;color:#9db2c4}
 .gsStat b{display:block;font-size:12px;color:#eaf4ff;margin-top:1px}

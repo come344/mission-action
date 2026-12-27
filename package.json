@@ -1,8 +1,8 @@
 {
   "name": "mission-action",
-  "version": "96.7.1",
+  "version": "96.7.2",
   "private": true,
-  "description": "《使命行动》单文件 Three.js 横屏射击游戏 —— 源码、回归测试与 AI 交接仓库（v96 M7.2：电脑端取消游戏内操作提示 toast，事件提示与手机触屏反馈保留；默认 WebGL2 + WebGPU 原型）",
+  "description": "《使命行动》单文件 Three.js 横屏射击游戏 —— 源码、回归测试与 AI 交接仓库（v96 M7.3：大厅入口重排 + 本地生涯排行榜 + 枪械皮肤并入枪械改装；默认 WebGL2 + WebGPU 原型）",
   "type": "module",
   "engines": {
     "node": ">=22"

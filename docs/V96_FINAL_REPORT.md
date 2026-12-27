@@ -1,4 +1,4 @@
-# 《使命行动》v96 最终集成报告（M0–M7 + M7.1 收尾 + M7.2 PC 提示修复）
+# 《使命行动》v96 最终集成报告（M0–M7 + M7.1 收尾 + M7.2 PC 提示修复 + M7.3 大厅 UI 重排）
 
 - **执行日期**：2026-12-27（UTC+8，云电脑 `vm` Linux 串行会话）
 - **任务书**：《使命行动_v96_云电脑连续开发执行版_终审.md》（附件）
@@ -7,7 +7,7 @@
 - **最终 commit**：M7 功能与验收提交 `33399a1`；M7.1 小范围收尾提交 `3509420`（`v96 M7.1: bound TaCZ texture cache, verify official JAR import and all-mode smoke`，含缓存加固、真实官方 JAR 导入验证、全模式 Smoke、报告 M1/D5 修正、私有本地构建脚本与测试；其后的 docs-only 提交回填本报告 CI 结果，分支 tip 以 `git log -1 feature/v96-core-modernization` 为准）
 - **线上状态**：**未发布、未覆盖** `app_17mdm67kryn`（`https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn`），未建 Release，未移动 `v96` tag（本轮无线上发布授权）
 
-## 0. M7.2 增量（2026-12-28，最新）
+## 0. M7.2 增量（2026-12-28）
 
 > 本节记录 M7.2 小范围修复；第 1 节及之后保留 M7.1 时点报告内容，两者不一致处（构建哈希、测试数量、提交）以本节与 `docs/HANDOFF.md` / `CHANGELOG.md` 为准。
 
@@ -16,6 +16,16 @@
 - **验收**：新增 `tests/regression/t160_v96_m72_pc_hints.mjs` 本地 **18/18 PASS**（桌面真实 TDM 输入模拟功能正常、0 toast、0 错误；事件 toast 保留；配装条保留配装信息无「按 ~」；手机触屏 ADS 按钮/提示保留）；公开无本地资源 **5/5 + 2 SKIP**；`tacz_core.test.mjs` 8/8、`server/cloud-sync.test.mjs` 1/1；`test_smoke.sh` **8/8 PASS**（`tests/logs/v96_m72_smoke.log`）；`test_full.sh` **8/8 PASS**（`tests/logs/full_20261228_003710.log` / `.summary.txt`）。
 - **最新构建**：公开 `使命行动.html` 2,867,948 字节 SHA-256 `f375830d0a831786a3a83fb293ddc058d16cd769a9cbf4ad3a03356a9294f27e`；本地 31 枪 `dist-local/mission-action-v96-m6.html` 48,106,800 字节 SHA-256 `28ee04592fac083431f3a5f65c60328086c2027ffa1e78130b479a8a9e8cf9cb`；WebGPU 原型 1,786,597 字节 SHA-256 `59a946caf573617ecc8e70cb65b4b07fdeea872b113be6fccf8ef6603c10a9e2`（后三者不入库）。
 - **提交/CI**：M7.2 提交 `6ff1d84`（`v96 M7.2: remove PC in-game operation prompts while keeping event and touch feedback`）；GitHub Actions run `52140409814` **PASS**（check-and-build 19s + smoke 4m8s；公开环境 smoke 8/8：t153 14/14+1 SKIP、t154 29/29+1 SKIP、t155 22/22+1 SKIP、t156 20/20+2 SKIP、t157 5/5、t158 5/5+1 SKIP、t159 3/3+1 SKIP、t160 5/5+2 SKIP）；下一步仍为等待真实设备 D1–D8。
+
+## 0. M7.3 增量（2026-12-28，最新）
+
+> 本节记录 M7.3 小范围大厅 UI 重排；第 0 节之后保留 M7.2/M7.1 时点报告内容，两者不一致处（构建哈希、测试数量、提交）以本节与 `docs/HANDOFF.md` / `CHANGELOG.md` 为准。
+
+- **触发与范围**：用户 2026-12-28 要求：① 大厅主按钮区用「排行榜」替换「配装」、用「每日任务」替换「生存模式」，并将每日任务与训练场顺序对调；删除右侧「排行榜」「每日任务」入口，右侧前三位改为「角色 / 背包 / 枪械改装」；② 将「枪械皮肤」并入「枪械改装」与配件合并，删除右侧枪皮入口。未改 31 枪白名单、武器平衡、单机化、缓存、模式/地图；未覆盖 `main`、未移动 `v96` tag、未线上发布。
+- **修改内容**：`src/02_ui.html` 主按钮 `.mBtns` 顺序为 快速作战 / 排位赛 / 训练场 / 排行榜 / 每日任务（旧 `btnLoadout2`/`btnSurvival` 删除，`btnDaily` 唯一移入主区）；右侧 `.mSide` 删除 `btnSkins`/`skinBadge` 与 `btnDaily`，四组标题 `干员军械 / 个人档案 / 成长中心 / 设置与管理`，前三位为 `btnChar` → `btnLoadout` → `btnGunsmith`。`src/g5_ui.js` 新增 `openRankBoard()` 本地生涯排行榜（只读 `G.S`/`G.S.stats` 真实本地数据：KPI 卡、4 项个人纪录、模式榜、武器击杀榜前 10、最近 20 场最佳 5 场，空态提示，跳个人战绩中心，无联网/虚构档案/人机字样）；`openGunsmith(widArg)` 左侧 7 分类（6 配件 + 第 7 项「🎨 枪械皮肤」），皮肤分类含 320 卡片像素缩略图、标签筛选、随机装备/恢复原厂、写 `S.skins` 与 localStorage，右栏保留 360° 模型预览；`openSkins(wid)` 兼容转发并保持滚动与背包直达；`ensureDailyChip` 更新主区每日任务副标签与 `.hasDailyReady` 高亮；清理已删入口绑定。`src/01_head.html` 新增 `.hasDailyReady`、`.gsSkinTab/.gsSkinOps/.gsSkGrid` 样式；排行榜 `.rb*` 样式随 `g5_ui.js` 动态注入。
+- **验收**：新增 `tests/regression/t161_v96_m73_lobby.mjs` **51/51 PASS**（静态 7 + 公开桌面/手机各 20 + 本地 31 枪完整版 4：入口顺序/文案/可见性、旧入口清除、排行榜空态/数据态/个人战绩跳转、每日任务/训练场/角色、枪械改装 7 分类、320 皮肤卡片与画布、装备持久化、筛选/随机/恢复原厂、侧栏重进、背包直达、本地枪模 360° 预览、0 错误）；`t154` 同步侧栏分组期望后 **40/40 PASS**；`bash scripts/test_full.sh` **9/9 PASS**（`tests/logs/full_20261228_012531.log` / `.summary.txt`：t153 38/38、t154 40/40、t155 27/27、t156 36/36、t157 35/35、t158 18/18、t159 8/8、t160 18/18、t161 51/51）；`bash scripts/test_smoke.sh` **9/9 PASS**（`tests/logs/v96_m73_smoke.log`）；`tacz_core.test.mjs` 8/8、`server/cloud-sync.test.mjs` 1/1、`bash scripts/check.sh` 通过。
+- **最新构建**：公开 `使命行动.html` 2,882,249 字节 SHA-256 `4426885bc2c9fb2973c2ce261df714ad974c73e9d5438b4a92a4763d18870192`；本地 31 枪 `dist-local/mission-action-v96-m6.html` 48,121,101 字节 SHA-256 `2dfa78379f320a6949788b78ca83a34bd84143024b056d6682be4c15976d8f38`；WebGPU 原型 `dist-local/mission-action-webgpu-proto.html` 1,786,597 字节 SHA-256 `59a946caf573617ecc8e70cb65b4b07fdeea872b113be6fccf8ef6603c10a9e2`（三者除公开版外均为 gitignore 私有/测试产物）。
+- **提交/边界**：M7.3 提交见 `git log`（`v96 M7.3: rework lobby entries, add local career board and merge skins into gunsmith`），GitHub Actions 结果由后续 docs 提交回填；31 枪私有本地构建仅通过云电脑私有文件交付，不入公开托管/Release/线上；完成后暂停新增功能，等待真实设备 D1–D8。
 
 ## 1. 里程碑与提交
 
@@ -28,6 +38,7 @@
 | M6 | `7ecb8b9` | 31 枪官方 TaCZ 白名单逐枪深验、第三人称 LOD 挂枪通用修复、5 手枪 ADS 状态修复 |
 | M7 | `33399a1` | 旧回归收敛为 v96 套件、CI 无本地资源兼容（t156 原型段 `SKIP`）、最终离线/双端/全量验收、真实设备清单与最终报告 |
 | M7.1 | `3509420` | `_texCache` 有界/防碰撞/owner 安全释放/统计；真实官方 JAR 浏览器导入全流程（修复 activeMissing 恢复崩溃）；全 14 模式轻量 Smoke；修正 M1 四枪与 D5；新增 `scripts/build_local.sh` 私有本地构建流程；不改变 31 枪白名单/平衡/单机化 |
+| M7.3 | 本轮提交 | 大厅入口重排（快速作战/排位赛/训练场/排行榜/每日任务；右侧前三位 角色/背包/枪械改装，删除枪皮与每日任务入口）、本地生涯排行榜、枪械皮肤并入枪械改装 7 分类；t161 51/51、t154 40/40、全量 9/9 |
 
 ## 2. 构建产物、大小与 SHA-256
 
