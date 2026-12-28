@@ -2,6 +2,16 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.7 / 第 101 批（翻越障碍高度上限整体提升一半）— 2026-12-28
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.7 / 第 101 批（v94 生产线小修订）/ package 94.7.0**（基于 v94.6 `b781285`，分支 `feat/v94.7-batch101`） |
+| 改动 | `src/g3_actors.js`：`VAULT_MAX_H 1.55→2.325`（普通/自动档，×1.5，2.3m 级薄障碍自动/空格可翻）、`VAULT_MAX_H_JUMP 1.95→2.925`（跳撑档，×1.5），`VAULT_HIGH_MIN = 2.345`；`findVault` 其余厚障碍（高障碍≤1.35m / 普通≤2.25m）、高障碍贴身≤1.15m、`miny>0.5` 悬空拒绝、落点/弧线校验不变，9m 外围墙不可翻；`g4_game.js` 跳跃翻越注释同步。 |
+| 测试 | 新增 `tests/regression/t152_batch101.mjs` 双端 **32/0**（常量 2.325/2.925；1.0m/2.3m 普通档翻越与落地；2.3m 自动档成功、2.5m 自动档拒绝+按跳跃 high 且 peak≥2.7、2.9m 可翻、3.0m 不可翻；2.0m 厚/远距/悬空/高位拒绝；2.5m 圆柱可翻；真实 `updatePlayer` 2.5m 跳撑、3.0m 普通跳跃）；适配 `t127` **42/0**（1.7/2.2m 夹具换 2.3/2.5/2.9/3.0m）、`t107` **31/0**（高墙 2.4→3.2m）；`scripts/test_smoke.sh` 扩为 **14 项**，默认冒烟 **14/14 全部通过**（t152/t151/t150/t149/t148/t147/t146/t143/t142/t141/t140/t139/t107/t137）；`check.sh`（含 ESLint）、`balance_report --no-match` issues=0（53/53）、`server/cloud-sync.test.mjs` 1/1 通过；本轮未重跑 50 项全量。 |
+| 构建 / 发布 | 产物 **2,947,730 字节**，sha256 `3c26c4ca068a5915dd27e81300c15a72bad8db4f6217c9e1d2c63e476307c57a`；tag `v94.7`；GitHub Release `v94.7`；线上 app `app_17mdm67kryn` release `7724337916176141292` finished（上一版 v94.6 `7724326540074405145`）。 |
+| 交接注意 | 翻越两档都是「原上限 ×1.5」：普通档 2.325m、跳撑档 2.925m；`VAULT_HIGH_MIN` 是普通档 +0.02，不要硬编码旧 1.55/1.95；`findVault` 的 `allowHigh` 只切 `highCap`，不要放开 `miny>0.5` 或厚障碍门槛；`t127/t152` 与新上限强绑定，`t107` 高墙夹具 3.2m 是故意高于 2.925m 的新上限，不要改回 2.4m。 |
+
 ## 0. v94.6 / 第 100 批（冲刺准星中心点 + 复活 3 秒/F 立即复活 + 击杀提示 3 组 + ~ 配装组选择界面）— 2026-12-28
 
 | 项目 | 值 |
@@ -92,25 +102,25 @@
 | 构建 / 发布 | 产物 **2,801,132 字节**，sha256 `f7774bc2f29f804954a94df78974ce2ad92d5da25cc5a7788d9cf432afb77b12`；tag `v93` = `33423e1`（已推 main）；线上 app `app_17mdm67kryn` release `7723763086020955351` finished |
 | 交接注意 | 不要恢复 `/未知信号`、`HIDDEN_CARDS`、`btnHidden`、`hiddenCache`、`hiddenFound/hiddenLog`（旧存档字段只做删除清理）；一键解锁（`hiddenUnlockAll` 设置项）保留，与本轮取消的「隐藏发现」无关；overhaul 分支 `feature/rendering-tacz-overhaul`（PR #1）在其自身分支继续，合并时注意 package.json 版本与 g4/g5/g1 小冲突 |
 
-## 1. 当前快照（v94.6）
+## 1. 当前快照（v94.7）
 
 | 项目 | 值 |
 | --- | --- |
-| 当前批次 / 版本 | **v94.6 / 第 100 批（冲刺准星中心点 + 复活 3 秒/F 立即复活 + 击杀提示 3 组 + ~ 配装组选择界面）/ package 94.6.0** |
-| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；tag `v94.6`（当前提交）；上一 tag `v94.5` = `b2a61ad` |
+| 当前批次 / 版本 | **v94.7 / 第 101 批（翻越障碍高度上限整体提升一半）/ package 94.7.0** |
+| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；tag `v94.7`（当前提交）；上一 tag `v94.6` = `b781285` |
 | 线上应用 | `app_17mdm67kryn`（https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn） |
-| 当前线上 release | **v94.6：`7724326540074405145`（finished）**；上一版 v94.5：`7724300413079636957`（finished） |
+| 当前线上 release | **v94.7：`7724337916176141292`（finished）**；上一版 v94.6：`7724326540074405145`（finished） |
 | 构建产物 | 仓库根 `使命行动.html`（Git 忽略；`bash scripts/build.sh` 生成） |
-| 产物大小 / sha256（v94.6） | **2,947,482 字节** / `4ee01116bf9c9774fb4b9acccbdfb7695dd75279ef1427acc78284d62ebe33a3` |
+| 产物大小 / sha256（v94.7） | **2,947,730 字节** / `3c26c4ca068a5915dd27e81300c15a72bad8db4f6217c9e1d2c63e476307c57a` |
 | 更新时间 | 2026-12-28（UTC+8） |
-| 当前工作区 | v94.6 提交并推送后保持干净（含交接文档） |
+| 当前工作区 | v94.7 提交并推送后保持干净（含交接文档） |
 
 ## 2. 当前游戏规模
 
 - 地图 **44** 张：`G.STD_MAPS = 34`、`G.ARMOR_MAPS = 10`、`G.WAR_MAPS = 9`；53 项连通性（44 图 + 9 大战场加宽版）通过；载具 **8** 类（tank/heli/ifv/jeep/mlrs/apc/spaa/jet），成就 **130** 项。
 - 模式 **14** 种：`tdm, dom, sd, koth, kc, ffa, gg, sniper, melee, pistol, surv, war, armor, shotgun`。
 - 数据池：武器 **328**、名片 **372**（公开 372 + 隐藏 0）、枪皮肤 **320**、角色/服装 **386**；存档版本 `G.SAVE_VERSION = 3`。
-- 源码：`build.manifest.json` 6 组共 12 个 JS 文件 + 2 个 HTML + build.py；`g4_game` 拆为 4 段、`g5_ui` 拆为 4 段；活跃回归 **49 个（t102–t151）**。
+- 源码：`build.manifest.json` 6 组共 12 个 JS 文件 + 2 个 HTML + build.py；`g4_game` 拆为 4 段、`g5_ui` 拆为 4 段；活跃回归 **50 个（t102–t152）**。
 
 ## 3. 第 92 批（v92）完成内容
 
@@ -136,6 +146,14 @@
    - 回归受影响：`t141` **33/0**、`t137` **49/0**、`t130` **22/0**、`t132` **31/0**；`test_smoke.sh` 默认加入 `t143_batch92`（现 7 项：t143/t142/t141/t140/t139/t107/t137）。
 
 ## 4. 验证记录
+
+### 第 101 批（2026-12-28）
+- `tests/regression/t152_batch101.mjs`：**32/0 双端通过**（pc 1280×680 + mobile 844×390；翻越上限常量 2.325/2.925；2.3m 普通档可翻并完整落地；2.5m 自动档拒绝+按跳跃跳撑 high/peak≥2.7；2.9m 可翻；3.0m 不可翻仅普通跳跃；厚/远/悬空/高位障碍拒绝；2.5m 圆柱可翻；真实 updatePlayer 接线）。
+- 受影响旧测试：`t127_batch77` **42/0**（翻越阈值与旧夹具同步到新档位，出生光圈部分保持通过）、`t107_clip_fix` **31/0**（高墙夹具 2.4→3.2m）。
+- `bash scripts/test_smoke.sh`（t152/t151/t150/t149/t148/t147/t146/t143/t142/t141/t140/t139/t107/t137）：**14/14 全部通过，0 失败**（`SMOKE_EXIT=0`）。
+- `bash scripts/check.sh`（含 ESLint）、`node --test server/cloud-sync.test.mjs` 1/1、`node scripts/balance_report.mjs --no-match` issues=0（44 图 + 9 宽版连通 53/53）。
+- 构建 **2,947,730 字节**，sha256 `3c26c4ca068a5915dd27e81300c15a72bad8db4f6217c9e1d2c63e476307c57a`；发布线上 `app_17mdm67kryn` release `7724337916176141292` status **finished**。
+- 未重跑 50 项全量（沿用上批策略：新增专项 + 受影响回归 + 14 项核心冒烟全覆盖）。
 
 ### 第 100 批（2026-12-28）
 - `tests/regression/t151_batch100.mjs`：**37/0 双端通过**（pc 1280×680 + mobile 844×390；含冲刺准星、3 秒复活+F/触屏立即复活/倒计时自动复活、击杀分数/播报/骷髅各 3 组、`~` 配装组 4 卡 0 武器列表与 `~`/Esc 关闭、点击/触摸/数字键选组与 pending 下次复活生效、禁切模式）。
@@ -188,6 +206,7 @@
 ## 6. 已知问题 / 注意
 
 - **公网持久化云后端未部署**：仓库已提供服务端代码/镜像/本地测试，客户端支持 `--cloud-api`；线上当前仍可用旧版 ntfy 兼容回退。下一步部署后端后重新构建即可。
+- **第 101 批翻越高度**：普通档 `VAULT_MAX_H = 2.325`、跳撑档 `VAULT_MAX_H_JUMP = 2.925`（原 1.55 / 1.95 各 ×1.5），`VAULT_HIGH_MIN = 2.345`；2.345~2.925m 薄障碍需玩家按跳跃，2.325m 以下（含 2.3m 级）自动/空格即可翻；`findVault` 厚障碍限制、高障碍贴身距离、`miny>0.5` 悬空拒绝、落点/弧线校验与 9m 外围围墙限制未变；更新阈值时同步 `t127/t152/t107`。
 - **第 100 批设计口径**：复活 3 秒 = `respawning` 倒计时（`showSpawnOv` 3.0）；死亡倒地镜头 `killcam` 2.5 秒不变，按 F / 触屏「立即复活」仅在 `respawning` 且未暂停时可用，`doRespawn` 后需 `relockCursor`；`~` 已改为打开只含 4 个配装组卡片的弹窗（不是直接循环），再按 `~` 只关自身、Esc 关闭，选择只写 `pendingGroup` 下次复活生效，`cycleLoadoutGroup()` 仅保留兼容底层/测试；冲刺准星依赖 `#crosshair.sprintDot` 即时隐藏四臂（不要加 transition 延迟）；`#spawnNow` 与 `.spawnOv` 的 `z-index:45` 不能删（手机 `#lookZone` 会截获点击）。
 - **第 91 批设计取舍**：签到第 7/14/21 天为「保留原角色/枪皮 + 追加晶体 50/100/150」，不是替换；抽奖晶体上限仅作用于 `doDraw` 抽奖奖池（军需箱/通行证/隐藏奖励未改）；单场结算晶体上限写入 `G.UI.res.credits`（其他对局外奖励如通行证/宝箱另计）；手机端没有 Shift/Ctrl/C 键，触屏冲刺/滑铲保持原逻辑（简易触控半蹲键奔跑变滑铲、独立滑铲按钮）。
 - **枪械改装新交互**：固定改装当前背包主武器（`S.loadout.primary`），换枪需到背包；翻页/滚动位置 `_modalKeepScroll` 保留；`gsPick` 必须用 `G.gunsmithFor(wid)` 取默认配置，避免新枪 optic 被存空。

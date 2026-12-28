@@ -150,7 +150,7 @@ try {
     reset(0,0,0,'stand');
     const vTop=G.findVault(g.map,p,0,-1);
     // 正常高墙/厚墙不可翻仍然保持
-    g.map.colliders=[mk(-1,1,-1.6,-0.9,0,2.4)];
+    g.map.colliders=[mk(-1,1,-1.6,-0.9,0,3.2)];   // 第 101 批：翻越上限提升到 2.925m 后改用 3.2m 高墙验证不可翻
     reset(0,0,0,'stand');
     const vHigh=G.findVault(g.map,p,0,-1);
     return {

@@ -1,8 +1,8 @@
 // 第 77 批验收：
 // ① 玩家与人机出生无敌（spawnProtect）期间脚下显示贴合人物的金色光圈（半径刚好圈住角色，不太大），
 //    保护结束 / 阵亡 / 上载具后消失；
-// ② 翻越分两档：普通矮障碍（≤1.55m）维持自动/空格翻越；比上限稍高的薄障碍（1.55~1.95m）
-//    改为玩家按跳跃（空格 / 手机跳跃键）后触发「跳撑翻越」；更高 / 过厚 / 太远的障碍仍然不能翻。
+// ② 翻越分两档：普通障碍（≤2.325m，第 101 批由 1.55m ×1.5）自动/空格翻越；更高的薄障碍（2.345~2.925m，由 1.95m ×1.5）
+//    需玩家按跳跃（空格 / 手机跳跃键）触发「跳撑翻越」；更高 / 过厚 / 太远的障碍仍然不能翻。
 import { launch } from '../lib/cdp.mjs';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
@@ -28,27 +28,31 @@ const unitCases = `(()=>{
   out.lowOk=!!low; out.lowHigh=low?!!low.high:null;
   const low2=G.findVault(map([box(1.0,0.5)]),a,0,-1,true);
   out.lowOk2=!!low2;
-  // 稍高薄墙 1.7m：自动档（不传 allowHigh）拒绝；跳跃档接受并标记 high，弧线更高、时长更长
-  const highAuto=G.findVault(map([box(1.7,0.4)]),a,0,-1);
+  // 第 101 批：自动档上限 1.55→2.325m —— 2.3m 薄障碍自动翻越成功且不算高障碍
+  const midAuto=G.findVault(map([box(2.3,0.4)]),a,0,-1);
+  out.midAutoOk=!!midAuto; out.midAutoHigh=midAuto?!!midAuto.high:null; out.midAutoPeak=midAuto?+midAuto.peak.toFixed(2):0;
+  // 第 101 批：跳撑档 2.345~2.925m —— 2.5m 薄墙自动档拒绝；跳跃档接受并标记 high，弧线更高、时长更长
+  const highAuto=G.findVault(map([box(2.5,0.4)]),a,0,-1);
   out.highAutoNull=(highAuto===null);
-  const high=G.findVault(map([box(1.7,0.4)]),a,0,-1,true);
+  const high=G.findVault(map([box(2.5,0.4)]),a,0,-1,true);
   out.highOk=!!high; out.highFlag=high?!!high.high:null;
   out.highPeak=high?+high.peak.toFixed(2):0; out.highDur=high?+high.dur.toFixed(2):0;
   out.highCross=high?(high.tz < -1.2 && high.tx===0):false;
-  // 太高 2.2m：跳跃也不能翻（防止跳出地图 / 翻上高墙）
-  out.tooHigh=(G.findVault(map([box(2.2,0.4)]),a,0,-1,true)===null);
+  // 接近 2.925m 上限的 2.9m 薄墙仍可跳撑翻越；超过上限的 3.0m 跳跃也不能翻
+  out.nearCap=(!!G.findVault(map([box(2.9,0.4)]),a,0,-1,true));
+  out.tooHigh=(G.findVault(map([box(3.0,0.4)]),a,0,-1,true)===null);
   // 高但太厚（2.0m 厚集装箱）：不能跳翻
-  out.thickHigh=(G.findVault(map([box(1.7,2.0)]),a,0,-1,true)===null);
+  out.thickHigh=(G.findVault(map([box(2.5,2.0)]),a,0,-1,true)===null);
   // 高但离得太远（1.4m 外，超过高障碍贴身距离 1.15m）：不被吸过去
-  out.farHigh=(G.findVault(map([box(1.7,0.4,-1.7)]),a,0,-1,true)===null);
+  out.farHigh=(G.findVault(map([box(2.5,0.4,-1.7)]),a,0,-1,true)===null);
   // 悬空障碍（miny>0.5，如门楣）不能翻
-  const lintel={shape:'box',minx:-2,maxx:2,minz:-1.2,maxz:-0.8,top:2.2,h:0.6,miny:1.6};
+  const lintel={shape:'box',minx:-2,maxx:2,minz:-1.2,maxz:-0.8,top:2.6,h:0.6,miny:2.0};
   out.lintel=(G.findVault(map([lintel]),a,0,-1,true)===null);
   // 圆柱障碍同样适用高障碍档
-  const cyl={shape:'cyl',x:0,z:-1,r:0.35,top:1.7,h:1.7,miny:0};
+  const cyl={shape:'cyl',x:0,z:-1,r:0.35,top:2.5,h:2.5,miny:0};
   const hc=G.findVault(map([cyl]),a,0,-1,true);
   out.cylHigh=!!hc && !!hc.high;
-  out.capJump=G.VAULT_MAX_H_JUMP;
+  out.capAuto=G.VAULT_MAX_H; out.capJump=G.VAULT_MAX_H_JUMP;
   return JSON.stringify(out);
 })()`;
 
@@ -61,11 +65,15 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
     chk(tag + ' 启动无脚本错误', b.errors.length === 0, b.errors.slice(0, 3));
 
     const u = J(await ev(unitCases));
+    chk(tag + ' 翻越上限提升一半：auto 2.325m / jump 2.925m（原 1.55 / 1.95 ×1.5）',
+      Math.abs(u.capAuto - 2.325) < 1e-9 && Math.abs(u.capJump - 2.925) < 1e-9, u);
     chk(tag + ' 矮障碍（1.0m）普通翻越正常且不算高障碍', u.lowOk && u.lowOk2 && u.lowHigh === false, u);
-    chk(tag + ' 稍高障碍（1.7m）自动翻越档不触发（需玩家按跳跃）', u.highAutoNull === true, u);
-    chk(tag + ' 稍高薄障碍按跳跃后可「跳撑翻越」（high 标记 / 高弧线 / 越过墙沿落点）',
-      u.highOk && u.highFlag && u.highPeak >= 1.9 && u.highDur >= 0.58 && u.highCross, u);
-    chk(tag + ' 超过 1.95m 的高墙跳跃也不能翻', u.tooHigh, u);
+    chk(tag + ' 2.3m 薄障碍纳入自动翻越普通档（不再需要按跳跃）', u.midAutoOk && u.midAutoHigh === false, u);
+    chk(tag + ' 超出自动档的 2.5m 薄墙自动翻越不触发（需玩家按跳跃）', u.highAutoNull === true, u);
+    chk(tag + ' 2.5m 稍高薄障碍按跳跃后可「跳撑翻越」（high 标记 / 高弧线 / 越过墙沿落点）',
+      u.highOk && u.highFlag && u.highPeak >= 2.7 && u.highDur >= 0.58 && u.highCross, u);
+    chk(tag + ' 2.9m 薄墙接近上限仍可跳撑翻越', u.nearCap, u);
+    chk(tag + ' 超过 2.925m 的高墙（3.0m）跳跃也不能翻', u.tooHigh, u);
     chk(tag + ' 高障碍过厚（集装箱）不能跳翻', u.thickHigh, u);
     chk(tag + ' 高障碍距离过远不触发（需贴身）', u.farHigh, u);
     chk(tag + ' 悬空门楣类障碍不能翻越', u.lintel, u);
@@ -118,13 +126,13 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
     await ev(`(()=>{const p=G.Game.player; p.alive=true; p.hp=100; p.spawnProtect=3; return 1;})()`);
     await wait(300);
 
-    // 实战接线：玩家在 1.7m 薄墙前按跳跃 → updatePlayer 直接进入跳撑翻越（vaultT>0、弧线峰值>1.7）
+    // 实战接线：玩家在 2.5m 薄墙前按跳跃 → updatePlayer 直接进入跳撑翻越（vaultT>0、弧线峰值>2.7）
     const integ = J(await ev(`(()=>{
       const g=G.Game,p=g.player;
       g.subState='playing'; g.playerLocked=false; g.paused=false; g.frozenAI=true;
       p.alive=true; p.hp=100; p.onGround=true; p.vaultT=0; p.vaultCd=0; p.medT=0; p.slideT=0; p.vehicle=null;
       p.pos.set(0,0,0); p.yaw=0; p.pitch=0; p.vel.x=0; p.vel.z=0; p.stance='stand';
-      const fake={shape:'box',minx:-2,maxx:2,minz:-1.2,maxz:-0.8,top:1.7,h:1.7,miny:0};
+      const fake={shape:'box',minx:-2,maxx:2,minz:-1.2,maxz:-0.8,top:2.5,h:2.5,miny:0};
       const saved=g.map.colliders; g.map.colliders=[fake];
       g.input.jump=true; g.input.slide=false;
       let err=null;
@@ -135,7 +143,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
       return JSON.stringify(out);
     })()`));
     chk(tag + ' 障碍前按跳跃真实进入翻越动作（无异常、vaultT 启动、高弧线）',
-      !integ.err && integ.vaultT > 0 && integ.peak >= 1.9 && integ.top > 1.55, integ);
+      !integ.err && integ.vaultT > 0 && integ.peak >= 2.7 && integ.top > 2.345, integ);
 
     chk(tag + ' 全流程无脚本错误', b.errors.length === 0, b.errors.slice(0, 3));
   } catch (e) { fail++; fails.push(tag + ' 异常 ' + e.message); console.log('  FAIL ' + tag + ' 异常 :: ' + e.message); }

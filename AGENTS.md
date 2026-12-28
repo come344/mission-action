@@ -19,6 +19,7 @@
 - **保持既有玩家体验约束**：手机省电降温、可自定义触屏按键、一键开镜开火默认关、PC 端无游戏内奔跑/开镜提示文字、排位禁用海克斯/技能按既有模式规则、拾取/背心/打针/复活保护/骷髅提示等历史特性不可回退（详见 `docs/ARCHITECTURE.md` 与 `CHANGELOG.md`）。
 - **大厅模式格配色（第 97 批）**：近战对决 / 手枪对决 / 霰弹对决与其他未选中模式格一样使用统一黑色底（`rgba(10,15,20,.88)`）和默认灰色左边线，不要再给这三种模式加橙色/暖色特殊背景；仅 `.qchip.on` 选中态保留橙色渐变选中指示。
 - **载具驾驶**：玩家手动驾驶采用车体朝向控制 —— `W/↑` 前进、`S/↓` 直接倒车（车头不掉头）、`A/D` 与 `←/→` 只旋转车头（同时带动镜头/炮塔朝向）且不产生平移；触屏摇杆上下油门、左右转向。人机 / 自动战斗继续用世界方向向量（`pManual=false` + `pMoveX/pMoveZ`），改动时勿破坏 `driveVehicle` 两条分支。
+- **翻越高度（第 101 批）**：`src/g3_actors.js` `VAULT_MAX_H = 2.325`（普通/自动档，原 1.55×1.5）、`VAULT_MAX_H_JUMP = 2.925`（跳撑档，原 1.95×1.5）、`VAULT_HIGH_MIN = VAULT_MAX_H + 0.02`；`findVault(..., allowHigh)` 的 `highCap` / `isHigh` 分档与厚障碍 ≤1.35m、高障碍贴身 ≤1.15m、悬空 miny>0.5 拒绝规则不要回退，外围 9m 围墙仍不可翻；改动阈值须同步 `t127/t152/t107`。
 - **奖励池原则**：普通奖励只发玩家尚未拥有的收藏；第 93 批已取消「未知信号」隐藏发现奖励与隐藏专属名片，全部名片/角色/枪皮/武器统一进入普通奖励池，不要再恢复局内隐藏奖励。
 - **存档兼容**：新增/修改存档字段时递增 `G.SAVE_VERSION` 并在 `SAVE_MIGRATIONS` 加幂等迁移；旧档 fixtures 测试在 `t140_batch89.mjs`。验收必须保证回退/跨端合并安全。
 - **云存档**：正式环境用 `server/cloud-sync.mjs` 持久化后端（`--cloud-api` 写入 meta）；客户端保持端到端 AES-GCM 加密，不存明文密码/明文存档；未配置时才回退旧版公共 ntfy 中转（不得把正式功能重新绑死到公共中转）。
@@ -38,9 +39,9 @@
    bash scripts/build.sh
    ```
 5. **写/更新测试**：
-   - 新批次新增 `tests/regression/tNNN_batchXX.mjs`，编号从当前最大号递增：当前最后是 `t151_batch100.mjs`，下一批用 `t152_batchXX.mjs`。
+   - 新批次新增 `tests/regression/tNNN_batchXX.mjs`，编号从当前最大号递增：当前最后是 `t152_batch101.mjs`，下一批用 `t153_batchXX.mjs`。
    - 若改了地图数/模式数/静态文案/资源共享/存档版本等，同步更新既有断言（常见 `t107/t108/t137/t138/t139/t140`）。
-   - 用 `bash scripts/test_one.sh tNNN_batchXX.mjs` 双端跑通；再跑 `bash scripts/test_smoke.sh`（当前含 `t151/t150/t149/t148/t147/t146/t143/t142/t141/t140/t139/t107/t137` 共 13 项）。
+   - 用 `bash scripts/test_one.sh tNNN_batchXX.mjs` 双端跑通；再跑 `bash scripts/test_smoke.sh`（当前含 `t152/t151/t150/t149/t148/t147/t146/t143/t142/t141/t140/t139/t107/t137` 共 14 项）。
 6. **全量回归**：`bash scripts/test_full.sh`（约 40–60 分钟；偶发先读日志单跑复核，已知偶发见 `docs/TESTING.md`）。
 7. **发布（需要线上交付时）**：按 `docs/RELEASE.md`；如需启用持久化云存档，先部署 `server/cloud-sync.mjs` 并 `bash scripts/build.sh --cloud-api <url>`；确认 `+release-get` `status=finished`，记录 release_id/字节数/sha256；成功后仅用 `present_files` 交付 `online_url`，正文不贴链接、不再访问链接检查。
 8. **更新交接文档（强制）**：

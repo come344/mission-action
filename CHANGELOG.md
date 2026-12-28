@@ -3,6 +3,13 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.7 — 第 101 批（2026-12-28，翻越障碍高度上限整体提升一半）
+- **普通/自动翻越档 ×1.5**：`src/g3_actors.js` `VAULT_MAX_H` 由 `1.55` 提升到 `2.325`（0.45~2.325m）；玩家空格/自动翻越、智能战斗/自动战斗/自动寻路以及人机寻路共用 `findVault(..., false)` 的普通档上限同步提升，2.3m 级薄障碍无需按跳跃即可翻越。
+- **跳撑翻越档 ×1.5**：`VAULT_MAX_H_JUMP` 由 `1.95` 提升到 `2.925`；`VAULT_HIGH_MIN = VAULT_MAX_H + 0.02 = 2.345`，即 2.345~2.925m 的薄障碍仍只有玩家按跳跃（空格/手机跳跃键）才触发跳撑翻越；2.9m 接近新上限可翻，3.0m 及以上仍拒绝。`src/g4_game.js` 跳跃翻越注释同步。
+- **原有安全规则不变**：`findVault` 的厚障碍限制（跳撑档 ≤1.35m、普通档 ≤2.25m）、高障碍贴身距离 ≤1.15m、`miny > 0.5` 悬空障碍拒绝、落点净空与整条翻越弧线校验、9m 外围围墙不可翻均保持；翻越弧线峰值 `top + (isHigh ? 0.26 : 0.18)`，跳撑时长 clamp 0.60–0.80s。
+- **测试**：新增 `tests/regression/t152_batch101.mjs` 双端 **32/0**（常量 2.325/2.925、1.0m/2.3m 普通档翻越与完整落地、2.5m 自动档拒绝+按跳跃跳撑翻越 arc≥2.7m、2.9m 可翻/3.0m 不可翻、2.0m 厚障碍/1.4m 外远距/悬空门楣/高位障碍拒绝、2.5m 圆柱可跳翻、真实 `updatePlayer` 2.5m 跳撑/3.0m 只普通跳跃、无脚本错误）；适配 `t127_batch77.mjs`（旧 1.7/2.2m 夹具改为 2.3/2.5/2.9/3.0m，**42/0**）与 `t107_clip_fix.mjs`（高墙夹具 2.4→3.2m，**31/0**）；`scripts/test_smoke.sh` 扩为 **14 项**（加入 t152），默认冒烟 **14/14 全部通过**（t152/t151/t150/t149/t148/t147/t146/t143/t142/t141/t140/t139/t107/t137）；`scripts/check.sh`（含 ESLint）、`balance_report --no-match` issues=0（53/53）、`node --test server/cloud-sync.test.mjs` 1/1 通过；活跃回归共 **50 个（t102–t152）**；本轮为小修订未重跑 50 项全量（专项+受影响回归+14 项核心冒烟）。
+- **构建与发布**：产物 **2,947,730 字节**，sha256 `3c26c4ca068a5915dd27e81300c15a72bad8db4f6217c9e1d2c63e476307c57a`；package `94.7.0`；tag `v94.7`；线上 `app_17mdm67kryn` release `7724337916176141292`（finished，上一版 v94.6 `7724326540074405145`）；GitHub Release `v94.7`。
+
 ## v94.6 — 第 100 批（2026-12-28，冲刺准星中心点 + 复活 3 秒/F 立即复活 + 击杀提示最多 3 组 + ~ 配装组选择界面）
 - **冲刺准星只显示中心点**：`src/g5_ui.js` `frameHud` 按 `p.alive && p.sprinting && subState==='playing'` 切换 `#crosshair.sprintDot`；`src/01_head.html` 新增 `#crosshair.sprintDot #chT/#chB/#chL/#chR{opacity:0}`（无 transition，立即隐藏四臂），中心橙色圆点 `#chDot` 始终保留；停止冲刺/开火/阵亡/退出战斗即恢复完整准星，`onBattleStart` 重置状态。第一人称与第三人称均生效。
 - **复活等待 3 秒 + 立即复活**：`handleDeath` 普通模式与生存模式复活分支的 `respawnT` 统一为 `3.0`（`showSpawnOv` 总时长/更新循环同步 3.0）；复活等待期间 `KeyF` 优先分支调用 `doRespawn()`（未暂停时，抢占观战/拾取/上下车）；`src/02_ui.html` `#spawnOv` 新增 `#spawnNow`「立即复活」按钮，触屏端显示并绑定 `G.doRespawn()`，电脑端隐藏且提示追加「按 F 立即复活」；`.spawnOv` 提升 `z-index:45` 避免被 `#lookZone` 截获、`#spawnNow` 可点击；`doRespawn()` 恢复 `playing` 后调用 `UI.relockCursor()`，修复阵亡时开过配装组弹窗后复活指针未锁定。设计口径：3 秒为复活倒计时（`respawning`），此前死亡倒地镜头 `killcam` 2.5 秒保持不变。

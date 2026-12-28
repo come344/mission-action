@@ -2416,7 +2416,7 @@ const Game = G.Game = {
       if (wl > 0.12) { vdx = wx / wl; vdz = wz / wl; }
       else if (p.slideT > 0) { vdx = p.slideDX; vdz = p.slideDZ; }
       else { vdx = -Math.sin(p.yaw); vdz = -Math.cos(p.yaw); }
-      // 第 77 批：玩家主动按跳跃时允许「跳撑翻越」稍高障碍（1.55~1.95m）；自动翻越仍只走矮障碍档位
+      // 第 77/101 批：玩家主动按跳跃时允许「跳撑翻越」稍高障碍（2.345~2.925m，原 1.55~1.95m 整体 ×1.5）；自动翻越走普通档（上限 2.325m）
       const vi = G.findVault(this.map, p, vdx, vdz, true);
       if (vi && p.startVault(vi)) {
         this.input.jump = false; this.input.slide = false; this.input.grenadeHold = false;

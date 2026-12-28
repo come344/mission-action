@@ -5,7 +5,7 @@
 ```text
 tests/
 ├── lib/cdp.mjs          # 零依赖 CDP 驱动（Chromium + WebSocket；默认固定随机种子）
-├── regression/          # 活跃回归测试 t102–t151（49 个 .mjs）
+├── regression/          # 活跃回归测试 t102–t152（50 个 .mjs）
 ├── screenshots/         # 测试输出截图（Git 忽略；保留 .gitkeep）
 └── logs/                # test_full/test_one/balance 输出（Git 忽略；保留 .gitkeep）
 server/cloud-sync.test.mjs   # 云后端 Node 内置测试（无需浏览器）
@@ -27,8 +27,8 @@ bash scripts/check.sh                        # 语法 + ESLint + 跨文件声明
 bash scripts/preflight.sh                    # AI 交接门禁（改 src/ 必须同步文档/版本/测试）
 bash scripts/build.sh                        # 构建仓库根 使命行动.html（可加 --out / --cloud-api）
 bash scripts/test_one.sh t140_batch89.mjs    # 单跑（双端；日志写入 tests/logs/）
-bash scripts/test_smoke.sh                   # check+build+t151+t150+t149+t148+t147+t146+t143+t142+t141+t140+t139+t107+t137（约 15–20 分钟）
-bash scripts/test_full.sh                    # 全量 t102–t151（顺序，约 45–65 分钟）
+bash scripts/test_smoke.sh                   # check+build+t152+t151+t150+t149+t148+t147+t146+t143+t142+t141+t140+t139+t107+t137（约 16–22 分钟）
+bash scripts/test_full.sh                    # 全量 t102–t152（顺序，约 45–65 分钟）
 bash scripts/test_full.sh t143_batch92.mjs t142_batch91.mjs
 node --test server/cloud-sync.test.mjs       # 云后端自测
 node scripts/balance_report.mjs              # 平衡/地图体检（--no-match 跳过 30s 自动对局；--json）
@@ -36,10 +36,10 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 ```
 
 - `scripts/test_full.sh` 不因单个失败中止，会把每个日志写入 `tests/logs/full_<时间>.log` 与 `.summary.txt`；失败退出码非 0。
-- 不要并行跑多个浏览器测试（机器负载高会拖慢并放大超时）；CI 的 `smoke` job 顺序跑 13 个核心测试（t151/t150/t149/t148/t147/t146/t143/t142/t141/t140/t139/t107/t137）。
+- 不要并行跑多个浏览器测试（机器负载高会拖慢并放大超时）；CI 的 `smoke` job 顺序跑 14 个核心测试（t152/t151/t150/t149/t148/t147/t146/t143/t142/t141/t140/t139/t107/t137）。
 - `scripts/balance_report.mjs` 输出写入 `tests/logs/balance_report.json`，不发送遥测；`--no-match` 仅做数据/地图检查（约 10 秒）。
 
-## 3. 活跃回归清单（t102–t151）
+## 3. 活跃回归清单（t102–t152）
 
 | 测试文件 | 验收主题（取自文件头注释） |
 | --- | --- |
@@ -91,6 +91,7 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 | `t148_v943_hall_chips.mjs` | 第 97 批（v94.3）验收：大厅模式格统一黑底——近战对决 / 手枪对决 / 霰弹对决取消橙色（暖色）底色与专属左边线，未选中时与普通模式格同为 `rgba(10,15,20,.88)` 黑底 + 默认灰色左线、无渐变；其余未选中模式格保持黑底；仅 `.qchip.on` 选中态保留橙色渐变；双端计算样式实测 + 截图人工复核，17 项。 |
 | `t149_batch98.mjs` | 第 98 批（v94.4）验收：双倍经验刷新/重登持久化；大厅黑市（6 件每周随机未拥有、昂贵 CP、不发 CP、不重复、跨周换新）；130 成就/红点/弹窗；通行证升级弹窗红点；每周排行榜弹窗仅一次；9 张新图（医院/博物馆/铁路/船厂/农庄/度假村/体育城/水电坝/军港）；3 新载具 apc/spaa/jet 与航母甲板 F/A-18 登机；聊天降 @ 频静态参数；CSS 位于 style 内且 14 侧栏按钮双端无溢出 |
 | `t150_batch99.mjs` | 第 99 批（v94.5）验收：大厅黑市真实鼠标/触摸点击可打开、购买扣 CP 且提示无 undefined/NaN；S.bm 数组/脏字段/旧周云合并存档清洗后重建当前周 6 件合法商品；侧栏 14 按钮单行不换行/裁切且黑市徽标为「N天」+ title；新手指引副标题「›」；全部有云地图云底 ≥42m、9 张装甲 200×200 地图云底 ≥63m（低/中/高画质档）、armorvalley/armornaval 实战云层与天穹；双端 29 项 |
+| `t152_batch101.mjs` | 第 101 批（v94.7）验收：翻越障碍高度上限整体提升一半——常量 `VAULT_MAX_H` 2.325（原 1.55×1.5）/ `VAULT_MAX_H_JUMP` 2.925（原 1.95×1.5）；2.3m 薄障碍普通/自动档翻越并完整落地，2.5m 薄墙自动档拒绝、按跳跃触发跳撑翻越（high 标记、弧线≥2.7m、0.6–0.8s），2.9m 接近上限可跳撑、3.0m 不可翻仅普通跳跃；厚障碍（2.0m 厚）/距离过远/悬空门楣/高位障碍继续拒绝，2.5m 圆柱可跳撑；双端真实 updatePlayer 接线 + 无脚本错误，共 32 项 |
 | `t151_batch100.mjs` | 第 100 批（v94.6）验收：冲刺时 HUD 准星只留中心橙色圆点、停止冲刺恢复四臂；阵亡后 3.0 秒复活等待（显示重新部署倒计时 + 按 F 立即复活 / 触屏「立即复活」按钮），F/按钮在等待期间立即复活、倒计时归零自动复活；连续击杀提示分数最多 3 组、击杀播报最多 3 组、骷髅最多 3 个；按 ~ 打开配装组选择界面（暂停、4 组卡片、0 武器列表卡、无武器选择入口），再按 ~ / Esc 关闭，点击卡片或 1–4 数字键自由选择，仅设 pendingGroup 并在下次复活生效，禁止切配装模式仅提示不打开；双端 37 项 |
 
 ## 4. 已知偶发失败与处理
@@ -110,7 +111,7 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 
 ## 5. 如何为新批次写验收测试
 
-1. 命名：当前最后是 `t151_batch100.mjs`，下一批用 `tests/regression/t152_batchXX.mjs`，依次递增。
+1. 命名：当前最后是 `t152_batch101.mjs`，下一批用 `tests/regression/t153_batchXX.mjs`，依次递增。
 2. 文件头统一路径头（复制即可，禁止写绝对路径）：
 
 ```js
