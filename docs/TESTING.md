@@ -100,6 +100,7 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 | `t134_batch83.mjs` | 手机云片漂移断言（固定 `wait(600)` 后比较 `clouds.rotation.y`）在高负载全量中偶发未推进 | 第 91 批已改为轮询等待 rotation 增大（最多 15×200ms）；改后单跑 36/0 |
 | `t105_sprint_smart.mjs` / `t127_batch77.mjs` | 历史偶发（随机近战补刀 / 光圈消失时序） | 先单跑复核；稳定复现再修 |
 | `t107_clip_fix.mjs` | 冒烟中开局倒计时在 15s 等待内未完成，导致第三人称 `meshVis` 断言连续失败（单跑 31/0 通过） | v94.2 已将等待放宽到 30s，并在倒计时仍未结束时直接固定 `subState='playing'` / `countdown=0`（仅测试 setup）；单跑 31/0 |
+| `t140_batch89.mjs` | 服务端加密存档断言用 `JSON.stringify(rec).includes('4321')` 扫描整条记录，毫秒时间戳 `17984321xx` 区间含子串 `4321` 时误报（CI tag v94.2 首跑实遇，`hasCt:true`） | 改为校验 `rec.data` 仅含 `ct,iv` 两字段且均为 string（不扫描时间戳/随机密文）；单跑 21/0，产品代码不变 |
 
 **原则**：偶发失败先看实际失败项是否与本次改动相关；不相关且单跑通过，记录到 HANDOFF 的“偶发项单跑通过”。若新改动导致稳定失败，必须修复后再提交。不要通过放宽断言来掩盖真实回归。
 

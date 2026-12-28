@@ -92,7 +92,9 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
     const files = fs.readdirSync(cloudDir);
     chk(tag + ' 持久化云存档：客户端识别 persistent 后端、注册+上传成功且无旧中转错误', cloud.mode && cloud.mode.mode === 'persistent' && cloud.reg && cloud.reg.ok === true && cloud.reg.cloudOk === true && cloud.sync && cloud.sync.ok === true && cloud.status && cloud.status.u === cu, { mode: cloud.mode, reg: cloud.reg, sync: cloud.sync, status: cloud.status && { u: cloud.status.u, err: cloud.status.lastError } });
     let rec = null; try { for (const f of files) { if (!f.endsWith('.json')) continue; const r = JSON.parse(fs.readFileSync(path.join(cloudDir, f), 'utf8')); if (r && r.u === cu) rec = r; } } catch (e) { }
-    chk(tag + ' 服务端持久化：落盘 JSON 记录为加密存档（有 ct/iv，明文不含 CP 4321）', files.length >= (cfg.m ? 2 : 1) && rec && rec.u === cu && rec.data && typeof rec.data.ct === 'string' && !JSON.stringify(rec).includes('4321'), { n: files.length, hasCt: !!(rec && rec.data && rec.data.ct) });
+    // 只检查密文字段：整条记录 JSON 含毫秒时间戳，曾出现在 epoch 17984321xx（含子串 4321）时误报；data 仅允许 iv/ct，即证明无明文存档
+    const dataKeys = rec && rec.data ? Object.keys(rec.data).sort().join(',') : '';
+    chk(tag + ' 服务端持久化：落盘 JSON 记录为加密存档（有 ct/iv，明文不含 CP 4321）', files.length >= (cfg.m ? 2 : 1) && rec && rec.u === cu && rec.data && typeof rec.data.ct === 'string' && typeof rec.data.iv === 'string' && dataKeys === 'ct,iv', { n: files.length, hasCt: !!(rec && rec.data && rec.data.ct), hasIv: !!(rec && rec.data && rec.data.iv), dataKeys });
 
     // -------- Perf 可观测性 --------
     const perf = J(await ev(`JSON.stringify((()=>{

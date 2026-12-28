@@ -11,7 +11,7 @@
 | 渲染与样式 | `src/g5_ui.js` `killSkullIcon(head)` 按 `head ? G.SKULL_SVG_HS : G.SKULL_SVG` 选择；`src/01_head.html` 普通 `.ksItem` 白色 `#fff`，爆头 `.ksItem.hs` 橙色 `#f78c0b` 配橙色投影（旧红色 `#ff3b30` 已移除）；图标位置（准星下方/击杀分数上方）、最多 3 枚、2.6 秒消失逻辑均未改。 |
 | 测试 | 新增 `tests/regression/t147_batch96.mjs` 双端 **18/0**（两版 SVG 单 path/7 子路径/镂空点位实测/200×200 预览截图/游戏内 2 普通 + 1 爆头堆叠与配色/桌面 22px 手机 18px/无脚本错误）；适配 `t133_batch82.mjs` 与 `t141_batch90.mjs` 的旧骷髅颜色/路径断言。 |
 | 回归 | `t133` 40/0、`t141` 33/0、`t124` 28/0、`t125` 48/0；冒烟 9 项：`t147` 18/0、`t146` 32/0、`t143` 69/0、`t142` 36/0、`t141` 33/0、`t140` 21/0、`t139` 43/0、`t137` 49/0 通过，`t107` 首次冒烟因开局倒计时等待 15s 在高负载下未完成导致 `meshVis` 偶发失败，单跑 31/0。 |
-| 测试抗偶发 | `tests/regression/t107_clip_fix.mjs` 开局等待由 150×100ms 放宽到 300×100ms，并在仍未进入 `playing` 时直接固定 `subState='playing'`、`countdown=0`（仅测试 setup，不改产品代码）；加固后单跑 31/0。 |
+| 测试抗偶发 | ① `tests/regression/t107_clip_fix.mjs` 开局等待由 150×100ms 放宽到 300×100ms，并在仍未进入 `playing` 时直接固定 `subState='playing'`、`countdown=0`（仅测试 setup，不改产品代码）；加固后单跑 31/0。② CI tag `v94.2` 首跑 `t140_batch89.mjs` 服务端加密断言用 `JSON.stringify(rec).includes('4321')` 扫描整条记录，命中毫秒时间戳 `17984321xx` 中的子串 `4321` 误报（`hasCt:true`）；已改为校验 `rec.data` 仅含 `ct,iv` 且均存在（不扫描时间戳/密文），单跑 21/0，产品代码与产物不变。 |
 | 构建 / 发布 | 产物 **2,812,388 字节**，sha256 `bd7aafde034af9220e060a20feb50dc4d2329b5bef71016ee32da69b32af9689`；tag `v94.2`；GitHub Release `v94.2`；线上 app `app_17mdm67kryn` release `7724200160791825391` finished（上一版 v94.1 release `7724188173068274626`）。 |
 | 交接注意 | 普通与爆头必须继续使用不同 SVG（爆头才有闪电镂空）；爆头主色保持橙色 `#f78c0b`，不要再改回红色；不要改变 `#killSkull` 的位置与堆叠上限。 |
 
@@ -55,7 +55,7 @@
 | 项目 | 值 |
 | --- | --- |
 | 当前批次 / 版本 | **v94.2 / 第 96 批（击杀骷髅头改为战地 V 风格：普通白 / 爆头橙闪电）/ package 94.2.0** |
-| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；tag `v94.2`（当前提交）；上一 tag `v94.1` = `b9a5feb`（main 含其测试抗偶发跟进 `a72c9fb`） |
+| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；tag `v94.2` = `bb079f2`（产品提交）；`main` 另含 tag 后的 t140 时间戳偶发测试加固（不改产品与产物）；上一 tag `v94.1` = `b9a5feb`（其测试抗偶发跟进 `a72c9fb`） |
 | 线上应用 | `app_17mdm67kryn`（https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn） |
 | 当前线上 release | **v94.2：`7724200160791825391`（finished）**；上一版 v94.1：`7724188173068274626`（finished） |
 | 构建产物 | 仓库根 `使命行动.html`（Git 忽略；`bash scripts/build.sh` 生成） |
