@@ -1513,7 +1513,7 @@ const Game = G.Game = {
     // 第 35 批：生存模式不支持排位，任何入口误传 ranked=true 也强制按普通娱乐模式结算（不计 RP / 不套用段位难度）
     if (this.cfg.ranked && !mdef.ranked) this.cfg.ranked = false;
     let diffIdx = clamp(this.cfg.diff | 0, 0, 3);
-    // 第 14 批：排位难度随段位提升（青铜→新兵 … 大师/传奇→噩梦）；传奇升星后额外叠加「段位压制」强化人机
+    // 第 14/102 批：排位内部强度随段位提升；公开界面不展示难度档位，传奇高段额外叠加「段位加成」
     this.rankBonus = 0; this.rankRule = null;
     if (this.cfg.ranked && G.rankedRule) {
       const rr = G.rankedRule(G.S.rp || 0);
@@ -1671,7 +1671,7 @@ const Game = G.Game = {
     const roster = this.rollRoster(this.cfg, true);
     const mk = (prof, team, skill) => {
       let sk = skill || diff;
-      // 第 14 批：排位「段位压制」—— 敌方（含大战场赤焰 / 沙暴）命中、反应、转向、视野随段位提升
+      // 第 14/102 批：排位「段位加成」—— 敌方（含大战场赤焰 / 沙暴）命中、反应、转向、视野随段位提升
       if (this.rankBonus > 0 && team !== 0) {
         const rb = this.rankBonus;
         sk = Object.assign({}, sk, { acc: Math.max(0.3, sk.acc * (1 - rb)), react: Math.max(0.08, sk.react * (1 - rb * 0.7)), turn: sk.turn * (1 + rb * 0.4), vision: sk.vision * (1 + rb * 0.2) });

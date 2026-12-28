@@ -816,7 +816,7 @@ const UI = G.UI = {
     if (!MMAP[mode]) mode = 'tdm';
     if (ranked && !MMAP[mode].ranked) mode = 'tdm';
     let diff = opts.diff != null ? opts.diff : (S.loadout.lastDiff != null ? S.loadout.lastDiff : 1);
-    if (ranked) diff = G.rankedRule(S.rp).diff;      // 第 14 批：排位难度随段位提升
+    if (ranked) diff = G.rankedRule(S.rp).diff;      // 第 14/102 批：排位内部强度随段位提升，不在可见界面展示难度档位
     let mapId = opts.mapId || (opts.randomMap ? choice(G.STD_MAPS).id : (S.loadout.lastMap || 'desert'));
     if (mode === 'armor') mapId = (opts.mapId && ARMOR_MAPS.includes(opts.mapId)) ? opts.mapId : (ARMOR_MAPS.includes(mapId) ? mapId : (opts.randomMap ? choice(ARMOR_MAPS) : ARMOR_MAPS[0]));   // 第 26 批：6 张 200×200 装甲图
     else if (ARMOR_MAPS.includes(mapId) || !MMAPD[mapId]) mapId = choice(G.STD_MAPS).id;
@@ -838,6 +838,13 @@ const UI = G.UI = {
     const mapList = d.mode === 'armor' ? MAPS.filter(m => ARMOR_MAPS.includes(m.id)) : (d.mode === 'war' ? MAPS.filter(m => WAR_MAPS.includes(m.id)) : G.STD_MAPS);
     this.$('mapChips').innerHTML = mapList.map(m => `<button class="chip${m.id === d.mapId ? ' on' : ''}" data-map="${m.id}"><b>${m.name}</b><span>${m.sub.split(' · ')[0]}</span></button>`).join('');
     this.$('diffChips').innerHTML = DIFFS.map((f, i) => `<button class="chip${i === d.diff ? ' on' : ''}" data-diff="${i}"><b>${f.name}</b><span>经验 ×${f.xp.toFixed(1)}</span></button>`).join('');
+    // 第 102 批：排位不展示可选择的难度档位，避免暴露内部对手强度
+    const diffChips = this.$('diffChips');
+    if (diffChips) {
+      const diffTitle = diffChips.previousElementSibling;
+      diffChips.style.display = d.ranked ? 'none' : '';
+      if (diffTitle && diffTitle.classList.contains('secTitle')) diffTitle.style.display = d.ranked ? 'none' : '';
+    }
   },
   bindChips() {
     const self = this;
@@ -855,7 +862,7 @@ const UI = G.UI = {
       sfx('ui'); self.deploy.mapId = b.dataset.map; Game.roster = null; self.buildDeployChips(); self.refreshDeploy();
     });
     this.$('diffChips').addEventListener('click', e => {
-      const b = e.target.closest('.chip'); if (!b) return;
+      const b = e.target.closest('.chip'); if (!b || self.deploy.ranked) return;
       sfx('ui'); self.deploy.diff = parseInt(b.dataset.diff, 10); Game.roster = null; self.buildDeployChips(); self.refreshDeploy();
     });
   },
@@ -865,7 +872,7 @@ const UI = G.UI = {
     const _rule = d.ranked ? G.rankedRule(G.S.rp) : null, _sea = G.seasonOf ? G.seasonOf() : null;
     this.setText('deploySub', d.training ? '新兵训练 · 熟悉地图与枪械（经验减半）' : d.ranked ? (_rule.label + ' · 胜利获得 RP · 统一生命 100 / 禁海克斯 · 赛季 ' + _sea.id + '/' + (_sea.total || 6) + ' ' + (_sea.name || '') + ' 剩 ' + _sea.daysLeft + ' 天') : mdef.desc);
     this.setText('dpModeTag', mdef.short + ' · ' + mdef.name);
-    this.setText('dpDiffTag', d.ranked ? (diff.name + (d.ranked && _rule.bonus > 0 ? ' +' + Math.round(_rule.bonus * 100) + '%' : '') + '难度') : (diff.name + '难度'));
+    this.setText('dpDiffTag', d.ranked ? '标准竞技' : (diff.name + '难度'));
     this.setText('dpMapName', meta.name);
     this.setText('dpMapSub', meta.sub);
     this.setText('dpMapDesc', '【模式】' + mdef.desc + '\n【地图】' + meta.desc);
@@ -1702,7 +1709,7 @@ const UI = G.UI = {
     const label = ({ sd: '回合胜场', dom: '据点比分', koth: '热点比分', war: '三方比分(蓝隼:领先队)', armor: '三方比分(蓝隼:领先队)', ffa: '你 : 最强对手', gg: '武器等级 : 8', surv: '波次 : 剩余敌人', kc: '确认击杀比分' })[rec.mode] || '比分';
     const body = `<div class="rpMeta">
         <span class="rpRes ${resCls}">${resTxt}</span><b>${escapeHtml(rec.modeName || '')} · ${escapeHtml(rec.mapName || '')}</b>
-        <span>${pad2(dt.getMonth() + 1)}/${pad2(dt.getDate())} ${pad2(dt.getHours())}:${pad2(dt.getMinutes())} · ${escapeHtml(rec.diffName || '')}难度${rec.ranked ? ' · 排位赛' : ''}${rec.training ? ' · 训练场' : ''}</span>
+        <span>${pad2(dt.getMonth() + 1)}/${pad2(dt.getDate())} ${pad2(dt.getHours())}:${pad2(dt.getMinutes())}${rec.ranked ? '' : (' · ' + escapeHtml(rec.diffName || '') + '难度')}${rec.ranked ? ' · 排位赛' : ''}${rec.training ? ' · 训练场' : ''}</span>
         <span>K/D/A <b>${rec.k || 0} / ${rec.d || 0} / ${rec.a || 0}</b></span>
         <span>${escapeHtml(rec.scoreText || '')}</span>
         <span>用时 <b>${durT(rec.dur)}</b></span><span>+${rec.xp || 0} XP${rec.rp ? ' · ' + (rec.rp > 0 ? '+' : '') + rec.rp + ' RP' : ''}</span>${wname ? '<span>主武器 <b>' + escapeHtml(wname) + '</b></span>' : ''}
@@ -3178,14 +3185,14 @@ const UI = G.UI = {
     const map = choice(mapPool);
     const isWar = mode.id === 'war' || mode.id === 'armor';
     const isArmor = mode.id === 'armor';
-    const rule = G.rankedRule(S.rp);                  // 第 14 批：排位难度随段位提升 + 传奇后无限升段段位压制
+    const rule = G.rankedRule(S.rp);                  // 第 14/102 批：内部强度随段位提升，可见界面不展示难度档位
     const diff = rule.diff;
     const waitSec = rndInt(5, 20);                    // 第 25 批：排位匹配秒数 5~20 秒随机（更真实）
     this.mmPick = { mode: mode.id, mapId: map.id, diff, ranked: true, waitSec };
     const tier = rule.tier || tierOf(S.rp);
     const pool = ['夜枭', '铁锤', '猎隼', '狼牙', '幽灵', '锋刃', '北辰', '孤鹰', '赤焰', '雷管', '寒鸦', '沙暴'];
     const foeA = choice(pool), foeB = choice(pool.filter(n => n !== foeA));
-    const _sea = G.seasonOf(); ov.querySelector('.mmTier').textContent = '当前段位：' + tier.name + ' ' + tier.div + ' · ' + S.rp + ' RP · ' + rule.label + ' · 赛季 ' + _sea.id + '/' + (_sea.total || 6) + ' ' + (_sea.name || '');
+    const _sea = G.seasonOf(); const _boostTxt = rule.boostLabel ? ' · ' + rule.boostLabel : ''; ov.querySelector('.mmTier').textContent = '当前段位：' + tier.name + ' ' + tier.div + ' · ' + S.rp + ' RP' + _boostTxt + ' · 赛季 ' + _sea.id + '/' + (_sea.total || 6) + ' ' + (_sea.name || '');
     ov.querySelector('.mmVs').innerHTML = isArmor
       ? '蓝隼 <i>' + escapeHtml(S.name) + '</i> 等 6 人 &nbsp;VS&nbsp; <u style="color:#ff7078">赤焰·' + foeA + '·' + rndInt(10, 99) + '</u> 等 5 人 / <u style="color:#ffd24a">沙暴·' + foeB + '·' + rndInt(10, 99) + '</u> 等 5 人 · 装甲战场 16 人 · 5 种载具'
       : (isWar
@@ -3214,7 +3221,7 @@ const UI = G.UI = {
     const at = frac => Math.round(totalMs * frac);
     this.mmTimers = [
       setTimeout(() => { L[0].classList.add('on'); L[0].querySelector('b').textContent = map.name + '（随机地图）'; sfx('ui'); }, at(0.22)),
-      setTimeout(() => { L[1].classList.add('on'); L[1].querySelector('b').textContent = mode.name + ' · ' + mode.short + ' · ' + rule.label; sfx('ui'); }, at(0.42)),
+      setTimeout(() => { L[1].classList.add('on'); L[1].querySelector('b').textContent = mode.name + ' · ' + mode.short + (rule.boostLabel ? ' · ' + rule.boostLabel : ''); sfx('ui'); }, at(0.42)),
       setTimeout(() => { L[2].classList.add('on'); L[2].querySelector('b').textContent = isArmor ? ('装甲战场 200×200（' + ARMOR_MAPS.length + ' 张随机图 · 各图载具编成不同）· 可破坏建筑/树木 · 5 种载具 · 5 秒重生') : (isWar ? '大战场 ' + mapPool.length + ' 图池：' + mapPool.map(x => x.name).join(' / ') : ('共 ' + G.STD_MAPS.length + ' 张标准地图 + 装甲战场 · 全 ' + modes.length + ' 种排位模式随机')); sfx('ui'); }, at(0.58)),
       setTimeout(() => { L[3].classList.add('on'); L[3].querySelector('b').textContent = isArmor ? '🛡 装甲模式排位双倍：胜利 RP ×2 · 经验 ×2 · 结算宝箱加成' : (isWar ? '🔥 大战场排位双倍：胜利 RP ×2 · 经验 ×2' : '标准排位（抽中大战场/装甲模式即享 RP ×2 · 经验 ×2）'); sfx('ui'); }, at(0.72)),
       setTimeout(() => {
@@ -3859,9 +3866,12 @@ const UI = G.UI = {
     if (Game.subState === 'ended') return;
     if (Game.subState === 'killcam') { Game.endKillcam(); return; }
     const p = Game.player;
+    const rankedMode = !!(Game.cfg && Game.cfg.ranked);
+    const diffLabel = rankedMode ? '竞技规则' : '对局难度';
+    const diffShown = rankedMode ? '标准竞技' : Game.diff.name;
     const body = `<div class="setRow"><span>模式</span><b>${Game.mdef.name}</b></div>
       <div class="setRow"><span>地图</span><b>${Game.map.meta.name}</b></div>
-      <div class="setRow"><span>对局难度</span><b>${Game.diff.name}</b></div>
+      <div class="setRow"><span>${diffLabel}</span><b>${diffShown}</b></div>
       <div class="setRow"><span>本局战绩</span><b>${p.kills} 杀 / ${p.deaths} 死 / ${p.headshots} 爆头</b></div>
       <div class="setRow"><span>当前连杀</span><b>${p.streak}${Game.noSkills ? ' · ⛔ 本模式技能禁用' : ''}</b></div>
       <div class="setRow"><span>玩家等级 / 军衔</span><b>Lv.${p.level} · ${escapeHtml(p.rankName || G.rankNameOf(p.rankIdx || 1))}</b></div>
@@ -3929,7 +3939,7 @@ const UI = G.UI = {
     const _tb = this.$('toast'); if (_tb) _tb.innerHTML = '';
     const S = G.S, r = G.rankInfo(), t = tierOf(S.rp);
     const titleEl = this.$('rsTitle'); titleEl.textContent = res.title; titleEl.className = res.win ? 'win' : 'lose';
-    this.setText('rsSub', res.modeName + ' · ' + res.mapName + ' · ' + res.diffName + '难度' + (res.ranked ? ' · 排位赛' : '') + (res.training ? ' · 训练场' : ''));
+    this.setText('rsSub', res.modeName + ' · ' + res.mapName + (res.ranked ? '' : (' · ' + res.diffName + '难度')) + (res.ranked ? ' · 排位赛' : '') + (res.training ? ' · 训练场' : ''));
     this.setText('rsScore', res.scoreText);
     const top = res.rows[0]; const myIdx = res.rows.findIndex(x => x.isPlayer);
     this.setText('rsMvpTag', top && top.isPlayer ? 'MVP' : '第 ' + (myIdx + 1) + ' 名');
@@ -3940,9 +3950,9 @@ const UI = G.UI = {
     // 第 14 批：每模式结算丰富奖励 —— CP 点数 / 军需箱 / 强化晶体
     lines += `<div class="row" style="color:#8fe6ff"><span>💎 CP 点数（开箱 / 抽奖通用货币）</span><b style="color:#8fe6ff">+${res.cp || 0}</b></div>`;
     lines += `<div class="row" style="color:#ffc46b"><span>📦 军需箱${res.isMvp ? '（含 MVP 奖励）' : ''}</span><b style="color:#ffc46b">+${res.crates || 0}</b></div>`;
-    if (res.ranked && res.rankBonus > 0) lines += `<div class="row" style="color:#ff9d7a"><span>段位压制（传奇段位强化 +${Math.round(res.rankBonus * 100)}%）</span><b style="color:#ff9d7a">${res.rankRule || ''}</b></div>`;
+    if (res.ranked && res.rankBonus > 0) lines += `<div class="row" style="color:#ff9d7a"><span>段位加成（传奇段位 +${Math.round(res.rankBonus * 100)}%）</span><b style="color:#ff9d7a">${res.rankRule || ''}</b></div>`;
     let mul = '';
-    if (res.diffMul !== 1) mul += `<div class="row"><span>难度加成（${res.diffName}）</span><b>×${res.diffMul}</b></div>`;
+    if (res.diffMul !== 1) mul += `<div class="row"><span>${res.ranked ? '排位经验加成' : ('难度加成（' + res.diffName + '）')}</span><b>×${res.diffMul}</b></div>`;
     if (res.trainMul !== 1) mul += `<div class="row"><span>训练场</span><b>×${res.trainMul}</b></div>`;
     if (res.boost) mul += `<div class="row" style="color:#ffc46b"><span>🔥 双倍经验卡生效</span><b style="color:#ffc46b">×2</b></div>`;
     if (res.warRankMul > 1) mul += `<div class="row" style="color:#ffd24a"><span>🔥 大战场排位双倍（RP 与经验 ×2）</span><b style="color:#ffd24a">×${res.warRankMul}</b></div>`;

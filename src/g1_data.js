@@ -96,7 +96,7 @@ function rankProgress(rp) {
 }
 G.rankProgress = rankProgress;
 
-/* ---- 第 14 批：排位规则 —— 段位越高人机越强；传奇后按星数继续叠加「段位压制」强化 ---- */
+/* ---- 第 14 批：排位规则 —— 段位越高对手越强；传奇后按星数继续叠加「段位加成」强化 ---- */
 function rankedRule(rp) {
   const t = tierOf(rp);
   const diff = t.idx >= 5 ? 3 : t.idx >= 3 ? 2 : t.idx >= 1 ? 1 : 0;
@@ -104,7 +104,11 @@ function rankedRule(rp) {
   if (t.idx >= 5) bonus = 0.10;
   if (t.idx >= 6) bonus += Math.min(0.50, (t.stars || 0) * 0.02 + Math.max(0, (rp || 0) - LEGEND_RP) * 0.0002);
   bonus = Math.round(bonus * 1000) / 1000;
-  return { diff, bonus, diffName: ['新兵', '老兵', '精英', '噩梦'][diff], tier: t, label: '难度 ' + ['新兵', '老兵', '精英', '噩梦'][diff] + (bonus > 0 ? ' · 段位压制 +' + Math.round(bonus * 100) + '%' : '') };
+  // 第 102 批：diff/diffName 仅作内部强度与存档字段；排位可见 UI 不展示「新兵/老兵/精英/噩梦」难度档位。
+  const diffNames = ['新兵', '老兵', '精英', '噩梦'];
+  const boostPct = Math.round(bonus * 100);
+  const boostLabel = bonus > 0 ? '段位加成 +' + boostPct + '%' : '';
+  return { diff, bonus, boostPct, diffName: diffNames[diff], tier: t, label: boostLabel || '标准竞技', boostLabel };
 }
 G.rankedRule = rankedRule;
 
