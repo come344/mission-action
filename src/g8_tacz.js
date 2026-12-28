@@ -508,19 +508,33 @@
         if (rec.animator.play('draw', { loop: false, fade: 0.08 })) { rec.state = 'draw'; if (!G.TaczAudio.hasClipAudio(gun, 'draw')) G.TaczAudio.playDisplay(gun, 'draw'); }
       }
       const rec = this._vmRec; const a = rec.anchor;
+      // v96-M8.2：帧时长安全钳制（不处理负 dt/异常大 dt，避免动画时间倒退或瞬移）；顺序固定：读状态→移动迟滞→决定动画→Animator 单次 update→姿态→anchor→附着物
+      const stepDt = Math.max(0, Math.min(0.05, Number.isFinite(dt) ? dt : 0));
       const ads = clamp(p.adsK || 0, 0, 1);
       const hold = rec.hold || this.anchor; const basePos = hold.pos, adsPos = hold.ads, baseRot = hold.rot;
-      // 背景/状态偏移（轻量程序化叠加，保留原游戏操作手感；原始动画负责机械部件与换弹/拉栓）
+      // 背景/状态偏移（轻量低频叠加；TaCZ 原始动画负责骨骼，anchor 仅保留很轻的整体呼吸感且 ADS 明显降低）
       const t = game.time || 0;
-      const moving = p.speedNow > 0.4 && p.stance === 'stand';
-      const bobAmp = moving ? Math.min(1, p.speedNow / 5) : 0;
-      let bx = Math.sin(p.bobT * 9.5) * 0.0045 * bobAmp, by = Math.abs(Math.cos(p.bobT * 9.5)) * 0.004 * bobAmp;
-      const kick = p.kick || 0;
+      const spd = Math.max(0, Number.isFinite(p.speedNow) ? p.speedNow : 0);
+      const canStride = p.stance === 'stand';
+      if (rec.moving && !canStride) { rec.moving = false; rec.moveHoldT = 0; }
+      else if (!rec.moving && canStride && spd > 0.32) { rec.moving = true; rec.moveHoldT = 0; }
+      if (rec.moving) {
+        if (spd < 0.16 || !canStride) { rec.moveHoldT = (rec.moveHoldT || 0) + stepDt; if (rec.moveHoldT >= 0.14) { rec.moving = false; rec.moveHoldT = 0; } }
+        else rec.moveHoldT = 0;
+      }
+      const moving = rec.moving;
+      const sf = clamp(p._sprintVis || 0, 0, 1);
+      // 冲刺视觉迟滞（进入 0.34 / 退出 0.18），避免贴墙/减速时 run 与 walk 来回切闪
+      const sprintVis = spd > 2.0 && sf > (rec.sprintVis ? 0.18 : 0.34);
+      rec.sprintVis = sprintVis;
+      const bobAmp = moving ? Math.min(1, spd / 5) * (1 - ads * 0.84) * (1 - sf * 0.55) : 0;
+      const bobT = Number.isFinite(p.bobT) ? p.bobT : 0;
+      const bx = Math.cos(bobT) * 0.0018 * bobAmp, by = Math.sin(bobT * 2) * 0.0015 * bobAmp;
+      const kick = Number.isFinite(p.kick) ? p.kick : 0;
       let px = lerp(basePos[0], adsPos[0], ads), py = lerp(basePos[1], adsPos[1], ads), pz = lerp(basePos[2], adsPos[2], ads);
       px += bx; py += by - Math.abs(kick) * 0.10; pz += kick * 1.0;
       let rx = lerp(baseRot[0], 0, ads) + kick * 2.6, ry = lerp(baseRot[1], 0, ads), rz = lerp(baseRot[2], 0, ads);
       // 冲刺姿态（单手/双手与游戏既有 p._sprintVis / p._sprintStyle 一致）：压低/抬起视模
-      const sf = clamp(p._sprintVis || 0, 0, 1);
       if (sf > 0.01 && !p.reloading && !(p.medT > 0)) {
         const one = (p._sprintStyle === 0);
         if (one) { rx -= sf * 0.48; ry += sf * 0.36; rz += sf * 0.18; py += sf * 0.045; px -= sf * 0.02; }
@@ -559,21 +573,22 @@
       // 原始行走/奔跑/开镜/检视状态机：换弹/切枪优先；开镜 > 奔跑 > 行走 > idle，ADS_up 播完保持瞄准末帧等待 ADS_down
       if (!reloading && rec.state !== 'draw') {
         if (rec.state === 'put_away') { /* 等收枪动画播完或切枪计时到点换新枪 */ }
-        else if (rec.state === 'inspect' && (fireDt < 0.12 || p.switchT > 0 || moving || ads > 0.72 || (p.sprinting && sf > 0.30))) { if (has(rec.idleName)) A.play(rec.idleName, { loop: true, fade: 0.08 }); rec.state = 'idle'; }
+        else if (rec.state === 'inspect' && (fireDt < 0.12 || p.switchT > 0 || moving || ads > 0.56 || sprintVis)) { if (has(rec.idleName)) A.play(rec.idleName, { loop: true, fade: 0.08 }); rec.state = 'idle'; }
         if (rec.state !== 'inspect' && rec.state !== 'put_away') {
-          const holdingAim = rec.state === 'ads' && ads > 0.72;
+          const aimOn = ads > (rec.state === 'ads' || rec.state === 'adsDown' ? 0.56 : 0.72);
+          const holdingAim = rec.state === 'ads' && ads > 0.56;
           const playingAimDown = rec.state === 'adsDown' && A.currentName === 'ADS_down' && !A.finished;
           const playingShoot = rec.state === 'fire' && A.currentName === 'shoot' && !A.finished;
           let desired = null, nextState = 'idle', loop = true;
           if (fireDt < 0.14) { /* shoot 保持 */ }
           else if (playingShoot || playingAimDown || holdingAim) { /* 等当前非循环动作播完 / 保持瞄准末帧 */ }
-          else if (ads > 0.72) {
+          else if (aimOn) {
             if (has('ADS_up')) { desired = 'ADS_up'; nextState = 'ads'; loop = false; }
             else { desired = rec.idleName; nextState = 'ads'; loop = true; }
           } else if (rec.state === 'ads' || rec.state === 'adsDown') {
             if (has('ADS_down')) { desired = 'ADS_down'; nextState = 'adsDown'; loop = false; }
             else { desired = rec.idleName; nextState = 'idle'; loop = true; }
-          } else if (p.sprinting && sf > 0.30 && has('run')) { desired = 'run'; nextState = 'move'; loop = true; }
+          } else if (sprintVis && has('run')) { desired = 'run'; nextState = 'move'; loop = true; }
           else if (moving && has('walk_forward')) { desired = 'walk_forward'; nextState = 'move'; loop = true; }
           else { desired = rec.idleName; nextState = 'idle'; loop = true; }
           if (desired) {
@@ -583,11 +598,11 @@
         }
       }
       let evOut = null;
-      try { evOut = A.update(dt); } catch (e) { this.errors.push('anim: ' + String(e && e.message || e)); }
+      try { evOut = A.update(stepDt); } catch (e) { this.errors.push('anim: ' + String(e && e.message || e)); }
       // 非循环动画结束回落 idle（draw / fire / reload 结束后）
       if (A.finished && rec.state !== 'idle') {
-        if (rec.state === 'reload' && reloading) { /* 换弹动画比游戏换弹时长略短时保持末帧 */ if (A.current && A.time < (A.current.length || 0) - 1e-3) { /* still */ } else { A.time = A.current ? A.current.length : 0; CORE.applyPose(rec.geo, CORE.sampleClip(A.current, A.time), 1); } }
-        else if (rec.state === 'ads' && ads > 0.5 && A.currentName === 'ADS_up') { /* 开镜保持 ADS_up 末帧，等待松镜播 ADS_down */ if (A.current) { A.time = A.current.length || 0; CORE.applyPose(rec.geo, CORE.sampleClip(A.current, A.time), 1); } }
+        if (rec.state === 'reload' && reloading) { /* 换弹动画比游戏换弹时长略短时保持末帧（Animator 已 clamp 并应用末帧，不重复采样/应用） */ }
+        else if (rec.state === 'ads' && ads > 0.5 && A.currentName === 'ADS_up') { /* 开镜保持 ADS_up 末帧，等待松镜播 ADS_down（Animator 已应用末帧，不重复应用） */ }
         else if (rec.state !== 'reload' || !reloading) {
           if (has(rec.idleName)) A.play(rec.idleName, { loop: true, fade: 0.12 });
           rec.state = 'idle';

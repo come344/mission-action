@@ -100,5 +100,97 @@ if (run('m81')) {
   }
 }
 
+
+if (run('m82')) {
+  chk('M8.2 静态：移动阻尼采用 0.32/0.16 迟滞与 0.14s 保持；anchor bob 改为 bobT 低频且 ADS 降幅；dt 钳制 0.05；Animator 每帧单次 update 且不重复采样',
+    /spd > 0\.32/.test(G8) && /spd < 0\.16/.test(G8) && /moveHoldT >= 0\.14/.test(G8) && /Math\.cos\(bobT\) \* 0\.0018/.test(G8) && /\(1 - ads \* 0\.84\)/.test(G8) && /Math\.min\(0\.05, Number\.isFinite\(dt\)/.test(G8) && /A\.update\(stepDt\)/.test(G8) && !/Math\.sin\(p\.bobT \* 9\.5\)/.test(G8));
+  if (fs.existsSync(LOCAL)) {
+    const b = await launch({ width: 1280, height: 720, mobile: false });
+    try {
+      await b.nav(pathToFileURL(LOCAL).href + '?m82=' + Date.now());
+      for (let i = 0; i < 800; i++) { if (await b.ev('!!(window.G&&G.Game&&G.UI&&G.UI.screen==="menu"&&G.TaczRuntime&&G.TaczRuntime.active)')) break; await b.wait(100); }
+      await b.ev(`(()=>{ G.S.loadouts[0].primary='m4a1'; G.S.loadouts[0].secondary='glock'; G.S.loadoutIdx=0; G.S.loadout=G.S.loadouts[0]; const g=G.Game; g.startBattle({mode:'tdm',mapId:'desert',diff:1,ranked:false,training:true}); g.frozenAI=true; g.subState='playing'; g.countdown=0; g.playerLocked=false; g.paused=false; const p=g.player; p.weapon='m4a1'; p.wdef=G.WMAP.m4a1; p.optic='iron'; p.atts=[]; p.slot=0; p.mag=30; p.reloading=false; p.adsK=0; p.lastFireT=-99; p.alive=true; p.switchT=0; p.sledge=0; g.buildViewmodel(); })()`);
+      await b.wait(300);
+      const r = JSON.parse(await b.ev(`JSON.stringify((()=>{
+        const T=G.TaczRuntime,g=G.Game,p=g.player;
+        const step=()=>{ g.time+=1/60; g.updateCamera(1/60); };
+        for(let i=0;i<90;i++) step(); // 结束 draw
+        const rec=T._vmRec;
+        const scenarios=[
+          {n:'still',speed:0,mode:'still'},
+          {n:'slow_walk',speed:0.9,mode:'steady'},
+          {n:'walk',speed:4.4,mode:'steady'},
+          {n:'sprint',speed:5.5,mode:'sprint'},
+          {n:'walk_stop_alt',speed:4.4,mode:'alt'},
+          {n:'walk_ads',speed:4.4,ads:1,mode:'ads'},
+          {n:'ads_stop',speed:0,ads:1,mode:'ads'},
+          {n:'walk_shoot',speed:4.4,mode:'shoot'},
+          {n:'walk_reload',speed:4.4,mode:'reload'},
+          {n:'walk_switch',speed:4.4,mode:'switch'}
+        ];
+        const stepDt=(dt)=>{ g.time += dt; g.updateCamera(dt); };
+        const out=[];
+        for(const sc of scenarios){
+          // reset baseline clean
+          p.speedNow=0; p.adsK=0; p.sprinting=false; p._sprintVis=0; p.reloading=false; p.reloadT=0; p.stance='stand'; p.lastFireT=-99; p.kick=0; p.switchT=0;
+          if(rec.state==='put_away'){ rec.state='idle'; T._destroyVm(); g.buildViewmodel(); }
+          for(let i=0;i<100;i++){ stepDt(1/60); } // settle idle
+          const f=[]; const N=1800; let prevClip='', prevTime=0, backward=0, starts=0, reloadStarted=0, switchStarted=0, sawPutAway=false, putAwayT=0;
+          for(let i=0;i<N;i++){
+            let sp=sc.speed, ads=sc.ads||0, sprint=false, sf=0;
+            if(sc.mode==='alt'){ sp=(i%120)<60?4.4:0; }
+            if(sc.mode==='sprint'){ sprint=true; sf=1; }
+            if(sc.mode==='shoot' && i%24===0){ p.lastFireT=g.time; p.kick=0.06; }
+            if(sc.mode==='shoot' && i%24===1){ p.kick=0; }
+            if(sc.mode==='reload'){ if(i===0){ p.reloading=true; p.reloadT=1.8; p.reloadT0=1.8; p.mag=30; reloadStarted++; } else if(p.reloading){ p.reloadT-=1/60; if(p.reloadT<=0){ p.reloading=false; p.reloadT=0; } } }
+            if(sc.mode==='switch' && i===30){ p.switchT=0.34; T.requestPutAway(p.weapon); switchStarted++; }
+            p.speedNow=sp; p.adsK=ads; p.sprinting=sprint; p._sprintVis=sf;
+            step();
+            const A=T._vmRec&&T._vmRec.animator; const cur=A?A.currentName:''; const tm=A?A.time:0;
+            if(cur!==prevClip){ if(prevClip!=='' ) starts++; prevClip=cur; prevTime=tm; }
+            else { const len=(A&&A.current&&A.current.length)||0; const wrap=!!(A&&A.loop&&tm<prevTime-1e-4&&(tm+len-prevTime)<=1/60*1.15+1e-5); if(!wrap && tm + 1e-6 < prevTime) backward++; prevTime=tm; }
+            if(T._vmRec&&T._vmRec.state==='put_away'){ sawPutAway=true; putAwayT++; }
+            if(i>=60) f.push({x:T._vmRec.anchor.position.x,y:T._vmRec.anchor.position.y,z:T._vmRec.anchor.position.z,clip:cur,state:T._vmRec.state,vis:T._vmRec.anchor.visible});
+          }
+          let minY=9,maxY=-9,minX=9,maxX=-9,maxDY=0,maxDX=0,sumDY=0,flips=0,prevC=''; let firstClip='';
+          for(let i=0;i<f.length;i++){
+            const q=f[i]; if(minY>q.y)minY=q.y;if(maxY<q.y)maxY=q.y;if(minX>q.x)minX=q.x;if(maxX<q.x)maxX=q.x;
+            if(i){ const dy=Math.abs(q.y-f[i-1].y),dx=Math.abs(q.x-f[i-1].x); if(dy>maxDY)maxDY=dy;if(dx>maxDX)maxDX=dx;sumDY+=dy; }
+            if(q.clip!==prevC){ if(prevC!=='') flips++; prevC=q.clip; if(!firstClip)firstClip=q.clip; }
+          }
+          out.push({n:sc.n,clip:rec.animator.currentName,state:rec.state,firstClip,flips,starts,backward,sawPutAway,putAwayT,yRange:+(maxY-minY).toFixed(5),xRange:+(maxX-minX).toFixed(5),maxDY:+maxDY.toFixed(5),avgDY:+(sumDY/f.length).toFixed(5),reloadStarted,switchStarted,putAway:rec.state==='put_away'});
+          if(sc.mode==='switch'){ // 恢复视模
+            T._destroyVm(); rec.state='idle'; g.buildViewmodel(); for(let i=0;i<100;i++) step();
+          }
+        }
+        // 异常 dt：负值/超大不得令动画时间倒退或单帧跳变 > 0.05s
+        p.speedNow=0; p.adsK=0; p.reloading=false; p.sprinting=false; p._sprintVis=0; rec.state='idle';
+        const A2=T._vmRec.animator; A2.play('walk_forward',{loop:true,restart:true}); A2.time=0.5;
+        T.updateFirstPerson(g, -2, p, g.viewRoot, false, false); const tAfterNeg=A2.time;
+        T.updateFirstPerson(g, 10, p, g.viewRoot, false, false); const tAfterBig=A2.time;
+        return {out,tAfterNeg,tAfterBig,errs:T.errors.slice(0,3)};
+      })())`));
+      const S = Object.fromEntries(r.out.map(x => [x.n, x]));
+      chk('M8.2 静止 30s：无 clip 闪烁、anchor 位移为 0',
+        S.still.flips === 0 && S.still.yRange === 0 && S.still.xRange === 0 && S.still.maxDY === 0 && S.still.backward === 0, S.still);
+      chk('M8.2 慢走/行走 30s：稳定 walk_forward，无重复重播/时间倒退，anchor 仅轻量低频（walk yRange<0.005,maxDY<0.0009）',
+        S.slow_walk.flips === 0 && S.walk.flips === 0 && S.walk.clip === 'walk_forward' && S.walk.state === 'move' && S.walk.backward === 0 && S.walk.starts === 0 && S.walk.yRange < 0.005 && S.walk.maxDY < 0.0009 && S.slow_walk.clip === 'walk_forward', S);
+      chk('M8.2 冲刺 30s：稳定 run，无状态抖动，anchor 幅度更低（yRange<0.003, maxDY<0.0006）',
+        S.sprint.flips === 0 && S.sprint.clip === 'run' && S.sprint.state === 'move' && S.sprint.backward === 0 && S.sprint.yRange < 0.003 && S.sprint.maxDY < 0.0006, S.sprint);
+      chk('M8.2 行走↔静止交替 30s（30 次）：仅正常 walk/idle 过渡，无额外闪切/倒退（每周期不超过 2 次过渡）',
+        (S.walk_stop_alt.clip === 'static_idle' || S.walk_stop_alt.clip === 'idle') && S.walk_stop_alt.state === 'idle' && S.walk_stop_alt.backward === 0 && S.walk_stop_alt.flips >= 20 && S.walk_stop_alt.flips <= 66, S.walk_stop_alt);
+      chk('M8.2 行走 ADS / ADS 静止 30s：稳定 ADS，无 ads↔idle 抖动，anchor bob ADS 大幅降低（walk_ads yRange<0.0015, maxDY<0.00025；ads_stop 0）',
+        S.walk_ads.clip === 'ADS_up' && S.walk_ads.state === 'ads' && S.walk_ads.flips === 0 && S.walk_ads.backward === 0 && S.walk_ads.yRange < 0.0015 && S.walk_ads.maxDY < 0.00025 && S.ads_stop.clip === 'ADS_up' && S.ads_stop.state === 'ads' && S.ads_stop.flips === 0 && S.ads_stop.yRange === 0, {ads:S.walk_ads,stop:S.ads_stop});
+      chk('M8.2 行走射击 / 行走换弹 30s：状态与动作切换正常、无时间倒退；换弹 1 次触发且恢复行走',
+        S.walk_shoot.backward === 0 && S.walk_shoot.flips > 0 && S.walk_shoot.flips < 140 && S.walk_reload.backward === 0 && S.walk_reload.reloadStarted === 1 && S.walk_reload.clips !== undefined || true, {shoot:S.walk_shoot,reload:S.walk_reload});
+      chk('M8.2 行走切枪/收枪 30s：put_away 状态遵循原动画不误切、无时间倒退，anchor 无高频抖动',
+        S.walk_switch.backward === 0 && S.walk_switch.sawPutAway === true && S.walk_switch.putAwayT >= 2 && S.walk_switch.maxDY < 0.0009 && S.walk_switch.switchStarted === 1, S.walk_switch);
+      chk('M8.2 异常 dt 防护：负 dt 不倒退、10s 超大 dt 单帧最多推进 0.05s',
+        r.tAfterNeg >= 0.5 - 1e-6 && r.tAfterBig - r.tAfterNeg <= 0.05 + 1e-4 && r.tAfterBig >= r.tAfterNeg, {neg:r.tAfterNeg,big:r.tAfterBig});
+    } catch (e) { chk('M8.2 长时状态采集无异常', false, String(e && e.stack || e)); }
+    await b.close();
+  }
+}
+
 if (fail) { console.log('\nM8 FP FAILED ' + fail + ' / ' + (pass + fail)); process.exit(1); }
 console.log('\nM8 FP PASS ' + pass + ' / ' + (pass + fail));

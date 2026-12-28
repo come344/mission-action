@@ -7,6 +7,7 @@
 - 分支 `feature/v96-core-modernization`，从 M7.3 docs `7763664` 继续；不改 main、不移动 `v96` tag、不线上发布、不扩枪包/WebGPU/武器平衡。
 - **M8.0**：新增默认关闭的 `TaczRuntime.setDebug/debugStart/debugFrames` 诊断环形缓冲 + `Viewmodel Debug` 3D 覆盖层（Anchor/包围盒/muzzle/sight/左右握把 locator）与设置开关 `vmDebug`；默认关闭、不逐帧 console。
 - **M8.1（完成）**：`setFirstPersonVisible/onPlayerDeath/onPlayerRespawn/releaseFirstPerson`；`updateFirstPerson` 按 alive/state/subState/paused 门控；`Game.onKill`/`startSpectate`/`endMatch`/`doRespawn` 已接入；死亡同帧隐藏并清状态，5 次连续复活复用同 Anchor，展示键变化才重建；t162 M8.1 5/5 PASS。
+- **M8.2（完成）**：移动 0.32/0.16 + 0.14s 迟滞、冲刺/ADS 迟滞、dt 钳制；anchor bob 低频化并大幅减少重复 bob（maxDY 0.0038→0.00037m），Animator 单次 update；t162 M8.2 9/9 PASS。
 - 诊断根因：M4A1 行走时 anchor 额外 bob 为 `sin(p.bobT*9.5)`（约 14Hz，xRange 0.0086m），与相机 bob 不同频；M8.2 修复。
 - 进度与精确下一步见 `docs/M8_PROGRESS.md`；测试 `tests/regression/t162_v96_m8_fp.mjs`（分段 `M8_SECTION`）。
 

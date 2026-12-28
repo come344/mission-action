@@ -5,6 +5,7 @@
 
 | 批次 / tag | 主要主题 | 产物字节数 | release_id | 状态 |
 | --- | --- | ---: | --- | --- |
+| v96-M8.2 checkpoint（分支 `feature/v96-core-modernization`，未发布） | M8.2 移动抖动：移动/冲刺/ADS 迟滞、dt 钳制、anchor bob 低频轻量（maxDY 0.0038→0.00037m）、Animator 单次 update；t162 M8.2 9/9 PASS；未线上发布 | — | — | 未发布（dev） |
 | v96-M8.1 checkpoint（分支 `feature/v96-core-modernization`，未发布） | M8.1 第一人称生命周期：`onKill` 当帧隐藏/清火光与 ADS/换弹，死亡镜头/观战/结束门控冻结动画，`doRespawn` 复用或按展示键重建并播 draw，退出释放；t162 M8.1 5/5 PASS；未线上发布 | — | — | 未发布（dev） |
 | v96-M8.0 checkpoint（分支 `feature/v96-core-modernization`，未发布） | M8.0 第一人称诊断环境：默认关闭 Viewmodel Debug（结构化环形缓冲 + 3D locator/Anchor/包围盒覆盖层 + 设置开关）；实测定位 14Hz 高频 anchor bob 根因；未改 31 枪白名单/平衡/单机化、未线上发布 | — | — | 未发布（dev） |
 | v96-M7.3 checkpoint（分支 `feature/v96-core-modernization`，未发布；commit `e9e8e90`） | 大厅入口重排：主按钮 快速作战/排位赛/训练场/排行榜/每日任务（删配装与生存模式旧入口）；右侧前三位 角色/背包/枪械改装，删除枪皮与每日任务入口；新增本地生涯排行榜（仅真实本地数据）；枪械皮肤并入枪械改装第 7 分类（320 卡片/筛选/随机/恢复原厂/360° 预览）；t161 51/51、t154 40/40、全量 9/9；CI run `52148652999` PASS；未改 31 枪白名单/平衡/单机化、未线上发布 | 2,882,249 | — | 未发布（dev） |

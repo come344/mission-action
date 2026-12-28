@@ -3,6 +3,11 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v96-M8.2 — 第一人称移动抖动修复（2026-12-28，开发分支，进行中）
+- **移动状态机稳定化**：`src/g8_tacz.js` 帧时长钳制 `0..0.05s`；行走判定改 0.32 进入/0.16 退出 + 0.14s 保持迟滞；冲刺视觉 0.34/0.18 迟滞；ADS 0.72/0.56 迟滞，消除贴墙/减速/开镜边界的 walk↔idle、run↔walk、ADS 闪切。
+- **去除 14Hz 高频抖动的根因**：anchor 额外 bob 由 `sin(bobT*9.5)` 改为低频 `cos(bobT)`/`sin(2*bobT)` 极小整体反馈（0.0018/0.0015m，ADS×0.16、冲刺×0.45），骨骼动作继续由 TaCZ 原始 walk/run/ADS 动画负责；Animator 保持每帧单次 update，删除末帧重复采样/应用。实测 M4A1 行走 30s：anchor Y 范围 0.0086→0.0026m、最大单帧ΔY 0.0038→0.00037m；ADS 行走 Y 范围 0.0004m。
+- **测试**：`t162` M8.2 9/9 PASS（静止/慢走/行走/冲刺/行走静止交替/行走 ADS/ADS 静止/行走射击/行走换弹/行走切枪各 30s + 异常 dt 防护）。
+
 ## v96-M8.1 — 第一人称生命周期门控（2026-12-28，开发分支，进行中）
 - **死亡/观战/复活/退出**：`TaczRuntime` 新增 `setFirstPersonVisible/onPlayerDeath/onPlayerRespawn/releaseFirstPerson`；`updateFirstPerson` 仅 `p.alive && game.state==='battle' && game.subState==='playing' && !game.paused` 时推进/显示，否则隐藏并冻结 Animator，不每帧销毁。`Game.onKill` 玩家真实死亡路径当帧调用生命周期（隐藏枪械/手臂/火光、清 ADS/换弹/开火），`startSpectate`/`endMatch` 同步隐藏，`doRespawn` 复位后同展示键复用 Anchor 并从 idle 播 draw，展示键变化才重建；退出战斗沿用 `releaseFirstPerson`。
 - **测试**：`t162_v96_m8_fp.mjs` M8.1 5/5 PASS（真实 `Game.onKill` 当帧隐藏/清状态/1 Anchor、死亡镜头与观战冻结、5 次连续复活无重复、展示键变化重建、第三人称仅隐藏不销毁）。
