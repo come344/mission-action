@@ -93,12 +93,12 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
 
     // 随机装备 / 恢复原厂 / 标签筛选
     await ev(`document.querySelector('#modalBody [data-act="randomSkin"]').click()`); await wait(180);
-    const rnd = J(await ev(`JSON.stringify((()=>{ return { skin:G.S.skins.m4a1, active:G.UI.gsSlot, saved:JSON.parse(localStorage.getItem('cod_op_save_v1')).skins.m4a1, title:document.getElementById('modalTitle').innerText }; })())`));
+    const rnd = J(await ev(`JSON.stringify((()=>{ const sid=G.S.skins.m4a1; return { skin:sid, poolHas:!!sid&&G.GUN_SKINS.some(x=>x.id===sid&&G.skinUnlocked(x.id,G.S)), active:G.UI.gsSlot, saved:JSON.parse(localStorage.getItem('cod_op_save_v1')).skins.m4a1, title:document.getElementById('modalTitle').innerText }; })())`));
     await ev(`document.querySelector('#modalBody [data-act="unequipSkin"]').click()`); await wait(180);
     const uneq = J(await ev(`JSON.stringify((()=>{ const mb=document.getElementById('modalBody'); return { skin:G.S.skins.m4a1||null, active:G.UI.gsSlot, cards:mb.querySelectorAll('.skCard').length, title:document.getElementById('modalTitle').innerText }; })())`));
     await ev(`document.querySelector('#modalBody [data-act="skinTag"][data-val="动态"]').click()`); await wait(180);
     const tagf = J(await ev(`JSON.stringify((()=>{ const mb=document.getElementById('modalBody'); const cards=[...mb.querySelectorAll('.skCard')]; return { active:G.UI.gsSlot, tag:G.UI.skinTag, cards:cards.length, dyn:cards.every(x=>G.GUN_SKIN_MAP[x.dataset.val]&&G.GUN_SKIN_MAP[x.dataset.val].dyn), allDyn:G.GUN_SKINS.filter(x=>x.dyn).length }; })())`));
-    chk(tag + ' 皮肤分类内随机装备 / 恢复原厂 / 动态标签筛选均保持同一弹窗且数据正确', rnd.skin && rnd.skin !== eq.equipped && rnd.active === 'skins' && rnd.saved === rnd.skin && !uneq.skin && uneq.active === 'skins' && uneq.cards === 320 && tagf.active === 'skins' && tagf.tag === '动态' && tagf.cards === tagf.allDyn && tagf.dyn, { rnd, uneq, tagf });
+    chk(tag + ' 皮肤分类内随机装备 / 恢复原厂 / 动态标签筛选均保持同一弹窗且数据正确', rnd.skin && rnd.poolHas && rnd.active === 'skins' && rnd.saved === rnd.skin && !uneq.skin && uneq.active === 'skins' && uneq.cards === 320 && tagf.active === 'skins' && tagf.tag === '动态' && tagf.cards === tagf.allDyn && tagf.dyn, { rnd, uneq, tagf });
 
     // 切回配件分类并关闭，再点侧栏进入应回到瞄准镜（不记忆上次皮肤标签）；重新进入配件可改
     await ev(`document.querySelector('#modalBody [data-act="gsSlot"][data-val="optic"]').click()`); await wait(200);
