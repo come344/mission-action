@@ -25,7 +25,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
     // ---------- ① 装甲模式 16 人 + 载具耐久 ----------
     const d = await ev(`(()=>{
       const m = G.MMAP.armor;
-      const mulExp = { tank: 0.72, heli: 1.0, ifv: 0.9, jeep: 1.15, mlrs: 1.0 };   // damageVehicle 对 explosive 的倍率
+      const mulExp = { tank: 0.72, heli: 1.0, ifv: 0.9, jeep: 1.15, mlrs: 1.0, apc: 1.0, spaa: 1.0, jet: 1.0 };   // damageVehicle 对 explosive 的倍率
       const veh = G.VEHICLES.map(v => ({ id: v.id, hp: v.hp, tankShots: +(v.hp / (210 * mulExp[v.id])).toFixed(2), at4Shots: +(v.hp / 272).toFixed(2) }));
       G.UI.openDeploy('armor', {});
       const ally = (document.getElementById('allyCount') || {}).textContent;
@@ -37,8 +37,8 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
     chk(tag + ' 装甲模式参数：16 人（team 6）/ 目标 60 杀 / 10 分钟', d.team === 6 && d.target === 60 && d.time === 600 && /16 人/.test(d.desc || ''), { team: d.team, target: d.target, time: d.time });
     chk(tag + ' 部署页：我方 6 / 敌方 10（赤焰 5 + 沙暴 5），模式芯片含 16 人',
       d.ally === '6' && /赤焰 5/.test(d.foeCount) && /沙暴 5/.test(d.foeCount) && d.foes === 10 && /16 人/.test(d.label), d);
-    chk(tag + ' 五类载具全部能挨 ≥3 发坦克主炮（hp / 单发伤害 > 3）', d.veh.every(v => v.tankShots > 3), d.veh);
-    chk(tag + ' 五类载具全部能挨 ≥3 发 AT4 火箭筒（272 / 发）', d.veh.every(v => v.at4Shots > 3), d.veh);
+    chk(tag + ' 全部载具能挨 ≥3 发坦克主炮（hp / 单发伤害 > 3）', d.veh.every(v => v.tankShots > 3), d.veh);
+    chk(tag + ' 全部载具能挨 ≥3 发 AT4 火箭筒（272 / 发）', d.veh.every(v => v.at4Shots > 3), d.veh);
 
     await ev(`(()=>{ const g=G.Game; g.startBattle({mode:'armor',mapId:'armorfield',diff:1,ranked:false,training:false}); g.frozenAI=true; g.subState='playing'; g.countdown=0; g.playerLocked=false; g.paused=false; return 1; })()`);
     await wait(700);

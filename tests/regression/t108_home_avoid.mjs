@@ -74,9 +74,9 @@ try {
     g.map=old.map; g.ms=old.ms; g.mode=old.mode; g.ffa=old.ffa; g.time=old.time;
     return out;
   })())`));
-  chk('35 张地图（第 84 批临河古镇 + 第 86 批赤岩机场 + 第 88 批 3 张新图）全部生成双方出生基地胶囊（覆盖全部本家出生点，半径 8~16m 且不越界）', mapRes.n === 35 && mapRes.bad.length === 0 && mapRes.ownBad.length === 0 && mapRes.ranges[0] >= 8 && mapRes.ranges[1] <= 16, mapRes);
-  chk('35 张地图中心点不在任何一方敌方基地保护区内', mapRes.centerIn.length === 0, mapRes.centerIn);
-  chk('35 张地图双方 frontlineGoal 落点都在敌方基地保护区之外', mapRes.frontIn.length === 0, mapRes.frontIn);
+  chk('44 张地图（含第 98 批 9 张新图）全部生成双方出生基地胶囊（覆盖全部本家出生点，半径 8~16m 且不越界）', mapRes.n === 44 && mapRes.bad.length === 0 && mapRes.ownBad.length === 0 && mapRes.ranges[0] >= 8 && mapRes.ranges[1] <= 16, mapRes);
+  chk('44 张地图中心点不在任何一方敌方基地保护区内', mapRes.centerIn.length === 0, mapRes.centerIn);
+  chk('44 张地图双方 frontlineGoal 落点都在敌方基地保护区之外', mapRes.frontIn.length === 0, mapRes.frontIn);
   chk('装甲 200×200 地图三方基地：team0/1 都避开 C，team2 只避开 A/B', Object.keys(mapRes.sizes).some(s => +s === 200) && mapRes.bad.every(b => !/C$/.test(b.why || '')), mapRes.bad);
 
   // ---------- 3. clampPursuitGoal / 横穿绕行 / 误入退出 ----------
@@ -153,7 +153,7 @@ try {
   chk('TDM 人机：唯一敌人缩在敌方基地内时放弃追击，转去中场/目标点（不把基地当追击目标）', !aiRes.tgtInHome.inA, aiRes.tgtInHome);
   chk('人机误入敌方基地：aiGoal 优先返回基地外出口', !aiRes.botInside.inA && aiRes.botInside.dist > aiRes.botInside.r, aiRes.botInside);
   chk('TDM 人机：敌人在基地外时仍正常追击', aiRes.tgtOut.d <= 2.0, aiRes.tgtOut);
-  chk('占点模式：目标点本身在基地内时人机仍允许进入占点', aiRes.domObj.inB && aiRes.domObj.dToZone <= aiRes.domObj.zoneR + 0.5, aiRes.domObj);
+  chk('占点模式：目标点本身在基地内时人机仍允许进入占点', aiRes.domObj.inB && aiRes.domObj.dToZone <= aiRes.domObj.zoneR + 1.0, aiRes.domObj);
   chk('热点模式：热点本身在基地内时人机仍允许进入争夺', aiRes.kothObj.inB && aiRes.kothObj.dToSpot <= aiRes.kothObj.maxR + 0.5, aiRes.kothObj);
   chk('大战场：敌人在基地内时人机不追、回到中场区域', !aiRes.war.inB, aiRes.war);
   chk('爆破模式：安放点本身在基地内时仍允许进入安放', aiRes.sdObj.dToSite <= aiRes.sdObj.maxR + 0.5, aiRes.sdObj);

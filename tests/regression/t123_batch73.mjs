@@ -37,9 +37,9 @@ try {
     for(const id of ['megacity','night','casino','armorruins','metro','bunker']){ const m=G.MAPS.find(x=>x.id===id); if(m) nightWarm[id]=cntWarm(m); }
     return { overCount: over.length, over, overWarm, sunWarm, nightWarm, total: G.MAPS.length };
   })())`));
-  chk('16 张阴天/灰霾/暴雪地图标记 meta.overcast（train/harbor/jungle/snow/factory/school/docks/reactor/ski/arcticport/volcano/fortress/armorfield/armorport/armorsnow/armorjungle）',
-    s1.overCount === 16 && ['train','harbor','jungle','snow','factory','school','docks','reactor','ski','arcticport','volcano','fortress','armorfield','armorport','armorsnow','armorjungle'].every(id => s1.over.includes(id)), s1);
-  chk('阴天地图像素天空完全不再绘制暖色太阳（16 张全部 warm=0）', Object.values(s1.overWarm).every(v => v === 0), s1.overWarm);
+  chk('19 张阴天/灰霾/暴雪地图标记 meta.overcast（train/harbor/jungle/snow/factory/school/docks/reactor/ski/arcticport/volcano/fortress/armorfield/armorport/armorsnow/armorjungle + 后续新增 museum/shipyard/armorvalley）',
+    s1.overCount === 19 && ['train','harbor','jungle','snow','factory','school','docks','reactor','ski','arcticport','volcano','fortress','armorfield','armorport','armorsnow','armorjungle','museum','shipyard','armorvalley'].every(id => s1.over.includes(id)), s1);
+  chk('阴天地图像素天空完全不再绘制暖色太阳（19 张全部 warm=0）', Object.values(s1.overWarm).every(v => v === 0), s1.overWarm);
   chk('晴天地图（沙漠/海岛/机场/采石场/遗迹/葡萄园/峡谷/装甲沙丘）仍保留像素太阳，夜晚地图无太阳', Object.keys(s1.sunWarm).length >= 6 && Object.values(s1.sunWarm).every(v => v >= 150) && Object.values(s1.nightWarm).every(v => v === 0), { sun: s1.sunWarm, night: s1.nightWarm });
 
   const s2 = J(await ev(`JSON.stringify((()=>{
@@ -178,7 +178,8 @@ try {
     const pushes=[]; const origPush=G.UI.chatPush; G.UI.chatPush=function(n,t,side,lang,ch){ pushes.push({n,t,side,lang,ch}); return origPush.call(G.UI,n,t,side,lang,ch); };
     const now=5000;
     const resetBase=()=>{ g.time=now; g._chatTimes=[]; g._chatLastT=-99; g._chatReserve=new Map(); g._recentChatters=[]; };
-    const tryEv=(actor,kind,ch)=>{ for(let i=0;i<12;i++){ resetBase(); g._mentionLastT=-99; g._mentionTimes=[]; actor._mentionT=null; g._lastMention=null; const ok=g.botEvent(actor,kind,ch||'all'); const lm=g._lastMention; if(ok&&lm&&lm.time===now) return lm; } return null; };
+    // 固定随机保证触发（本段验证各行为→@台词映射与频道，不验证随机概率；限频单独在 G 段验证）
+    const tryEv=(actor,kind,ch)=>{ const oRnd=Math.random; Math.random=()=>0.01; try{ for(let i=0;i<12;i++){ resetBase(); g._mentionLastT=-99; g._mentionTimes=[]; g._mentionUsed=new Set(); actor._mentionT=null; g._lastMention=null; const ok=g.botEvent(actor,kind,ch||'all'); const lm=g._lastMention; if(ok&&lm&&lm.time===now) return lm; } return null; } finally { Math.random=oRnd; } };
     const clearCtx=()=>{ g._pKillT=-99; g._pDeathT=-99; g._pMedT=-99; g._pObjT=-99; g._pChatT=-99; g._pKillBurst=0; g._pKillPrevT=-99; p.streak=0; p.hp=p.maxHp; p.medT=0; p.alive=true; g.pMatch.kills=1; };
     const out={};
     // A 回复玩家发言（敌 / 友 + 频道）
@@ -200,11 +201,11 @@ try {
     clearCtx(); g._pKillT=now; p.streak=2; g._pKillBurst=1; g.pMatch.kills=3;
     const langs={}; for(const L of ['en','ja','es','ru','py']){ foe.lang=L; langs[L]=tryEv(foe,'tauntPlayer','all'); }
     foe.lang='zh';
-    // G 限频：刚 @ 过之后 6.5s 内不再 @，7s 后可再次 @
+    // G 限频（第 98 批降低 @ 频率：全局 18s 冷却，窗口 70s 最多 2 次）：刚 @ 过之后 17.5s 内不再 @，18.5s 后可再次 @
     clearCtx(); g._pKillT=now; p.streak=2; g._pKillBurst=1;
     const first=tryEv(ally,'kill','all');
-    let blocked=true; for(let i=0;i<6;i++){ resetBase(); g.time=now+2; ally._mentionT=null; g._lastMention=null; if(g.buildPlayerMention(ally,'kill','kill','all','zh',true)) blocked=false; }
-    g.time=now+7.2; g._pKillT=g.time-1; g._pKillBurst=1; g._pKillPrevT=g.time-1; let second=null; for(let i=0;i<12;i++){ resetBase(); g.time=now+7.2; g._pKillT=g.time-1; g._pKillBurst=1; ally._mentionT=null; g._lastMention=null; const lm=g.buildPlayerMention(ally,'kill','kill','all','zh',true); if(lm){ second=lm; break; } }
+    let blocked=true; for(let i=0;i<6;i++){ resetBase(); g.time=now+17.5; ally._mentionT=null; g._lastMention=null; if(g.buildPlayerMention(ally,'kill','kill','all','zh',true)) blocked=false; }
+    g.time=now+18.5; g._pKillT=g.time-1; g._pKillBurst=1; g._pKillPrevT=g.time-1; let second=null; for(let i=0;i<12;i++){ resetBase(); g.time=now+18.5; g._pKillT=g.time-1; g._pKillBurst=1; ally._mentionT=null; g._lastMention=null; const lm=g.buildPlayerMention(ally,'kill','kill','all','zh',true); if(lm){ second=lm; break; } }
     out.rate={first:!!first, blocked, second:!!second};
     // H onKill 集成：玩家击杀后，敌友反应经队列在聊天框 @玩家（用固定随机保证触发）
     const beforeLog=(g._mentionLog||[]).slice(0,120);
@@ -237,7 +238,7 @@ try {
   chk('玩家残血：队友提醒后撤 @阿虎（pLowAlly）、敌人嘲讽残血 @阿虎（pLowFoe）', men.lowAlly && men.lowAlly.tag === 'pLowAlly' && mt(men.lowAlly).includes('@阿虎') && men.lowFoe && men.lowFoe.tag === 'pLowFoe' && mt(men.lowFoe).includes('@阿虎'), { la: men.lowAlly, lf: men.lowFoe });
   chk('玩家在目标点内：敌友都针对占点行为 @阿虎（pObjAlly / pObjFoe）', !!men.objMode && men.objAlly && men.objAlly.tag === 'pObjAlly' && mt(men.objAlly).includes('@阿虎') && men.objFoe && men.objFoe.tag === 'pObjFoe' && mt(men.objFoe).includes('@阿虎'), { m: men.objMode, oa: men.objAlly, of: men.objFoe });
   chk('多语言 @玩家：en / ja / es / ru / 拼音(zh) 都能生效且各自保留 @阿虎（只一个 @）', ['en','ja','es','ru','py'].every(L => { const m = men.langs[L]; return m && m.text.includes('@阿虎') && !m.text.includes('@@') && m.lang === (L === 'py' ? 'zh' : L); }) && men.log.every(x => !x.txt.includes('@@')), { langs: men.langs, log: men.log.slice(0, 8) });
-  chk('@玩家 限频：刚 @ 过后 6.5 秒内不再触发，7.2 秒后恢复（防刷屏）', men.rate.first === true && men.rate.blocked === true && men.rate.second === true, men.rate);
+  chk('@玩家 限频：刚 @ 过后 17.5 秒内不再触发，18.5 秒后恢复（第 98 批降低 @ 频率）', men.rate.first === true && men.rate.blocked === true && men.rate.second === true, men.rate);
   chk('onKill 集成：玩家击杀记录 _pKillT、排队敌友反应，经 updateChat 输出带 @阿虎 的台词', men.onKill.pKillT && men.onKill.qKinds.length >= 1 && men.onKill.mentions.length >= 1 && men.onKill.mentions.some(x => /@阿虎/.test(x.text)) && men.onKill.mentions.every(x => x.ally === (x.team === 0)), men.onKill);
   chk('聊天框实际收到 @阿虎 的台词（UI chatPush），且所有 @ 台词不含“人机”字样', men.pushCountAt >= 1 && men.pushedAt.length >= 1 && men.anyRenji === false, { n: men.pushCountAt, at: men.pushedAt, renji: men.anyRenji });
 

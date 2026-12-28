@@ -2,7 +2,7 @@
 
 > 基于 Three.js 的程序化 3D 射击游戏，最终产物是**单个自包含 HTML 文件** `使命行动.html`，支持电脑端与手机横屏游玩。
 >
-> 当前基线：**v94.3（第 97 批：大厅模式格统一黑底，取消近战/手枪/霰弹三种模式橙色高亮）** · 35 张地图 · 14 种模式 · 线上应用 `app_17mdm67kryn`
+> 当前基线：**v94.4（第 98 批：双倍持久化 + 黑市 + 100 新成就 + 通行证/周榜弹窗 + 9 张新图 + 3 种新载具）** · 44 张地图 · 14 种模式 · 线上应用 `app_17mdm67kryn`
 
 ## 🤖 给下一次接手的 AI
 
@@ -32,7 +32,7 @@ bash scripts/build.sh                    # 构建单文件 HTML → 仓库根 �
 
 bash scripts/test_one.sh t148_v943_hall_chips.mjs    # 单跑新批次专项（双端）
 bash scripts/test_smoke.sh               # 冒烟：check+build+ t148/t147/t146/t143/t142/t141/t140/t139/t107/t137（约 12–15 分钟）
-bash scripts/test_full.sh                # 全量回归 t102–t148（约 45–65 分钟，顺序执行）
+bash scripts/test_full.sh                # 全量回归 t102–t149（约 45–65 分钟，顺序执行）
 bash scripts/preflight.sh                # AI 交接门禁：改 src/ 时必须同步交接文档/版本/测试
 
 node --test server/cloud-sync.test.mjs   # 云存档后端单元/接口自测
@@ -84,7 +84,7 @@ docker build -t mission-action-cloud . && docker run -d -p 8787:8787 -v mission_
 ├── server/                    # 持久化云存档后端 + 测试 + 部署说明
 ├── tests/
 │   ├── lib/cdp.mjs            # 零依赖 CDP 驱动（固定随机种子、截图目录自动创建）
-│   ├── regression/            # 活跃回归测试 t102–t148（46 个文件）
+│   ├── regression/            # 活跃回归测试 t102–t149（47 个文件）
 │   ├── screenshots/           # 测试截图输出（Git 忽略）
 │   └── logs/                  # 测试/平衡报告输出（Git 忽略）
 ├── scripts/                   # check / preflight / build / test_one / test_smoke / test_full / deploy / balance_report / release_github

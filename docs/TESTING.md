@@ -5,7 +5,7 @@
 ```text
 tests/
 ├── lib/cdp.mjs          # 零依赖 CDP 驱动（Chromium + WebSocket；默认固定随机种子）
-├── regression/          # 活跃回归测试 t102–t147（45 个 .mjs）
+├── regression/          # 活跃回归测试 t102–t149（47 个 .mjs）
 ├── screenshots/         # 测试输出截图（Git 忽略；保留 .gitkeep）
 └── logs/                # test_full/test_one/balance 输出（Git 忽略；保留 .gitkeep）
 server/cloud-sync.test.mjs   # 云后端 Node 内置测试（无需浏览器）
@@ -28,7 +28,7 @@ bash scripts/preflight.sh                    # AI 交接门禁（改 src/ 必须
 bash scripts/build.sh                        # 构建仓库根 使命行动.html（可加 --out / --cloud-api）
 bash scripts/test_one.sh t140_batch89.mjs    # 单跑（双端；日志写入 tests/logs/）
 bash scripts/test_smoke.sh                   # check+build+t148+t147+t146+t143+t142+t141+t140+t139+t107+t137（约 12–15 分钟）
-bash scripts/test_full.sh                    # 全量 t102–t148（顺序，约 45–65 分钟）
+bash scripts/test_full.sh                    # 全量 t102–t149（顺序，约 45–65 分钟）
 bash scripts/test_full.sh t143_batch92.mjs t142_batch91.mjs
 node --test server/cloud-sync.test.mjs       # 云后端自测
 node scripts/balance_report.mjs              # 平衡/地图体检（--no-match 跳过 30s 自动对局；--json）
@@ -39,7 +39,7 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 - 不要并行跑多个浏览器测试（机器负载高会拖慢并放大超时）；CI 的 `smoke` job 顺序跑 10 个核心测试（t148/t147/t146/t143/t142/t141/t140/t139/t107/t137）。
 - `scripts/balance_report.mjs` 输出写入 `tests/logs/balance_report.json`，不发送遥测；`--no-match` 仅做数据/地图检查（约 10 秒）。
 
-## 3. 活跃回归清单（t102–t148）
+## 3. 活跃回归清单（t102–t149）
 
 | 测试文件 | 验收主题（取自文件头注释） |
 | --- | --- |
@@ -64,7 +64,7 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 | `t120_batch70.mjs` | 第 70 批验收：设置新增「还原默认值」+ 按手机 CPU / 内存 / GPU 分级推荐默认配置，桌面端恢复原默认且不影响存档与账号 |
 | `t121_batch71.mjs` | 第 71 批验收：手机端移动中无法开镜（多指触屏下按钮只绑 click 的根因）+ 同类触屏输入隐患一并修复 |
 | `t122_batch72.mjs` | 第 72 批验收：生存模式「天际大都会」天空出现白色闪烁线条 —— 根因定位与修复 |
-| `t123_batch73.mjs` | 第 73 批验收： |
+| `t123_batch73.mjs` | 第 73 批验收（第 98 批已适配：阴天 19 图、@ 全局冷却 18s/70s 窗口 2 次、`tryEv` 固定随机避免固定种子下概率重试偶发，35/0）： |
 | `t124_batch74.mjs` | 第 74 批验收： |
 | `t125_batch75.mjs` | 第 75 批验收： |
 | `t126_batch76.mjs` | 第 76 批验收： |
@@ -89,6 +89,7 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 | `t146_v94_ui_refined.mjs` | v94 修订验收：① 电脑端移除游戏内键位操作提示（开镜/收镜、奔跑、手雷蓄力、视角切换、载具变焦/锁定/登车、配装条），触屏反馈保留；② 大厅主按钮删除配装/生存模式改为排行榜/每日任务并与训练场对调，右侧删除排行榜/每日任务/枪皮且角色/背包/枪械改装置顶；③ 枪械皮肤并入枪械改装第 7 分类（装备/随机/原厂/筛选/持久化、背包直达、近战仅皮肤）；双端 32 项。 |
 | `t147_batch96.mjs` | 第 96 批（v94.2 回溯）验收：击杀骷髅改为战地 V 风格实体头骨——圆颅顶中央 V 形缺口、倾斜大眼窝、倒心形鼻孔、4 颗上牙；普通击杀白色、爆头橙色（#f78c0b）并在额头带贯通颅顶的闪电形镂空；双端 SVG 镂空点位/游戏内 3 枚堆叠/尺寸 22px 桌面 18px 手机/截图人工复核；双端 18 项。 |
 | `t148_v943_hall_chips.mjs` | 第 97 批（v94.3）验收：大厅模式格统一黑底——近战对决 / 手枪对决 / 霰弹对决取消橙色（暖色）底色与专属左边线，未选中时与普通模式格同为 `rgba(10,15,20,.88)` 黑底 + 默认灰色左线、无渐变；其余未选中模式格保持黑底；仅 `.qchip.on` 选中态保留橙色渐变；双端计算样式实测 + 截图人工复核，17 项。 |
+| `t149_batch98.mjs` | 第 98 批（v94.4）验收：双倍经验刷新/重登持久化；大厅黑市（6 件每周随机未拥有、昂贵 CP、不发 CP、不重复、跨周换新）；130 成就/红点/弹窗；通行证升级弹窗红点；每周排行榜弹窗仅一次；9 张新图（医院/博物馆/铁路/船厂/农庄/度假村/体育城/水电坝/军港）；3 新载具 apc/spaa/jet 与航母甲板 F/A-18 登机；聊天降 @ 频静态参数；CSS 位于 style 内且 14 侧栏按钮双端无溢出 |
 
 ## 4. 已知偶发失败与处理
 
@@ -107,7 +108,7 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 
 ## 5. 如何为新批次写验收测试
 
-1. 命名：当前最后是 `t148_v943_hall_chips.mjs`，下一批用 `tests/regression/t149_batchXX.mjs`，依次递增。
+1. 命名：当前最后是 `t149_batch98.mjs`，下一批用 `tests/regression/t150_batchXX.mjs`，依次递增。
 2. 文件头统一路径头（复制即可，禁止写绝对路径）：
 
 ```js
@@ -136,7 +137,7 @@ g.playerLocked = false; g.paused = false;
 5. 常用断言入口（v89 新增）：
    - **存档迁移**：`G.SAVE_VERSION`、`G.migrateSave(save)`、`G.SAVE_MIGRATIONS`（用 v1/v2 fixtures 验证 v3 结果、幂等、`mergeSaves` 兼容）。
    - **云存档**：测试内 `import { startCloudServer } from '../../server/cloud-sync.mjs'` 启动 `port:0` 本地服务；页面内 `window.COD_CLOUD_API = base`；`G.Acc.cloudMode()`、`register/syncNow/login/findAccount`；检查落盘 JSON 仅含密文（`data.ct`）与解密恢复。
-   - **地图连通性**：`G.validateMapConnectivity(G.buildMap(id, big))` 返回 `{ok, issues, reachRatio, fairness, spawnDist}`；全量 35 图 + 7 大战场加宽版在 t140 中校验。
+   - **地图连通性**：`G.validateMapConnectivity(G.buildMap(id, big))` 返回 `{ok, issues, reachRatio, fairness, spawnDist}`；全量 44 图 + 9 大战场加宽版在 t140 中校验。
    - **性能**：`G.Perf.marks`（`lobbyReady` / `mapBuild:<id>` / `battleStart:<mode>`）、`G.Perf.snapshot()`、`window.COD_DEBUG=true; G.Perf.initOverlay()` 后检查 `#perfOverlayDebug`。
    - **新手指引**：`#btnGuide` 可见、`G.UI.openGuide(true)` 弹窗 3 步、`localStorage['cod_op_guide_seen_v1']==='1'`、webdriver 下 `G.UI.maybeShowGuide()` 返回 false 不自动弹窗。
    - 其它：`G.MAPS/G.STD_MAPS/G.ARMOR_MAPS/G.WAR_MAPS/G.MODES/G.PUBLIC_CARDS`（= CARDS，第 93 批取消 HIDDEN_CARDS）、`G.Game.startBattle/onKill/applyGunDrop/updateBattle/updateWorldFx`（无 hiddenCache）、`G.UI.openCards/closeModal/refreshMenu`。

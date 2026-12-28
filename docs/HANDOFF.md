@@ -2,6 +2,17 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.4 / 第 98 批（双倍持久化 + 黑市 + 100 成就 + 通行证/周榜弹窗 + 9 新图 + 3 新载具）— 2026-12-28
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.4 / 第 98 批（v94 生产线大型迭代）/ package 94.4.0**（基于 v94.3 `f078edf`，分支 `feat/v94.4-batch98`） |
+| 改动 | ① 双倍经验：`mergeSaves` 保留 `boostNext`；`ACC.flushLocal` + `onSave` 200ms 本地落盘 + logout flush，重登/刷新不再关闭；② 大厅黑市（6 件每周随机未拥有，昂贵随机 CP，不发 CP/不重复，跨周换新，`bm/bmWeapons` 云合并）；③ 100 个新成就（ACHS 130）+ 侧栏红点/徽标 + 自动弹窗；④ 赛季通行证升级 `bp.notice/unread` 红点 + 自动弹窗；⑤ 每周排行榜首次进大厅弹窗（`board.noticeWeek` 同周一次）；⑥ 9 张新图（hospital/museum/railway/shipyard/farmland/resort/stadium/armorvalley/armornaval，共 44 图，10 装甲图编成两两不同，蓝鲸军港航母甲板 2 架 F/A-18）；⑦ 3 种新载具 apc/spaa/jet（独立模型/武器槽/音效，人机与玩家可用并接入自动）；⑧ 聊天 @ 频率大幅降低；⑨ 第 98 批 CSS 移回 `<style>` 内、手机侧栏 14 按钮压缩适配 390 高、修复 railway NaN 与出生点阻塞。 |
+| 测试 | 新增 `tests/regression/t149_batch98.mjs` 双端 **43/0**（双倍开启后刷新仍开启、黑市 6 件/不重复/扣 CP/不发 CP/跨周换新、成就 130/红点/弹窗、通行证升级弹窗红点、周榜弹窗仅一次、9 新图、航母甲板舰载机、CSS 生效/手机 14 按钮无溢出）；适配 t107/t108/t123/t133/t137/t139/t140/t145/t146（t123 阴天列表 16→19、@ 冷却 6.5→18s、`tryEv` 固定随机消除固定种子下的概率偶发）后 t123 35/0；默认冒烟 **11/11 全部通过**（t149/t148/t147/t146/t143/t142/t141/t140/t139/t107/t137）。 |
+| 回归 | `balance_report --no-match` issues=0（53 项连通性：44 图 + 9 大战场加宽版）；`t149` 43/0、`t146` 32/0、`t140` 21/0、`t139` 43/0、`t137` 49/0、`t136` 通过、`t133` 40/0、`t108` 通过、`t145` 通过；全量 `t102–t149`（47 项，日志 `tests/logs/full_20261228_162130.log`）：首轮 **46/47 通过**，唯一失败 `t123` 为旧断言（16 阴天 / 6.5s @ 冷却 / 固定随机种子下概率重试不足），同步断言后单跑 **35/0**，最终 **47/47 全部通过**（产品代码无回归）。 |
+| 构建 / 发布 | 产物 **2,933,608 字节**，sha256 `0d4345ddce6995afc5b923c129e99df0f20fb3fa3f739ab75303a13e66bb058c`；tag `v94.4`；GitHub Release `v94.4`；线上 app `app_17mdm67kryn` release `7724282381541346253` finished（上一版 v94.3 release `7724224148314590155`）。 |
+| 交接注意 | 黑市只售未拥有/非锁定内容，不发 CP、不重复；投掷物默认全部开放故不上架；新装甲图 `armorvalley/armornaval` 使用 apc/spaa/jet 编成，新增装甲图时同步检查编成签名两两不同；`railway` 西侧 A 方出生走廊 x≈-34 禁止再放建筑/列车；第 98 批 CSS 必须保持在 `<style>` 内，不可追加到 `</head>` 之后。 |
+
 ## 0. v94.3 / 第 97 批（大厅模式格统一黑底）— 2026-12-28
 
 | 项目 | 值 |
@@ -61,25 +72,25 @@
 | 构建 / 发布 | 产物 **2,801,132 字节**，sha256 `f7774bc2f29f804954a94df78974ce2ad92d5da25cc5a7788d9cf432afb77b12`；tag `v93` = `33423e1`（已推 main）；线上 app `app_17mdm67kryn` release `7723763086020955351` finished |
 | 交接注意 | 不要恢复 `/未知信号`、`HIDDEN_CARDS`、`btnHidden`、`hiddenCache`、`hiddenFound/hiddenLog`（旧存档字段只做删除清理）；一键解锁（`hiddenUnlockAll` 设置项）保留，与本轮取消的「隐藏发现」无关；overhaul 分支 `feature/rendering-tacz-overhaul`（PR #1）在其自身分支继续，合并时注意 package.json 版本与 g4/g5/g1 小冲突 |
 
-## 1. 当前快照（v94.3）
+## 1. 当前快照（v94.4）
 
 | 项目 | 值 |
 | --- | --- |
-| 当前批次 / 版本 | **v94.3 / 第 97 批（大厅模式格统一黑底）/ package 94.3.0** |
-| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；tag `v94.3`（当前提交）；上一 tag `v94.2` = `bb079f2`（main 含其后的 t140 时间戳偶发测试加固 `258bb79`） |
+| 当前批次 / 版本 | **v94.4 / 第 98 批（双倍持久化 + 黑市 + 100 成就 + 通行证/周榜弹窗 + 9 新图 + 3 新载具）/ package 94.4.0** |
+| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；tag `v94.4`（当前提交）；上一 tag `v94.3` = `f078edf` |
 | 线上应用 | `app_17mdm67kryn`（https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn） |
-| 当前线上 release | **v94.3：`7724224148314590155`（finished）**；上一版 v94.2：`7724200160791825391`（finished） |
+| 当前线上 release | **v94.4：`7724282381541346253`（finished）**；上一版 v94.3：`7724224148314590155`（finished） |
 | 构建产物 | 仓库根 `使命行动.html`（Git 忽略；`bash scripts/build.sh` 生成） |
-| 产物大小 / sha256（v94.3） | **2,812,152 字节** / `ddd8539aeb4c652223b78437004b28287d385102ad8997316497cf565bc15b84` |
+| 产物大小 / sha256（v94.4） | **2,933,608 字节** / `0d4345ddce6995afc5b923c129e99df0f20fb3fa3f739ab75303a13e66bb058c` |
 | 更新时间 | 2026-12-28（UTC+8） |
-| 当前工作区 | v94.3 提交并推送后保持干净（含交接文档） |
+| 当前工作区 | v94.4 提交并推送后保持干净（含交接文档） |
 
 ## 2. 当前游戏规模
 
-- 地图 **35** 张：`G.STD_MAPS = 27`、`G.ARMOR_MAPS = 8`、`G.WAR_MAPS = 7`；42 项连通性（35 图 + 7 大战场加宽版）通过。
+- 地图 **44** 张：`G.STD_MAPS = 34`、`G.ARMOR_MAPS = 10`、`G.WAR_MAPS = 9`；53 项连通性（44 图 + 9 大战场加宽版）通过；载具 **8** 类（tank/heli/ifv/jeep/mlrs/apc/spaa/jet），成就 **130** 项。
 - 模式 **14** 种：`tdm, dom, sd, koth, kc, ffa, gg, sniper, melee, pistol, surv, war, armor, shotgun`。
 - 数据池：武器 **328**、名片 **372**（公开 372 + 隐藏 0）、枪皮肤 **320**、角色/服装 **386**；存档版本 `G.SAVE_VERSION = 3`。
-- 源码：`build.manifest.json` 6 组共 12 个 JS 文件 + 2 个 HTML + build.py；`g4_game` 拆为 4 段、`g5_ui` 拆为 4 段；活跃回归 **46 个（t102–t148）**。
+- 源码：`build.manifest.json` 6 组共 12 个 JS 文件 + 2 个 HTML + build.py；`g4_game` 拆为 4 段、`g5_ui` 拆为 4 段；活跃回归 **47 个（t102–t149）**。
 
 ## 3. 第 92 批（v92）完成内容
 

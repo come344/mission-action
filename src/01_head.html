@@ -1828,6 +1828,45 @@ html.forceLand #actCards .acHead{justify-content:center}
   } catch (e) {}
 })();
 </script>
+<style>
+/* ===== 第 98 批：大厅黑市 / 成就 / 通行证红点 / 每周排行榜弹窗 ===== */
+.mSideBtn{position:relative}
+.mRed{position:absolute;right:5px;top:5px;width:9px;height:9px;border-radius:50%;background:#ff4b3e;border:1px solid #fff2;box-shadow:0 0 7px #ff4b3e;pointer-events:none;z-index:3}
+#btnBM{border-color:rgba(255,186,90,.6)!important;background:linear-gradient(180deg,rgba(96,58,18,.88),rgba(30,22,14,.9))!important;color:#ffe2a8!important}
+#btnBM #bmBadge{color:#ffd24a;font-size:9.5px}
+.bmHead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 10px}
+.bmCP{font-weight:900;color:#ffd24a;font-size:14px}
+.bmWeekly{padding:7px 11px;border:1px solid rgba(255,190,90,.4);background:rgba(255,150,60,.09);border-radius:5px;font-size:11.5px;line-height:1.65;color:#dbe5ee;margin-bottom:10px}
+.bmGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.bmCard{position:relative;display:flex;flex-direction:column;gap:5px;padding:10px 9px 9px;border:1px solid rgba(140,160,180,.32);border-top:2px solid #62c8ff;background:linear-gradient(180deg,rgba(22,30,40,.95),rgba(12,16,22,.95));border-radius:5px;min-height:174px}
+.bmCard.bought{opacity:.52;filter:grayscale(.6)}
+.bmCard .bmIco{font-size:26px;line-height:1}
+.bmCard .bmName{font-weight:900;font-size:12.5px;color:#fff;line-height:1.3}
+.bmCard .bmSub{font-size:10px;color:#9fb0c0}
+.bmCard .bmDesc{font-size:10px;color:#b8c6d2;line-height:1.45;flex:1}
+.bmCard .bmPrice{font-weight:900;color:#ffd24a;font-size:12.5px}
+.bmCard .bmBuy{margin-top:2px;width:100%;height:30px;border:1px solid rgba(255,180,86,.7);background:linear-gradient(180deg,rgba(255,150,60,.34),rgba(120,60,20,.35));color:#fff2d8;font-family:inherit;font-weight:800;font-size:11.5px;border-radius:4px;cursor:pointer}
+.bmCard .bmBuy:active{background:rgba(255,150,60,.5)}
+.bmCard .bmBuy[disabled]{opacity:.55;cursor:default;filter:grayscale(.6)}
+.bmCard .bmRar{position:absolute;right:7px;top:7px;font-size:9px;font-weight:900;padding:1px 5px;border-radius:3px;background:rgba(0,0,0,.4)}
+.bmLog{margin-top:10px;font-size:10.5px;color:#b6c4d2;line-height:1.7}
+.bmLog b{color:#ffd24a}
+.bmPop{display:flex;flex-direction:column;gap:7px}
+.bmPop .bmPopIt{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid rgba(140,160,180,.3);border-radius:5px;background:rgba(14,20,28,.85)}
+.bmPop .bmPopIt i{font-size:22px;font-style:normal}
+.bmPop .bmPopIt b{display:block;font-size:13px;color:#fff}
+.bmPop .bmPopIt span{font-size:11px;color:#a9bccd}
+.bmPop .bmPopIt em{margin-left:auto;font-style:normal;font-weight:900;color:#ffd24a;font-size:12px}
+.passPopNews{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.passPopNews span{padding:5px 9px;border:1px solid rgba(255,210,90,.4);border-radius:4px;background:rgba(255,180,60,.1);font-size:11.5px;color:#ffe6b0}
+.wbPop{display:flex;flex-direction:column;gap:8px}
+.wbPop .wbRow{display:flex;align-items:center;justify-content:space-between;padding:8px 11px;border:1px solid rgba(140,160,180,.3);border-radius:5px;background:rgba(14,20,28,.85);font-size:12px;color:#c9d6e2}
+.wbPop .wbRow b{color:#fff;font-size:13px}
+.wbPop .wbBig{font-size:26px;font-weight:900;color:#ffd24a;text-align:center;padding:7px 0 2px}
+.wbPop .wbSub{text-align:center;font-size:11.5px;color:#a9bccd;margin-bottom:3px}
+@media (max-width:760px){ .bmGrid{grid-template-columns:repeat(2,minmax(0,1fr))} .bmCard{min-height:150px} }
+@media (pointer:coarse) and (max-height:420px){ .mSide{gap:2px!important} .mSideBtn{height:23px!important;font-size:9px!important} }
+</style>
 </head>
 <body>
 <div id="stage">

@@ -249,6 +249,7 @@ const UI = G.UI = {
     // 第 71 批：btnHex 改为触屏 tapBtn（pointerdown），见 bindTouch
     on('btnAch', () => this.openAch());
     on('btnDaily', () => this.openDaily());
+    on('btnBM', () => { audioInit(); sfx('ui'); this.openBlackMarket(); });
     on('btnSet', () => this.openSettings());
     // 第 28 批：竖屏提示层里的「立即横屏」按钮
     on('btnRotateNow', () => {
@@ -444,7 +445,19 @@ const UI = G.UI = {
       this.setText('passState', b.bought ? (b.lv >= G.BP_MAX_LV ? '满级 · 额外奖励中' : '已解锁') : '100 CP 解锁');
       const pf = this.$('passFill'); if (pf) pf.style.width = (b.lv >= G.BP_MAX_LV ? 100 : clamp(((b.xp % G.BP_XP_PER) / G.BP_XP_PER) * 100, 0, 100)) + '%';
       const pr = this.$('passRibbon'); if (pr) { pr.classList.toggle('bought', !!b.bought); pr.classList.toggle('maxed', b.lv >= G.BP_MAX_LV); }
+      const pd = this.$('passDot'); if (pd) { pd.hidden = !((b.unread || 0) > 0 || !!b.notice); pd.title = (b.unread || 0) > 0 ? ('赛季通行证有 ' + b.unread + ' 个新等级奖励待查看') : ''; }
     } catch (e) {} }
+    // 第 98 批：成就红点（有新解锁未查看）、黑市刷新倒计时与红点
+    { const ad = this.$('achDot'); const an = (S.achNew && S.achNew.length) || 0; if (ad) { ad.hidden = an <= 0; ad.title = an > 0 ? ('新成就解锁 ×' + an) : ''; } const ab = this.$('achBadge'); if (ab) ab.textContent = an > 0 ? ('新 ' + an) : '›'; }
+    try {
+      const bm = G.bmEnsure ? G.bmEnsure(S) : (S.bm || null);
+      if (bm) {
+        const wi = G.bmWeekInfo ? G.bmWeekInfo() : { daysLeft: 7 };
+        const bmb = this.$('bmBadge'); if (bmb) bmb.textContent = wi.daysLeft + '天后刷新';
+        const canBuy = (bm.offers || []).some(o => !(bm.bought || []).includes(o.uid) && !G.bmIsOwned(S, o.kind, o.id) && (S.cp || 0) >= o.price);
+        const bmd = this.$('bmDot'); if (bmd) { bmd.hidden = !canBuy; bmd.title = canBuy ? '黑市有可购买的未拥有商品' : ''; }
+      }
+    } catch (e) {}
     const bd = this.$('mBadge'); if (bd) { bd.style.borderColor = ico.color; bd.title = '军衔：' + r.name; }
     this.setText('mBoxes', String(S.boxes || 0));
     this.setText('mDrawLeft', String(S.draw ? S.draw.left : 5) + '/5');
@@ -474,9 +487,90 @@ const UI = G.UI = {
     this.syncMusicLabel(); this.syncViewBtn();
     this.ensureDailyChip();
     this.ensureSignChip();
+    // 第 98 批：大厅自动提示队列（成就解锁弹窗 → 赛季通行证升级弹窗 → 每周排行榜弹窗）
+    clearTimeout(this._popT);
+    this._popT = setTimeout(() => { this._autoPopups(); }, 320);
   },
-
-  /* ============================ 第 14 批：大厅卡片式周榜（100 名人机 + 玩家 · 每周轮换） ============================ */
+  /* ============================ 第 98 批：大厅自动提示队列 / 黑市 ============================ */
+  _autoPopups() {
+    if (this.modalOpen || Game.state !== 'menu' || !G.S) return;
+    if (this._popBusy) return;
+    const S = G.S;
+    // 1）成就解锁弹窗（逐批展示，按解锁顺序）
+    if (Array.isArray(S.achQueue) && S.achQueue.length) {
+      const ids = S.achQueue.splice(0, 6);
+      const list = ids.map(id => ACHS.find(a => a.id === id)).filter(Boolean);
+      if (list.length) {
+        this._popBusy = true;
+        const body = `<div class="bmPop">${list.map(a => `<div class="bmPopIt"><i>${a.icon}</i><div><b>${escapeHtml(a.name)}</b><span>${escapeHtml(a.desc)}</span></div><em>新成就</em></div>`).join('')}</div>
+          <div class="miniNote">第 98 批新增 100 个简单成就，共 ${ACHS.length} 个成就等你完成；已达成 ${Object.keys(S.ach || {}).length} / ${ACHS.length}。</div>`;
+        this.openModal('🏅 成就解锁', '恭喜完成以下成就', body, [{ label: '收下', fn: () => this.closeModal() }]);
+        return;
+      }
+    }
+    // 2）赛季通行证等级奖励弹窗
+    const b = G.bpEnsure ? G.bpEnsure(S) : (S.bp || null);
+    if (b && b.notice) {
+      const nt = b.notice; b.notice = null; b.unread = 0; G.persist();
+      this._popBusy = true;
+      const upTxt = (nt.extraUp || nt.up || 0) > 0 ? `等级提升至 Lv.${nt.lv}${nt.extraLv ? '（额外等级 +' + nt.extraLv + '）' : ''}` : (nt.bought ? '已解锁全部已达成等级奖励' : `已达到 Lv.${nt.lv}`);
+      const rewards = Array.isArray(nt.rewards) ? nt.rewards : [];
+      const body = `<div class="wbPop"><div class="wbBig">🎫 Lv.${nt.lv}${nt.extraLv ? ' + 额外 ' + nt.extraLv : ''}</div><div class="wbSub">${escapeHtml(upTxt)} · 本赛季通行证奖励已自动发放到账</div>
+        <div class="passPopNews">${rewards.length ? rewards.map(r => `<span>${r.icon || '🎁'} ${escapeHtml(r.text || r.name || '')}</span>`).join('') : '<span>🎁 已获得对应等级奖励</span>'}</div>
+        <div class="miniNote">在通行证里可查看 1–${G.BP_MAX_LV} 级全部奖励轨道；升级还会继续解锁新奖励。</div></div>`;
+      this.openModal('🎫 赛季通行证升级', '等级奖励已到账', body, [{ label: '查看通行证', cls: 'ghost', fn: () => { this._popBusy = false; this.openPass(); } }, { label: '收下', fn: () => this.closeModal() }]);
+      return;
+    }
+    // 3）每周排行榜弹窗：每周首次进入大厅提示名次、本周击杀与上周对比
+    try {
+      const wi = G.bmWeekInfo ? G.bmWeekInfo() : null;
+      const wk = wi ? wi.week : '';
+      if (S.board && wk && S.board.noticeWeek !== wk && ((S.matches || 0) > 0 || (S.board.bestRank || 0) > 0 || (S.weekKills || 0) > 0)) {
+        const wb = G.getWeeklyBoard ? G.getWeeklyBoard() : null;
+        S.board.noticeWeek = wk; S.board.week = wk; S.board.myRank = wb ? wb.meRank : (S.board.myRank || 0); S.board.bestRank = Math.min(S.board.bestRank || 999, S.board.myRank); G.persist();
+        this._popBusy = true;
+        const rank = S.board.myRank || (wb && wb.meRank) || 0;
+        const prev = S.board.prevRank || 0, prevKey = S.board.prevWeek || '';
+        const diff = (prev > 0 && rank > 0) ? (prev - rank) : 0;
+        const diffTxt = prev > 0 && rank > 0 ? (diff > 0 ? `比上周 <b style="color:#58e08a">上升 ${diff} 名</b>` : diff < 0 ? `比上周 <b style="color:#ff7a6a">下降 ${-diff} 名</b>` : '与上周名次持平') : (prevKey ? '上周暂无排名' : '本周新上榜');
+        const body = `<div class="wbPop"><div class="wbBig">第 ${rank || '—'} 名</div><div class="wbSub">${wk} 周榜 · 共 101 名参赛者 · ${escapeHtml(diffTxt.replace(/<[^>]+>/g, ''))}</div>
+          <div class="wbRow"><span>本周击杀</span><b>${S.weekKills || 0}</b></div>
+          <div class="wbRow"><span>周榜排名</span><b>第 ${rank || '—'} 名</b></div>
+          <div class="wbRow"><span>本周开始</span><b>${wk === wi.week ? ('还剩 ' + wi.daysLeft + ' 天') : '—'}</b></div>
+          <div class="wbRow"><span>下周结算</span><b>周一 00:00 自动刷新</b></div>
+          <div class="miniNote">${diffTxt}。每周一 00:00 周榜、击杀与排名都会重新统计，本周继续作战冲击更高名次！</div></div>`;
+        this.openModal('🏆 每周排行榜', '本周周榜已刷新', body, [{ label: '查看完整周榜', cls: 'ghost', fn: () => { this._popBusy = false; this.openBoards(0); } }, { label: '知道了', fn: () => this.closeModal() }]);
+        return;
+      }
+    } catch (e) {}
+  },
+  openBlackMarket() {
+    const S = G.S; if (!S) return;
+    const b = G.bmEnsure(S); const wi = G.bmWeekInfo();
+    const offers = b.offers || [];
+    const cP = Math.floor(S.cp || 0);
+    const cards = offers.map(o => {
+      const bought = (b.bought || []).indexOf(o.uid) >= 0;
+      const owned = G.bmIsOwned(S, o.kind, o.id);
+      const disabled = bought || owned || cP < o.price;
+      const btnTxt = bought ? '✓ 本周已购买' : owned ? '已拥有 · 不重复售卖' : (cP < o.price ? 'CP 不足（差 ' + (o.price - cP) + '）' : '💎 ' + o.price + ' CP 购买');
+      return `<div class="bmCard${bought ? ' bought' : ''}" style="border-top-color:${o.color || '#62c8ff'}">
+        <span class="bmRar" style="color:${o.color || '#62c8ff'}">${escapeHtml(o.rarityName || '稀有')}</span>
+        <i class="bmIco">${o.icon}</i>
+        <b class="bmName">${escapeHtml(o.name)}</b>
+        <span class="bmSub">${escapeHtml(o.sub || '')}</span>
+        <span class="bmDesc">${escapeHtml(o.desc || '')}</span>
+        <span class="bmPrice">💎 ${o.price} CP</span>
+        <button class="bmBuy" data-act="bmBuy" data-val="${o.uid}" ${disabled ? 'disabled' : ''}>${btnTxt}</button>
+      </div>`;
+    }).join('');
+    const logHtml = (b.log && b.log.length) ? `<div class="bmLog"><b>📜 最近黑市成交：</b>${b.log.slice(0, 6).map(x => `${x.icon || '🛒'} ${escapeHtml(x.name)} <b>${x.price} CP</b>`).join(' · ')}</div>` : '';
+    const body = `<div class="bmHead"><span class="tag cy">🏪 本周黑市 · ${escapeHtml(b.week || wi.week)}</span><span class="bmCP">当前 CP ${cP}</span></div>
+      <div class="bmWeekly">🕒 每周一 00:00 自动刷新（约 ${wi.daysLeft} 天后换新）· 每周 6 件随机商品，只从你尚未拥有的内容中抽取：未解锁武器 / 近战武器 / 枪械皮肤 / 角色 / 名片 / 经验卡（投掷物与战术装备默认全部开放，不在黑市售卖）· <b>售价为昂贵的随机 CP，黑市绝不发放 CP，也不会刷出已拥有或已购买过的物品</b>。</div>
+      <div class="bmGrid">${cards || '<div class="miniNote">本周黑市商品已全部拥有，下周刷新新商品。</div>'}</div>${logHtml}
+      <div class="miniNote">黑市商品为「随机未拥有、非锁定的新内容」直购：武器 / 近战 / 枪皮 / 角色 / 名片购入后永久拥有；经验卡购买后立即到账并可能触发军衔晋升。${(b.owned || []).length ? ' 你已通过黑市永久收录 ' + b.owned.length + ' 件藏品。' : ''}</div>`;
+    this.openModal('🏪 大厅黑市', '每周随机未拥有好物 · CP 直购 · 不发 CP · 不重复', body, [{ label: '关闭', fn: () => this.closeModal() }]);
+  },
   renderLobbyBoard(force) {
     const box = this.$('lbTrack'); if (!box || !G.getWeeklyBoard) return;
     const S = G.S, b = G.getWeeklyBoard(force);
@@ -693,7 +787,10 @@ const UI = G.UI = {
     if (S.boostNext) { S.boostNext = false; S.tokens = (S.tokens || 0) + 1; this.toast('已取消双倍经验，卡片已退回'); }
     else if ((S.tokens || 0) > 0) { S.tokens--; S.boostNext = true; this.toast('🔥 双倍经验已启用：下一场战斗生效'); }
     else this.toast('没有双倍经验卡：军衔晋升或完成每日任务可获得');
-    G.persist(); this.refreshMenu();
+    G.persist();
+    // 第 98 批：双倍开关切换后立刻写入本机账号缓存，不依赖 2.5s 云端防抖，退出重进不丢失
+    try { if (G.Acc && G.Acc.flushLocal) G.Acc.flushLocal(); } catch (e) {}
+    this.refreshMenu();
   },
   launchBattle() {
     const d = this.deploy;
@@ -881,6 +978,12 @@ const UI = G.UI = {
     this.hexOpen = false; this._hexIds = null;
     this._modalKeepScroll = null;
     if (Game.state === 'battle') { Game.paused = false; this.relockCursor(); }
+    // 第 98 批：关闭弹窗后继续播下一条大厅提示（成就 / 通行证 / 周榜），并刷新侧栏红点
+    this._popBusy = false;
+    if (Game.state === 'menu') {
+      try { this.refreshMenu(); } catch (e) {}
+      clearTimeout(this._popT); this._popT = setTimeout(() => { this._autoPopups(); }, 260);
+    }
   },
   /* 第 12 批：释放 / 重新获取鼠标指针（海克斯弹窗显示鼠标；选择后自动回到射击视角） */
   releaseCursor() {
@@ -1061,6 +1164,12 @@ const UI = G.UI = {
     const el = e.target.closest('[data-act]'); if (!el) return;
     const act = el.dataset.act, val = el.dataset.val; const S = G.S;
     audioInit(); sfx('ui');
+    if (act === 'bmBuy') {
+      const res = G.bmBuy(S, val);
+      if (res.ok) { sfx('rank'); this.toast('🏪 ' + res.msg); this.keepScroll(() => this.openBlackMarket()); }
+      else { this.toast('🏪 ' + res.msg); this.keepScroll(() => this.openBlackMarket()); }
+      return;
+    }
     if (act === 'replayRecord') { this.openReplay(val); return; }
     /* 第 48 批：榜单卡片 → 玩家 / 人机档案 */
     if (act === 'profileMe') { this.boardTab = parseInt(val, 10) || 0; this._profileFromBoard = this.boardTab; this.openProfile(); return; }
@@ -2258,6 +2367,8 @@ const UI = G.UI = {
   /* ============================ 第 24 批：大厅赛季通行证（1–150 级 · 100CP 购买 · 赛季重置） ============================ */
   openPass() {
     const S = G.S, b = G.bpEnsure ? G.bpEnsure(S) : (S.bp || {});
+    // 第 98 批：打开通行证即清除未读红点与升级弹窗提示
+    if (b && ((b.unread || 0) > 0 || b.notice)) { b.unread = 0; b.notice = null; G.persist(); }
     const sea = S.season || (G.seasonOf ? G.seasonOf() : { id: b.season, idx: 0 });
     const seaNow = (G.seasonOf ? G.seasonOf() : sea) || sea;   // 第 85 批：当日历进入下一赛季 / S7+ 随机赛季时以实时赛季为准
     const idx = sea.idx || 0;
@@ -2308,6 +2419,8 @@ const UI = G.UI = {
 
   openAch() {
     const S = G.S; let done = 0;
+    // 第 98 批：打开成就面板即清除「新成就」红点；正在队列里未弹的提示保留展示
+    if (S.achNew && S.achNew.length) { S.achNew = []; G.persist(); }
     const rows = ACHS.map(a => {
       const ok = !!S.ach[a.id]; if (ok) done++;
       return `<div class="achItem${ok ? ' done' : ''}"><i>${a.icon}</i><div><b>${a.name}</b><span>${a.desc}</span></div><em>${ok ? '已达成' : '未达成'}</em></div>`;

@@ -1052,10 +1052,11 @@ const Game = G.Game = {
     const nm = String(p.name || G.S.name || '指挥官').replace(/^@+/, '').replace(/[\r\n]+/g, ' ').trim().slice(0, 14);
     if (!nm) return null;
     let mt = this._mentionTimes || (this._mentionTimes = []);
-    while (mt.length && now - mt[0] > 28) mt.shift();
-    if (now - (this._mentionLastT == null ? -99 : this._mentionLastT) < 6.5) return null;
-    if (mt.length >= 3) return null;
-    if (actor._mentionT != null && now - actor._mentionT < 10) return null;
+    // 第 98 批：降低聊天 @ 频率 —— 窗口 28s/3 次 → 70s/2 次，冷却 6.5s → 18s，单个角色 10s → 26s
+    while (mt.length && now - mt[0] > 70) mt.shift();
+    if (now - (this._mentionLastT == null ? -99 : this._mentionLastT) < 18) return null;
+    if (mt.length >= 2) return null;
+    if (actor._mentionT != null && now - actor._mentionT < 26) return null;
     const kAge = now - (this._pKillT == null ? -99 : this._pKillT);
     const dAge = now - (this._pDeathT == null ? -99 : this._pDeathT);
     const mAge = now - (this._pMedT == null ? -99 : this._pMedT);
@@ -1075,21 +1076,21 @@ const Game = G.Game = {
     const oAge = now - (this._pObjT == null ? -99 : this._pObjT);
     let tag = null, prob = 0;
     if (kind === 'replyAlly' || kind === 'replyEnemy') {
-      tag = isAlly ? 'replyAlly' : 'replyEnemy'; prob = (cAge < 9) ? 0.94 : 0.62;
+      tag = isAlly ? 'replyAlly' : 'replyEnemy'; prob = (cAge < 9) ? 0.82 : 0.46;
     } else if (dAge < 5.2) {
-      tag = isAlly ? 'pDiedAlly' : 'pDiedFoe'; prob = isAlly ? 0.62 : 0.76;
+      tag = isAlly ? 'pDiedAlly' : 'pDiedFoe'; prob = isAlly ? 0.36 : 0.48;
     } else if (kAge < 6.5 && (kind === 'kill' || kind === 'tauntPlayer' || kind === 'cheer' || kind === 'tauntAlly' || kind === 'funny' || kind === 'idle')) {
       const _st = p.streak || 0;
-      if (_st >= 3 || (this._pKillBurst || 0) >= 2) { tag = isAlly ? 'pStreakAlly' : 'pStreakFoe'; prob = 0.84; }
-      else { tag = isAlly ? 'pKillAlly' : 'pKillFoe'; prob = 0.68; }
+      if (_st >= 3 || (this._pKillBurst || 0) >= 2) { tag = isAlly ? 'pStreakAlly' : 'pStreakFoe'; prob = 0.52; }
+      else { tag = isAlly ? 'pKillAlly' : 'pKillFoe'; prob = 0.38; }
     } else if (p.medT > 0 || mAge < 2.0) {
-      tag = isAlly ? 'pMedAlly' : 'pMedFoe'; prob = 0.58;
+      tag = isAlly ? 'pMedAlly' : 'pMedFoe'; prob = 0.28;
     } else if (inObj || oAge < 2.2) {
-      tag = isAlly ? 'pObjAlly' : 'pObjFoe'; prob = 0.56;
+      tag = isAlly ? 'pObjAlly' : 'pObjFoe'; prob = 0.26;
     } else if (p.alive && p.hp < p.maxHp * 0.38) {
-      tag = isAlly ? 'pLowAlly' : 'pLowFoe'; prob = 0.52;
+      tag = isAlly ? 'pLowAlly' : 'pLowFoe'; prob = 0.24;
     } else if (kind === 'idle' || kind === 'teamTalk' || kind === 'cheer' || kind === 'kill') {
-      tag = isAlly ? 'pIdleAlly' : 'pIdleFoe'; prob = 0.22;
+      tag = isAlly ? 'pIdleAlly' : 'pIdleFoe'; prob = 0.07;
     } else return null;
     if (Math.random() > prob) return null;
     const tplAll = PLAYER_MENTION_TPL[tag]; if (!tplAll) return null;
@@ -1115,9 +1116,10 @@ const Game = G.Game = {
     if (!actor || !this.player || this.mode === 'surv' || !this.actors) return null;
     const now = this.time || 0;
     const bt = this._bMTimes || (this._bMTimes = []);
-    while (bt.length && now - bt[0] > 24) bt.shift();
-    if (now - (this._bMLastT == null ? -99 : this._bMLastT) < 7.2) return null;
-    if (bt.length >= 2) return null;
+    // 第 98 批：人机互 @ 大幅降频 —— 窗口 24s/2 次 → 75s/1 次，冷却 7.2s → 20s
+    while (bt.length && now - bt[0] > 75) bt.shift();
+    if (now - (this._bMLastT == null ? -99 : this._bMLastT) < 20) return null;
+    if (bt.length >= 1) return null;
     const nmOf = a => String((a && a.name) || '').replace(/^@+/, '').replace(/[\r\n]+/g, ' ').trim().slice(0, 14);
     const rec = (t, ms) => t != null && now - t <= ms;
     const inObj = a => {
@@ -1146,13 +1148,13 @@ const Game = G.Game = {
       if (a.medT > 0 || rec(a._botMedT, 2.6)) { sc += 3; hint = hint || 'med'; }
       else if (a.alive && a.hp < a.maxHp * 0.4) { sc += mate ? 2 : 3; hint = hint || 'low'; }
       if (a.alive && inObj(a)) { sc += 2; hint = hint || 'obj'; }
-      if (rec(a._botMT, 14)) sc -= 6;                       // 短时间内不连续 @ 同一个人
+      if (rec(a._botMT, 34)) sc -= 8;                       // 第 98 批：单个目标 14s → 34s 内不再重复 @                       // 短时间内不连续 @ 同一个人
       if (!a.alive && hint !== 'died' && hint !== 'streak' && hint !== 'kill') continue;
       cands.push({ a, sc, hint, mate });
     }
     cands.sort((x, y) => (y.sc + Math.random() * 2.2) - (x.sc + Math.random() * 2.2));
     let pick = cands.length && cands[0].sc > 0 ? cands[0] : null;
-    if (!pick && cands.length && Math.random() < 0.34) {
+    if (!pick && cands.length && Math.random() < 0.12) {
       const mates = cands.filter(c => c.mate && c.a.alive);
       if (mates.length) pick = Object.assign({}, choice(mates), { hint: 'idle' });
     }

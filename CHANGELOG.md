@@ -3,6 +3,19 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.4 — 第 98 批（2026-12-28，双倍持久化 + 大厅黑市 + 100 新成就 + 通行证/周榜提示 + 9 新图 + 3 新载具）
+- **双倍经验持久化**：`mergeSaves` 新增 `out.boostNext = !!(a.boostNext || b.boostNext)`；`ACC.flushLocal()` 在 `toggleBoost` 与退出登录时立即加密写入本机缓存；`onSave` 200ms 后落盘本地并防止乱序；登录合并把当前 `G.S` 一并 merge，退出重进不再自行关闭。
+- **大厅黑市**：新增侧栏「🏪 黑市」入口（`btnBM` + 刷新倒计时徽标/可买红点）与 `openBlackMarket` 弹窗；每周种子 `'blackmarket|'+week+'|'+name` 生成 6 件不重复商品（武器/近战多件 + 枪皮 + 角色 + 名片 + 经验卡），全部来自玩家未拥有内容；价格昂贵随机（武器/近战 420–1000、皮肤 260–580、角色 360–800、名片 220–480、经验卡 180–420 CP，按 10 取整）；购买只扣 CP、绝不发 CP、不重复售卖；武器/近战写入 `bmWeapons` 永久解锁，皮肤/角色/名片走收藏授予，经验卡 `grantXP` 可能触发军衔；跨周自动换新并排除已购/已拥有（投掷物默认全部开放，不在黑市售卖）。`bm/bmWeapons` 纳入 `mergeSaves` 合并；修正 `cardsUnlocked` 早期 rank 未定义误判。
+- **100 个新成就**：`ACHS` 由 30 扩至 130（5 大方向 × 20 档，id/名称/条件唯一，简单门槛覆盖击杀/对局/胜场/爆头等）；解锁写入 `ach/S.achNew/S.achQueue`，侧栏 `achDot` 红点 + 「新 N」徽标，返回大厅自动弹窗逐批展示。
+- **赛季通行证等级提示**：`bpAddXP` 升级/额外等级时记 `bp.notice` 与 `bp.unread`；侧栏 `passRibbon` 新增红点；回大厅自动弹出「赛季通行证升级」展示奖励；打开通行证清除未读。
+- **每周排行榜弹窗**：每周首次进入大厅自动展示周榜名次、本周击杀、较上周升降与刷新说明，`board.noticeWeek` 记录本周已提示，同周不再重复；`mergeSaves` 合并 `board.noticeWeek/bestRank/prevRank`。
+- **9 张新地图（共 44 张；STD 34 / ARMOR 10 / WAR 9）**：常规 5 张——`hospital` 晨曦医院 88 urban、`museum` 星辉博物馆 86 urban overcast、`railway` 银轨枢纽站 94 train、`shipyard` 潮汐船厂 92 harbor overcast、`farmland` 金穗农庄 90 desert；大战场 2 张——`resort` 碧湾度假村 92 island（大战场按 S/92 缩放）、`stadium` 星耀体育城 96 urban；装甲 2 张——`armorvalley` 云岭水电坝 200 jungle overcast、`armornaval` 蓝鲸军港 200 harbor（北侧航母碰撞船体+外飘飞行甲板 y=8.4，甲板停机坪 2 架 F/A-18）。`armorVariantLayout` pads 支持甲板高度第 5 参数；10 张装甲图载具编成两两不同；修复 `railway` 站台误用数组做 z 坐标导致 THREE NaN，并让开西北出生走廊（列车/检修库挪位）使 44 图出生点 0.46m 净空全部通过。
+- **3 种高清新载具与独立音效**：`apc` ZBL-08 轮式步战车（1 机关炮/2 并列机枪、hp4500）、`spaa` PGZ-09 自行高炮（1 高炮/2 防空导弹、旋转雷达、hp3900）、`jet` F/A-18 舰载战机（1 转管机炮/2 空地火箭/3 锁定地狱火、飞行高度 12.5、hp1250）；`buildVehicleMesh` 新模型、`VEH_WEAPONS`/`VEH_SFX` 扩展、专属引擎/开火/火箭/导弹音效 case、人机智能驾驶与自动选车接入、航母甲板 `deckY` 登机支持、登机距离 4.6→5.2m。
+- **聊天降 @ 频**：玩家提及窗口 28s/3→70s/2、冷却 6.5→18s、单角色 10→26s，各事件概率约减半；人机互 @ 窗口 24s/2→75s/1、冷却 7.2→20s、单目标 14→34s。
+- **细节修复**：第 98 批 CSS 正确置于 `<style>` 标签内（黑市/红点/弹窗样式生效）；手机 844×390 短屏侧栏 14 按钮压缩为 23px 高/2px 间距，全部在视口内无裁切；`01_head.html` 样式归位。
+- **测试**：新增 `tests/regression/t149_batch98.mjs` 双端 **43/0**；适配 `t107/t108/t123/t133/t137/t139/t140/t145/t146` 旧断言（44 图/10 装甲/9 大战场/阴天 19/t123 @ 冷却 18s 与 `tryEv` 固定随机/13 类侧栏 14 按钮/全载具装甲）；`scripts/test_smoke.sh` 扩为 **11 项**；默认冒烟 **11/11 通过**；全量 `t102–t149` 首轮 46/47（仅 t123 旧断言），同步后单跑 t123 **35/0**，最终 **47/47 全部通过**；`balance_report --no-match` issues=0（53 项连通性）。
+- **构建与发布**：产物 **2,933,608 字节**，sha256 `0d4345ddce6995afc5b923c129e99df0f20fb3fa3f739ab75303a13e66bb058c`；tag `v94.4`；线上 `app_17mdm67kryn` release `7724282381541346253`（finished）；GitHub Release `v94.4`。
+
 ## v94.3 — 第 97 批（2026-12-28，大厅模式格统一黑底）
 - **模式格配色统一**：`src/01_head.html` 删除 `.qchip[data-mode="melee"]`、`.qchip[data-mode="pistol"]`、`.qchip[data-mode="shotgun"]` 三条专属橙色（暖色）半透明背景与橙色左边线规则；近战对决 / 手枪对决 / 霰弹对决与其他未选中模式格一致，统一采用 `.qchip` 黑色底 `rgba(10,15,20,.88)` 与默认灰色左边线 `#5b6b7a`。`.qchip.on` 选中态橙色渐变选中指示保持不变。
 - **测试**：新增 `tests/regression/t148_v943_hall_chips.mjs` 双端 **17/0**（静态规则 + 14 格计算样式：三种模式黑底/无渐变/默认灰左线、其余未选中模式格黑底、选中态橙色渐变、双端截图人工复核）；`t145_batch94.mjs` 适配静态断言后 28/0；`t146_v94_ui_refined.mjs` 32/0；`scripts/test_smoke.sh` 扩为 10 项并加入 t148。

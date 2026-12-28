@@ -59,7 +59,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
         boardsBadge:(document.getElementById('boardBadge')||{}).textContent||'', dailyInfo };
     })())`));
     chk(tag + ' 大厅主按钮顺序：快速匹配 / 排位赛 / 训练场 / 排行榜 / 每日任务；无配装与生存模式入口', lob.main.join(',') === 'btnQuick,btnRanked,btnTrain,btnBoards,btnDaily' && lob.removed.surv === false && lob.removed.load2 === false && lob.removed.skins === false, lob);
-    chk(tag + ' 右侧菜单顺序：角色 → 背包 → 枪械改装置顶，且排行榜/每日任务/枪皮均不在右侧', lob.side.slice(0, 3).join(',') === 'btnChar,btnLoadout,btnGunsmith' && lob.sideIn && !lob.side.includes('btnBoards') && !lob.side.includes('btnDaily') && !lob.side.includes('btnSkins') && lob.side.length === 13, lob.side);
+    chk(tag + ' 右侧菜单顺序：角色 → 背包 → 枪械改装置顶，且排行榜/每日任务/枪皮均不在右侧', lob.side.slice(0, 3).join(',') === 'btnChar,btnLoadout,btnGunsmith' && lob.sideIn && !lob.side.includes('btnBoards') && !lob.side.includes('btnDaily') && !lob.side.includes('btnSkins') && lob.side.length === 14 && lob.side.includes('btnBM'), lob.side);
     chk(tag + ' 主按钮与侧栏按钮均可见、无溢出视口（' + lob.vw + '×' + lob.vh + '）', lob.mainVis && lob.mainInView && lob.sideVis && lob.sideInView, { main: lob.mainRects, side: lob.sideRect });
     await b.shot(DIR + `t146_${tag}_lobby.png`);
 

@@ -2936,9 +2936,10 @@ function cardsUnlocked(st) {
   } catch (e) { }
   // 第 93 批：全部名片均为普通名片（隐藏专属名片已取消）；一键解锁直接返回全部
   if (st && st.unlockAll) return CARDS.map(c => c.id);
+  const _rk98 = (st && st.rank) || rankFromXP((st && st.totalXP) || 0).rank;
   const base = CARDS.filter(c => {
     const u = c.unlock || {};
-    if (u.rank && st.rank < u.rank) return false;
+    if (u.rank && _rk98 < u.rank) return false;
     if (u.kills && st.kills < u.kills) return false;
     if (u.wave && st.bestWave < u.wave) return false;
     if (u.winStreak && st.bestWinStreak < u.winStreak) return false;
@@ -3275,6 +3276,7 @@ G.PUBLIC_CARDS = PUBLIC_CARDS;
 const BP_MAX_LV = 150, BP_XP_PER = 100, BP_PRICE = 100;
 function bpNewSeason(id) {
   return { season: id || 'S1', xp: 0, lv: 1, bought: false, granted: 0, extraGranted: 0, extraLv: 0,
+    notice: null, unread: 0,
     coll: { chars: [], skins: [], cards: [], weapons: [] }, log: [], history: [] };
 }
 function bpHash(str) { let h = 2166136261 >>> 0; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; }
@@ -3293,6 +3295,8 @@ function xpFix(b) {
   b.coll = b.coll || { chars: [], skins: [], cards: [], weapons: [] };
   ['chars', 'skins', 'cards', 'weapons'].forEach(k => { if (!Array.isArray(b.coll[k])) b.coll[k] = []; });
   if (!Array.isArray(b.log)) b.log = []; if (!Array.isArray(b.history)) b.history = [];
+  if (!b.coll) b.coll = { chars: [], skins: [], cards: [], weapons: [] };
+  if (typeof b.unread !== 'number' || !isFinite(b.unread)) b.unread = 0;
 }
 /* 第 86 批：通行证奖励优先抽「玩家尚未拥有」的枪皮 / 角色 / 名片 / 武器（全拥有才回落原随机池） */
 function bpRareSkin(rng, tag) {
@@ -3441,7 +3445,12 @@ function bpAddXP(s, n) {
   const up = Math.max(0, b.lv - beforeLv), extraUp = Math.max(0, b.extraLv - beforeExtra);
   let rewards = [];
   if (n > 0 && b.bought) rewards = bpGrant(s);
-  return { xp: n, lv: b.lv, up, extraUp, extraLv: b.extraLv, bought: !!b.bought, rewards };
+  // 第 98 批：按等级完成提示 —— 记录本次升级弹窗与红点，回到大厅自动弹出，打开通行证后消除红点
+  if ((up > 0 || extraUp > 0) && n > 0) {
+    b.unread = (b.unread || 0) + up + extraUp;
+    b.notice = { lv: b.lv, extraLv: b.extraLv, up, extraUp, bought: !!b.bought, rewards: rewards.slice(0, 12), at: Date.now() };
+  }
+  return { xp: n, lv: b.lv, up, extraUp, extraLv: b.extraLv, bought: !!b.bought, rewards, noticed: !!(b.notice) };
 }
 function bpGrant(s) {
   const b = bpEnsure(s); if (!b.bought) return [];
@@ -3474,12 +3483,13 @@ function bpBuy(s) {
   s.cp = Math.floor(s.cp || 0) - BP_PRICE;
   b.bought = true;
   const rewards = bpGrant(s);
+  if (rewards.length && b.lv > 1) b.notice = { lv: b.lv, extraLv: b.extraLv || 0, up: 0, extraUp: 0, bought: true, rewards: rewards.slice(0, 12), at: Date.now() };
   return { ok: true, rewards };
 }
 G.BP_MAX_LV = BP_MAX_LV; G.BP_XP_PER = BP_XP_PER; G.BP_PRICE = BP_PRICE;
 G.bpEnsure = bpEnsure; G.bpSync = bpSync; G.bpAddXP = bpAddXP; G.bpGrant = bpGrant; G.bpBuy = bpBuy;
 G.bpRewardsFor = bpRewardsFor; G.bpRewardAt = bpRewardAt; G.bpRewardText = bpRewardText; G.bpNewSeason = bpNewSeason; G.bpApply = bpApply;
-G.weaponUnlocked = function (w) { if (!w) return false; const S = G.S; if (S && S.unlockAll) return true; if (G.rankInfo().rank >= (w.unlock || 1)) return true; return !!(S && S.bpWeapons && S.bpWeapons[w.id]); };
+G.weaponUnlocked = function (w) { if (!w) return false; const S = G.S; if (S && S.unlockAll) return true; if (G.rankInfo().rank >= (w.unlock || 1)) return true; return !!(S && ((S.bpWeapons && S.bpWeapons[w.id]) || (S.bmWeapons && S.bmWeapons[w.id]))); };
 
 
 /* ------------------------------ 难度 ------------------------------ */
@@ -3507,13 +3517,13 @@ const MODES = [
   { id: 'surv', name: '生存模式', short: 'SURVIVAL', team: 1, time: 0, target: 0, ranked: false, desc: '单人迎战一波波敌人围剿，撑得越久奖励越丰厚（娱乐模式，不参与排位）。' },
   { id: 'war', name: '大战场', short: 'WAR', team: 8, time: 480, target: 90, ranked: true, desc: '三方阵营 24 人混战：蓝隼特遣队（我方）／赤焰军团／沙暴佣兵 互相厮杀；战场散落武器与装备，靠近即可智能拾取越战越强；先到 90 杀获胜。排位赛胜利 RP 与经验双倍。' }
 ,
-  { id: 'armor', name: '装甲模式', short: 'ARMOR', team: 6, time: 600, target: 60, ranked: true, desc: '200×200 装甲大战场：蓝隼（我方 6 人含玩家）/ 赤焰（5 人）/ 沙暴（5 人）三方 16 人混战，5 种载具（主战坦克、武装直升机、步战车、突击车、火箭炮车）全部可驾驶，载具皮实至少能扛 3 发主炮，可智能攻击与跳车；可破坏建筑与树木；载具被摧毁 5 秒后原地刷新；所有角色随机携带火箭筒；先到 60 杀获胜，排位 RP 与经验双倍。' }
+  { id: 'armor', name: '装甲模式', short: 'ARMOR', team: 6, time: 600, target: 60, ranked: true, desc: '200×200 装甲大战场：蓝隼（我方 6 人含玩家）/ 赤焰（5 人）/ 沙暴（5 人）三方 16 人混战，9 种载具（主战坦克、武装直升机、步战车、突击车、火箭炮车、八轮步战车、自行高炮、舰载战机等）全部可驾驶，载具皮实至少能扛 3 发主炮，可智能攻击与跳车；可破坏建筑与树木；载具被摧毁 5 秒后原地刷新；所有角色随机携带火箭筒；先到 60 杀获胜，排位 RP 与经验双倍。' }
 ];
 /* 大战场模式专属 5 张地图池 */
-const WAR_MAPS = ['island', 'ruins', 'ski', 'quarry', 'vineyard', 'oldtown', 'skyport'];   // 第 88 批：大战场新增第 7 图「云港物流城」   // 第 86 批：大战场新增第 6 张图「临河古镇」（1.45 倍超宽城镇图，含钟楼/商铺/民居等合理建筑）
+const WAR_MAPS = ['island', 'ruins', 'ski', 'quarry', 'vineyard', 'oldtown', 'skyport', 'resort', 'stadium'];   // 第 88 批：大战场新增第 7 图「云港物流城」   // 第 86 批：大战场新增第 6 张图「临河古镇」（1.45 倍超宽城镇图，含钟楼/商铺/民居等合理建筑）
 G.WAR_MAPS = WAR_MAPS;
 /* 第 15 批：装甲模式专属 200×200 可破坏大地图；第 26 批扩充至 6 张（原钢铁洪流 + 5 张新图） */
-const ARMOR_MAPS = ['armorfield', 'armorport', 'armorsnow', 'armordunes', 'armorruins', 'armorjungle', 'armorairbase', 'armorsolar'];   // 第 88 批：新增第 8 张装甲图「曜日光伏站」   // 第 86 批：新增第 7 张装甲图「赤岩机场」
+const ARMOR_MAPS = ['armorfield', 'armorport', 'armorsnow', 'armordunes', 'armorruins', 'armorjungle', 'armorairbase', 'armorsolar', 'armorvalley', 'armornaval'];   // 第 88 批：新增第 8 张装甲图「曜日光伏站」   // 第 86 批：新增第 7 张装甲图「赤岩机场」
 const ARMOR_MAP = ARMOR_MAPS[0];
 G.ARMOR_MAPS = ARMOR_MAPS; G.ARMOR_MAP = ARMOR_MAP;
 
@@ -3551,7 +3561,11 @@ const VEHICLES = [
   { id: 'heli', name: 'AH-64 武装直升机', icon: '🚁', cls: '武装直升机', hp: 900, speed: 15.5, turn: 2.8, accel: 8, radius: 2.15, fly: true, alt: 10.5, weapon: 'heli', wName: '30mm 机炮 / 火箭弹 / 地狱火导弹', dmg: 22, splash: 0.9, fireCd: 0.11, rocketCd: 2.7, rocketDmg: 95, rocketSplash: 4.6, hellfireName: 'AGM-114 地狱火导弹', hellfireDmg: 340, hellfireSplash: 5.4, hellfireCd: 4.2, hellfireSpeed: 48, hellfireRange: 170, hellfireLockT: 0.55, projSpeed: 115, zoom: 1.25, camDist: 13.5, camH: 5.2, botRange: 52, desc: '空中霸主：1 号 30mm 机炮 / 2 号火箭弹 / 3 号可锁定目标的 AGM-114 地狱火导弹，可越障飞行。' },
   { id: 'ifv', name: 'CV-90 步战车', icon: '⚔', cls: '步兵战车', hp: 3300, speed: 10.2, turn: 2.5, accel: 7, radius: 2.0, weapon: 'autocannon', wName: '40mm 主炮', dmg: 40, splash: 1.9, fireCd: 0.24, mgName: '7.62mm 同轴机枪', mgDmg: 15, mgCd: 0.075, mgSpeed: 160, projSpeed: 95, zoom: 1.4, camDist: 10.2, camH: 4.6, botRange: 46, desc: '40mm 主炮连发并带小范围爆炸 + 7.62mm 同轴机枪，攻守兼备的中型步战车（第 92 批装甲 ×3）。' },
   { id: 'jeep', name: '猛士突击车', icon: '🚙', cls: '突击车', hp: 900, speed: 17.8, turn: 3.0, accel: 10, radius: 1.75, weapon: 'mg', wName: '12.7mm 重机枪', dmg: 26, splash: 0, fireCd: 0.085, projSpeed: 135, zoom: 1.2, camDist: 8.8, camH: 3.9, botRange: 40, desc: '高速轻型突击车：12.7mm 重机枪弹雨压制步兵，机动性最强。' },
-  { id: 'mlrs', name: 'M270 火箭炮车', icon: '🚀', cls: '火箭炮车', hp: 2550, speed: 8.6, turn: 1.9, accel: 5, radius: 2.25, weapon: 'rockets', wName: '多管火箭齐射', dmg: 125, splash: 5.2, fireCd: 2.2, salvo: 4, projSpeed: 38, zoom: 1.3, camDist: 11.2, camH: 5.0, botRange: 62, desc: '远程火箭炮：每轮齐射 4 发火箭弹覆盖大片区域，适合火力覆盖与拆楼（第 92 批装甲 ×3）。' }
+  { id: 'mlrs', name: 'M270 火箭炮车', icon: '🚀', cls: '火箭炮车', hp: 2550, speed: 8.6, turn: 1.9, accel: 5, radius: 2.25, weapon: 'rockets', wName: '多管火箭齐射', dmg: 125, splash: 5.2, fireCd: 2.2, salvo: 4, projSpeed: 38, zoom: 1.3, camDist: 11.2, camH: 5.0, botRange: 62, desc: '远程火箭炮：每轮齐射 4 发火箭弹覆盖大片区域，适合火力覆盖与拆楼（第 92 批装甲 ×3）。' },
+  /* ---------- 第 98 批：3 种高清新载具（独立模型 / 引擎 / 武器音效，玩家与人机均可驾驶并接入智能自动战斗） ---------- */
+  { id: 'apc', name: 'ZBL-08 轮式步战车', icon: '🛻', cls: '轮式步战车', hp: 4500, speed: 11.4, turn: 2.35, accel: 7.2, radius: 2.25, weapon: 'autocannon', wName: '30mm 机关炮', dmg: 68, splash: 2.8, fireCd: 0.26, mgName: '7.62mm 并列机枪', mgDmg: 17, mgCd: 0.075, mgSpeed: 165, projSpeed: 108, zoom: 1.38, camDist: 10.8, camH: 4.8, botRange: 48, desc: '八轮高机动步战车：1 号 30mm 机关炮 / 2 号并列机枪，装甲厚重、转向灵活，适合穿插与夺点。' },
+  { id: 'spaa', name: 'PGZ-09 自行高炮', icon: '🎯', cls: '自行高炮', hp: 3900, speed: 9.2, turn: 2.15, accel: 6.4, radius: 2.2, weapon: 'autocannon', wName: '双联 35mm 高射炮', dmg: 30, splash: 1.2, fireCd: 0.095, rocketCd: 2.4, rocketDmg: 175, rocketSplash: 7.2, projSpeed: 102, zoom: 1.45, camDist: 10.0, camH: 5.0, botRange: 56, radar: true, desc: '双联 35mm 高射炮 + 近炸防空导弹：1 号高射速高炮 / 2 号防空导弹，雷达旋转扫描，对空对地都强势。' },
+  { id: 'jet', name: 'F/A-18 舰载战机', icon: '✈', cls: '舰载战斗机', hp: 1250, speed: 31, turn: 2.65, accel: 17, radius: 2.55, fly: true, alt: 12.5, weapon: 'jet', wName: '机炮 / 火箭弹 / 地狱火导弹', dmg: 30, splash: 0.8, fireCd: 0.075, rocketCd: 1.2, rocketDmg: 150, rocketSplash: 5.6, rocketSpeed: 150, hellfireName: '空射地狱火导弹', hellfireDmg: 340, hellfireSplash: 5.4, hellfireCd: 3.6, hellfireSpeed: 62, hellfireRange: 190, hellfireLockT: 0.5, projSpeed: 150, zoom: 1.25, camDist: 15.5, camH: 5.0, botRange: 62, desc: '航母舰载战机：1 号 30mm 转管机炮 / 2 号空对地火箭弹 / 3 号可锁定目标的地狱火导弹，高速掠过战场。' }
 ];
 const VMAP = {}; VEHICLES.forEach(v => VMAP[v.id] = v);
 G.VEHICLES = VEHICLES; G.VMAP = VMAP;
@@ -3561,7 +3575,10 @@ G.VEH_WEAPONS = {
   ifv:  [{ slot: 1, name: '40mm 主炮', short: '主炮' }, { slot: 2, name: '7.62mm 同轴机枪', short: '机枪' }],
   heli: [{ slot: 1, name: '30mm 机炮', short: '机炮' }, { slot: 2, name: '火箭弹', short: '火箭弹' }, { slot: 3, name: 'AGM-114 地狱火导弹', short: '地狱火', lock: true }],
   jeep: [{ slot: 1, name: '12.7mm 重机枪', short: '机枪' }],
-  mlrs: [{ slot: 1, name: '多管火箭齐射', short: '火箭齐射' }]
+  mlrs: [{ slot: 1, name: '多管火箭齐射', short: '火箭齐射' }],
+  apc:  [{ slot: 1, name: '30mm 机关炮', short: '机关炮' }, { slot: 2, name: '7.62mm 并列机枪', short: '机枪' }],
+  spaa: [{ slot: 1, name: '双联 35mm 高射炮', short: '高炮' }, { slot: 2, name: '近炸防空导弹', short: '防空弹' }],
+  jet:  [{ slot: 1, name: '30mm 转管机炮', short: '机炮' }, { slot: 2, name: '空对地火箭弹', short: '火箭弹' }, { slot: 3, name: '空射地狱火导弹', short: '地狱火', lock: true }]
 };
 /* 第 85 批：五类载具各自的引擎循环 / 开火 / 火箭音效表（每个载具的音效名互不相同，sfx 内为它们写了专属合成音色） */
 G.VEH_SFX = {
@@ -3569,7 +3586,11 @@ G.VEH_SFX = {
   ifv:  { engine: 'vehEngineIfv',  engineT: 0.26, fire: 'vehIfvFire', mg: 'vehIfvMg' },
   jeep: { engine: 'vehEngineJeep', engineT: 0.20, fire: 'vehJeepFire' },
   heli: { engine: 'vehHeliRotor',  engineT: 0.52, fire: 'vehHeliGun',  rocket: 'vehHeliRocket', missile: 'vehHeliMissile' },
-  mlrs: { engine: 'vehEngineMlrs', engineT: 0.36, fire: 'vehMlrsFire', rocket: 'vehMlrsRocket' }
+  mlrs: { engine: 'vehEngineMlrs', engineT: 0.36, fire: 'vehMlrsFire', rocket: 'vehMlrsRocket' },
+  /* 第 98 批：3 种新载具各自的独立引擎 / 开火 / 导弹音效名（全部互不相同） */
+  apc:  { engine: 'vehEngineApc', engineT: 0.27, fire: 'vehApcFire', mg: 'vehApcMg' },
+  spaa: { engine: 'vehEngineSpaa', engineT: 0.31, fire: 'vehSpaaFire', rocket: 'vehSpaaMissile' },
+  jet:  { engine: 'vehEngineJet', engineT: 0.46, fire: 'vehJetCannon', rocket: 'vehJetRocket', missile: 'vehJetMissile' }
 };
 /* 载具被摧毁后原地刷新秒数 */
 G.VEH_RESPAWN_T = 5.0;
@@ -3654,7 +3675,28 @@ const MAPS = [
     desc: '临港大型物流园区：中央分拣中心与东西两座高架仓库、调度塔台、货运月台雨棚、充电站顶棚、货柜堆场与叉车通道组成规整的仓储新区；建筑门洞与连廊提供绕后路线，适合大战场三方拉锯。', sky: 0xa8cbe6, fog: 0xbcd6ea, gnd: 0x8d9088 },
   /* ---------- 第 88 批：装甲模式新增第 8 张 200×200 光伏电站图（光伏阵列/储能舱/变压器/楼宇，编成独一无二） ---------- */
   { id: 'armorsolar', name: '曜日光伏站·装甲战场', size: 200, sub: '200 × 200 · 装甲大战场 · 光伏阵列与储能站', kind: 'desert',
-    desc: '200×200 米荒漠光伏电站：大片蓝色光伏板阵列、四座可被炮火掀顶的控制楼/储能舱/检修车间/升压站、两座瞭望塔、冷却液罐、变压器与防爆矮墙；中央广场与环场检修道连接三阵营营地，十处停机坪（主战坦克 / 步战车 / 突击车 / 直升机 / 火箭炮编成各图不同）。', sky: 0xd6b484, fog: 0xdfc298, gnd: 0xb39a72, armor: true }
+    desc: '200×200 米荒漠光伏电站：大片蓝色光伏板阵列、四座可被炮火掀顶的控制楼/储能舱/检修车间/升压站、两座瞭望塔、冷却液罐、变压器与防爆矮墙；中央广场与环场检修道连接三阵营营地，十处停机坪（主战坦克 / 步战车 / 突击车 / 直升机 / 火箭炮编成各图不同）。', sky: 0xd6b484, fog: 0xdfc298, gnd: 0xb39a72, armor: true },
+  /* ---------- 第 98 批：5 张新常规地图（合理建筑 / 不同主题与布局） ---------- */
+  { id: 'hospital', name: '晨曦医院', size: 88, sub: '88 × 88 · 门诊楼与急诊连廊', kind: 'urban',
+    desc: '城市中心医院：门诊大楼、急诊中心、住院部与药房围合出中央广场，连廊与直升机坪提供高低视野，白墙红十字与玻璃雨棚构成开阔中近距离战场。', sky: 0x9fc3de, fog: 0xb6d0e5, gnd: 0x9aa3a8 },
+  { id: 'museum', name: '星辉博物馆', size: 86, sub: '86 × 86 · 中央大厅与东西翼', kind: 'urban', overcast: true,
+    desc: '新古典博物馆：宏大的中央主馆与东西两翼、文物库房、柱廊和中央喷泉广场，展厅门洞与柱廊掩体交错，适合绕后与中距离架枪。', sky: 0xa6adba, fog: 0xb4bbc6, gnd: 0x9a9588 },
+  { id: 'railway', name: '银轨枢纽站', size: 94, sub: '94 × 94 · 站房月台与停靠列车', kind: 'train',
+    desc: '大型铁路客运枢纽：中央候车大厅、东西月台雨棚、两列停靠通勤列车、跨线天桥与调度楼组成纵深战场，月台与站房之间视野开阔。', sky: 0x95b5cc, fog: 0xaac4d6, gnd: 0x7e868c },
+  { id: 'shipyard', name: '潮汐船厂', size: 92, sub: '92 × 92 · 船坞龙门吊与车间', kind: 'harbor', overcast: true,
+    desc: '海港造船厂：干船坞内半成品船体、两座龙门吊、焊接车间、仓库与调度楼沿码头排布，钢梁与船壳构成密集掩体和绕行通道。', sky: 0x829aab, fog: 0x94a8b6, gnd: 0x667075 },
+  { id: 'farmland', name: '金穗农庄', size: 90, sub: '90 × 90 · 谷仓筒仓与农舍', kind: 'desert',
+    desc: '开阔乡间农庄：红顶大谷仓、高耸筒仓、主农舍、玻璃温室、风车与草垛果园点缀，建筑间距大、远距离枪线与近战谷仓交织。', sky: 0xe3c891, fog: 0xe6d1a8, gnd: 0xc2aa70 },
+  /* ---------- 第 98 批：2 张新大战场地图（合理建筑，支持 1.45 倍大战场缩放） ---------- */
+  { id: 'resort', name: '碧湾度假村', size: 92, sub: '92 × 92 · 滨海酒店与泳池别墅', kind: 'island',
+    desc: '滨海度假酒店：高层主楼、泳池、海滨餐厅、独栋别墅与观海栈桥错落分布，椰林与廊架掩体交替，适合三方大战场抢点推进。', sky: 0x8fc5e8, fog: 0xaad3eb, gnd: 0xdcce9e },
+  { id: 'stadium', name: '星耀体育城', size: 96, sub: '96 × 96 · 主体育场与训练馆', kind: 'urban',
+    desc: '现代体育中心：可容纳万人的主体育场看台与球场、游泳馆、热身训练馆、餐饮商业楼与东侧广场，环形看台提供立体绕后路线。', sky: 0x9ac0dd, fog: 0xb2cee2, gnd: 0x8a9297 },
+  /* ---------- 第 98 批：2 张新装甲大战场地图（新增航母/舰载战机与八轮步战车/自行高炮） ---------- */
+  { id: 'armorvalley', name: '云岭水电坝·装甲战场', size: 200, sub: '200 × 200 · 装甲大战场 · 大坝与水电厂房', kind: 'jungle', overcast: true,
+    desc: '200×200 米山谷水电站：横贯北侧的水电大坝与泄洪道、可破坏的调度楼/机修车间/变电站/物资库、四座瞭望塔与两只油罐；中央广场与环坝道路贯通三阵营营地，十处停机坪部署主战坦克、八轮步战车、自行高炮、武装直升机与舰载战机。', sky: 0x7f9d88, fog: 0x93ad98, gnd: 0x5f6f54, armor: true },
+  { id: 'armornaval', name: '蓝鲸军港·装甲战场', size: 200, sub: '200 × 200 · 装甲大战场 · 航母与军港码头', kind: 'harbor',
+    desc: '200×200 米海军军港：北侧停泊可近观并登机的航空母舰（飞行甲板停放舰载战机，机库通道可步行进入），港区有可破坏的机库/仓库/调度楼、塔台、油罐与防爆墙；十处停机坪含航母甲板舰载战机，三阵营围绕码头与中央广场展开立体装甲战。', sky: 0x7d98b0, fog: 0x91a9bd, gnd: 0x65717a, armor: true }
 ];
 const MMAPD = {}; MAPS.forEach(m => MMAPD[m.id] = m);
 G.MAPS = MAPS; G.MMAPD = MMAPD;
@@ -3671,13 +3713,16 @@ function defaultSave() {
     /* ---- 第 14 批：CP 点数（初始 1000，用于开箱 / 抽奖）、军需箱、赛季、周榜、抽奖活动 ---- */
     cp: 1000, cpTotal: 1000, boxes: 0, cratesTotal: 0,
     season: null, seasonResetNotice: null,
-    weekKey: '', weekKills: 0, board: { week: '', myRank: 0, bestRank: 0, prevRank: 0 },
+    weekKey: '', weekKills: 0, board: { week: '', myRank: 0, bestRank: 0, prevRank: 0, noticeWeek: '' },
     draw: { week: '', left: 5, total: 0, log: [], last: null },
     crateLog: [], crateLast: null,
     /* 第 65 批：每月签到（month=YYYY-MM，count=本月已签天数，last=最后签到日期，total=累计签到天数，跨月自动重置） */
     sign: { month: '', count: 0, last: '', total: 0, log: [] },
     /* 第 24 批：赛季通行证（1-150 级，100CP 购买，赛季重置）+ 赛季通行证提前解锁的武器 */
     bp: null, bpWeapons: {},
+    /* 第 98 批：大厅黑市（每周一轮随机高价商品，不卖 CP / 不重复）+ 新成就未读提示 */
+    bm: { week: '', prevWeek: '', offers: [], bought: [], owned: [], weapons: {}, log: [], refreshedAt: 0 }, bmWeapons: {},
+    achNew: [], achQueue: [],
     credits: 0, meta: { dmg: 0, hp: 0, reload: 0, speed: 0, head: 0, luck: 0, rpm: 0, mag: 0, spread: 0, regen: 0, lifesteal: 0, ads: 0, nadeDmg: 0, nadeRadius: 0, melee: 0, drop: 0, lethalCd: 0, tacticalCd: 0, armor: 0, tough: 0, headProtect: 0, ammo: 0, crit: 0, startArmor: 0, xp: 0, credit: 0 },
     daily: { date: '', items: [] },
     ach: {},
@@ -4026,14 +4071,161 @@ function syncWeek(s, now) {
     // 跨周：保留上周名次用于涨跌箭头，本周击杀清零，抽奖活动再送 5 次
     if (s.weekKey && s.board.week === s.weekKey) s.board.prevRank = s.board.myRank || 0;
     s.weekKey = w.key; s.weekKills = 0;
-    s.board = { week: w.key, myRank: 0, bestRank: 0, prevRank: s.board.prevRank || 0 };
+    s.board = { week: w.key, myRank: 0, bestRank: 0, prevRank: s.board.prevRank || 0, noticeWeek: s.board.noticeWeek || '' };
     s.draw = { week: w.key, left: 5, total: (s.draw && s.draw.total) || 0, log: [], last: (s.draw && s.draw.last) || null };
   }
+  if (s.board && s.board.noticeWeek === undefined) s.board.noticeWeek = '';
   if (!s.draw || typeof s.draw !== 'object') s.draw = { week: w.key, left: 5, total: 0, log: [], last: null };
   if (s.draw.week !== w.key) s.draw = { week: w.key, left: 5, total: s.draw.total || 0, log: [], last: s.draw.last || null };
+  try { if (typeof bmEnsure === 'function') bmEnsure(s, now); } catch (e) { }
   return s;
 }
 G.syncWeek = syncWeek;
+
+/* ============================================================
+ * 第 98 批：大厅黑市（COD 风格每周轮换）
+ * - 每周一 00:00 自动刷新 6 件随机商品，按「周种子 + 玩家名」确定性生成，周周不同、不重复
+ * - 只从玩家尚未拥有的内容中抽取：新武器 / 近战 / 枪械皮肤 / 角色 / 名片 + 经验卡
+ * - 售价为昂贵的随机 CP（180–1000 CP）；绝不售卖或发放 CP，也不会抽到已拥有 / 已购买物品
+ * ============================================================ */
+function bmHash(str) { let h = 2166136261 >>> 0; const t = String(str || ''); for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; }
+function bmRng(seed) { let a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; }
+function bmNormalize(s) {
+  s = s || G.S;
+  if (!s.bm || typeof s.bm !== 'object') s.bm = { week: '', prevWeek: '', offers: [], bought: [], owned: [], weapons: {}, log: [], refreshedAt: 0 };
+  const b = s.bm;
+  if (!Array.isArray(b.offers)) b.offers = [];
+  if (!Array.isArray(b.bought)) b.bought = [];
+  if (!Array.isArray(b.owned)) b.owned = [];
+  if (!Array.isArray(b.log)) b.log = [];
+  if (!b.weapons || typeof b.weapons !== 'object') b.weapons = {};
+  if (!s.bmWeapons || typeof s.bmWeapons !== 'object') s.bmWeapons = {};
+  Object.keys(b.weapons).forEach(id => { s.bmWeapons[id] = true; });
+  return b;
+}
+function bmIsOwned(s, kind, id) {
+  if (kind === 'xp') return false;
+  const key = kind + ':' + id;
+  if (s.bm && Array.isArray(s.bm.owned) && s.bm.owned.indexOf(key) >= 0) return true;
+  if (kind === 'weapon' || kind === 'melee') {
+    const w = WMAP[id]; if (!w) return true;
+    if (s.unlockAll) return true;
+    const rk = s.rank || rankFromXP(s.totalXP || 0).rank;
+    if (rk >= (w.unlock || 1)) return true;
+    return !!((s.bpWeapons && s.bpWeapons[id]) || (s.bmWeapons && s.bmWeapons[id]) || (s.bm && s.bm.weapons && s.bm.weapons[id]));
+  }
+  if (kind === 'skin') { const sk = GUN_SKIN_MAP[id]; return !sk || skinUnlocked(sk.id, s); }
+  if (kind === 'outfit') { const i = parseInt(id, 10); return isNaN(i) || outfitUnlocked(i, s); }
+  if (kind === 'card') { try { return cardsUnlocked(s).indexOf(id) >= 0; } catch (e) { return true; } }
+  return false;
+}
+function bmOffersFor(s, wk) {
+  const b = bmNormalize(s);
+  const rng = bmRng(bmHash('blackmarket|' + wk + '|' + String(s.name || '狼牙')));
+  const pickFrom = arr => arr.length ? arr.splice(Math.floor(rng() * arr.length), 1)[0] : null;
+  const priceOf = (a, b) => Math.round((a + rng() * (b - a)) / 10) * 10;
+  const offers = [], used = new Set();
+  const add = o => { if (!o) return; const key = o.uid; if (used.has(key) || bmIsOwned(s, o.kind, o.id)) return; used.add(key); offers.push(o); };
+  // 候选池：全部「未拥有」且黑市历史未购买过的内容
+  const guns = WEAPONS.filter(w => !w.melee && !bmIsOwned(s, 'weapon', w.id));
+  const meles = WEAPONS.filter(w => w.melee && !bmIsOwned(s, 'melee', w.id));
+  const skins = GUN_SKINS.filter(sk => !bmIsOwned(s, 'skin', sk.id));
+  const outfits = []; for (let i = 0; i < OUTFITS.length; i++) if (!bmIsOwned(s, 'outfit', i)) outfits.push(i);
+  const cards = CARDS.filter(c => !bmIsOwned(s, 'card', c.id));
+  const rarColor = { common: '#b8c2cc', rare: '#62c8ff', epic: '#c58bff', legend: '#ffc25c' };
+  const mkWeapon = w => ({ uid: wk + ':weapon:' + w.id, kind: 'weapon', id: w.id, icon: '🔫', name: w.name, sub: w.cls || '武器', rarity: w.rarity || 'rare', price: priceOf(520, 1000), desc: '黑市直购 · 永久解锁（原需军衔 ' + (w.unlock || 1) + ' 级）' });
+  const mkMelee = w => ({ uid: wk + ':melee:' + w.id, kind: 'melee', id: w.id, icon: '🗡', name: w.name, sub: '近战武器', rarity: w.rarity || 'rare', price: priceOf(420, 880), desc: '黑市直购 · 永久解锁近战（原需军衔 ' + (w.unlock || 1) + ' 级）' });
+  const mkSkin = sk => ({ uid: wk + ':skin:' + sk.id, kind: 'skin', id: sk.id, icon: '🎨', name: sk.name, sub: '枪械皮肤 · ' + (sk.tag || '涂装'), rarity: sk.rarity || 'rare', price: priceOf(260, 580), desc: '黑市限定购入 · 永不超过常规抽奖价，周周换新' });
+  const mkOutfit = i => { const o = OUTFITS[i]; return { uid: wk + ':outfit:' + i, kind: 'outfit', id: i, icon: '🎭', name: o.name, sub: '角色 · ' + (o.tag || '外观'), rarity: o.anime ? 'epic' : 'rare', price: priceOf(360, 800), desc: '黑市直购角色 · 无需军衔，购入即永久拥有' }; };
+  const mkCard = c => ({ uid: wk + ':card:' + c.id, kind: 'card', id: c.id, icon: '🖼', name: c.name, sub: '名片 · ' + (c.tag || '个性'), rarity: 'epic', price: priceOf(220, 480), desc: '黑市直购名片 · 无需解锁条件，购入即用' });
+  // 固定 6 格：2 武器/近战 + 1 皮肤 + 1 角色 + 1 名片 + 1 经验
+  add(mkWeapon(pickFrom(guns)) || mkMelee(pickFrom(meles)));
+  add(mkMelee(pickFrom(meles)) || mkWeapon(pickFrom(guns)));
+  // 若两类武器/近战都不够，用第二把枪补位
+  if (offers.length < 2) add(mkWeapon(pickFrom(guns)));
+  const sk = pickFrom(skins); if (sk) add(mkSkin(sk));
+  const oi = pickFrom(outfits); if (oi != null) add(mkOutfit(oi));
+  const cd = pickFrom(cards); if (cd) add(mkCard(cd));
+  // 经验卡（永不重复、不发 CP）：按周种子 + 已用数量生成不同档位与随机价
+  const xpAmts = [600, 900, 1300, 1800, 2400, 3200, 4200, 5600];
+  const xi = Math.floor(rng() * xpAmts.length), xa = xpAmts[xi];
+  add({ uid: wk + ':xp:' + xa, kind: 'xp', id: 'xp_' + xa, icon: '⭐', name: '经验卡 ×' + xa, sub: '经验 · 立即到账', rarity: 'rare', amount: xa, price: priceOf(180, 420), desc: '黑市经验补给：立即获得 ' + xa + ' 经验（不含 CP）' });
+  // 补齐到 6 格（收藏全部拥有时用不同档位经验补齐，仍不重复、不发 CP）
+  let guard = 0;
+  while (offers.length < 6 && guard++ < 16) {
+    const avail = xpAmts.filter(v => !used.has(wk + ':xp:' + v));
+    const v = pickFrom(avail); if (v == null) break;
+    add({ uid: wk + ':xp:' + v, kind: 'xp', id: 'xp_' + v, icon: '⭐', name: '经验卡 ×' + v, sub: '经验 · 立即到账', rarity: 'rare', amount: v, price: priceOf(180, 420), desc: '黑市经验补给：立即获得 ' + v + ' 经验（不含 CP）' });
+  }
+  // 固定随机顺序（同周同玩家一致）
+  for (let i = offers.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const t = offers[i]; offers[i] = offers[j]; offers[j] = t; }
+  offers.forEach(o => { o.color = rarColor[o.rarity] || rarColor.rare; o.rarityName = o.rarity === 'legend' ? '传说' : o.rarity === 'epic' ? '史诗' : o.rarity === 'rare' ? '稀有' : '普通'; });
+  return offers.slice(0, 6);
+}
+function bmEnsure(s, now) {
+  s = s || G.S; if (!s) return null; now = now || Date.now();
+  const b = bmNormalize(s);
+  const wk = weekKeyOf(now).key;
+  if (!b.week || b.week !== wk) {
+    b.prevWeek = b.week || ''; b.week = wk; b.bought = []; b.refreshedAt = now;
+    b.offers = bmOffersFor(s, wk);
+  } else if (!b.offers.length) {
+    b.offers = bmOffersFor(s, wk);
+  } else {
+    // 藏品状态变化（如抽到同款）后过滤已拥有条目并用后备补齐，保证商品不会与已有重复
+    const clean = b.offers.filter(o => !bmIsOwned(s, o.kind, o.id) || (Array.isArray(b.bought) && b.bought.indexOf(o.uid) >= 0));
+    if (clean.length !== b.offers.length) {
+      const have = new Set(clean.map(o => o.uid));
+      const extra = bmOffersFor(s, wk).filter(o => !have.has(o.uid) && !clean.some(c => c.kind === o.kind && c.id === o.id));
+      b.offers = clean.concat(extra).slice(0, 6);
+    }
+  }
+  return b;
+}
+function bmBuy(s, uid) {
+  s = s || G.S; const b = bmEnsure(s);
+  const o = b.offers.find(x => x.uid === uid);
+  if (!o) return { ok: false, reason: 'gone', msg: '该商品已刷新下架' };
+  if (b.bought.indexOf(uid) >= 0) return { ok: false, reason: 'bought', msg: '本周已购买该商品' };
+  if (bmIsOwned(s, o.kind, o.id)) return { ok: false, reason: 'owned', msg: '已拥有该物品，不重复购买' };
+  if ((s.cp || 0) < o.price) return { ok: false, reason: 'cp', msg: 'CP 不足：需要 ' + o.price + ' CP（当前 ' + Math.floor(s.cp || 0) + '）' };
+  s.cp -= o.price;
+  let text = '';
+  if (o.kind === 'weapon' || o.kind === 'melee') {
+    s.bmWeapons[o.id] = true; b.weapons[o.id] = true;
+    s.bp = s.bp || {}; s.bp.coll = s.bp.coll || { chars: [], skins: [], cards: [], weapons: [] };
+    if (!Array.isArray(s.bp.coll.weapons)) s.bp.coll.weapons = [];
+    if (s.bp.coll.weapons.indexOf(o.id) < 0) s.bp.coll.weapons.push(o.id);
+    text = '永久解锁「' + o.name + '」';
+  } else if (o.kind === 'skin') {
+    const sk = GUN_SKIN_MAP[o.id]; const r = sk ? _grantSkin(sk) : null;
+    if (!r) { s.cp += o.price; return { ok: false, reason: 'owned', msg: '该皮肤已拥有' }; }
+    text = '解锁枪皮「' + o.name + '」';
+  } else if (o.kind === 'outfit') {
+    const idx = parseInt(o.id, 10); const r = _grantOutfitIdx(idx);
+    if (!r) { s.cp += o.price; return { ok: false, reason: 'owned', msg: '该角色已拥有' }; }
+    text = '解锁角色「' + o.name + '」';
+  } else if (o.kind === 'card') {
+    s.unlockedCards = Array.isArray(s.unlockedCards) ? s.unlockedCards : [];
+    s.bp = s.bp || {}; s.bp.coll = s.bp.coll || { chars: [], skins: [], cards: [], weapons: [] };
+    if (!Array.isArray(s.bp.coll.cards)) s.bp.coll.cards = [];
+    if (s.unlockedCards.indexOf(o.id) < 0) s.unlockedCards.push(o.id);
+    if (s.bp.coll.cards.indexOf(o.id) < 0) s.bp.coll.cards.push(o.id);
+    text = '解锁名片「' + o.name + '」';
+  } else if (o.kind === 'xp') {
+    const r = grantXP(o.amount || 1000);
+    text = '获得 ' + (o.amount || 1000) + ' 经验' + (r.ups > 0 ? '（军衔晋升 → ' + r.name + '）' : '');
+  }
+  b.bought.push(uid);
+  const okey = o.kind + ':' + o.id;
+  if (o.kind !== 'xp' && b.owned.indexOf(okey) < 0) b.owned.push(okey);
+  b.log.unshift({ at: Date.now(), week: b.week, name: o.name, icon: o.icon, price: o.price, kind: o.kind, text });
+  b.log = b.log.slice(0, 30);
+  persist();
+  return { ok: true, offer: o, text, msg: '黑市购入：' + o.name + ' · ' + text };
+}
+G.bmEnsure = bmEnsure; G.bmBuy = bmBuy; G.bmOffersFor = bmOffersFor; G.bmIsOwned = bmIsOwned;
+G.bmWeekInfo = function (now) { const w = weekKeyOf(now || Date.now()); return { week: w.key, daysLeft: w.daysLeft, reset: w.end }; };
 
 /* 通用奖励发放（抽奖 / 开箱共用） */
 function addRandomMeta(times) {
@@ -4658,16 +4850,48 @@ const ACHS = [
   { id: 'n_war10', name: '大战场勇士', icon: '⛺', desc: '在大战场模式累计击杀 10 人', check: s => (s.stats.warKills || 0) >= 10 },
   { id: 'n_modes4', name: '全能战士', icon: '❖', desc: '体验过 4 种不同模式', check: s => Object.keys(s.stats.modePlays || {}).length >= 4 }
 ];
+/* 第 98 批：新增 100 个不重复的简单成就（5 大方向 × 20 档，门槛从低到高，全部唯一 id / 名称 / 条件） */
+const ACH_EXTRA_98 = [];
+(function () {
+  const roman = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI','XVII','XVIII','XIX','XX'];
+  const defs = [
+    { key: 'kills',   prefix: '猎隼新星', icon: '☠', unit: '累计击杀', vals: [3,4,6,8,10,14,18,25,30,40,50,60,75,90,110,140,170,200,250,300], get: s => s.kills || 0 },
+    { key: 'matches', prefix: '战场旅人', icon: '➤', unit: '累计完成对局', vals: [2,3,4,6,8,10,12,15,18,22,26,30,35,40,50,60,70,80,100,120], get: s => s.matches || 0 },
+    { key: 'wins',    prefix: '凯旋之路', icon: '⚑', unit: '累计获胜', vals: [2,3,4,5,7,9,11,14,17,20,24,28,32,36,42,48,55,65,75,90], get: s => s.wins || 0 },
+    { key: 'heads',   prefix: '精准之眼', icon: '◎', unit: '累计爆头', vals: [2,4,6,8,10,14,16,24,30,38,46,55,65,75,90,110,130,160,200,250], get: s => s.headshots || 0 },
+    { key: 'score',   prefix: '荣耀勋章', icon: '★', unit: '累计得分达到', vals: [4000,5000,6000,8000,10000,12500,15000,18000,21000,25000,30000,36000,42000,50000,60000,72000,85000,100000,120000,150000], get: s => (s.stats && s.stats.totalScore) || 0 }
+  ];
+  defs.forEach(d => {
+    d.vals.forEach((v, i) => {
+      ACH_EXTRA_98.push({
+        id: 's98_' + d.key + '_' + (i + 1),
+        name: d.prefix + ' ' + roman[i],
+        icon: d.icon,
+        desc: d.unit + ' ' + v + (d.key === 'matches' ? ' 场' : (d.key === 'wins' ? ' 场' : (d.key === 'kills' || d.key === 'heads' ? ' 人' : ''))),
+        check: s => d.get(s) >= v
+      });
+    });
+  });
+})();
+ACHS.push.apply(ACHS, ACH_EXTRA_98);
 G.ACHS = ACHS;
+G.ACH_EXTRA_98 = ACH_EXTRA_98;
 function checkAchs() {
   const out = [];
+  const S = G.S;
+  if (!Array.isArray(S.achNew)) S.achNew = [];
+  if (!Array.isArray(S.achQueue)) S.achQueue = [];
   ACHS.forEach(a => {
-    if (G.S.ach[a.id]) return;
+    if (S.ach[a.id]) return;
     let ok = false;
-    try { ok = !!a.check(G.S); } catch (e) { ok = false; }
-    if (ok) { G.S.ach[a.id] = true; out.push(a); }
+    try { ok = !!a.check(S); } catch (e) { ok = false; }
+    if (ok) {
+      S.ach[a.id] = true; out.push(a);
+      if (S.achNew.indexOf(a.id) < 0) S.achNew.push(a.id);
+      if (S.achQueue.indexOf(a.id) < 0) S.achQueue.push(a.id);
+    }
   });
-  if (out.length) { out.forEach(a => { G.S.tokens += 0; }); persist(); }
+  if (out.length) persist();
   return out;
 }
 G.checkAchs = checkAchs;
@@ -5192,6 +5416,38 @@ function sfx(name, opt) {
       break;
     case 'vehHeliMissile': // AGM-114 地狱火：点火闷响 + 长尾高速啸叫
       noiseBurst(0.55, 0.36, 180, 0, 'lowpass', 60); tone(t, 120, 46, 0.38, 'sawtooth', 0.16); nz(t, 0.75, 0.18, 900, 'bandpass', 2600); tone(t, 520, 980, 0.5, 'triangle', 0.045);
+      break;
+    /* ---------- 第 98 批：新载具（八轮步战车 / 自行高炮 / 舰载战机）专属音效 ---------- */
+    case 'vehEngineApc': // 八轮步战车：低频涡轮柴油 + 八轮滚动链条咔嗒
+      tone(t, 68, 82, 0.21, 'sawtooth', 0.07); tone(t, 34, 41, 0.22, 'square', 0.065); nz(t, 0.18, 0.055, 240, 'bandpass'); noiseBurst(0.045, 0.055, 1250, 520, 'bandpass');
+      break;
+    case 'vehEngineSpaa': // 自行高炮：双涡轮高频泵动 + 液压伺服嗡鸣
+      tone(t, 124, 146, 0.19, 'triangle', 0.06); tone(t, 62, 73, 0.19, 'sawtooth', 0.055); nz(t, 0.15, 0.04, 520, 'bandpass'); tone(t, 880, 720, 0.12, 'sine', 0.028);
+      break;
+    case 'vehEngineJet': // 舰载战机：涡扇持续啸叫 + 加力燃烧低频脉动
+      tone(t, 310, 420, 0.25, 'sawtooth', 0.042); tone(t, 155, 210, 0.25, 'triangle', 0.062); nz(t, 0.22, 0.075, 820, 'bandpass', 0.7); noiseBurst(0.08, 0.05, 130, 0, 'lowpass');
+      break;
+    case 'vehApcFire': // 30mm 机关炮：中低频重击 + 机匣回弹
+      noiseBurst(0.32, 0.14, 460, 150, 'bandpass', 95); tone(t, 155, 56, 0.12, 'square', 0.22); nz(t, 0.055, 0.13, 1850, 'bandpass', 820); tone(t, 76, 44, 0.14, 'sine', 0.13);
+      break;
+    case 'vehApcMg': // 并列机枪：更短促的金属连点
+      nz(t, 0.03, 0.16, 3100, 'bandpass', 950); tone(t, 340, 142, 0.048, 'square', 0.12); noiseBurst(0.12, 0.05, 680, 180, 'lowpass');
+      break;
+    case 'vehSpaaFire': // 双联 35mm 高炮：尖锐双发脉冲
+      for (let q = 0; q < 2; q++) { nz(t + q * 0.032, 0.035, 0.17, 2900, 'bandpass', 1400); tone(t + q * 0.032, 420, 196, 0.045, 'square', 0.105); }
+      noiseBurst(0.2, 0.06, 920, 300, 'bandpass'); tone(t, 92, 52, 0.1, 'sine', 0.09);
+      break;
+    case 'vehSpaaMissile': // 防空导弹：高频弹射离架 + 疾速尾啸
+      nz(t, 0.32, 0.25, 1500, 'bandpass', 3400); tone(t, 740, 1280, 0.28, 'sawtooth', 0.07); noiseBurst(0.3, 0.32, 190, 0, 'lowpass', 55); nz(t + 0.04, 0.42, 0.12, 2600, 'highpass');
+      break;
+    case 'vehJetCannon': // 战机转管机炮：高速旋转电钻般的「滋滋」连发
+      nz(t, 0.028, 0.18, 3700, 'bandpass', 1450); tone(t, 520, 230, 0.04, 'square', 0.13); noiseBurst(0.16, 0.05, 1150, 360, 'bandpass'); nz(t, 0.02, 0.055, 5200, 'highpass');
+      break;
+    case 'vehJetRocket': // 战机空对地火箭：高速破空尖啸 + 弹尾爆燃
+      nz(t, 0.3, 0.23, 2100, 'bandpass', 4200); tone(t, 880, 380, 0.26, 'sawtooth', 0.065); noiseBurst(0.24, 0.25, 250, 0, 'lowpass', 70);
+      break;
+    case 'vehJetMissile': // 空射地狱火：高速俯冲点火 + 双段尾啸
+      noiseBurst(0.42, 0.3, 220, 0, 'lowpass', 70); tone(t, 150, 58, 0.28, 'sawtooth', 0.14); nz(t, 0.62, 0.18, 1200, 'bandpass', 3500); tone(t, 660, 1320, 0.42, 'triangle', 0.05); nz(t + 0.08, 0.3, 0.09, 3400, 'highpass');
       break;
     case 'break':
       nz(t, 0.45, 0.34, 420, 'bandpass', 0.8); noiseBurst(0.5, 0.3, 150, 0, 'lowpass', 90); tone(t, 120, 45, 0.25, 'square', 0.12);

@@ -38,9 +38,9 @@
    bash scripts/build.sh
    ```
 5. **写/更新测试**：
-   - 新批次新增 `tests/regression/tNNN_batchXX.mjs`，编号从当前最大号递增：当前最后是 `t148_v943_hall_chips.mjs`，下一批用 `t149_batchXX.mjs`。
+   - 新批次新增 `tests/regression/tNNN_batchXX.mjs`，编号从当前最大号递增：当前最后是 `t149_batch98.mjs`，下一批用 `t150_batchXX.mjs`。
    - 若改了地图数/模式数/静态文案/资源共享/存档版本等，同步更新既有断言（常见 `t107/t108/t137/t138/t139/t140`）。
-   - 用 `bash scripts/test_one.sh tNNN_batchXX.mjs` 双端跑通；再跑 `bash scripts/test_smoke.sh`（当前含 `t148/t147/t146/t143/t142/t141/t140/t139/t107/t137` 共 10 项）。
+   - 用 `bash scripts/test_one.sh tNNN_batchXX.mjs` 双端跑通；再跑 `bash scripts/test_smoke.sh`（当前含 `t149/t148/t147/t146/t143/t142/t141/t140/t139/t107/t137` 共 11 项）。
 6. **全量回归**：`bash scripts/test_full.sh`（约 40–60 分钟；偶发先读日志单跑复核，已知偶发见 `docs/TESTING.md`）。
 7. **发布（需要线上交付时）**：按 `docs/RELEASE.md`；如需启用持久化云存档，先部署 `server/cloud-sync.mjs` 并 `bash scripts/build.sh --cloud-api <url>`；确认 `+release-get` `status=finished`，记录 release_id/字节数/sha256；成功后仅用 `present_files` 交付 `online_url`，正文不贴链接、不再访问链接检查。
 8. **更新交接文档（强制）**：

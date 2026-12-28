@@ -133,6 +133,24 @@
 
   ACC.saveScore = saveScore;
 
+  /* 第 98 批：立即把当前存档写入本机账号缓存（只加密写本机，不上传），防止大厅开关类状态在 2.5s 防抖前退出丢失 */
+  ACC._localVer = 0; ACC._localDone = 0; ACC._localT = null;
+  ACC.flushLocal = async function () {
+    if (!ACC.session || ACC._applying) return false;
+    const u = ACC.session.u, dek = ACC.session.dek;
+    const rec = (ACC._accounts || {})[u];
+    if (!rec || !dek) return false;
+    const ver = ++ACC._localVer;
+    try {
+      const data = await encryptSave(rec, dek, G.S);
+      if (ver < (ACC._localDone || 0)) return false;
+      ACC._localDone = ver;
+      rec.data = data; rec.updatedAt = Date.now();
+      storeLocal(u, rec);
+      return true;
+    } catch (e) { return false; }
+  };
+
   /* ============ 第 86 批：双端存档合并（取并集 / 取最大值），避免「后上传覆盖先上传」导致另一台设备进度丢失 ============ */
   ACC.mergeSaves = function (a, b) {
     a = a || {}; b = b || {};
@@ -145,6 +163,14 @@
       out[k] = r;
     };
     ['totalXP', 'matches', 'wins', 'kills', 'deaths', 'headshots', 'bestStreak', 'bestWinStreak', 'bestWave', 'rp', 'rankedWins', 'rankedMatches', 'tokens', 'cp', 'cpTotal', 'boxes', 'cratesTotal', 'credits', 'rank', 'rankedPeak', 'killsTotal'].forEach(k => { if (k in a || k in b) numMax(k); });
+    // 第 98 批：双倍经验开关属于「已消费卡片后的待生效状态」，任一端开启就保留，避免云端/本地旧档合并后自动关闭
+    out.boostNext = !!(a.boostNext || b.boostNext);
+    // 未读成就提示队列取并集
+    ['achNew', 'achQueue'].forEach(k => {
+      const seen = {}; const r = [];
+      (Array.isArray(a[k]) ? a[k] : []).concat(Array.isArray(b[k]) ? b[k] : []).forEach(x => { const key = String(x); if (!seen[key]) { seen[key] = 1; r.push(x); } });
+      if (r.length) out[k] = r;
+    });
     if ((a.weekKey || '') === (b.weekKey || '')) numMax('weekKills');
     ['unlockedOutfits', 'unlockedSkins', 'unlockedCards', 'outfits', 'skinsList'].forEach(k => { if (Array.isArray(a[k]) || Array.isArray(b[k])) unionArr(k); });
     // 第 93 批：已取消隐藏发现奖励，合并时清理旧存档遗留字段，避免双端继续携带
@@ -152,6 +178,23 @@
     // 逐项最大值：meta / stats 数值 / ach 并集 / bpWeapons 并集
     if (a.meta || b.meta) { out.meta = Object.assign({}, a.meta || {}); Object.keys(b.meta || {}).forEach(k => { out.meta[k] = Math.max(Number(out.meta[k]) || 0, Number(b.meta[k]) || 0); }); }
     if (a.bpWeapons || b.bpWeapons) { out.bpWeapons = Object.assign({}, a.bpWeapons || {}); Object.keys(b.bpWeapons || {}).forEach(k => { if (b.bpWeapons[k]) out.bpWeapons[k] = true; }); }
+    // 第 98 批：黑市 — 已购历史/已拥有并集，当前周取较新周的商品与已购记录
+    if (a.bmWeapons || b.bmWeapons) { out.bmWeapons = Object.assign({}, a.bmWeapons || {}); Object.keys(b.bmWeapons || {}).forEach(k => { if (b.bmWeapons[k]) out.bmWeapons[k] = true; }); }
+    if (a.bm || b.bm) {
+      const ma = a.bm || {}, mb = b.bm || {};
+      const wnum = k => parseInt(String(k || '').replace(/\D/g, ''), 10) || 0;
+      const pick = wnum(mb.week) > wnum(ma.week) ? mb : ma;
+      const other = pick === ma ? mb : ma;
+      const bm = Object.assign({}, pick);
+      const uni = (x, y) => { const seen = {}; return [].concat(Array.isArray(x) ? x : [], Array.isArray(y) ? y : []).filter(v => seen[String(v)] ? false : (seen[String(v)] = 1)); };
+      bm.owned = uni(ma.owned, mb.owned);
+      bm.bought = (ma.week === mb.week) ? uni(ma.bought, mb.bought) : (Array.isArray(pick.bought) ? pick.bought.slice() : []);
+      bm.weapons = Object.assign({}, other.weapons || {}, pick.weapons || {});
+      const logs = [].concat(Array.isArray(ma.log) ? ma.log : [], Array.isArray(mb.log) ? mb.log : []);
+      const seenL = {}; bm.log = logs.filter(r => { const k = r && r.at ? (r.week + '|' + r.at + '|' + r.name) : JSON.stringify(r); return seenL[k] ? false : (seenL[k] = 1); }).sort((x, y) => (y.at || 0) - (x.at || 0)).slice(0, 30);
+      if (!Array.isArray(bm.offers) || !bm.offers.length) bm.offers = (Array.isArray(other.offers) ? other.offers : []).slice();
+      out.bm = bm;
+    }
     if (Array.isArray(a.ach) || Array.isArray(b.ach)) unionArr('ach');
     else if (a.ach || b.ach) { out.ach = Object.assign({}, a.ach || {}); Object.keys(b.ach || {}).forEach(k => { if (!out.ach[k]) out.ach[k] = b.ach[k]; }); }
     if (a.stats || b.stats) {
@@ -177,6 +220,8 @@
       bp.lv = Math.max(ba.lv || 1, bb.lv || 1); bp.xp = Math.max(ba.xp || 0, bb.xp || 0);
       bp.bought = !!(ba.bought || bb.bought); bp.granted = Math.max(ba.granted || 0, bb.granted || 0);
       bp.extraLv = Math.max(ba.extraLv || 0, bb.extraLv || 0); bp.extraGranted = Math.max(ba.extraGranted || 0, bb.extraGranted || 0);
+      bp.notice = (ba.notice || bb.notice) ? ((ba.lv || 1) >= (bb.lv || 1) ? (ba.notice || bb.notice) : (bb.notice || ba.notice)) : null;
+      bp.unread = Math.max(Number(ba.unread) || 0, Number(bb.unread) || 0);
       const collA = ba.coll || {}, collB = bb.coll || {}; const coll = {};
       ['chars', 'skins', 'cards', 'weapons'].forEach(k => { const seen = {}; coll[k] = [].concat(collA[k] || [], collB[k] || []).filter(x => seen[x] ? false : (seen[x] = 1)); });
       bp.coll = coll;
@@ -209,6 +254,21 @@
     // 每日任务 / 抽奖 / 周榜：取当天/当周更完整的一份
     if (a.daily && b.daily) out.daily = ((b.daily.date || '') > (a.daily.date || '')) ? b.daily : (((a.daily.date || '') === (b.daily.date || '') && (b.daily.items || []).length > (a.daily.items || []).length) ? b.daily : a.daily);
     if (a.draw && b.draw && (b.draw.week || '') > (a.draw.week || '')) out.draw = b.draw;
+    // 周榜：取较新周并按数值合并名次，保留本周是否已弹过周榜提示
+    if (a.board || b.board) {
+      const ba = a.board || {}, bb = b.board || {};
+      const wnum = k => parseInt(String(k || '').replace(/\D/g, ''), 10) || 0;
+      const newer = wnum(bb.week) > wnum(ba.week) ? bb : ba, older = newer === ba ? bb : ba;
+      const bd = Object.assign({}, newer);
+      bd.noticeWeek = wnum(bb.noticeWeek) >= wnum(ba.noticeWeek) ? (bb.noticeWeek || '') : (ba.noticeWeek || '');
+      if (ba.week === bb.week) {
+        bd.myRank = Math.max(Number(ba.myRank) || 0, Number(bb.myRank) || 0) || 0;
+        bd.bestRank = Math.max(Number(ba.bestRank) || 0, Number(bb.bestRank) || 0) || 0;
+        bd.prevRank = Math.max(Number(ba.prevRank) || 0, Number(bb.prevRank) || 0) || 0;
+      }
+      out.board = bd;
+      if (!out.weekKey) out.weekKey = newer.week || older.week || '';
+    }
     if (typeof G.migrateSave === 'function') { try { G.migrateSave(out); } catch (e) { } }
     return out;
   };
@@ -488,8 +548,8 @@
     const curScore = saveScore(G.S);
     let applied = 'local';
     let pick = null;
-    if (cloudData && localData) pick = { save: ACC.mergeSaves(localData.save, cloudData.save) };
-    else pick = cloudData || localData;
+    if (cloudData && localData) pick = { save: ACC.mergeSaves(ACC.mergeSaves(localData.save, cloudData.save), G.S) };
+    else if (cloudData || localData) pick = { save: ACC.mergeSaves((cloudData || localData).save, G.S) };
     // 第 89 批：新设备仅云端有存档时无条件恢复（避免默认存档与云端分数接近时被跳过）；双端都有则按合并后较优恢复
     if (pick && ((cloudData && !localData) || saveScore(pick.save) > curScore + 1 || (cloudData && localData && cloudData.save && localData.save))) {
       if (ACC.applySave(pick.save)) applied = cloudData ? 'cloud' : 'local';
@@ -507,6 +567,7 @@
 
   /* 退出登录：保留账号记录；清除记住密码，避免下次自动登录 */
   ACC.logout = function () {
+    try { if (ACC.session) ACC.flushLocal(); } catch (e) { }
     const s = ACC.session; const u = s ? s.u : (ACC._active && ACC._active.u);
     if (u && ACC._accounts[u]) {
       const rec = ACC._accounts[u];
@@ -532,6 +593,9 @@
     if (!ACC.session || ACC._applying) return;
     ACC._saveVer = (ACC._saveVer || 0) + 1;   // 保存版本号：上传期间又有新保存时不会被误标为已同步
     ACC._dirty = true;
+    // 第 98 批：本地账号缓存快速落盘（200ms），不再只等 2.5s 云端同步；退出重进也不会回退开关 / 存档
+    if (ACC._localT) clearTimeout(ACC._localT);
+    ACC._localT = setTimeout(() => { ACC._localT = null; try { ACC.flushLocal(); } catch (e) { } }, 200);
     ACC.scheduleSync(2500);
   };
   ACC.syncNow = async function (reason) {
