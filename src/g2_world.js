@@ -602,10 +602,15 @@ function skyClouds2D(meta, S) {
     const sp = new THREE.Sprite(mat);
     const a = (i / n) * Math.PI * 2 + (R() - 0.5) * 0.55;
     const rad = baseR * (0.82 + R() * 0.32);
-    const hgt = 42 + R() * (S * 0.30 + 30);
-    sp.position.set(Math.cos(a) * rad, hgt, Math.sin(a) * rad);
     const wid = 44 + R() * 54 + S * 0.15;
-    sp.scale.set(wid, wid * (0.42 + R() * 0.10), 1);
+    const hgtScale = wid * (0.42 + R() * 0.10);
+    // 第 99 批：按地图尺寸与云片自身高度抬升云层——先保证云底至少高于 S*0.32（≥42m），再加随机抬升，
+    // 装甲 200×200 大图不再出现云底贴近建筑/塔吊的低云；同时保持云顶在天穹球内。
+    const cloudBottom = Math.max(42, S * 0.32);
+    const cloudLift = Math.max(28, S * 0.16);
+    const hgt = cloudBottom + hgtScale * 0.5 + R() * cloudLift;
+    sp.position.set(Math.cos(a) * rad, hgt, Math.sin(a) * rad);
+    sp.scale.set(wid, hgtScale, 1);
     mat.rotation = (R() - 0.5) * 0.12;
     grp.add(sp);
   }
@@ -5402,7 +5407,7 @@ function layArmornaval(B, S, R) {
       b.addBox(dxC, dzC + 6, 30, 6.0, 6.8, hullC, { kind: 'floor', noCollide: true });
       b.addBox(dxC - 0.8, dzC - 5, 61, 42, 0.42, deckC, { kind: 'floor', noCollide: true, y: deckH - 0.42 });
       // 斜角飞行甲板（左舷延伸）+ 甲板边缘白线 + 黄黑警示条
-      b.addBox(dxC - 9, dzC - 4, 40, 40.4, 0.36, 0x77838b, { kind: 'floor', noCollide: true, y: deckH - 0.34, noCollide: true });
+      b.addBox(dxC - 9, dzC - 4, 40, 40.4, 0.36, 0x77838b, { kind: 'floor', noCollide: true, y: deckH - 0.34 });
       b.addBox(dxC, dzC - 4, 2.4, 40.6, 0.07, yellow, { kind: 'floor', noCollide: true, y: deckH + 0.02 });
       for (let i = 0; i < 9; i++) b.addBox(dxC, dzC - 22 + i * 4.5, 6.2, 0.42, 0.075, white, { kind: 'floor', noCollide: true, y: deckH + 0.02 });
       for (const sx of [-1, 1]) {

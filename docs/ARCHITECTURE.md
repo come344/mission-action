@@ -52,7 +52,7 @@ three.min.js  (r157，内联为独立 <script>)
 - `buildMap(mapId, big, opt)`：返回 `{ meta, group, colliders, destructibles, spawns, zones, sites, hpSpots, vehPads, nav, ... }`；大战场 `big=true` 整图 ×1.45。
 - `G.validateMapConnectivity(map)`（第 89 批）：主连通域覆盖率、全部出生点/据点/炸弹点/热点可达、阵营基地到目标点存在路径、基地到全部目标点平均距离公平度（默认阈值 reachRatio≥0.60 / 公平度≤2.6）。全量结果见 `tests/regression/t140_batch89.mjs`。
 - `BLD_STYLE` / `DOM_EXTRA` / `theme` 表 + `layCampus/layOldtown/laySkyport/layArmorsolar/...`；`skyport` 用 `_k=S/94` 代理缩放适配大战场。
-- `buildOperator` / `buildOperatorRig` / `buildOperatorLOD`（背心前板 `-Z`、背包 `+Z`）；`pixelSky` / `skyCloudTexture` / `skyClouds2D`。
+- `buildOperator` / `buildOperatorRig` / `buildOperatorLOD`（背心前板 `-Z`、背包 `+Z`）；`pixelSky` / `skyCloudTexture` / `skyClouds2D`（第 99 批起云底按 `max(42, S*0.32)` 抬高，装甲 200×200 大图云底 ≥64m，避免低云贴建筑）。
 
 ### `src/g3_actors.js`（约 2400 行）
 - 第一人称手臂/武器建模、瞄具模型、角色高模、枪皮材质、`FX.burst` 等特效；打针左臂仅留针眼红点（无贴纸/音效）；`_e1/_e2/_e3` 共享临时向量也定义在此文件顶部。
@@ -111,7 +111,7 @@ three.min.js  (r157，内联为独立 <script>)
 ## 4. 测试与工具架构
 
 - `tests/lib/cdp.mjs`：零依赖 CDP 驱动；**默认固定 `Math.random` 种子 0x88C0FFEE**（mulberry32，可由 `launch({seed})` 覆盖、`seed:false` 关闭）并标记 `navigator.webdriver=true`（自动化环境跳过新手引导自动弹窗，避免阻塞既有测试）；`shot()` 自动 `mkdir -p`；返回 `seed/resetRandom`。
-- `tests/regression/t102–t149`：47 个双端批次验收，各自解析 `ROOT/FILE/DIR`，不硬编码机器路径。
+- `tests/regression/t102–t150`：48 个双端批次验收，各自解析 `ROOT/FILE/DIR`，不硬编码机器路径。
 - `scripts/check.sh`：node syntax + python syntax + 测试语法 + 跨文件顶层声明冲突 + ESLint（`no-redeclare/no-undef/no-dupe-keys/no-unreachable/no-constant-condition/no-func-assign/no-obj-calls/no-unsafe-negation/valid-typeof`）+ 硬编码路径检查。
 - `scripts/preflight.sh`：改动 `src/` 时强制同一批修改 `docs/HANDOFF.md / CHANGELOG.md / docs/RELEASES.md / package.json / tests/regression/*`，并阻止构建产物/归档/截图日志进入暂存区。
 - `scripts/test_smoke.sh`：默认 `t148_v943_hall_chips + t147_batch96 + t146_v94_ui_refined + t143_batch92 + t142_batch91 + t141_batch90 + t140_batch89 + t139_batch88 + t107_clip_fix + t137_batch86`（10 个核心测试，约 12–15 分钟）；GitHub Actions `smoke` job 使用 Chromium 执行。

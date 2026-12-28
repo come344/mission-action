@@ -4092,14 +4092,19 @@ function bmHash(str) { let h = 2166136261 >>> 0; const t = String(str || ''); fo
 function bmRng(seed) { let a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; }
 function bmNormalize(s) {
   s = s || G.S;
-  if (!s.bm || typeof s.bm !== 'object') s.bm = { week: '', prevWeek: '', offers: [], bought: [], owned: [], weapons: {}, log: [], refreshedAt: 0 };
+  if (!s.bm || typeof s.bm !== 'object' || Array.isArray(s.bm)) s.bm = { week: '', prevWeek: '', offers: [], bought: [], owned: [], weapons: {}, log: [], refreshedAt: 0 };
   const b = s.bm;
+  if (typeof b.week !== 'string') b.week = '';
+  if (typeof b.prevWeek !== 'string') b.prevWeek = '';
   if (!Array.isArray(b.offers)) b.offers = [];
-  if (!Array.isArray(b.bought)) b.bought = [];
-  if (!Array.isArray(b.owned)) b.owned = [];
-  if (!Array.isArray(b.log)) b.log = [];
-  if (!b.weapons || typeof b.weapons !== 'object') b.weapons = {};
-  if (!s.bmWeapons || typeof s.bmWeapons !== 'object') s.bmWeapons = {};
+  // 第 99 批：清洗云端/旧版本可能遗留的损坏条目，保证黑市弹窗永远不会因脏数据打不开
+  b.offers = b.offers.filter(o => o && typeof o === 'object' && typeof o.uid === 'string' && typeof o.kind === 'string' && o.id != null && isFinite(Number(o.price)));
+  if (!Array.isArray(b.bought)) b.bought = []; else b.bought = b.bought.filter(v => typeof v === 'string');
+  if (!Array.isArray(b.owned)) b.owned = []; else b.owned = b.owned.filter(v => typeof v === 'string');
+  if (!Array.isArray(b.log)) b.log = []; else b.log = b.log.filter(v => v && typeof v === 'object');
+  if (!b.weapons || typeof b.weapons !== 'object' || Array.isArray(b.weapons)) b.weapons = {};
+  if (!isFinite(Number(b.refreshedAt))) b.refreshedAt = 0;
+  if (!s.bmWeapons || typeof s.bmWeapons !== 'object' || Array.isArray(s.bmWeapons)) s.bmWeapons = {};
   Object.keys(b.weapons).forEach(id => { s.bmWeapons[id] = true; });
   return b;
 }
@@ -4136,7 +4141,7 @@ function bmOffersFor(s, wk) {
   const mkWeapon = w => ({ uid: wk + ':weapon:' + w.id, kind: 'weapon', id: w.id, icon: '🔫', name: w.name, sub: w.cls || '武器', rarity: w.rarity || 'rare', price: priceOf(520, 1000), desc: '黑市直购 · 永久解锁（原需军衔 ' + (w.unlock || 1) + ' 级）' });
   const mkMelee = w => ({ uid: wk + ':melee:' + w.id, kind: 'melee', id: w.id, icon: '🗡', name: w.name, sub: '近战武器', rarity: w.rarity || 'rare', price: priceOf(420, 880), desc: '黑市直购 · 永久解锁近战（原需军衔 ' + (w.unlock || 1) + ' 级）' });
   const mkSkin = sk => ({ uid: wk + ':skin:' + sk.id, kind: 'skin', id: sk.id, icon: '🎨', name: sk.name, sub: '枪械皮肤 · ' + (sk.tag || '涂装'), rarity: sk.rarity || 'rare', price: priceOf(260, 580), desc: '黑市限定购入 · 永不超过常规抽奖价，周周换新' });
-  const mkOutfit = i => { const o = OUTFITS[i]; return { uid: wk + ':outfit:' + i, kind: 'outfit', id: i, icon: '🎭', name: o.name, sub: '角色 · ' + (o.tag || '外观'), rarity: o.anime ? 'epic' : 'rare', price: priceOf(360, 800), desc: '黑市直购角色 · 无需军衔，购入即永久拥有' }; };
+  const mkOutfit = i => { const o = OUTFITS[i] || {}; return { uid: wk + ':outfit:' + i, kind: 'outfit', id: i, icon: '🎭', name: o.name || '随机角色', sub: '角色 · ' + (o.tag || '外观'), rarity: o.anime ? 'epic' : 'rare', price: priceOf(360, 800), desc: '黑市直购角色 · 无需军衔，购入即永久拥有' }; };
   const mkCard = c => ({ uid: wk + ':card:' + c.id, kind: 'card', id: c.id, icon: '🖼', name: c.name, sub: '名片 · ' + (c.tag || '个性'), rarity: 'epic', price: priceOf(220, 480), desc: '黑市直购名片 · 无需解锁条件，购入即用' });
   // 固定 6 格：2 武器/近战 + 1 皮肤 + 1 角色 + 1 名片 + 1 经验
   add(mkWeapon(pickFrom(guns)) || mkMelee(pickFrom(meles)));
@@ -4166,10 +4171,11 @@ function bmEnsure(s, now) {
   s = s || G.S; if (!s) return null; now = now || Date.now();
   const b = bmNormalize(s);
   const wk = weekKeyOf(now).key;
-  if (!b.week || b.week !== wk) {
-    b.prevWeek = b.week || ''; b.week = wk; b.bought = []; b.refreshedAt = now;
-    b.offers = bmOffersFor(s, wk);
-  } else if (!b.offers.length) {
+  // 第 99 批：offers 必须属于当前周（云合并可能带入旧周商品），否则整轮换新
+  const sameWeekOffers = b.offers.length > 0 && b.offers.every(o => o.uid.indexOf(wk + ':') === 0);
+  if (!b.week || b.week !== wk || !sameWeekOffers) {
+    if (b.week && b.week !== wk) b.prevWeek = b.week;
+    b.week = wk; b.bought = []; b.refreshedAt = now;
     b.offers = bmOffersFor(s, wk);
   } else {
     // 藏品状态变化（如抽到同款）后过滤已拥有条目并用后备补齐，保证商品不会与已有重复
@@ -4214,7 +4220,7 @@ function bmBuy(s, uid) {
     text = '解锁名片「' + o.name + '」';
   } else if (o.kind === 'xp') {
     const r = grantXP(o.amount || 1000);
-    text = '获得 ' + (o.amount || 1000) + ' 经验' + (r.ups > 0 ? '（军衔晋升 → ' + r.name + '）' : '');
+    text = '获得 ' + (o.amount || 1000) + ' 经验' + (r.ups > 0 ? '（军衔晋升 → ' + G.rankNameOf(r.after) + '）' : '');
   }
   b.bought.push(uid);
   const okey = o.kind + ':' + o.id;

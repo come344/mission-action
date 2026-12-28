@@ -453,7 +453,8 @@ const UI = G.UI = {
       const bm = G.bmEnsure ? G.bmEnsure(S) : (S.bm || null);
       if (bm) {
         const wi = G.bmWeekInfo ? G.bmWeekInfo() : { daysLeft: 7 };
-        const bmb = this.$('bmBadge'); if (bmb) bmb.textContent = wi.daysLeft + '天后刷新';
+        const bmb = this.$('bmBadge'); if (bmb) bmb.textContent = wi.daysLeft + '天';
+        const bmBtn = this.$('btnBM'); if (bmBtn) bmBtn.title = '黑市：每周一 00:00 自动刷新（约 ' + wi.daysLeft + ' 天后换新）· CP 直购未拥有的随机道具，不发 CP、不重复售卖';
         const canBuy = (bm.offers || []).some(o => !(bm.bought || []).includes(o.uid) && !G.bmIsOwned(S, o.kind, o.id) && (S.cp || 0) >= o.price);
         const bmd = this.$('bmDot'); if (bmd) { bmd.hidden = !canBuy; bmd.title = canBuy ? '黑市有可购买的未拥有商品' : ''; }
       }
@@ -546,9 +547,16 @@ const UI = G.UI = {
   },
   openBlackMarket() {
     const S = G.S; if (!S) return;
-    const b = G.bmEnsure(S); const wi = G.bmWeekInfo();
-    const offers = b.offers || [];
-    const cP = Math.floor(S.cp || 0);
+    // 第 99 批：任何旧存档/云合并脏数据都不能让黑市“点不开”——出错时重置黑市数据并继续正常打开弹窗
+    let b = null, wi = { week: '', daysLeft: 7 };
+    try { b = G.bmEnsure(S); wi = G.bmWeekInfo(); }
+    catch (e) {
+      try { S.bm = null; b = G.bmEnsure(S); wi = G.bmWeekInfo(); }
+      catch (e2) { b = { week: wi.week || '', offers: [], bought: [], owned: [], log: [] }; }
+    }
+    if (!b) b = { week: '', offers: [], bought: [], owned: [], log: [] };
+    const offers = (b.offers || []).filter(o => o && o.uid && o.kind != null);
+    const cP = Math.floor(Number(S.cp) || 0);
     const cards = offers.map(o => {
       const bought = (b.bought || []).indexOf(o.uid) >= 0;
       const owned = G.bmIsOwned(S, o.kind, o.id);

@@ -3,6 +3,14 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.5 — 第 99 批（2026-12-28，修复大厅黑市打不开 + 装甲大图云层抬高 + 侧栏/提示细节完善）
+- **修复大厅黑市打不开（入口 + 脏存档兜底）**：侧栏「🏪 黑市」徽标由「7天后刷新」缩短为「7天」（完整刷新说明移到按钮 `title`），解决按钮文字被撑爆、换行压住红点导致入口错乱难找；`.mSideBtn` 强制 `nowrap` + 文本省略并在 844×390 短屏压缩为 9.5px/6px 内边距/2px 间距，14 个侧栏按钮双端全部单行、不换行、不裁切。`bmNormalize` 清洗 `S.bm` 为数组/非对象、`offers` 含 null/数字/非法价格、`bought/owned/log/weapons` 非数组等脏数据；`bmEnsure` 校验 `offers` 的 uid 必须属于当前周，旧周云合并数据整轮换新；`openBlackMarket` 增加 `try/catch` 出错重置黑市后继续打开；旧周/异常 `bm` 存档经 `mergeSaves` 后仍为当前周 6 件合法商品且无重复。
+- **细节修复**：黑市经验卡购买提示「军衔晋升 → undefined」改用 `G.rankNameOf(r.after)`；侧栏「新手指引」第二段缩短为「›」并加 `title`（完整 3 步说明）；黑市弹窗/购买/提示双端实测无 undefined/NaN。
+- **装甲大图云层抬高**：`skyClouds2D` 改为先按云片宽度计算自身高度，再按 `hgt = max(42, S*0.32) + 半高 + R()*max(28, S*0.16)` 抬升；全部有云地图云底 ≥42m、云顶 ≤190m；9 张装甲 200×200 图云底 64.1–69.7m（armorvalley 最低约 12m→69.5m，armornaval 23.7m→67.2m），云顶 138–152m 仍在天穹内；低/中/高画质档一致；夜/地铁图不建云与阴天云片数量逻辑不变。
+- **测试**：新增 `tests/regression/t150_batch99.mjs` 双端 **29/0**（黑市真实鼠标/触摸点击打开、真实点击购买扣 CP、脏存档/旧周云合并兜底、侧栏单行/不裁切、新手指引与黑市 title、全部有云地图云底/9 张装甲图/三档画质云底、armorvalley+armornaval 实战云层与截图）；受影响专项 `t149` **43/0**、`t124` **28/0**、`t132` **31/0**、`t134` **36/0**、`t148` **17/0**；冒烟其余 9 项（t147/t146/t143/t142/t141/t140/t139/t107/t137）**9/9 全部通过**；`balance_report --no-match` issues=0（53 项连通性）；`node --test server/cloud-sync.test.mjs` 通过；`scripts/test_smoke.sh` 扩为 **12 项**；活跃回归共 **48 个（t102–t150）**；本轮为小修订未重跑 48 项全量（全量顺序前 4 项 t102–t105 通过后中止以节省耗时，改为完成受影响专项 + 12 项核心冒烟）。
+- **CI lint 修复**：`src/g2_world.js` 蓝鲸军港斜角飞行甲板 `addBox` 对象重复写了 `noCollide: true`（v94.4 遗留的 ESLint `no-dupe-keys`，导致 CI `check-and-build` 失败）；删除重复键后 `scripts/check.sh`（含 ESLint）通过，行为不变。
+- **构建与发布**：产物 **2,936,138 字节**，sha256 `b33b42fc7313416cc77833e9e15e6dc2984725372a9794ad3abfbfe6c007586e`；tag `v94.5`；线上 `app_17mdm67kryn` release `7724300413079636957`（finished）；GitHub Release `v94.5`。
+
 ## v94.4 — 第 98 批（2026-12-28，双倍持久化 + 大厅黑市 + 100 新成就 + 通行证/周榜提示 + 9 新图 + 3 新载具）
 - **双倍经验持久化**：`mergeSaves` 新增 `out.boostNext = !!(a.boostNext || b.boostNext)`；`ACC.flushLocal()` 在 `toggleBoost` 与退出登录时立即加密写入本机缓存；`onSave` 200ms 后落盘本地并防止乱序；登录合并把当前 `G.S` 一并 merge，退出重进不再自行关闭。
 - **大厅黑市**：新增侧栏「🏪 黑市」入口（`btnBM` + 刷新倒计时徽标/可买红点）与 `openBlackMarket` 弹窗；每周种子 `'blackmarket|'+week+'|'+name` 生成 6 件不重复商品（武器/近战多件 + 枪皮 + 角色 + 名片 + 经验卡），全部来自玩家未拥有内容；价格昂贵随机（武器/近战 420–1000、皮肤 260–580、角色 360–800、名片 220–480、经验卡 180–420 CP，按 10 取整）；购买只扣 CP、绝不发 CP、不重复售卖；武器/近战写入 `bmWeapons` 永久解锁，皮肤/角色/名片走收藏授予，经验卡 `grantXP` 可能触发军衔；跨周自动换新并排除已购/已拥有（投掷物默认全部开放，不在黑市售卖）。`bm/bmWeapons` 纳入 `mergeSaves` 合并；修正 `cardsUnlocked` 早期 rank 未定义误判。

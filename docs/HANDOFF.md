@@ -2,6 +2,16 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.5 / 第 99 批（修复大厅黑市打不开 + 装甲大图云层抬高 + 细节完善）— 2026-12-28
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.5 / 第 99 批（v94 生产线小修订）/ package 94.5.0**（基于 v94.4 `aee7a5f`，分支 `feat/v94.5-batch99`） |
+| 改动 | ① 黑市入口：`bmBadge` 改短文本「N天」（完整说明放 `title`）；`.mSideBtn` nowrap + 省略、短屏 9.5px/6px/2px，14 按钮双端单行不裁切；`btnGuide` 副标题「›」+ title；② 黑市健壮性：`bmNormalize` 清洗数组/非对象/脏 offers、`bmEnsure` 强制 offers uid 属于当前周（旧周云合并整轮换新）、`openBlackMarket` try/catch 重置兜底；③ 经验卡购买提示 `G.rankNameOf(r.after)` 修复 undefined；④ 修复 `layArmornaval` 甲板 `addBox` 重复 `noCollide` 键（ESLint `no-dupe-keys`，CI check-and-build 恢复通过）；⑤ `skyClouds2D` 云层按地图尺寸抬升 `hgt = max(42,S*0.32)+半高+R()*max(28,S*0.16)`，全部有云图云底 ≥42m、9 张装甲 200×200 图云底 64.1–69.7m（armorvalley 原 ~12m→69.5m、armornaval 23.7m→67.2m）。 |
+| 测试 | 新增 `tests/regression/t150_batch99.mjs` 双端 **29/0**（真实鼠标/触摸点击黑市、真实购买扣 CP 且提示无 undefined、脏存档/旧周 merge 兜底、侧栏 14 按钮几何单行不裁切、新手指引与黑市 title、全部地图云底/9 装甲图/三画质档/两图实战云层）；受影响专项 `t149` **43/0**、`t124` **28/0**、`t132` **31/0**、`t134` **36/0**、`t148` **17/0**；冒烟其余 9 项（t147/t146/t143/t142/t141/t140/t139/t107/t137）**9/9 全部通过**；`balance_report --no-match` issues=0（53 项连通性）；`node --test server/cloud-sync.test.mjs` 通过；`scripts/test_smoke.sh` 扩为 **12 项**；本轮未重跑 48 项全量（全量顺序前 4 项 t102–t105 通过后中止，改跑受影响专项 + 12 项核心冒烟）。 |
+| 构建 / 发布 | 产物 **2,936,138 字节**，sha256 `b33b42fc7313416cc77833e9e15e6dc2984725372a9794ad3abfbfe6c007586e`；tag `v94.5`；GitHub Release `v94.5`；线上 app `app_17mdm67kryn` release `7724300413079636957` finished（上一版 v94.4 release `7724282381541346253`）。 |
+| 交接注意 | 黑市徽标保持短文本（数字+天），不要把「天后刷新」写回徽标；不要把旧周 offers 当当前周（`bmEnsure` 以 uid 前缀校验）；`openBlackMarket` 必须有兜底不得删；云层保持「先算尺寸再算高度、云底 ≥max(42,S*0.32)」；`skyClouds2D` 天穹 `depthWrite:false`，云片可在穹顶外渲染但不得低于建筑。 |
+
 ## 0. v94.4 / 第 98 批（双倍持久化 + 黑市 + 100 成就 + 通行证/周榜弹窗 + 9 新图 + 3 新载具）— 2026-12-28
 
 | 项目 | 值 |
@@ -72,25 +82,25 @@
 | 构建 / 发布 | 产物 **2,801,132 字节**，sha256 `f7774bc2f29f804954a94df78974ce2ad92d5da25cc5a7788d9cf432afb77b12`；tag `v93` = `33423e1`（已推 main）；线上 app `app_17mdm67kryn` release `7723763086020955351` finished |
 | 交接注意 | 不要恢复 `/未知信号`、`HIDDEN_CARDS`、`btnHidden`、`hiddenCache`、`hiddenFound/hiddenLog`（旧存档字段只做删除清理）；一键解锁（`hiddenUnlockAll` 设置项）保留，与本轮取消的「隐藏发现」无关；overhaul 分支 `feature/rendering-tacz-overhaul`（PR #1）在其自身分支继续，合并时注意 package.json 版本与 g4/g5/g1 小冲突 |
 
-## 1. 当前快照（v94.4）
+## 1. 当前快照（v94.5）
 
 | 项目 | 值 |
 | --- | --- |
-| 当前批次 / 版本 | **v94.4 / 第 98 批（双倍持久化 + 黑市 + 100 成就 + 通行证/周榜弹窗 + 9 新图 + 3 新载具）/ package 94.4.0** |
-| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；tag `v94.4`（当前提交）；上一 tag `v94.3` = `f078edf` |
+| 当前批次 / 版本 | **v94.5 / 第 99 批（黑市入口/脏存档修复 + 装甲大图云层抬高 + 侧栏细节完善）/ package 94.5.0** |
+| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；tag `v94.5`（当前提交）；上一 tag `v94.4` = `aee7a5f` |
 | 线上应用 | `app_17mdm67kryn`（https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn） |
-| 当前线上 release | **v94.4：`7724282381541346253`（finished）**；上一版 v94.3：`7724224148314590155`（finished） |
+| 当前线上 release | **v94.5：`7724300413079636957`（finished）**；上一版 v94.4：`7724282381541346253`（finished） |
 | 构建产物 | 仓库根 `使命行动.html`（Git 忽略；`bash scripts/build.sh` 生成） |
-| 产物大小 / sha256（v94.4） | **2,933,608 字节** / `0d4345ddce6995afc5b923c129e99df0f20fb3fa3f739ab75303a13e66bb058c` |
+| 产物大小 / sha256（v94.5） | **2,936,138 字节** / `b33b42fc7313416cc77833e9e15e6dc2984725372a9794ad3abfbfe6c007586e` |
 | 更新时间 | 2026-12-28（UTC+8） |
-| 当前工作区 | v94.4 提交并推送后保持干净（含交接文档） |
+| 当前工作区 | v94.5 提交并推送后保持干净（含交接文档） |
 
 ## 2. 当前游戏规模
 
 - 地图 **44** 张：`G.STD_MAPS = 34`、`G.ARMOR_MAPS = 10`、`G.WAR_MAPS = 9`；53 项连通性（44 图 + 9 大战场加宽版）通过；载具 **8** 类（tank/heli/ifv/jeep/mlrs/apc/spaa/jet），成就 **130** 项。
 - 模式 **14** 种：`tdm, dom, sd, koth, kc, ffa, gg, sniper, melee, pistol, surv, war, armor, shotgun`。
 - 数据池：武器 **328**、名片 **372**（公开 372 + 隐藏 0）、枪皮肤 **320**、角色/服装 **386**；存档版本 `G.SAVE_VERSION = 3`。
-- 源码：`build.manifest.json` 6 组共 12 个 JS 文件 + 2 个 HTML + build.py；`g4_game` 拆为 4 段、`g5_ui` 拆为 4 段；活跃回归 **47 个（t102–t149）**。
+- 源码：`build.manifest.json` 6 组共 12 个 JS 文件 + 2 个 HTML + build.py；`g4_game` 拆为 4 段、`g5_ui` 拆为 4 段；活跃回归 **48 个（t102–t150）**。
 
 ## 3. 第 92 批（v92）完成内容
 
