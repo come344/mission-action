@@ -9,7 +9,7 @@
 | 批次 / 版本 | **v94.9 / 第 103 批（v94 生产线 UI 合并修订）/ package 94.9.0**（基于 v94.8 `4703e87`；临时工作树 `/tmp/mission-action-v94`，不要改本机 v96 工作树） |
 | 改动 | ① 枪械改装并入背包：`src/02_ui.html` 删除侧栏 `btnGunsmith`（侧栏 14→13 项，角色→背包居顶）；`src/g5_ui.js` 删除 `on('btnGunsmith')` 绑定，`openLoadout()` 每把武器卡片 `.wSkinBtn` 由「🎨 皮肤」改为「🔧 改装」并带 `data-act="openGunsmith" data-val=wid`（近战显示「涂装」），`onModalClick` 新增 `openGunsmith` 分支记录 `_gsReturnToLoadout={scroll,cat}`、按枪设 `gsSlot`（近战 `skins`），`openGunsmith` 传入 `_fromBag` 时副标题与底部按钮提示「关闭后返回背包」；`closeModal()` 检测 `_gsReturnToLoadout` 且当前弹窗标题含「枪械改装」时清理预览并恢复 `loadoutCat`/滚动位置后重开 `openLoadout()`。② 滚动保持：`openGunsmith()` 重渲染前保存 `.gsOptList`/`.gsSkGrid` 的 `scrollTop`，同视图 key（`wid|slot|skinTag`）恢复原值、跨槽位/标签归零；`_gsRenderedKey` 在其它弹窗打开/关闭时清零。③ 删除大厅左下模式面板：`02_ui.html` 移除 `#modePanel/#quickModes/#quickModeCount`，快速匹配副标题改「选择模式与地图 · 14 种模式 · 44 张地图」，`refreshMenu()` 同步「14 种模式 · 44 张地图 · 点击选择」，部署页 `#modeChips` 保留 14 种模式直接选择，指引按钮改「去快速匹配」；`renderQuickModes/syncQuickInfo` 保留为空操作兼容。④ `01_head.html` 移除 `#btnBM` 橙色边框/渐变/文字覆盖，仅留 `#bmBadge` 字号规则，黑市与其它 `.mSideBtn` 同样黑色底。 |
 | 测试 | 新增 `tests/regression/t154_batch103.mjs` 双端 **28/0**；适配旧回归：`t146` **36/0**、`t148` **13/0**、`t149` **43/0**、`t145` **28/0**、`t139` **43/0**、`t138` **34/0**、`t106` **37/0**、`t113` **28/0**；`scripts/test_smoke.sh` 更新为 **15 项**（加入 t154、移除最旧 t137），核心冒烟 15 项均通过（全量首轮 t150 仍断言旧 14 侧栏按钮，适配为 13 后单跑 **29/0**，其余 14 项通过）；全量 52 项首轮 **50/52 通过**；未过 2 项均为测试侧问题：`t108_home_avoid` 已知偶发单跑 **29/0**、`t150_batch99` 侧栏数量断言由 14 改为 13 后单跑 **29/0**，其余 50 项通过（t154 **28/0**）；`check.sh`（含 ESLint）通过；`balance_report --no-match` issues=0（44 图 + 9 宽版连通 53/53）；`node --test server/cloud-sync.test.mjs` 1/1 通过；活跃回归 **52 个（t102–t154）**。 |
-| 构建 / 发布 | 产物 **2,950,862 字节**，sha256 `c10341f56d319a2552a3cd0ee722d2ad0f1c5f964b7dd4affb025f76b8b27374`；package `94.9.0`；tag `v94.9`；GitHub Release `v94.9`（REST id `{{GH_ID}}`，资产 `mission-action-v94.9.html` / `.sha256`）；线上 app `app_17mdm67kryn` release `{{REL_ID}}` finished。 |
+| 构建 / 发布 | 产物 **2,950,862 字节**，sha256 `c10341f56d319a2552a3cd0ee722d2ad0f1c5f964b7dd4affb025f76b8b27374`；package `94.9.0`；tag `v94.9`；GitHub Release `v94.9`（REST id `501204737`，资产 `mission-action-v94.9.html` / `.sha256`）；线上 app `app_17mdm67kryn` release `7724404111391984630` finished。 |
 | 交接注意 | 不要恢复大厅独立 `btnGunsmith` 或 `#modePanel/#quickModes/#quickModeCount`/`.qchip` 模式格；模式只在快速匹配部署页 `#modeChips`；背包每把武器 `.wSkinBtn` 保持 `data-act="openGunsmith"`；`closeModal()` 的 `_gsReturnToLoadout` 返回背包分支必须在通用关闭逻辑之前，恢复 `loadoutCat` 与 `_modalKeepScroll`；改装列表滚动保持依赖 `_gsRenderedKey`（同 key 恢复、跨视图归零）；`#btnBM` 保持黑色幽灵按钮，不再加橙色高亮。 |
 
 ## 0. v94.8 / 第 102 批（排位公开界面隐藏内部难度档位）— 2026-12-28
@@ -127,9 +127,9 @@
 | 项目 | 值 |
 | --- | --- |
 | 当前批次 / 版本 | **v94.9 / 第 103 批（枪械改装并入背包 + 滚动保持 + 删除模式面板 + 黑市黑色）/ package 94.9.0** |
-| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；源码提交 `{{SRC_COMMIT}}`，tag `v94.9`；上一基线 v94.8 `4703e87`（tag `v94.8`） |
+| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；源码提交 `2c5d442`，tag `v94.9`；上一基线 v94.8 `4703e87`（tag `v94.8`） |
 | 线上应用 | `app_17mdm67kryn`（https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn） |
-| 当前线上 release | **v94.9：`{{REL_ID}}`（finished）**；上一版 v94.8：`7724363476055542741`（finished） |
+| 当前线上 release | **v94.9：`7724404111391984630`（finished）**；上一版 v94.8：`7724363476055542741`（finished） |
 | 构建产物 | 仓库根 `使命行动.html`（Git 忽略；`bash scripts/build.sh` 生成） |
 | 产物大小 / sha256（v94.9） | **2,950,862 字节** / `c10341f56d319a2552a3cd0ee722d2ad0f1c5f964b7dd4affb025f76b8b27374` |
 | 更新时间 | 2026-12-29（UTC+8） |
@@ -173,7 +173,7 @@
 - `bash scripts/test_smoke.sh`（t154/t153/t152/t151/t150/t149/t148/t147/t146/t143/t142/t141/t140/t139/t107）：核心冒烟 15 项均通过（全量首轮 t150 仍断言旧 14 侧栏按钮，适配为 13 后单跑 **29/0**，其余 14 项通过）。
 - 全量回归 `bash scripts/test_full.sh`：52 项首轮 **50/52 通过**；未过 2 项均为测试侧问题：`t108_home_avoid` 已知偶发单跑 **29/0**、`t150_batch99` 侧栏数量断言由 14 改为 13 后单跑 **29/0**，其余 50 项通过（t154 **28/0**）。
 - `bash scripts/check.sh`（含 ESLint）、`node --test server/cloud-sync.test.mjs` 1/1、`node scripts/balance_report.mjs --no-match` issues=0（44 图 + 9 宽版连通 53/53）。
-- 构建 **2,950,862 字节**，sha256 `c10341f56d319a2552a3cd0ee722d2ad0f1c5f964b7dd4affb025f76b8b27374`；线上 `app_17mdm67kryn` release `{{REL_ID}}` status **finished**；GitHub Release `v94.9`（REST id `{{GH_ID}}`）。
+- 构建 **2,950,862 字节**，sha256 `c10341f56d319a2552a3cd0ee722d2ad0f1c5f964b7dd4affb025f76b8b27374`；线上 `app_17mdm67kryn` release `7724404111391984630` status **finished**；GitHub Release `v94.9`（REST id `501204737`）。
 - GitHub Actions `ci`：待源码推送后记录。
 
 ### 第 102 批（2026-12-28）
