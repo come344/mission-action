@@ -5,6 +5,7 @@
 
 | 批次 / tag | 主要主题 | 产物字节数 | release_id | 状态 |
 | --- | --- | ---: | --- | --- |
+| v94.3 | 第 97 批（v94 线 UI 配色修订）：大厅模式格统一黑底——近战对决 / 手枪对决 / 霰弹对决删除专属橙色半透明底与橙色左边线，未选中时与其他模式格同为黑色底 + 默认灰色左线，仅选中态保留橙色渐变 | 2,812,152 | `7724224148314590155` | finished |
 | v94.2 | 第 96 批（v94 线回溯）：击杀骷髅头改为战地 V 风格——普通白色 / 爆头橙色 `#f78c0b` 带额头贯通颅顶闪电镂空（两版单 path evenodd SVG，眼窝/鼻孔/牙缝镂空；位置/3 枚堆叠/2.6s 消失不变） | 2,812,388 | `7724200160791825391` | finished |
 | v94.1 | v94 修订：电脑端取消游戏内键位提示（开镜/收镜、奔跑、手雷、载具变焦/锁定/登车等，触屏保留）；大厅主按钮删配装/生存改排行榜/每日任务并与训练场对调；右侧菜单删排行榜/每日任务/枪皮且角色/背包/枪械改装置顶；枪械皮肤并入枪械改装第 7 分类 | 2,808,930 | `7724188173068274626` | finished |
 | v94 | 第 94 批：新增「霰弹对决」模式 shotgun（4v4/300s/40 杀/排位，36 把霰弹枪池，统一规则/100 血/禁技能海克斯被动/禁拾取非霰弹）；修复云港物流城地面黄色横条 Z-fighting 闪烁（抬高贴地层） | 2,806,176 | `7724178699893673242` | finished |
@@ -22,42 +23,13 @@
 | v82 | 装甲载具至少扛 3 发炮弹；装甲 16 人；随机战斗背心+战术背包；骷髅头改实体头骨 SVG | 2,676,249 | `7723272204294065118` | finished |
 | v81 | 程序化天空盒五段渐变/日晕/云；装甲载具细化 addVehicleDetails | 2,668,277 | `7723254183285361616` | finished |
 
-## 当前基线校验值（v92）
+## 当前基线校验值（v94.3）
 
 - 源码构建产物：`使命行动.html`
-- 大小：**2,813,871** 字节
-- sha256：`8693c19f0cdf3536d77ef75dd56ec2990f3746437d7fea721f4049359539d633`
-- Git tag：`v92`（提交与 tag 见 `docs/HANDOFF.md`）
+- 大小：**2,812,152** 字节
+- sha256：`ddd8539aeb4c652223b78437004b28287d385102ad8997316497cf565bc15b84`
+- Git tag：`v94.3`（提交与 tag 见 `docs/HANDOFF.md`）
 - 构建：`bash scripts/build.sh`（未配置 `--cloud-api`；客户端回退旧版公共 ntfy 并标记 legacy；持久化后端部署方式见 `server/README.md`）
-- 变更：地面载具除小型突击车外装甲强度 ×3（tank 4800 / ifv 3300 / mlrs 2550；jeep 900、heli 900 不变）；坦克/步战车 1 号主炮、2 号同轴机枪；武装直升机 1 号机炮、2 号火箭弹、3 号可锁定敌方目标的地狱火导弹；载具内鼠标右键 0.5× 变焦（FOV ×0.5）；新增 vehTankMg / vehIfvMg / vehHeliMissile 专属音效与 HUD 武器槽/锁定状态。
-- 验证：`t143_batch92.mjs` 69/69 双端；`t133` 40/0、`t136` 38/0、`t141` 33/0、`t137` 49/0、`t130` 22/0、`t132` 31/0；`test_smoke.sh` **7/7 通过**；`check.sh` / `preflight.sh` 通过；全量 `t102–t143` 全量 `t102–t143` **42/42 全部通过**（`full_20261227_011052.log`）。
-- Git：tag `v92`（见 HANDOFF）；GitHub Release v92 资产 `mission-action-v92.html` / `.sha256`；线上 release `7723673048683400413`（finished）。
-
-## 当前基线校验值（v93）
-
-- 源码构建产物：`使命行动.html`
-- 大小：**2,801,132** 字节
-- sha256：`f7774bc2f29f804954a94df78974ce2ad92d5da25cc5a7788d9cf432afb77b12`
-- Git tag：`v93`（commit `33423e1`，见 `docs/HANDOFF.md`）
-- 变更：取消「未知信号」隐藏发现奖励 + 5 张隐藏专属名片（CARDS 372 张全部为普通名片）；删除大厅 `btnHidden`/`hiddenBadge`、`UI.openHidden`、`spawnHiddenCache/updateHiddenCache/collectHiddenCache`、`HIDDEN_CARDS/grantHiddenReward/hiddenRewardStatus`；`migrateSave/loadSave/mergeSaves` 清理旧版 `hiddenFound/hiddenLog` 遗留字段；新手指引第 3 步改为任务/通行证。
-- 验证：`t139_batch88.mjs` 43/0 双端；`t140_batch89.mjs` 21/0；`balance_report --no-match` issues=0（cards 372 / publicCards 372 / hiddenCards 0）；`test_smoke.sh` **7/7 通过**（t143/t142/t141/t140/t139/t107/t137）；`check.sh`/`preflight.sh` 通过；线上 release `7723763086020955351`（finished）。
-
-## 当前基线校验值（v94.1）
-
-- 源码构建产物：`使命行动.html`
-- 大小：**2,808,930** 字节
-- sha256：`928e4449fe9ec82b7b6b86e2888a4bfb0694024aa88dcda2b5e397209a7962dd`
-- Git tag：`v94.1`（基于 v94 `9388670`，见 `docs/HANDOFF.md`）
-- 变更：电脑端游戏内取消键位操作提示（开镜/收镜、奔跑、手雷、载具变焦/锁定/登车、配装条等，触屏提示保留）；大厅主按钮删「配装/生存模式」改「排行榜/每日任务」并与训练场对调；右侧菜单删「排行榜/每日任务/枪皮」且角色/背包/枪械改装置顶；枪械皮肤并入枪械改装第 7 分类（装备/随机/原厂/筛选/持久化、背包直达、近战仅皮肤）。
-- 验证：`t146_v94_ui_refined.mjs` **32/0** 双端；受影响回归 `t106` 37/0、`t109` 36/0、`t110` 24/0、`t112` 52/0、`t113` 28/0、`t124` 28/0、`t142` 36/0、`t143` 69/0、`t145` 28/0；`test_smoke.sh` **8/8 通过**（t146/t143/t142/t141/t140/t139/t107/t137：32/69/36/33/21/43/31/49 全 0 失败）；`balance_report --no-match` issues=0；`check.sh`/`preflight.sh` 通过。
-- 发布：线上 `app_17mdm67kryn` release `7724188173068274626`（finished）；GitHub Release `v94.1` 资产 `mission-action-v94.1.html` / `.sha256`。
-
-## 当前基线校验值（v94.2）
-
-- 源码构建产物：`使命行动.html`
-- 大小：**2,812,388** 字节
-- sha256：`bd7aafde034af9220e060a20feb50dc4d2329b5bef71016ee32da69b32af9689`
-- Git tag：`v94.2`（基于 v94.1 `a72c9fb`，分支 `feat/v94.2-bfv-skull`，见 `docs/HANDOFF.md`）
-- 变更：第 96 批回溯到 v94 生产线——击杀骷髅头改为战地 V 风格：普通白色头骨（圆颅顶 V 形缺口、倾斜大眼窝、倒心形鼻孔、4 颗上牙）；爆头橙色 `#f78c0b` 头骨并在额头带贯通颅顶的闪电形镂空；两版均为单 path + evenodd 24×24 SVG；位置/堆叠 3 枚/2.6s 消失逻辑不变。
-- 验证：`t147_batch96.mjs` 双端 **18/0**；受影响回归 `t133` 40/0、`t141` 33/0、`t124` 28/0、`t125` 48/0；冒烟 9 项中 `t147/t146/t143/t142/t141/t140/t139/t137` 全部通过（18/32/69/36/33/21/43/49），`t107` 首次冒烟因开局倒计时等待 15s 超时偶发失败、加固为 30s 并强制 playing（仅测试 setup）后单跑 31/0；`check.sh`/`preflight.sh` 通过。
-- 发布：线上 `app_17mdm67kryn` release `7724200160791825391`（finished）；GitHub Release `v94.2` 资产 `mission-action-v94.2.html` / `.sha256`。
+- 变更：大厅模式格统一黑底——`melee/pistol/shotgun` 取消专属橙色（暖色）底色与橙色左边线，未选中时与其他模式格一致为 `rgba(10,15,20,.88)` 黑底 + 默认灰色左线；`.qchip.on` 选中态橙色渐变不变。
+- 验证：`t148_v943_hall_chips.mjs` 17/0 双端；`t145` 28/0、`t146` 32/0；默认冒烟 **10/10 全部通过**（t148/t147/t146/t143/t142/t141/t140/t139/t107/t137）；`check.sh` / `preflight.sh` 通过。
+- Git：tag `v94.3`；GitHub Release v94.3 资产 `mission-action-v94.3.html` / `.sha256`；线上 release `7724224148314590155`（finished）。

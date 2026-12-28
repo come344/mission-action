@@ -2,6 +2,17 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.3 / 第 97 批（大厅模式格统一黑底）— 2026-12-28
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.3 / 第 97 批（v94 生产线 UI 配色修订）/ package 94.3.0**（基于 v94.2 `258bb79`，分支 `feat/v94.2-bfv-skull`） |
+| 改动 | `src/01_head.html` 删除 `.qchip[data-mode="melee"]` / `[data-mode="pistol"]` / `[data-mode="shotgun"]` 三条专属橙色（暖色）半透明背景与橙色左边线规则；三种模式与其他未选中模式格统一沿用 `.qchip` 黑色底 `rgba(10,15,20,.88)` + 默认灰色左边线 `#5b6b7a`，不再单独高亮。`.qchip.on` 选中态橙色渐变选中指示保持不变。 |
+| 测试 | 新增 `tests/regression/t148_v943_hall_chips.mjs` 双端 **17/0**（静态无三种专属 qchip 规则；桌面/手机 14 格中 melee/pistol/shotgun 均为黑底、无渐变、默认灰左线；其余未选中模式格均为黑底；选中态仍橙色渐变；双端截图 `t148_hall_modes_pc.png` / `t148_hall_modes_mb.png` 人工复核通过）；适配 `t145_batch94.mjs` 静态断言（不再要求 shotgun 专属高亮，28/0）。`scripts/test_smoke.sh` 扩为 10 项（头部加入 t148）。 |
+| 回归 | `t148` 17/0、`t145` 28/0、`t146` 32/0；默认冒烟 **10/10 全部通过**（t148/t147/t146/t143/t142/t141/t140/t139/t107/t137） |
+| 构建 / 发布 | 产物 **2,812,152 字节**，sha256 `ddd8539aeb4c652223b78437004b28287d385102ad8997316497cf565bc15b84`；tag `v94.3`；GitHub Release `v94.3`；线上 app `app_17mdm67kryn` release `7724224148314590155` finished（上一版 v94.2 release `7724200160791825391`）。 |
+| 交接注意 | 不要恢复 melee/pistol/shotgun 的专属橙色背景/左边线；仅 `.qchip.on` 选中态使用橙色渐变；后续新特殊模式若要高亮，必须避免破坏「未选中统一黑底」的约定。 |
+
 ## 0. v94.2 / 第 96 批（击杀骷髅头改为战地 V 风格：普通白 / 爆头橙闪电）— 2026-12-28
 
 | 项目 | 值 |
@@ -50,25 +61,25 @@
 | 构建 / 发布 | 产物 **2,801,132 字节**，sha256 `f7774bc2f29f804954a94df78974ce2ad92d5da25cc5a7788d9cf432afb77b12`；tag `v93` = `33423e1`（已推 main）；线上 app `app_17mdm67kryn` release `7723763086020955351` finished |
 | 交接注意 | 不要恢复 `/未知信号`、`HIDDEN_CARDS`、`btnHidden`、`hiddenCache`、`hiddenFound/hiddenLog`（旧存档字段只做删除清理）；一键解锁（`hiddenUnlockAll` 设置项）保留，与本轮取消的「隐藏发现」无关；overhaul 分支 `feature/rendering-tacz-overhaul`（PR #1）在其自身分支继续，合并时注意 package.json 版本与 g4/g5/g1 小冲突 |
 
-## 1. 当前快照（v94.2）
+## 1. 当前快照（v94.3）
 
 | 项目 | 值 |
 | --- | --- |
-| 当前批次 / 版本 | **v94.2 / 第 96 批（击杀骷髅头改为战地 V 风格：普通白 / 爆头橙闪电）/ package 94.2.0** |
-| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；tag `v94.2` = `bb079f2`（产品提交）；`main` 另含 tag 后的 t140 时间戳偶发测试加固（不改产品与产物）；上一 tag `v94.1` = `b9a5feb`（其测试抗偶发跟进 `a72c9fb`） |
+| 当前批次 / 版本 | **v94.3 / 第 97 批（大厅模式格统一黑底）/ package 94.3.0** |
+| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；tag `v94.3`（当前提交）；上一 tag `v94.2` = `bb079f2`（main 含其后的 t140 时间戳偶发测试加固 `258bb79`） |
 | 线上应用 | `app_17mdm67kryn`（https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn） |
-| 当前线上 release | **v94.2：`7724200160791825391`（finished）**；上一版 v94.1：`7724188173068274626`（finished） |
+| 当前线上 release | **v94.3：`7724224148314590155`（finished）**；上一版 v94.2：`7724200160791825391`（finished） |
 | 构建产物 | 仓库根 `使命行动.html`（Git 忽略；`bash scripts/build.sh` 生成） |
-| 产物大小 / sha256（v94.2） | **2,812,388 字节** / `bd7aafde034af9220e060a20feb50dc4d2329b5bef71016ee32da69b32af9689` |
+| 产物大小 / sha256（v94.3） | **2,812,152 字节** / `ddd8539aeb4c652223b78437004b28287d385102ad8997316497cf565bc15b84` |
 | 更新时间 | 2026-12-28（UTC+8） |
-| 当前工作区 | v94.2 提交并推送后保持干净（含交接文档） |
+| 当前工作区 | v94.3 提交并推送后保持干净（含交接文档） |
 
 ## 2. 当前游戏规模
 
 - 地图 **35** 张：`G.STD_MAPS = 27`、`G.ARMOR_MAPS = 8`、`G.WAR_MAPS = 7`；42 项连通性（35 图 + 7 大战场加宽版）通过。
 - 模式 **14** 种：`tdm, dom, sd, koth, kc, ffa, gg, sniper, melee, pistol, surv, war, armor, shotgun`。
 - 数据池：武器 **328**、名片 **372**（公开 372 + 隐藏 0）、枪皮肤 **320**、角色/服装 **386**；存档版本 `G.SAVE_VERSION = 3`。
-- 源码：`build.manifest.json` 6 组共 12 个 JS 文件 + 2 个 HTML + build.py；`g4_game` 拆为 4 段、`g5_ui` 拆为 4 段；活跃回归 **45 个（t102–t147）**。
+- 源码：`build.manifest.json` 6 组共 12 个 JS 文件 + 2 个 HTML + build.py；`g4_game` 拆为 4 段、`g5_ui` 拆为 4 段；活跃回归 **46 个（t102–t148）**。
 
 ## 3. 第 92 批（v92）完成内容
 

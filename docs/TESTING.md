@@ -27,8 +27,8 @@ bash scripts/check.sh                        # 语法 + ESLint + 跨文件声明
 bash scripts/preflight.sh                    # AI 交接门禁（改 src/ 必须同步文档/版本/测试）
 bash scripts/build.sh                        # 构建仓库根 使命行动.html（可加 --out / --cloud-api）
 bash scripts/test_one.sh t140_batch89.mjs    # 单跑（双端；日志写入 tests/logs/）
-bash scripts/test_smoke.sh                   # check+build+t147+t146+t143+t142+t141+t140+t139+t107+t137（约 11–14 分钟）
-bash scripts/test_full.sh                    # 全量 t102–t147（顺序，约 45–65 分钟）
+bash scripts/test_smoke.sh                   # check+build+t148+t147+t146+t143+t142+t141+t140+t139+t107+t137（约 12–15 分钟）
+bash scripts/test_full.sh                    # 全量 t102–t148（顺序，约 45–65 分钟）
 bash scripts/test_full.sh t143_batch92.mjs t142_batch91.mjs
 node --test server/cloud-sync.test.mjs       # 云后端自测
 node scripts/balance_report.mjs              # 平衡/地图体检（--no-match 跳过 30s 自动对局；--json）
@@ -36,10 +36,10 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 ```
 
 - `scripts/test_full.sh` 不因单个失败中止，会把每个日志写入 `tests/logs/full_<时间>.log` 与 `.summary.txt`；失败退出码非 0。
-- 不要并行跑多个浏览器测试（机器负载高会拖慢并放大超时）；CI 的 `smoke` job 顺序跑 9 个核心测试（t147/t146/t143/t142/t141/t140/t139/t107/t137）。
+- 不要并行跑多个浏览器测试（机器负载高会拖慢并放大超时）；CI 的 `smoke` job 顺序跑 10 个核心测试（t148/t147/t146/t143/t142/t141/t140/t139/t107/t137）。
 - `scripts/balance_report.mjs` 输出写入 `tests/logs/balance_report.json`，不发送遥测；`--no-match` 仅做数据/地图检查（约 10 秒）。
 
-## 3. 活跃回归清单（t102–t147）
+## 3. 活跃回归清单（t102–t148）
 
 | 测试文件 | 验收主题（取自文件头注释） |
 | --- | --- |
@@ -88,6 +88,7 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 | `t145_batch94.mjs` | 第 94 批验收：「霰弹对决」模式（4v4/300s/40 杀/排位，36 把霰弹池，统一规则/禁技能海克斯被动/禁拾取非霰弹）与云港物流城地面黄色横条 Z-fighting 闪烁修复（普通 94m / 大战场 136m 导流线几何高度防共面）；双端 28 项。 |
 | `t146_v94_ui_refined.mjs` | v94 修订验收：① 电脑端移除游戏内键位操作提示（开镜/收镜、奔跑、手雷蓄力、视角切换、载具变焦/锁定/登车、配装条），触屏反馈保留；② 大厅主按钮删除配装/生存模式改为排行榜/每日任务并与训练场对调，右侧删除排行榜/每日任务/枪皮且角色/背包/枪械改装置顶；③ 枪械皮肤并入枪械改装第 7 分类（装备/随机/原厂/筛选/持久化、背包直达、近战仅皮肤）；双端 32 项。 |
 | `t147_batch96.mjs` | 第 96 批（v94.2 回溯）验收：击杀骷髅改为战地 V 风格实体头骨——圆颅顶中央 V 形缺口、倾斜大眼窝、倒心形鼻孔、4 颗上牙；普通击杀白色、爆头橙色（#f78c0b）并在额头带贯通颅顶的闪电形镂空；双端 SVG 镂空点位/游戏内 3 枚堆叠/尺寸 22px 桌面 18px 手机/截图人工复核；双端 18 项。 |
+| `t148_v943_hall_chips.mjs` | 第 97 批（v94.3）验收：大厅模式格统一黑底——近战对决 / 手枪对决 / 霰弹对决取消橙色（暖色）底色与专属左边线，未选中时与普通模式格同为 `rgba(10,15,20,.88)` 黑底 + 默认灰色左线、无渐变；其余未选中模式格保持黑底；仅 `.qchip.on` 选中态保留橙色渐变；双端计算样式实测 + 截图人工复核，17 项。 |
 
 ## 4. 已知偶发失败与处理
 
@@ -106,7 +107,7 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 
 ## 5. 如何为新批次写验收测试
 
-1. 命名：当前最后是 `t147_batch96.mjs`，下一批用 `tests/regression/t148_batchXX.mjs`，依次递增。
+1. 命名：当前最后是 `t148_v943_hall_chips.mjs`，下一批用 `tests/regression/t149_batchXX.mjs`，依次递增。
 2. 文件头统一路径头（复制即可，禁止写绝对路径）：
 
 ```js

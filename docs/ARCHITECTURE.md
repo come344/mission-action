@@ -100,7 +100,7 @@ three.min.js  (r157，内联为独立 <script>)
 
 ## 3. 数据与接口速查
 
-- **新增模式**：`g1_data.js` 的 `MODES`/`MODE_WEAPON`/`NO_SKILL_MODES` → `g4_game.js` 的 `makeProfile/rollRoster/startBattle/noHex/ggFair/onKill/checkMatchEnd/getHudScore/scoreText/canZone/拾取/切配装/复活` → `g5_ui.js` 的 `modeSub/deploy` → `02_ui.html` 静态计数 + `01_head.html` 高亮 → 更新模式数断言测试。第 94 批新增 `shotgun` 霰弹对决（4v4/300s/40 杀/排位，`MODE_WEAPON.shotgun` 36 把、`NO_SKILL_MODES` 含 shotgun、`ggFair` 统一规则、`applyShotgunWeapon` 复活三槽统一）。
+- **新增模式**：`g1_data.js` 的 `MODES`/`MODE_WEAPON`/`NO_SKILL_MODES` → `g4_game.js` 的 `makeProfile/rollRoster/startBattle/noHex/ggFair/onKill/checkMatchEnd/getHudScore/scoreText/canZone/拾取/切配装/复活` → `g5_ui.js` 的 `modeSub/deploy` → `02_ui.html` 静态计数 + `01_head.html` 高亮 → 更新模式数断言测试（第 97 批起 `melee/pistol/shotgun` 不单独高亮，统一 `.qchip` 黑底，仅 `.qchip.on` 选中态橙色渐变）。第 94 批新增 `shotgun` 霰弹对决（4v4/300s/40 杀/排位，`MODE_WEAPON.shotgun` 36 把、`NO_SKILL_MODES` 含 shotgun、`ggFair` 统一规则、`applyShotgunWeapon` 复活三槽统一）。
 - **新增地图**：`g1_data.js` 的 `MAPS`（+池数组）→ `g2_world.js` 的 `BLD_STYLE/DOM_EXTRA/theme` + `layXxx` → 跑 `G.validateMapConnectivity` + `t107/t108/t137/t140`；大战场加宽布局必须按 `S` 缩放或使用 `armorVariantLayout`。
 - **新增存档字段**：`defaultSave` 默认值 → `loadSave` 规范化 → `G.SAVE_VERSION++` + `SAVE_MIGRATIONS[旧版本]` → `mergeSaves` 合并规则 → fixtures 测试。
 - **新增稀有奖励（第 93 批后）**：数据表 + 发奖入口 + 持久化字段 + `mergeSaves` + 弹窗入口 + 测试；不要再恢复「未知信号/隐藏发现」这类局内隐藏奖励。
@@ -111,10 +111,10 @@ three.min.js  (r157，内联为独立 <script>)
 ## 4. 测试与工具架构
 
 - `tests/lib/cdp.mjs`：零依赖 CDP 驱动；**默认固定 `Math.random` 种子 0x88C0FFEE**（mulberry32，可由 `launch({seed})` 覆盖、`seed:false` 关闭）并标记 `navigator.webdriver=true`（自动化环境跳过新手引导自动弹窗，避免阻塞既有测试）；`shot()` 自动 `mkdir -p`；返回 `seed/resetRandom`。
-- `tests/regression/t102–t147`：45 个双端批次验收，各自解析 `ROOT/FILE/DIR`，不硬编码机器路径。
+- `tests/regression/t102–t148`：46 个双端批次验收，各自解析 `ROOT/FILE/DIR`，不硬编码机器路径。
 - `scripts/check.sh`：node syntax + python syntax + 测试语法 + 跨文件顶层声明冲突 + ESLint（`no-redeclare/no-undef/no-dupe-keys/no-unreachable/no-constant-condition/no-func-assign/no-obj-calls/no-unsafe-negation/valid-typeof`）+ 硬编码路径检查。
 - `scripts/preflight.sh`：改动 `src/` 时强制同一批修改 `docs/HANDOFF.md / CHANGELOG.md / docs/RELEASES.md / package.json / tests/regression/*`，并阻止构建产物/归档/截图日志进入暂存区。
-- `scripts/test_smoke.sh`：默认 `t143_batch92 + t142_batch91 + t141_batch90 + t140_batch89 + t139_batch88 + t107_clip_fix + t137_batch86`（7 个核心测试，约 10–13 分钟）；GitHub Actions `smoke` job 使用 Chromium 执行。
+- `scripts/test_smoke.sh`：默认 `t148_v943_hall_chips + t147_batch96 + t146_v94_ui_refined + t143_batch92 + t142_batch91 + t141_batch90 + t140_batch89 + t139_batch88 + t107_clip_fix + t137_batch86`（10 个核心测试，约 12–15 分钟）；GitHub Actions `smoke` job 使用 Chromium 执行。
 - `scripts/balance_report.mjs`：本地无头体检（`--no-match` 不跑自动对局，默认跑 30s TDM 模拟）；不发送遥测。
 
 ## 5. 历史坑点（改动前必读）

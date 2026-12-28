@@ -18,7 +18,7 @@ const J = s => JSON.parse(s);
 
 // ---------- 静态源码检查 ----------
 chk('源码：MODES 新增霰弹对决 shotgun（4v4/300s/40杀/排位）；NO_SKILL_MODES 与 MODE_WEAPON.shotgun 已注册', /id: 'shotgun', name: '霰弹对决', short: 'SHOTGUN', team: 4, time: 300, target: 40, ranked: true/.test(HTML) && /NO_SKILL_MODES = \[[^\]]*'shotgun'/.test(HTML) && /shotgun: WEAPONS\.filter\(w => w\.cls === '霰弹枪'\)/.test(HTML));
-chk('源码：霰弹对决统一规则/拾取限制/复活/配装禁用/模式计分/结算/CSS 高亮均已接线', /mode === 'shotgun'\) \{ const _sg/.test(HTML) && /applyShotgunWeapon/.test(HTML) && /霰弹对决仅可拾取霰弹枪/.test(HTML) && /霰弹对决仅限霰弹枪：本模式不能切换配装组/.test(HTML) && /霰弹对决 · 仅霰弹枪/.test(HTML) && /qchip\[data-mode="shotgun"\]/.test(HTML));
+chk('源码：霰弹对决统一规则/拾取限制/复活/配装禁用/模式计分/结算均已接线，大厅模式格统一黑底（第 97 批取消专属高亮）', /mode === 'shotgun'\) \{ const _sg/.test(HTML) && /applyShotgunWeapon/.test(HTML) && /霰弹对决仅可拾取霰弹枪/.test(HTML) && /霰弹对决仅限霰弹枪：本模式不能切换配装组/.test(HTML) && /霰弹对决 · 仅霰弹枪/.test(HTML) && !/qchip\[data-mode="(melee|pistol|shotgun)"\]/.test(HTML));
 chk('源码：大厅静态计数 14 种模式 / 35 张地图 + modeSub shotgun', /14 种模式 · 35 张地图/.test(HTML) && /id="quickModeCount">14 种/.test(HTML) && /case 'shotgun': return '4v4 · 霰弹 ' \+ n \+ ' 杀'/.test(HTML));
 chk('源码：云港物流城黄色导流线改为独立抬高贴地层（y=0.10 / h=0.025），灰色传送带 y=0.10 / h=0.015，不与地台 y=0.08 共面', /B\.addBox\(0, -4 \+ i \* 4\.4, 6\.2, 0\.5, 0\.025, yellow, \{ y: 0\.10, kind: 'floor', noCollide: true \}\)/.test(HTML) && /B\.addBox\(0, -9, 1\.2, 20, 0\.015, steelD, \{ y: 0\.10, kind: 'floor', noCollide: true \}\)/.test(HTML));
 

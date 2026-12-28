@@ -3,6 +3,11 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.3 — 第 97 批（2026-12-28，大厅模式格统一黑底）
+- **模式格配色统一**：`src/01_head.html` 删除 `.qchip[data-mode="melee"]`、`.qchip[data-mode="pistol"]`、`.qchip[data-mode="shotgun"]` 三条专属橙色（暖色）半透明背景与橙色左边线规则；近战对决 / 手枪对决 / 霰弹对决与其他未选中模式格一致，统一采用 `.qchip` 黑色底 `rgba(10,15,20,.88)` 与默认灰色左边线 `#5b6b7a`。`.qchip.on` 选中态橙色渐变选中指示保持不变。
+- **测试**：新增 `tests/regression/t148_v943_hall_chips.mjs` 双端 **17/0**（静态规则 + 14 格计算样式：三种模式黑底/无渐变/默认灰左线、其余未选中模式格黑底、选中态橙色渐变、双端截图人工复核）；`t145_batch94.mjs` 适配静态断言后 28/0；`t146_v94_ui_refined.mjs` 32/0；`scripts/test_smoke.sh` 扩为 10 项并加入 t148。
+- **构建与发布**：产物 **2,812,152 字节**，sha256 `ddd8539aeb4c652223b78437004b28287d385102ad8997316497cf565bc15b84`；tag `v94.3`；线上 `app_17mdm67kryn` release `7724224148314590155`（finished）；GitHub Release `v94.3`。
+
 ## v94.2 — 第 96 批（2026-12-28，击杀骷髅头改为战地 V 风格：普通白 / 爆头橙闪电）
 - **战地 V 风格头骨 SVG**：`src/g5_defs.js` 新增普通版 `G.SKULL_SVG` 与爆头版 `G.SKULL_SVG_HS`（24×24 单 path + `evenodd`，7 段子路径 = 外轮廓 + 2 眼窝 + 鼻孔 + 3 牙缝）；圆颅顶带中央 V 形缺口、倾斜大眼窝（左右分离）、倒心形鼻孔、4 颗上牙；爆头版额头中央为贯通颅顶的闪电形镂空。
 - **普通白 / 爆头橙**：`src/g5_ui.js` `killSkullIcon(head)` 按是否爆头选用两版 SVG；`src/01_head.html` 普通白色 `#fff`，爆头改为战地 V 橙 `#f78c0b` 配橙色投影（旧红色 `#ff3b30` 移除）；`#killSkull` 的位置、最多 3 枚堆叠与 2.6 秒消失逻辑保持不变。
