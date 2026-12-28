@@ -162,6 +162,7 @@
 - `bash scripts/test_smoke.sh`（t153/t152/t151/t150/t149/t148/t147/t146/t143/t142/t141/t140/t139/t107/t137）：**15/15 全部通过，0 失败**（`SMOKE_EXIT=0`）。
 - `bash scripts/check.sh`（含 ESLint）、`node --test server/cloud-sync.test.mjs` 1/1、`node scripts/balance_report.mjs --no-match` issues=0（44 图 + 9 宽版连通 53/53）。
 - 构建 **2,948,683 字节**，sha256 `2070099b7733d10d8021e97ade1e9a270bb0e90fa8b4c580b8285764f164a399`；线上 `app_17mdm67kryn` release `7724363476055542741` status **finished**。
+- GitHub Actions `ci`：源码 main `f819229` run `52316605695`、tag `v94.8` run `52316621516`、文档跟进 main `8fc770a` run `52316969014` 均 **success**（check-and-build 与 smoke 双 job 通过）。
 - 未重跑 51 项全量（沿用上批策略：新增专项 + 15 项核心冒烟全覆盖）。
 
 ### 第 101 批（2026-12-28）
