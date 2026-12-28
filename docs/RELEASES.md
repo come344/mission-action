@@ -5,6 +5,7 @@
 
 | 批次 / tag | 主要主题 | 产物字节数 | release_id | 状态 |
 | --- | --- | ---: | --- | --- |
+| v96-M8.0 checkpoint（分支 `feature/v96-core-modernization`，未发布） | M8.0 第一人称诊断环境：默认关闭 Viewmodel Debug（结构化环形缓冲 + 3D locator/Anchor/包围盒覆盖层 + 设置开关）；实测定位 14Hz 高频 anchor bob 根因；未改 31 枪白名单/平衡/单机化、未线上发布 | — | — | 未发布（dev） |
 | v96-M7.3 checkpoint（分支 `feature/v96-core-modernization`，未发布；commit `e9e8e90`） | 大厅入口重排：主按钮 快速作战/排位赛/训练场/排行榜/每日任务（删配装与生存模式旧入口）；右侧前三位 角色/背包/枪械改装，删除枪皮与每日任务入口；新增本地生涯排行榜（仅真实本地数据）；枪械皮肤并入枪械改装第 7 分类（320 卡片/筛选/随机/恢复原厂/360° 预览）；t161 51/51、t154 40/40、全量 9/9；CI run `52148652999` PASS；未改 31 枪白名单/平衡/单机化、未线上发布 | 2,882,249 | — | 未发布（dev） |
 | v96-M7.2 checkpoint（分支 `feature/v96-core-modernization`，未发布；commit `6ff1d84`） | 电脑端取消游戏内操作提示：移除右键开镜/收镜、双击 W 奔跑、长按 G 握雷等 PC toast；清理 PC 视角/载具变焦/登车/载具 HUD/配装条/海克斯/连杀键位文案；事件/战斗提示与手机触屏反馈保留；t160 18/18、smoke/full 8/8；未改 31 枪白名单/平衡/单机化、未线上发布 | 2,867,948 | — | 未发布（dev） |
 | v96-M7.1 checkpoint（分支 `feature/v96-core-modernization`，未发布；commit `3509420`） | 小范围收尾：`_texCache` 有界/防碰撞/owner 安全释放/统计；真实官方 TaCZ JAR 导入/重复导入/刷新恢复/清除/内存验证（修复 activeMissing 恢复崩溃）；全 14 模式轻量 Smoke；报告 M1 四枪与 D5 表述修正；新增 31 枪私有本地构建脚本 `scripts/build_local.sh`；t158 18/18、t159 8/8、核心单测 8/8；未改白名单/平衡/单机化、未线上发布；本地全量/冒烟 7/7，CI run `52133143177` PASS | 2,868,458 | — | 未发布（dev） |

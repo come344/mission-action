@@ -1220,12 +1220,13 @@ const UI = G.UI = {
         if ((S.settings.autoLandscape !== false) === want) return;
         S.settings.autoLandscape = want; G.persist(); Game.resize();   // 立即按所选方向重排布局（两种模式都可直接玩）
         this.toast(want ? '📱 已切换为横屏模式（竖持自动横屏）' : '📱 已切换为竖屏模式（竖屏直接游玩，无限制）');
-      } else if (k === 'invertY' || k === 'sfx' || k === 'music' || k === 'scorePop' || k === 'nameCard' || k === 'touchSimple' || k === 'fxEnh' || k === 'powerSave' || k === 'oneTapADS' || ASSIST_KEYS.indexOf(k) >= 0) {
+      } else if (k === 'invertY' || k === 'sfx' || k === 'music' || k === 'scorePop' || k === 'nameCard' || k === 'touchSimple' || k === 'fxEnh' || k === 'powerSave' || k === 'oneTapADS' || k === 'vmDebug' || ASSIST_KEYS.indexOf(k) >= 0) {
         if (!!S.settings[k] === want) return;
         S.settings[k] = want;
         if (k === 'nameCard' && !want && this.hideKillCard) this.hideKillCard();
         if (k === 'touchSimple') { this.applyTouchLayout(); this.toast(want ? '📱 已开启简易触控：姿态合并 + 半蹲键奔跑变滑铲' : '📱 已关闭简易触控：显示全部按键'); }
         if (k === 'oneTapADS') this.toast(want ? '🎯 已开启一键开镜开火：按「开火」自动先开镜再射击' : '🎯 已关闭一键开镜开火');
+        if (k === 'vmDebug') { if (G.TaczRuntime && G.TaczRuntime.setDebug) G.TaczRuntime.setDebug({ enabled: want, overlay: want }); this.toast(want ? '🔧 已开启第一人称 Viewmodel Debug（只读诊断覆盖层）' : '🔧 已关闭第一人称 Viewmodel Debug'); }
         if (k === 'fxEnh') { if (Game.refreshGfx) Game.refreshGfx(); this.toast(want ? '✨ 已开启画质增强' : '✨ 已关闭画质增强（直接渲染）'); }
         if (k === 'powerSave') { Game._nextFrameT = null; if (Game.refreshGfx) Game.refreshGfx(); this.toast(want ? '🔋 已开启手机省电模式：最高 60 帧 · 降渲染精度 · 精简后处理' : '🔋 已关闭手机省电模式：恢复当前画质档与帧数上限'); }
         if (ASSIST_KEYS.indexOf(k) >= 0) { this.applyAssistToPlayer(k); this.syncAutoButtons(); }
@@ -2452,6 +2453,7 @@ const UI = G.UI = {
       <div class="setRow"><span>🖥 HUD 信息透明度（血量 / 弹药 / 小地图 / 播报）</span><div class="mini"><input type="range" min="0.3" max="1" step="0.05" value="${st.hudAlpha != null ? st.hudAlpha : 1}" data-opt="hudAlpha"><b id="val_hudAlpha" style="width:38px;text-align:right">${Math.round((st.hudAlpha != null ? st.hudAlpha : 1) * 100)}%</b></div></div>
       <div class="setRow"><span>🖥 HUD 信息大小（血量 / 弹药 / 比分 / 小地图）</span><div class="mini"><input type="range" min="0.8" max="1.25" step="0.05" value="${st.hudScale != null ? st.hudScale : 1}" data-opt="hudScale"><b id="val_hudScale" style="width:38px;text-align:right">${Math.round((st.hudScale != null ? st.hudScale : 1) * 100)}%</b></div></div>
       <div class="setRow"><span>✨ 画质增强（SMAA 抗锯齿 · 基础光影 · 脏镜 / 太阳耀斑）</span>${tg('fxEnh', st.fxEnh !== false, '开启', '关闭')}</div>
+      <div class="setRow"><span>🔧 Viewmodel Debug（第一人称视模：Anchor / 包围盒 / muzzle / sight / 握把 locator 与动画状态，默认关闭）</span>${tg('vmDebug', !!st.vmDebug, '开启', '关闭')}</div>
       <div class="setRow"><span>📱 屏幕方向（横/竖屏都可玩）</span><div class="mini" style="flex:0 0 auto"><button class="miniB${st.autoLandscape !== false ? ' on' : ''}" data-act="setOpt" data-val="autoLandscape" data-opt="1" style="white-space:nowrap">横屏</button><button class="miniB${st.autoLandscape === false ? ' on' : ''}" data-act="setOpt" data-val="autoLandscape" data-opt="0" style="white-space:nowrap">竖屏</button></div></div>
       <div class="miniNote" style="margin-top:-3px">两种方向都不限制、不弹强制横屏遮罩：<b>横屏</b>＝手机竖持时自动旋转成横屏布局，横持原生横屏；<b>竖屏</b>＝保持手机真实竖屏布局，大厅 / 设置 / 部署 / 排位匹配 / 战斗全部可直接操作。随时切换，手机横竖拿都能玩。</div>
       <div class="setRow"><span>🎨 画质档位（分辨率上限 · 阴影 · 后处理 · 光效 · 星空）</span><div class="mini" style="flex-wrap:wrap;justify-content:flex-end">${((G.GFX_ORDER && G.GFX_ORDER.length) ? G.GFX_ORDER : ['low', 'mid', 'high', 'ultra', 'cinematic']).map(q => { const qp = (G.GFX_PRESETS && G.GFX_PRESETS[q]) || {}; return '<button class="miniB' + (st.quality === q ? ' on' : '') + '" data-act="setQuality" data-val="' + q + '" title="' + (qp.desc || '') + '">' + (qp.label || q) + '</button>'; }).join('')}</div></div>

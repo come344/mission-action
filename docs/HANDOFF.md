@@ -2,6 +2,13 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## v96 主线（2026-12-28）—— M8 专项修复进行中（M8.0 诊断环境）
+
+- 分支 `feature/v96-core-modernization`，从 M7.3 docs `7763664` 继续；不改 main、不移动 `v96` tag、不线上发布、不扩枪包/WebGPU/武器平衡。
+- **M8.0**：新增默认关闭的 `TaczRuntime.setDebug/debugStart/debugFrames` 诊断环形缓冲 + `Viewmodel Debug` 3D 覆盖层（Anchor/包围盒/muzzle/sight/左右握把 locator）与设置开关 `vmDebug`；默认关闭、不逐帧 console。
+- 诊断根因：M4A1 行走时 anchor 额外 bob 为 `sin(p.bobT*9.5)`（约 14Hz，xRange 0.0086m），与相机 bob 不同频；M8.2 修复。
+- 进度与精确下一步见 `docs/M8_PROGRESS.md`；测试 `tests/regression/t162_v96_m8_fp.mjs`（分段 `M8_SECTION`）。
+
 ## v96 主线（2026-12-28）—— M7.3 小修：大厅入口重排、本地生涯排行榜与枪械皮肤并入枪械改装
 
 | 项目 | 值 |

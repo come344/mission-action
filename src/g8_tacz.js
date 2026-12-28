@@ -15,6 +15,106 @@
     active: false, imported: 0, _vmRec: null, _actorCache: new Map(), _models: new Map(),
     cacheState: 'idle', cacheError: '', cacheReady: Promise.resolve(null), _cacheDB: 'tacz_rt_cache_v1',
     anchor: { pos: [0.17, -0.15, -0.40], rot: [0.02, -0.055, 0.015], ads: [-0.012, -0.105, -0.34] },
+    /* v96-M8.0：第一人称诊断默认关闭；开启后仅记录轻量环形缓冲 + 可选只读覆盖层，不向控制台逐帧输出 */
+    debug: { enabled: false, overlay: false, recording: false, maxFrames: 240, frames: [], last: null, el: null, helperRec: null, helper: null, _lastDomT: 0 },
+
+    setDebug(opts) {
+      opts = opts || {}; const D = this.debug;
+      if (opts.enabled != null) D.enabled = !!opts.enabled;
+      if (opts.overlay != null) D.overlay = !!opts.overlay;
+      if (opts.recording != null) D.recording = !!opts.recording;
+      if (opts.maxFrames != null) D.maxFrames = Math.max(1, Math.min(3600, opts.maxFrames | 0));
+      if (!D.enabled && !D.overlay) D.overlay = false;
+      if (D.overlay) this._ensureDebugOverlay(); else if (D.el) D.el.style.display = 'none';
+      if (this._vmRec) this._syncDebugHelper(this._vmRec);
+      return this.debugMeta();
+    },
+    debugMeta() { const D = this.debug; return { enabled: D.enabled, overlay: D.overlay, recording: D.recording, maxFrames: D.maxFrames, frames: D.frames.length }; },
+    debugClear() { this.debug.frames.length = 0; this.debug.last = null; },
+    debugStart(maxFrames) { this.setDebug({ enabled: true, recording: true, maxFrames: maxFrames || 600 }); this.debugClear(); return this.debugMeta(); },
+    debugStop() { this.debug.recording = false; return this.debugMeta(); },
+    debugFrames() { return this.debug.frames.slice(); },
+    _ensureDebugOverlay() {
+      if (typeof document === 'undefined') return null;
+      let el = this.debug.el || document.getElementById('taczVmDebug');
+      if (!el) {
+        el = document.createElement('pre'); el.id = 'taczVmDebug';
+        el.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:9999;margin:0;padding:6px 8px;background:rgba(4,9,14,.78);color:#8ff6ff;font:10px/1.35 ui-monospace,Consolas,monospace;border:1px solid rgba(120,230,255,.45);border-radius:5px;pointer-events:none;white-space:pre;max-width:390px;text-shadow:0 1px 2px #000';
+        document.body.appendChild(el);
+      }
+      el.style.display = 'block'; this.debug.el = el; return el;
+    },
+    _syncDebugHelper(rec) {
+      const D = this.debug;
+      if (!rec) return;
+      const on = !!D.overlay;
+      if (D.helperRec && D.helperRec !== rec) { try { if (D.helper && D.helper.parent) D.helper.parent.remove(D.helper); } catch (e) {} D.helper = null; D.helperRec = null; }
+      if (!on) { if (D.helper) D.helper.visible = false; return; }
+      if (D.helper && D.helperRec === rec) { D.helper.visible = true; return; }
+      if (typeof THREE === 'undefined') return;
+      try {
+        const root = new THREE.Group(); root.name = 'tacz_vm_debug_helpers';
+        const mkMat = c => new THREE.MeshBasicMaterial({ color: c, depthTest: false, depthWrite: false, transparent: true, opacity: .95 });
+        const marker = (color, size, name) => { const m = new THREE.Mesh(new THREE.SphereGeometry(size, 8, 6), mkMat(color)); m.name = name; m.renderOrder = 9999; m.frustumCulled = false; m.userData.vmDebug = true; return m; };
+        // 模型包围盒（原始局部坐标，随 fit 缩放）
+        const bb = new THREE.Box3(new THREE.Vector3().fromArray(rec.geo.bounds.min), new THREE.Vector3().fromArray(rec.geo.bounds.max));
+        const box = new THREE.Box3Helper(bb, 0x33ff99); box.userData.vmDebug = true; box.material.depthTest = false; box.renderOrder = 9998; rec.geo.root.add(box);
+        // 枪口 locator（动态骨骼）
+        const mm = marker(0xff4d4d, 0.035, 'dbg_muzzle_marker'); rec.geo.muzzle.add(mm);
+        // 瞄具 locator
+        const sm = marker(0x4dd2ff, 0.028, 'dbg_sight_marker');
+        if (rec.sightNode) rec.sightNode.add(sm); else { sm.position.fromArray(rec.calib ? rec.calib.sightRaw : [0, .7, -.2]); rec.geo.root.add(sm); }
+        // 右/左握持 locator
+        const rh = marker(0xffd24a, 0.030, 'dbg_grip_r'); rh.position.fromArray(rec.calib ? rec.calib.gripRaw : [0, .5, 0]); rec.geo.root.add(rh);
+        const lh = marker(0x9cff4d, 0.026, 'dbg_grip_l'); lh.position.fromArray(rec.calib ? rec.calib.leftRaw : [-.02, .55, -.8]); rec.geo.root.add(lh);
+        // Anchor 轴：红 X / 绿 Y / 蓝 Z
+        const ax = new THREE.AxesHelper(0.16); ax.name = 'dbg_anchor_axes'; ax.material.depthTest = false; ax.renderOrder = 9997; root.add(ax);
+        rec.anchor.add(root);
+        D.helper = root; D.helperRec = rec;
+      } catch (e) { D.helper = null; D.helperRec = null; }
+    },
+    debugSnapshot(game, p) {
+      const rec = this._vmRec; if (!game || !p) return null;
+      const A = rec && rec.animator; const cam = game.camera;
+      const wp = new THREE.Vector3(); let mw = null;
+      try { if (rec && rec.geo && rec.geo.muzzle) { rec.geo.muzzle.updateWorldMatrix(true, false); rec.geo.muzzle.getWorldPosition(wp); mw = wp.toArray().map(v => +v.toFixed(4)); } } catch (e) {}
+      const f = (v, n) => +Number(v || 0).toFixed(n == null ? 4 : n);
+      return {
+        t: f(game.time, 3), alive: !!p.alive, subState: game.subState || '', paused: !!game.paused,
+        speedNow: f(p.speedNow, 3), bobT: f(p.bobT, 3), adsK: f(p.adsK, 3), reloading: !!p.reloading, switchT: f(p.switchT, 3),
+        state: rec ? rec.state : 'none', clip: A ? A.currentName : '', animTime: A ? f(A.time, 3) : 0, finished: A ? !!A.finished : false,
+        anchorPos: rec ? rec.anchor.position.toArray().map(v => f(v)) : null, anchorRot: rec ? [f(rec.anchor.rotation.x), f(rec.anchor.rotation.y), f(rec.anchor.rotation.z)] : null,
+        camPos: cam ? cam.position.toArray().map(v => f(v)) : null, camRot: cam ? [f(cam.rotation.x), f(cam.rotation.y), f(cam.rotation.z)] : null,
+        muzzleWorld: mw, pointerLocked: !!(typeof document !== 'undefined' && game.canvas && document.pointerLockElement === game.canvas),
+        anchorVisible: !!(rec && rec.anchor.visible), flashVisible: !!(rec && rec.flash && rec.flash.visible),
+        moving: !!(rec && rec.moving), sprint: f(p._sprintVis, 3), width: typeof innerWidth !== 'undefined' ? innerWidth : 0, height: typeof innerHeight !== 'undefined' ? innerHeight : 0
+      };
+    },
+    _updateDebug(game, p, rec) {
+      const D = this.debug;
+      if (!D.enabled && !D.overlay) return;
+      const snap = this.debugSnapshot(game, p); D.last = snap;
+      if (D.recording) { D.frames.push(snap); if (D.frames.length > D.maxFrames) D.frames.shift(); }
+      if (D.overlay) {
+        this._syncDebugHelper(rec);
+        const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        if (now - D._lastDomT > 60) {
+          D._lastDomT = now; const el = D.el || this._ensureDebugOverlay();
+          if (el) {
+            const cl = snap.clip || '—'; const st = snap.state || '—';
+            el.style.display = 'block';
+            el.textContent = 'VM DEBUG  ' + (rec ? rec.lastWid : '—') + '\n' +
+              'alive ' + snap.alive + '  sub ' + snap.subState + '  paused ' + snap.paused + '  lock ' + snap.pointerLocked + '\n' +
+              'state ' + st + ' / ' + cl + '  t=' + snap.animTime.toFixed(2) + (snap.finished ? ' END' : '') + '  moving ' + snap.moving + '\n' +
+              'spd ' + snap.speedNow.toFixed(2) + '  bobT ' + snap.bobT.toFixed(2) + '  ads ' + snap.adsK.toFixed(2) + '  reload ' + snap.reloading + '  sw ' + snap.switchT.toFixed(2) + '\n' +
+              'anchor ' + (snap.anchorPos ? snap.anchorPos.map(v => v.toFixed(3)).join(', ') : '—') + '\n' +
+              'rot    ' + (snap.anchorRot ? snap.anchorRot.map(v => v.toFixed(3)).join(', ') : '—') + '\n' +
+              'muzzle ' + (snap.muzzleWorld ? snap.muzzleWorld.map(v => v.toFixed(3)).join(', ') : '—') + '\n' +
+              'red=Muzzle  cyan=Sight  yellow=GripR  green=GripL  box=Bounds  axes=Anchor';
+          }
+        }
+      }
+    },
 
     init() {
       if (this.ready) return this;
@@ -451,8 +551,13 @@
         if (fm) { rec.flash.position.copy(rec.muzzle.position); rec.flash.material.rotation = (p.lastFireT * 97.0) % 6.28318; }
       }
       if (vm) vm.userData.flash = rec.flash;
-      // 记录调试指标
+      // 记录调试指标（仅诊断开关开启时记录，正式运行不产生日志/环形缓存）
       rec.lastPos = [px, py, pz]; rec.lastAds = ads;
+      const _dbg = this.debug;
+      const _dbgWanted = !!(G.S && G.S.settings && G.S.settings.vmDebug);
+      if (_dbg._settingWanted === undefined) _dbg._settingWanted = _dbgWanted;
+      if (_dbgWanted !== _dbg._settingWanted) { _dbg._settingWanted = _dbgWanted; this.setDebug({ enabled: _dbgWanted, overlay: _dbgWanted }); }
+      if (_dbg.enabled || _dbg.overlay) this._updateDebug(game, p, rec);
       return true;
     },
 

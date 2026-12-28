@@ -3,6 +3,11 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v96-M8.0 — 第一人称诊断环境（2026-12-28，开发分支，进行中）
+- **M8.0 诊断**：`src/g8_tacz.js` 新增默认关闭的 `TaczRuntime.setDebug/debugStart/debugStop/debugFrames/debugSnapshot`，环形缓冲记录 `alive/subState/paused/speedNow/bobT/adsK/reloading/switchT/state/clip/animTime/finished/anchorPos/anchorRot/camPos/camRot/muzzleWorld/pointerLocked` 等字段；可开关 `Viewmodel Debug` 3D 覆盖层（Anchor 轴、模型包围盒、muzzle/sight/左右握把 locator）及底部状态面板；默认关闭且不逐帧打印 console。`src/g1_data.js`/`src/g5_ui.js` 增加设置项 `vmDebug`（默认 false）。
+- **诊断结论（修改前实测 M4A1）**：行走/冲刺时 `WeaponAnchor` 额外 bob 用 `sin(p.bobT*9.5)`，在 60fps 下约 14Hz 高频摆动（xRange≈0.0086m、单帧Δy≈0.0038m），与相机 bob 不同频叠加；构成移动枪械抖动的直接根因。M8.2 将改轻量低频整体反馈并加移动迟滞。
+- **测试/构建**：新增 `tests/regression/t162_v96_m8_fp.mjs`（逐步扩展至 M8.6）；构建本地 31 枪完整版与公开版，通过后提交。
+
 ## v96-M7.3 — 大厅入口重排、本地生涯排行榜与皮肤并入枪械改装（2026-12-28，开发分支）
 - **大厅入口重排（`src/02_ui.html`、`src/g5_ui.js`、`src/01_head.html`）**：主按钮区 `.mBtns` 改为「快速作战 / 排位赛 / 训练场 / 排行榜 / 每日任务」——用「排行榜」替换旧「配装」、用「每日任务」替换旧「生存模式」，并按用户要求将每日任务与训练场顺序调换；删除 `btnLoadout2`、`btnSurvival`，原 `btnDaily` 唯一移入主区，可领时副标签显示「N 可领」并加 `.hasDailyReady` 高亮。右侧 `.mSide` 删除 `btnSkins`（含 `skinBadge`）与 `btnDaily`，四组标题为 `干员军械 / 个人档案 / 成长中心 / 设置与管理`，前三位固定为「角色 → 背包 → 枪械改装」。
 - **本地生涯排行榜（`openRankBoard`）**：只读 `G.S` / `G.S.stats` 真实本地数据——玩家 KPI 卡（等级/段位/场次/胜率/K-D/历史最高 RP）、个人最佳纪录（最佳单局击杀、单局最高得分、最长连杀、生存最高波）、模式榜（按累计得分→击杀→胜场）、武器击杀榜前 10（带占比进度条）、最近 20 场内最佳 5 场、空态提示；底部可跳「个人战绩中心」；明确标注单机本地、不含联网玩家、不生成虚构档案，无「人机」「旧榜单」字样。

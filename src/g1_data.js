@@ -3739,7 +3739,7 @@ function defaultSave() {
     /* ---- 第 33 批：角色 / 枪皮肤解锁记录（其余通过军衔晋升 / 军需箱 / 抽奖 / 赛季通行证 / 隐藏一键解锁开放） ---- */
     unlockedOutfits: [], unlockedSkins: [],
     /* 第 23 批：fpsCap 帧数上限(30/60/90/unlimited) · res 分辨率(auto/low/mid/high/ultra) · windowMode 窗口化(window/fullscreen) */
-    settings: { sens: 1.0, quality: 'mid', sfx: true, fov: 76, smart: false, smartADS: false, smartFire: false, autoPath: false, autoBattle: false, autoLoot: false, smartPower: 0.55, invertY: false, music: true, thirdPerson: false, fpsCap: 'unlimited', res: 'auto', windowMode: 'window', autoLandscape: true, scorePop: true, nameCard: true, touchLayout: {}, touchSimple: true, hudAlpha: 1, hudScale: 1, fxEnh: true, powerSave: true, volume: 100, oneTapADS: false }
+    settings: { sens: 1.0, quality: 'mid', sfx: true, fov: 76, smart: false, smartADS: false, smartFire: false, autoPath: false, autoBattle: false, autoLoot: false, smartPower: 0.55, invertY: false, music: true, thirdPerson: false, fpsCap: 'unlimited', res: 'auto', windowMode: 'window', autoLandscape: true, scorePop: true, nameCard: true, touchLayout: {}, touchSimple: true, hudAlpha: 1, hudScale: 1, fxEnh: true, powerSave: true, volume: 100, oneTapADS: false, vmDebug: false }
   };
 }
 /* 第 68 批：五档可调画质 —— 低 / 均衡 / 高 / 极致 / 电影。档位同时驱动渲染分辨率上限、实时阴影规格、SMAA 后处理（锐化/高光泛光/调色/暗角/胶片颗粒）、耀斑/脏镜强度与夜空星量 */
