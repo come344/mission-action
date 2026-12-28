@@ -174,7 +174,7 @@
 - 全量回归 `bash scripts/test_full.sh`：52 项首轮 **50/52 通过**；未过 2 项均为测试侧问题：`t108_home_avoid` 已知偶发单跑 **29/0**、`t150_batch99` 侧栏数量断言由 14 改为 13 后单跑 **29/0**，其余 50 项通过（t154 **28/0**）。
 - `bash scripts/check.sh`（含 ESLint）、`node --test server/cloud-sync.test.mjs` 1/1、`node scripts/balance_report.mjs --no-match` issues=0（44 图 + 9 宽版连通 53/53）。
 - 构建 **2,950,862 字节**，sha256 `c10341f56d319a2552a3cd0ee722d2ad0f1c5f964b7dd4affb025f76b8b27374`；线上 `app_17mdm67kryn` release `7724404111391984630` status **finished**；GitHub Release `v94.9`（REST id `501204737`）。
-- GitHub Actions `ci`：待源码推送后记录。
+- GitHub Actions `ci`：源码 main `2c5d442` run `52345072817` **success**；文档回填 main `238ca29` run `52345253428` **success**；tag `v94.9` run `52345073414` 首轮因 `t151_batch100` 手机冲刺准星固定 280ms 等待偶发未进入 `sprinting` 失败（同 commit main 通过），重跑后 **success**。
 
 ### 第 102 批（2026-12-28）
 - `tests/regression/t153_batch102.mjs`：**14/0 双端通过**（pc 1280×680 + mobile 844×390；内部高 RP 仍 `diff=3/噩梦`、低 RP 仍 `diff=0/新兵`，公开 `label/boostLabel` 不含难度词；排位部署页隐藏难度条/标题、顶部标签「标准竞技」；匹配遮罩段位行与模式行无难度词；暂停面板「标准竞技」；双端无脚本错误）。

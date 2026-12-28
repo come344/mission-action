@@ -37,5 +37,5 @@
 - Git tag：`v94.9`（提交与 tag 见 `docs/HANDOFF.md`）
 - 构建：`bash scripts/build.sh`（未配置 `--cloud-api`；客户端回退旧版公共 ntfy 并标记 legacy；持久化后端部署方式见 `server/README.md`）
 - 变更：枪械改装并入背包、滚动位置保持、删除大厅模式面板、黑市统一黑色；地图 44 / 模式 14 / 载具 8 / 成就 130 不变。
-- 验证：`t154_batch103.mjs` 双端 28/0；核心 15 项均通过（t150 适配 13 侧栏后单跑 29/0）；全量 全量 52 项首轮 50/52；t108 已知偶发单跑 29/0、t150 侧栏断言适配后单跑 29/0，其余 50 项通过；`check.sh`（含 ESLint）通过；`balance_report --no-match` issues=0；cloud-sync 1/1；活跃回归 52 项（t102–t154）。
+- 验证：`t154_batch103.mjs` 双端 28/0；核心 15 项均通过（t150 适配 13 侧栏后单跑 29/0）；全量 52 项首轮 50/52；t108 已知偶发单跑 29/0、t150 侧栏断言适配后单跑 29/0，其余 50 项通过；`check.sh`（含 ESLint）通过；`balance_report --no-match` issues=0；cloud-sync 1/1；活跃回归 52 项（t102–t154）。
 - Git：tag `v94.9`；GitHub Release v94.9 资产 `mission-action-v94.9.html` / `.sha256`（REST id `501204737`）；线上 release `7724404111391984630` finished（上一版 v94.8 `7724363476055542741`）。
