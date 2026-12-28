@@ -31,7 +31,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
       return { side, allVis:side.every(vis), hasBM:side.includes('btnBM'), n:side.length,
         bmLabel:(document.getElementById('btnBM')||{}).textContent||'', passDot:!!document.getElementById('passDot'), achDot:!!document.getElementById('achDot'), achBadge:!!document.getElementById('achBadge'),
         bmCss:getComputedStyle(document.getElementById('btnBM')).borderColor, bmDisplay:getComputedStyle(document.getElementById('btnBM')).display }; })())`));
-    chk(tag + ' 大厅 14 个侧栏入口含黑市，全部在视口内可见（手机无裁切）', lob.allVis && lob.hasBM && lob.n === 14 && /黑市/.test(lob.bmLabel), lob);
+    chk(tag + ' 大厅 13 个侧栏入口含黑市，全部在视口内可见（手机无裁切；第103批已移除独立枪械改装入口）', lob.allVis && lob.hasBM && lob.n === 13 && !lob.side.includes('btnGunsmith') && /黑市/.test(lob.bmLabel), lob);
     chk(tag + ' 黑市 CSS 实际生效（#btnBM 有非默认边框样式），通行证/成就红点元素存在', lob.bmCss && lob.bmCss !== 'rgb(0, 0, 0)' && lob.bmDisplay !== 'inline' && lob.passDot && lob.achDot && lob.achBadge, lob);
 
     // 打开黑市 UI 并截图

@@ -134,16 +134,18 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
     }
     await ev(`(()=>{ G.Game.quitBattle(true); return 1; })()`); await wait(120);
 
-    // ---------- ③ 新增大厅模式：近战对决 ----------
+    // ---------- ③ 快速匹配新增模式：近战对决（第103批模式选择移入部署页） ----------
+    await ev(`document.getElementById('btnQuick').click()`); await wait(160);
     const mp = J(await ev(`JSON.stringify((()=>{ const m = G.MMAP.melee || {}; const pool = G.MODE_WEAPON.melee || [];
-      const chips = [...document.querySelectorAll('.qchip')].map(x => x.dataset.mode);
+      const chips = [...document.querySelectorAll('#modeChips .chip')].map(x => x.dataset.mode);
       const ranked = G.MODES.filter(x => x.ranked).map(x => x.id);
       const r = G.Game.rollRoster({ mode: 'melee', mapId: 'desert', diff: 1, ranked: false });
       return { n: G.MODES.length, id: m.id, name: m.name, short: m.short, team: m.team, time: m.time, target: m.target, ranked: !!m.ranked, desc: m.desc || '',
         pool: pool.length, allMelee: pool.length > 0 && pool.every(id => !!(WMAP[id] && WMAP[id].melee)), skillsOff: G.skillsOff('melee'),
-        sub: G.UI.modeSub(m), hasChip: chips.includes('melee'), chips: chips.length, inRanked: ranked.includes('melee'), cnt: document.getElementById('quickModeCount') ? document.getElementById('quickModeCount').textContent : '',
+        sub: G.UI.modeSub(m), hasChip: chips.includes('melee'), chips: chips.length, inRanked: ranked.includes('melee'), quickTxt: document.getElementById('btnQuick').innerText,
         allyWeapons: (r.allies || []).map(p => p.weapon), foeWeapons: (r.foes || []).map(p => p.weapon), allRosterMelee: [].concat(r.allies || [], r.foes || []).every(p => WMAP[p.weapon] && WMAP[p.weapon].melee) }; })())`));
-    chk(tag + ' 模式元数据：近战对决 / MELEE / 4v4 / 5 分钟 / 40 杀 / 排位可用，大厅模式格与计数同步（14 种）', mp.id === 'melee' && mp.name === '近战对决' && mp.short === 'MELEE' && mp.team === 4 && mp.time === 300 && mp.target === 40 && mp.ranked && mp.n === 14 && mp.hasChip && mp.chips === 14 && /14 种/.test(mp.cnt || '') && mp.sub.includes('近战') && mp.inRanked, mp);
+    chk(tag + ' 模式元数据：近战对决 / MELEE / 4v4 / 5 分钟 / 40 杀 / 排位可用，快速匹配部署页模式列表与大厅文案同步（14 种）', mp.id === 'melee' && mp.name === '近战对决' && mp.short === 'MELEE' && mp.team === 4 && mp.time === 300 && mp.target === 40 && mp.ranked && mp.n === 14 && mp.hasChip && mp.chips === 14 && /14 种模式 · 44 张地图/.test(mp.quickTxt || '') && mp.sub.includes('近战') && mp.inRanked, mp);
+    await ev(`document.getElementById('btnDeployBack').click()`); await wait(100);
     chk(tag + ' 近战武器池：全部为近战武器（' + mp.pool + ' 把）、技能关闭、部署预览玩家/人机武器全为近战', mp.pool >= 30 && mp.allMelee && mp.skillsOff && mp.allRosterMelee && mp.allyWeapons.length === 3 && mp.foeWeapons.length === 4, { pool: mp.pool, all: mp.allMelee, ally: mp.allyWeapons, foe: mp.foeWeapons });
 
     await ev(`(()=>{ const g = G.Game; g.startBattle({ mode: 'melee', mapId: 'desert', diff: 1, ranked: false, training: false }); g.frozenAI = true; g.subState = 'playing'; g.countdown = 0; g.playerLocked = false; g.paused = false; return 1; })()`);

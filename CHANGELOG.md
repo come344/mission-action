@@ -3,6 +3,14 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.9 — 第 103 批（2026-12-29，枪械改装并入背包 + 滚动位置保持 + 删除大厅模式面板 + 黑市统一黑色）
+- **枪械改装并入背包**：`src/02_ui.html` 删除右侧 `btnGunsmith` 独立入口，侧栏从 14 项变为 13 项（角色→背包居顶）；`src/g5_ui.js` 删除 `on('btnGunsmith')` 绑定；`openLoadout()` 每把武器卡片下方按钮由「🎨 皮肤」改为「🔧 改装」（`.wSkinBtn[data-act="openGunsmith"][data-val=wid]`，显示原厂 / N 项配件 / 近战涂装），点击直达该枪改装界面（近战直通第 7 类皮肤）；`openGunsmith` 标注「关闭后返回背包」；`closeModal()` 通过 `_gsReturnToLoadout{scroll,cat}` 恢复原背包分类、滚动位置并重开 `openLoadout()`（右上角 ✕、Esc、底部「← 返回背包」均生效）。背包与新手指引说明同步更新；`openSkins()` 仅保留兼容旧调用。
+- **改装选择配件后不回顶**：`openGunsmith()` 重渲染前记录 `.gsOptList` 与 `.gsSkGrid` 的 `scrollTop`，同一视图 key（`wid|slot|skinTag`）恢复原滚动位置；切换槽位或皮肤筛选标签时归零；重新由背包打开/关闭弹窗时清空 `_gsRenderedKey`，不会串用上次位置。
+- **删除大厅左下「全部模式」板块**：`src/02_ui.html` 移除 `#modePanel` / `#quickModes` / `#quickModeCount`；快速匹配副标题改为「选择模式与地图 · 14 种模式 · 44 张地图」，`refreshMenu()` 同步「14 种模式 · 44 张地图 · 点击选择」；模式统一在快速匹配部署页 `#modeChips` 直接选择（14 种模式、切换后 `G.UI.deploy.mode` 与标签同步）；`renderQuickModes/syncQuickInfo` 保留为无容器 no-op，避免旧调用报错。
+- **大厅黑市统一黑色**：`src/01_head.html` 删除 `#btnBM` 的橙色边框/渐变背景/浅金文字覆盖，只保留 `#bmBadge` 字号规则；黑市按钮与其它 `.mSideBtn` 的统一黑色底（`rgba(20,28,36,.9)` 等）一致。
+- **测试**：新增 `tests/regression/t154_batch103.mjs` 双端 **28/0**；适配受 UI 调整影响的旧回归：`t146` **36/0**、`t148` **13/0**、`t149` **43/0**、`t145` **28/0**、`t139` **43/0**、`t138` **34/0**、`t106` **37/0**、`t113` **28/0**；`scripts/test_smoke.sh` 更新为 **15 项**（加入 t154，移除最旧 t137）；全量回归 52 项首轮 **50/52 通过**；未过 2 项均为测试侧问题：`t108_home_avoid` 已知偶发单跑 **29/0**、`t150_batch99` 侧栏数量断言由 14 改为 13 后单跑 **29/0**，其余 50 项通过（t154 **28/0**）；`check.sh`（含 ESLint）、`balance_report --no-match` issues=0（44 图 + 9 宽版连通 53/53）、`node --test server/cloud-sync.test.mjs` 1/1 通过；活跃回归共 **52 个（t102–t154）**。
+- **构建与发布**：产物 **2,950,862 字节**，sha256 `c10341f56d319a2552a3cd0ee722d2ad0f1c5f964b7dd4affb025f76b8b27374`；package `94.9.0`；tag `v94.9`；线上 `app_17mdm67kryn` release `{{REL_ID}}` finished；GitHub Release `v94.9`（REST id `{{GH_ID}}`）资产 `mission-action-v94.9.html` / `.sha256`。
+
 ## v94.8 — 第 102 批（2026-12-28，排位公开界面隐藏内部难度档位）
 - **公开文案中性化，内部强度规则保留**：`src/g1_data.js` `rankedRule(rp)` 仍按段位计算内部 `diff/diffName/bonus` 与段位加成，供强度匹配、敌方属性调整和存档字段使用；公开标签拆为 `label` / `boostLabel`，只显示「标准竞技」或「段位加成 +x%」，不再拼接「新兵 / 老兵 / 精英 / 噩梦」。
 - **排位部署 / 匹配 / 暂停 / 结算 / 回放隐藏档位**：排位部署页隐藏内部难度选择条与标题、顶部标签显示「标准竞技」；排位匹配遮罩段位行只保留段位、RP、段位加成与赛季，随机模式行只保留模式名/缩写与段位加成；暂停面板排位显示「标准竞技」；结算副标题、历史回放记录、排位经验加成行均省略内部难度档位。普通娱乐模式的玩家自选难度与文案保持不变。

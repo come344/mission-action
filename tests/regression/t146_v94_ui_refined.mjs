@@ -21,13 +21,15 @@ chk('源码：大厅主按钮顺序为 快速匹配→排位赛→训练场→�
   /id="btnQuick"[\s\S]*?id="btnRanked"[\s\S]*?id="btnTrain"[\s\S]*?id="btnBoards"[\s\S]*?id="btnDaily"[\s\S]*?<\/div>/.test(HTML)
   && !/id="btnSurvival"/.test(HTML) && !/id="btnLoadout2"/.test(HTML) && !/id="btnSkins"/.test(HTML)
   && (HTML.match(/id="btnBoards"/g) || []).length === 1 && (HTML.match(/id="btnDaily"/g) || []).length === 1);
-chk('源码：右侧 .mSide 前三位为 角色→背包→枪械改装，排序中不含排行榜/每日任务/枪皮入口',
-  /<div class="mSide">\s*<button[^>]*id="btnChar"[\s\S]*?id="btnLoadout"[\s\S]*?id="btnGunsmith"[\s\S]*?<\/div>/.test(HTML)
+chk('源码：右侧 .mSide 前两位为 角色→背包，独立枪械改装入口已移除，排序中不含排行榜/每日任务/枪皮入口',
+  /<div class="mSide">\s*<button[^>]*id="btnChar"[\s\S]*?id="btnLoadout"[\s\S]*?<\/div>/.test(HTML)
+  && !/id="btnGunsmith"/.test(HTML)
   && !/class="btn ghost mSideBtn" id="(btnBoards|btnDaily|btnSkins)"/.test(HTML));
-chk('源码：皮肤并入枪械改装（skins 第 7 分类、gsSkinTab/gsSkinOps/gsSkGrid），旧独立皮肤弹窗标题与「换一把枪」已移除',
+chk('源码：皮肤并入枪械改装（skins 第 7 分类、gsSkinTab/gsSkinOps/gsSkGrid），背包卡片按钮改为 openGunsmith，旧独立皮肤弹窗与「换一把枪」已移除',
   /data-act="gsSlot" data-val="skins"/.test(HTML) && /gsSkinTab/.test(HTML) && /gsSkinOps/.test(HTML) && /gsSkGrid/.test(HTML)
   && !/枪械皮肤 · 军械库/.test(HTML) && !/data-act="skinFor"/.test(HTML)
-  && /openSkins\(wid\) \{[\s\S]*?this\.gsSlot = 'skins';[\s\S]*?this\.openGunsmith\(target\);/.test(HTML));
+  && /openSkins\(wid\) \{[\s\S]*?this\.gsSlot = 'skins';[\s\S]*?this\.openGunsmith\(target\);/.test(HTML)
+  && /class="wSkinBtn" data-act="openGunsmith" data-val="\$\{w\.id\}"/.test(HTML) && !/data-act="openSkins"/.test(HTML));
 chk('源码：电脑端提示清理（开镜/收镜、手雷蓄力、奔跑、载具变焦/锁定等 toast 不再输出；键位提示保留触屏分支）',
   !/toast\('🔭 开镜'|toast\('开镜关闭'|🔥 手雷已握紧 · 松开 G 投出|🏃 奔跑！/.test(HTML)
   && /G\.UI\.toast && this\.isTouch\) G\.UI\.toast\(v\.zoomOn/.test(HTML)
@@ -59,7 +61,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
         boardsBadge:(document.getElementById('boardBadge')||{}).textContent||'', dailyInfo };
     })())`));
     chk(tag + ' 大厅主按钮顺序：快速匹配 / 排位赛 / 训练场 / 排行榜 / 每日任务；无配装与生存模式入口', lob.main.join(',') === 'btnQuick,btnRanked,btnTrain,btnBoards,btnDaily' && lob.removed.surv === false && lob.removed.load2 === false && lob.removed.skins === false, lob);
-    chk(tag + ' 右侧菜单顺序：角色 → 背包 → 枪械改装置顶，且排行榜/每日任务/枪皮均不在右侧', lob.side.slice(0, 3).join(',') === 'btnChar,btnLoadout,btnGunsmith' && lob.sideIn && !lob.side.includes('btnBoards') && !lob.side.includes('btnDaily') && !lob.side.includes('btnSkins') && lob.side.length === 14 && lob.side.includes('btnBM'), lob.side);
+    chk(tag + ' 右侧菜单顺序：角色 → 背包居顶，独立枪械改装入口已移除；排行榜/每日任务/枪皮均不在右侧', lob.side.slice(0, 2).join(',') === 'btnChar,btnLoadout' && !lob.side.includes('btnGunsmith') && lob.sideIn && !lob.side.includes('btnBoards') && !lob.side.includes('btnDaily') && !lob.side.includes('btnSkins') && lob.side.length === 13 && lob.side.includes('btnBM'), lob.side);
     chk(tag + ' 主按钮与侧栏按钮均可见、无溢出视口（' + lob.vw + '×' + lob.vh + '）', lob.mainVis && lob.mainInView && lob.sideVis && lob.sideInView, { main: lob.mainRects, side: lob.sideRect });
     await b.shot(DIR + `t146_${tag}_lobby.png`);
 
@@ -74,10 +76,13 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
     chk(tag + ' 每日任务入口显示可领高亮/数量，点击打开每日任务弹窗', dl.ready && /可领/.test(dl.small) && /可领取/.test(dl.title) && dl.open && /每日任务/.test(dl.mtitle) && dl.rows > 0, dl);
     await ev(`G.UI.closeModal()`); await wait(80);
 
-    // 枪械改装（真实入口）
-    await ev(`G.UI.closeModal && G.UI.closeModal(); G.S.loadout.primary='m4a1'; G.UI.closeModal && G.UI.closeModal(); document.getElementById('btnGunsmith').click();`); await wait(450);
-    const gs = J(await ev(`JSON.stringify((()=>{ const mb=document.getElementById('modalBody'); const tabs=[...mb.querySelectorAll('.gsSlotTab')].map(x=>({id:x.dataset.val,on:x.classList.contains('on'),txt:x.innerText.replace(/\\s+/g,' ').trim()})); return { on:document.getElementById('modal').classList.contains('on'), title:document.getElementById('modalTitle').innerText, sub:document.getElementById('modalSub').innerText, tabs:tabs.map(x=>x.id), active:tabs.find(x=>x.on)?.id, skinTab:!!mb.querySelector('.gsSkinTab'), opts:mb.querySelectorAll('[data-act="gsPick"]').length, noGunSel:mb.innerText.indexOf('选择枪械')<0 && mb.querySelectorAll('[data-act="gsGun"],.gsGunBtn,.gsCat').length===0, pv:!!(G.UI._gsPv&&G.UI._gsPv.raf&&G.UI._gsPv.gun), stats:!!mb.querySelector('.gsStats'), sw:mb.scrollWidth, cw:mb.clientWidth, wide:document.querySelector('#modal .modalBox').classList.contains('wideGs') }; })())`));
-    chk(tag + ' 枪械改装弹窗：7 分类（六类配件 + 枪械皮肤）、默认瞄准镜、无选择枪械、预览/属性正常', gs.on && /枪械改装/.test(gs.title) && gs.tabs.join(',') === 'optic,muzzle,barrel,grip,mag,stock,skins' && gs.active === 'optic' && gs.skinTab && gs.opts >= 10 && gs.noGunSel && gs.pv && gs.stats && gs.wide && gs.sw <= gs.cw + 4, gs);
+    // 枪械改装（第 103 批：从背包每把武器下方的「🔧 改装」进入）
+    await ev(`G.UI.closeModal && G.UI.closeModal(); G.S.loadout.primary='m4a1'; G.UI.closeModal && G.UI.closeModal(); G.UI.openLoadout();`); await wait(280);
+    const bagBtn = J(await ev(`JSON.stringify((()=>{ const btn=document.querySelector('#modalBody .wSkinBtn[data-val="m4a1"]'); return { title:document.getElementById('modalTitle').innerText, has:!!btn, act:btn?btn.dataset.act:'', text:btn?btn.innerText.trim():'', skinOld:btn?/🎨/.test(btn.innerText):true, total:document.querySelectorAll('#modalBody .wSkinBtn').length }; })())`));
+    chk(tag + ' 背包每把武器的「🎨 皮肤」已改为「🔧 改装」按钮（openGunsmith），可打开对应枪械改装', /背包/.test(bagBtn.title) && bagBtn.has && bagBtn.act === 'openGunsmith' && /^🔧 改装/.test(bagBtn.text) && !bagBtn.skinOld && bagBtn.total >= 100, bagBtn);
+    await ev(`document.querySelector('#modalBody .wSkinBtn[data-val="m4a1"]').click()`); await wait(450);
+    const gs = J(await ev(`JSON.stringify((()=>{ const mb=document.getElementById('modalBody'); const tabs=[...mb.querySelectorAll('.gsSlotTab')].map(x=>({id:x.dataset.val,on:x.classList.contains('on'),txt:x.innerText.replace(/\\s+/g,' ').trim()})); return { on:document.getElementById('modal').classList.contains('on'), title:document.getElementById('modalTitle').innerText, sub:document.getElementById('modalSub').innerText, tabs:tabs.map(x=>x.id), active:tabs.find(x=>x.on)?.id, skinTab:!!mb.querySelector('.gsSkinTab'), opts:mb.querySelectorAll('[data-act="gsPick"]').length, noGunSel:mb.innerText.indexOf('选择枪械')<0 && mb.querySelectorAll('[data-act="gsGun"],.gsGunBtn,.gsCat').length===0, pv:!!(G.UI._gsPv&&G.UI._gsPv.raf&&G.UI._gsPv.gun), stats:!!mb.querySelector('.gsStats'), sw:mb.scrollWidth, cw:mb.clientWidth, wide:document.querySelector('#modal .modalBox').classList.contains('wideGs'), ret:!!G.UI._gsReturnToLoadout, foot:document.getElementById('modalFoot').innerText }; })())`));
+    chk(tag + ' 枪械改装弹窗：由背包进入、7 分类（六类配件 + 枪械皮肤）、默认瞄准镜、无选择枪械、预览/属性正常、提示返回背包', gs.on && /枪械改装/.test(gs.title) && /背包/.test(gs.sub) && /返回背包/.test(gs.foot) && gs.ret && gs.tabs.join(',') === 'optic,muzzle,barrel,grip,mag,stock,skins' && gs.active === 'optic' && gs.skinTab && gs.opts >= 10 && gs.noGunSel && gs.pv && gs.stats && gs.wide && gs.sw <= gs.cw + 4, gs);
     await b.shot(DIR + `t146_${tag}_gunsmith.png`);
 
     // 切到皮肤分类
@@ -103,16 +108,21 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
     // 切回配件分类并关闭，再点侧栏进入应回到瞄准镜（不记忆上次皮肤标签）；重新进入配件可改
     await ev(`document.querySelector('#modalBody [data-act="gsSlot"][data-val="optic"]').click()`); await wait(200);
     const back = J(await ev(`JSON.stringify((()=>{ const mb=document.getElementById('modalBody'); return { active:G.UI.gsSlot, opts:mb.querySelectorAll('[data-act="gsPick"]').length, pv:!!(G.UI._gsPv&&G.UI._gsPv.raf) }; })())`));
-    await ev(`G.UI.closeModal(); document.getElementById('btnGunsmith').click();`); await wait(260);
+    await ev(`G.UI.closeModal();`); await wait(220);
+    const ret = J(await ev(`JSON.stringify((()=>{ const mb=document.getElementById('modalBody'); return { on:document.getElementById('modal').classList.contains('on'), title:document.getElementById('modalTitle').innerText, isBag:mb.querySelectorAll('.wSkinBtn').length>=100 && mb.innerText.indexOf('配装')>=0, retFlag:!!G.UI._gsReturnToLoadout, hasBtn:!!mb.querySelector('.wSkinBtn[data-val="m4a1"]') }; })())`));
+    await ev(`document.querySelector('#modalBody .wSkinBtn[data-val="m4a1"]').click()`); await wait(260);
     const reenter = J(await ev(`JSON.stringify((()=>{ const mb=document.getElementById('modalBody'); return { active:mb.querySelector('.gsSlotTab.on')?.dataset.val, title:document.getElementById('modalTitle').innerText, skin:G.S.skins.m4a1||null }; })())`));
-    chk(tag + ' 配件分类可正常切回；关闭后由侧栏再次进入默认回到瞄准镜，已装备皮肤仍保留', back.active === 'optic' && back.opts >= 10 && back.pv && reenter.active === 'optic' && /枪械改装/.test(reenter.title) && !reenter.skin, { back, reenter });
+    chk(tag + ' 配件分类可正常切回；关闭改装后保留并返回原背包，再点同枪「🔧 改装」默认回到瞄准镜且已装备皮肤仍保留', back.active === 'optic' && back.opts >= 10 && back.pv && ret.on && /背包/.test(ret.title) && ret.isBag && ret.hasBtn && !ret.retFlag && reenter.active === 'optic' && /枪械改装/.test(reenter.title) && !reenter.skin, { back, ret, reenter });
 
     // 背包每把枪的「🎨 皮肤」按钮直达合并后的皮肤分类（含近战）
     await ev(`G.UI.closeModal(); G.S.unlockAll=true; G.UI.loadoutCat='近战'; G.UI.openLoadout();`); await wait(260);
-    const lo1 = J(await ev(`JSON.stringify((()=>{ const mb=document.getElementById('modalBody'); const btn=mb.querySelector('.wSkinBtn[data-val="knife"]'); const len=mb.querySelectorAll('.wSkinBtn').length; if(btn) btn.click(); return { len, hasKnife:!!btn }; })())`));
+    const lo1 = J(await ev(`JSON.stringify((()=>{ const mb=document.getElementById('modalBody'); const btn=mb.querySelector('.wSkinBtn[data-val="knife"]'); const len=mb.querySelectorAll('.wSkinBtn').length; const out={ len, hasKnife:!!btn, act:btn?btn.dataset.act:'', text:btn?btn.innerText.trim():'' }; if(btn) btn.click(); return out; })())`));
     await wait(260);
     const melee = J(await ev(`JSON.stringify((()=>{ const mb=document.getElementById('modalBody'); return { on:document.getElementById('modal').classList.contains('on'), title:document.getElementById('modalTitle').innerText, active:mb.querySelector('.gsSlotTab.on')?.dataset.val, tabs:mb.querySelectorAll('.gsSlotTab').length, cards:mb.querySelectorAll('.skCard').length, knifeName:mb.querySelector('.gsHead')?.innerText||'', pv:!!(G.UI._gsPv&&G.UI._gsPv.raf), tip:(mb.querySelector('.gsPvTip')||{}).innerText||'', backText:mb.querySelector('.gsColT')?.innerText||'' }; })())`));
-    chk(tag + ' 背包「🎨 皮肤」按钮直达改装皮肤分类；近战武器仅保留皮肤分类、无 3D 预览但有提示', lo1.hasKnife && melee.on && /枪械改装/.test(melee.title) && melee.active === 'skins' && melee.tabs === 7 && melee.cards === 320 && /刀|匕首|knife/i.test(melee.knifeName) && !melee.pv && /近战武器暂无 3D 模型预览/.test(melee.tip), { lo1, melee });
+    chk(tag + ' 背包近战「🔧 改装 · 涂装」按钮直达改装皮肤分类；近战武器仅保留皮肤分类、无 3D 预览但有提示', lo1.hasKnife && lo1.act === 'openGunsmith' && /^🔧 改装/.test(lo1.text) && melee.on && /枪械改装/.test(melee.title) && melee.active === 'skins' && melee.tabs === 7 && melee.cards === 320 && /刀|匕首|knife/i.test(melee.knifeName) && !melee.pv && /近战武器暂无 3D 模型预览/.test(melee.tip), { lo1, melee });
+    await ev(`G.UI.closeModal();`); await wait(220);
+    const mret = J(await ev(`JSON.stringify((()=>{ const mb=document.getElementById('modalBody'); return { on:document.getElementById('modal').classList.contains('on'), title:document.getElementById('modalTitle').innerText, cat:G.UI.loadoutCat, isBag:mb.querySelectorAll('.wSkinBtn').length>=1 && mb.innerText.indexOf('近战')>=0 }; })())`));
+    chk(tag + ' 关闭近战武器改装同样返回背包并保留「近战」分类', mret.on && /背包/.test(mret.title) && mret.cat === '近战' && mret.isBag, mret);
 
     // 手机端也验证电脑提示不影响触屏（有触屏分支）；桌面端验证 PC 提示全部静默
     await ev(`G.UI.closeModal(); G.UI.closeModal && G.UI.closeModal();`); await wait(60);

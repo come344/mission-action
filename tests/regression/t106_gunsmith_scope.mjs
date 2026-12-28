@@ -27,10 +27,11 @@ try {
     gsW: G.gunsmithFor('m4a1'), gsAwm: G.gunsmithFor('awm'),
     optM4: G.gsOptions(WMAP.m4a1,'optic').length, optPistol: G.gsOptions(WMAP.glock,'optic').length,
     btn: !!document.getElementById('btnGunsmith'),
+    bagEntry: document.documentElement.innerHTML.indexOf('data-act="openGunsmith"') >= 0,
     hasPickOpticAct: document.documentElement.innerHTML.indexOf('data-act="pickOptic"') >= 0
   })`));
   chk('枪械改装存档默认空对象 + 六大槽位', typeof base.gs === 'object' && base.gs && base.slots.join(',') === 'optic,muzzle,barrel,grip,mag,stock' && base.attN >= 21, base);
-  chk('大厅新增独立「枪械改装」入口按钮', base.btn === true, base);
+  chk('第103批：大厅独立「枪械改装」入口已移除，改由背包每把武器卡片「🔧 改装」按钮进入', base.btn === false && base.bagEntry === true, base);
   chk('默认配置：步枪机瞄、狙击枪默认高倍镜', base.gsW.optic === 'iron' && base.gsAwm.optic === 'sniper', base);
   chk('不同枪械瞄具池合理（手枪 11 种 / 步枪 25 种，含第 59 批新增 10 种瞄具）', base.optM4 === 25 && base.optPistol === 11, base);
 
@@ -203,7 +204,7 @@ const m = await launch({ width: 844, height: 390, mobile: true });
 try {
   await m.nav(url);
   for (let i = 0; i < 150; i++) { if (await m.ev('!!(window.G&&G.Game&&G.UI&&G.UI.screen==="menu")')) break; await m.wait(100); }
-  await m.ev(`(()=>{const b=document.getElementById('btnGunsmith'); if(b) b.click();})()`); await m.wait(250);
+  await m.ev(`(()=>{ G.S.loadout.primary='m4a1'; G.UI.openLoadout(); const b=document.querySelector('#modalBody .wSkinBtn[data-val="m4a1"]'); if(b) b.click(); })()`); await m.wait(420);
   const mu = J(await m.ev(`JSON.stringify((()=>{const mb=document.getElementById('modalBody'), md=document.getElementById('modal'); const r=md.getBoundingClientRect();
     return {on:md.classList.contains('on'), modalW:Math.round(r.width), vw:innerWidth, vh:innerHeight, bodyScrollH:mb.scrollHeight, bodyClientH:mb.clientHeight, sw:mb.scrollWidth, cw:mb.clientWidth,
       tabs:mb.querySelectorAll('[data-act="gsSlot"]').length, noGun:mb.querySelectorAll('[data-act="gsGun"],.gsGunBtn,.gsCat').length, btns:mb.querySelectorAll('[data-act="gsPick"]').length};})())`));

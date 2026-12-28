@@ -35,7 +35,7 @@ three.min.js  (r157，内联为独立 <script>)
 ## 2. 模块职责与常用改动入口
 
 ### `src/01_head.html` / `src/02_ui.html`
-- 全部 CSS 与静态 DOM；`btnQuick` 文案「14 种模式 · 44 张地图」、`quickModeCount`、侧边菜单（`btnCard` / `btnGuide` 等；第 93 批已删除 `btnHidden`）、弹窗骨架、触屏按钮。
+- 全部 CSS 与静态 DOM；`btnQuick` 文案「选择模式与地图 · 14 种模式 · 44 张地图」、部署页 `#modeChips`（第 103 批已删除大厅左下 `modePanel`/`quickModeCount`/`.qchip` 模式格，模式只在部署页选择）、侧边菜单（`btnChar`→`btnLoadout` 居顶，第 93 批已删除 `btnHidden`、第 103 批已删除独立 `btnGunsmith`）、弹窗骨架、触屏按钮；`#btnBM` 使用与其它 `.mSideBtn` 相同的黑色幽灵按钮样式。
 - **静态计数文案不随 MODES/MAPS 自动更新**，改数量时必须同步，旧测试会断言。
 
 ### `src/g1_data.js`（约 5440 行）
@@ -90,7 +90,7 @@ three.min.js  (r157，内联为独立 <script>)
 
 ### `src/g5_defs.js` / `src/g5_ui.js` / `src/g5_art.js` / `src/g5_boot.js`
 - `g5_defs`：`cardHTML`、`G.SKULL_SVG`、`ASSIST_KEYS/NAMES`、`TOUCH_BTN_DEFS`（含 `chatBar`）。
-- `g5_ui` 枪械改装（第 91 批）：`openGunsmith()` 固定当前背包主武器 `this.gsWid`（无选择枪械列表），左栏 `.gsSlotTabs` 六类标签（`data-act="gsSlot"`：optic/muzzle/barrel/grip/mag/stock）→ 下方 `.gsOptList`（`data-act="gsPick"`，仅显示当前槽位配件）→ 属性；右栏模型预览 `#gsPv` / `_gsPv` 保留。`gsPick` 用 `G.gunsmithFor(wid)` 取默认配置，点选即保存并重建预览。
+- `g5_ui` 枪械改装（第 91 批 + 第 103 批并入背包）：`openGunsmith(widArg)` 默认固定当前背包主武器 `this.gsWid`，无选择枪械列表；第 103 批起大厅独立入口移除，背包每把武器卡片的 `.wSkinBtn[data-act="openGunsmith"][data-val=wid]` 可指定任意枪进入，`_gsReturnToLoadout` 记录来源与滚动位置，`closeModal()` 时恢复 `loadoutCat`/`scrollTop` 并重开 `openLoadout()`；`openGunsmith()` 同视图重渲染（`_gsRenderedKey` 相同）保留 `.gsOptList`/`.gsSkGrid` 滚动位置，切换槽位/标签才归零。左栏 `.gsSlotTabs` 六类标签（`data-act="gsSlot"`：optic/muzzle/barrel/grip/mag/stock）→ 下方 `.gsOptList`（`data-act="gsPick"`，仅显示当前槽位配件）→ 属性；第 7 类为枪械皮肤 `gsSkinTab`；右栏模型预览 `#gsPv` / `_gsPv` 保留。`gsPick` 用 `G.gunsmithFor(wid)` 取默认配置，点选即保存并重建预览。
 - `g5_ui`：`const UI = G.UI`；`refreshMenu()`、`openModal`、`openCards`、`openPass`（第 93 批删除 `openHidden`）、`openGuide/maybeShowGuide`（第 89 批 3 步新手指引，`navigator.webdriver` 下不自动弹窗）、`modeSub`、匹配/部署/触屏/设置（含账号设置）。
 - `g5_art`：`escapeHtml`、`operatorSVG`；`g5_boot`：`load` 时 `Game.init()`。
 
@@ -113,16 +113,16 @@ three.min.js  (r157，内联为独立 <script>)
 ## 4. 测试与工具架构
 
 - `tests/lib/cdp.mjs`：零依赖 CDP 驱动；**默认固定 `Math.random` 种子 0x88C0FFEE**（mulberry32，可由 `launch({seed})` 覆盖、`seed:false` 关闭）并标记 `navigator.webdriver=true`（自动化环境跳过新手引导自动弹窗，避免阻塞既有测试）；`shot()` 自动 `mkdir -p`；返回 `seed/resetRandom`。
-- `tests/regression/t102–t153`：51 个双端批次验收，各自解析 `ROOT/FILE/DIR`，不硬编码机器路径。
+- `tests/regression/t102–t154`：52 个双端批次验收，各自解析 `ROOT/FILE/DIR`，不硬编码机器路径。
 - `scripts/check.sh`：node syntax + python syntax + 测试语法 + 跨文件顶层声明冲突 + ESLint（`no-redeclare/no-undef/no-dupe-keys/no-unreachable/no-constant-condition/no-func-assign/no-obj-calls/no-unsafe-negation/valid-typeof`）+ 硬编码路径检查。
 - `scripts/preflight.sh`：改动 `src/` 时强制同一批修改 `docs/HANDOFF.md / CHANGELOG.md / docs/RELEASES.md / package.json / tests/regression/*`，并阻止构建产物/归档/截图日志进入暂存区。
-- `scripts/test_smoke.sh`：默认 `t153_batch102 + t152_batch101 + t151_batch100 + t150_batch99 + t149_batch98 + t148_v943_hall_chips + t147_batch96 + t146_v94_ui_refined + t143_batch92 + t142_batch91 + t141_batch90 + t140_batch89 + t139_batch88 + t107_clip_fix + t137_batch86`（15 个核心测试，约 16–20 分钟）；GitHub Actions `smoke` job 使用 Chromium 执行。
+- `scripts/test_smoke.sh`：默认 `t154_batch103 + t153_batch102 + t152_batch101 + t151_batch100 + t150_batch99 + t149_batch98 + t148_v943_hall_chips + t147_batch96 + t146_v94_ui_refined + t143_batch92 + t142_batch91 + t141_batch90 + t140_batch89 + t139_batch88 + t107_clip_fix`（15 个核心测试，约 16–20 分钟）；GitHub Actions `smoke` job 使用 Chromium 执行。
 - `scripts/balance_report.mjs`：本地无头体检（`--no-match` 不跑自动对局，默认跑 30s TDM 模拟）；不发送遥测。
 
 ## 5. 历史坑点（改动前必读）
 
 1. **UI/聊天禁止“人机”字样**：用「敌方 / 对手 / 队友 / 干员 / 随机档案」等替代。
-2. **静态 HTML 计数不会自动跟随 MODES/MAPS**：`02_ui.html` 的「14 种模式 · 44 张地图」、`quickModeCount` 必须手改。
+2. **静态 HTML 计数不会自动跟随 MODES/MAPS**：`02_ui.html` 的「选择模式与地图 · 14 种模式 · 44 张地图」必须手改；`quickModeCount`/`modePanel`/`.qchip` 已在第 103 批随大厅模式面板删除，不要再加回。
 3. **大战场大图 1.45 倍**：固定坐标布局需随 `S` 缩放（见 `laySkyport`）。
 4. **拆分后的源文件**：同一组的碎片拼在同一个 `<script>` 中；不要把 `g4_setup`/`g5_defs` 等移出组或不更新 manifest；跨文件重复 `function` 会静默覆盖（`check.sh` 会拦）。
 5. **`buildOperator` 与 `buildOperatorRig` 要同步**：背心前板 `-Z`、背包 `+Z`。

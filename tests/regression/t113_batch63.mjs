@@ -22,7 +22,7 @@ async function run(tag, opts) {
     chk(tag + ' 启动无脚本错误', p.errors.length === 0, p.errors.slice(0, 3));
 
     // 通过大厅真实入口打开，当前主武器 m4a1
-    await p.ev(`(()=>{ G.S.loadout.primary='m4a1'; const b=document.getElementById('btnGunsmith'); if(b) b.click(); })()`);
+    await p.ev(`(()=>{ G.S.loadout.primary='m4a1'; G.UI.openLoadout(); const b=document.querySelector('#modalBody .wSkinBtn[data-val="m4a1"]'); if(b) b.click(); })()`);
     await p.wait(420);
     const top = J(await p.ev(`JSON.stringify((()=>{
       const mb=document.getElementById('modalBody'), modal=document.getElementById('modal');
@@ -88,15 +88,16 @@ async function run(tag, opts) {
       opticRes.saved && opticRes.saved.muzzle === 'muzzle_suppressor' && opticRes.saved.optic === 'acog' && opticRes.store && opticRes.store.optic === 'acog' && opticRes.active === 'optic' && opticRes.on.join(',') === 'acog' && /ACOG|4\s*倍镜/.test(opticRes.summary) && opticRes.pv, opticRes);
     await p.shot(DIR + `t113_${tag}_picked.png`);
 
-    // 枪械选择确实删除：改由背包主武器决定本面板改装对象
+    // 枪械选择确实删除：第103批改由背包每把武器的「🔧 改装」按钮指定对象
     const switchRes = J(await p.ev(`JSON.stringify((()=>{
       G.UI.closeModal();
       const S=G.S; S.loadouts[0].primary='awm'; S.loadouts[0].secondary='glock'; G.selectLoadout(0); G.persist();
-      document.getElementById('btnGunsmith').click();
+      G.UI.loadoutCat='狙击枪'; G.UI.openLoadout();
+      const b=document.querySelector('#modalBody .wSkinBtn[data-val="awm"]'); const hasBtn=!!b; if(b) b.click();
       const mb=document.getElementById('modalBody');
-      return { wid:G.UI.gsWid, head:(mb.querySelector('.gsHead')||{innerText:''}).innerText, hasGunPick:mb.querySelectorAll('[data-act="gsGun"],.gsGunBtn').length, slot:mb.querySelector('.gsSlotTab.on')?.dataset.val };
+      return { hasBtn, wid:G.UI.gsWid, head:(mb.querySelector('.gsHead')||{innerText:''}).innerText, hasGunPick:mb.querySelectorAll('[data-act="gsGun"],.gsGunBtn').length, slot:mb.querySelector('.gsSlotTab.on')?.dataset.val };
     })())`));
-    chk(tag + ' 关闭后在背包切换主武器为 AWM 再打开：改装对象自动变为 AWM（面板内无选枪入口）', switchRes.wid === 'awm' && /AWM/i.test(switchRes.head) && switchRes.hasGunPick === 0 && switchRes.slot === 'optic', switchRes);
+    chk(tag + ' 关闭改装返回背包，点击 AWM 卡片「🔧 改装」按钮：改装对象变为 AWM（面板内无选枪入口）', switchRes.hasBtn && switchRes.wid === 'awm' && /AWM/i.test(switchRes.head) && switchRes.hasGunPick === 0 && switchRes.slot === 'optic', switchRes);
     await p.ev(`(()=>{ G.UI.closeModal(); G.S.loadouts[0].primary='m4a1'; G.selectLoadout(0); G.UI.openGunsmith(); })()`); await p.wait(220);
     await p.ev(`(()=>{ const b=document.querySelector('#modalBody [data-act="gsReset"]'); if(b) b.click(); })()`); await p.wait(150);
     const resetRes = J(await p.ev(`JSON.stringify((()=>{ const S=G.S, mb=document.getElementById('modalBody'); return { raw:S.gunsmith&&S.gunsmith.m4a1, wid:G.UI.gsWid, active:G.UI.gsSlot, pv:!!(G.UI._gsPv&&G.UI._gsPv.raf), title:(mb.querySelector('.gsSecTitle')||{innerText:''}).innerText }; })())`));

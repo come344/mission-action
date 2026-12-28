@@ -19,7 +19,7 @@ const J = s => JSON.parse(s);
 // ---------- 静态源码检查 ----------
 chk('源码：MODES 新增霰弹对决 shotgun（4v4/300s/40杀/排位）；NO_SKILL_MODES 与 MODE_WEAPON.shotgun 已注册', /id: 'shotgun', name: '霰弹对决', short: 'SHOTGUN', team: 4, time: 300, target: 40, ranked: true/.test(HTML) && /NO_SKILL_MODES = \[[^\]]*'shotgun'/.test(HTML) && /shotgun: WEAPONS\.filter\(w => w\.cls === '霰弹枪'\)/.test(HTML));
 chk('源码：霰弹对决统一规则/拾取限制/复活/配装禁用/模式计分/结算均已接线，大厅模式格统一黑底（第 97 批取消专属高亮）', /mode === 'shotgun'\) \{ const _sg/.test(HTML) && /applyShotgunWeapon/.test(HTML) && /霰弹对决仅可拾取霰弹枪/.test(HTML) && /霰弹对决仅限霰弹枪：本模式不能切换配装组/.test(HTML) && /霰弹对决 · 仅霰弹枪/.test(HTML) && !/qchip\[data-mode="(melee|pistol|shotgun)"\]/.test(HTML));
-chk('源码：大厅静态计数 14 种模式 / 44 张地图 + modeSub shotgun', /14 种模式 · 44 张地图/.test(HTML) && /id="quickModeCount">14 种/.test(HTML) && /case 'shotgun': return '4v4 · 霰弹 ' \+ n \+ ' 杀'/.test(HTML));
+chk('源码：快速匹配静态文案 14 种模式 / 44 张地图（第103批模式格已移入部署页）+ modeSub shotgun', /选择模式与地图 · 14 种模式 · 44 张地图/.test(HTML) && /id="modeChips"/.test(HTML) && /case 'shotgun': return '4v4 · 霰弹 ' \+ n \+ ' 杀'/.test(HTML));
 chk('源码：云港物流城黄色导流线改为独立抬高贴地层（y=0.10 / h=0.025），灰色传送带 y=0.10 / h=0.015，不与地台 y=0.08 共面', /B\.addBox\(0, -4 \+ i \* 4\.4, 6\.2, 0\.5, 0\.025, yellow, \{ y: 0\.10, kind: 'floor', noCollide: true \}\)/.test(HTML) && /B\.addBox\(0, -9, 1\.2, 20, 0\.015, steelD, \{ y: 0\.10, kind: 'floor', noCollide: true \}\)/.test(HTML));
 
 for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 390, m: true, tag: '手机' }]) {
@@ -30,16 +30,18 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
     for (let i = 0; i < 240; i++) { if (await ev('!!(window.G&&G.Game&&G.UI&&G.UI.screen==="menu")')) break; await wait(100); }
     chk(tag + ' 启动无脚本错误', b.errors.length === 0, b.errors.slice(0, 3));
 
-    // ---------- ① 模式元数据 & 大厅 ----------
+    // ---------- ① 模式元数据 & 快速匹配部署页模式选择 ----------
+    await ev(`document.getElementById('btnQuick').click()`); await wait(160);
     const meta = J(await ev(`JSON.stringify((()=>{ const m=G.MODES.find(x=>x.id==='shotgun')||{}; const pool=G.MODE_WEAPON.shotgun||[];
-      const chips=[...document.querySelectorAll('.qchip')].map(x=>x.dataset.mode);
+      const chips=[...document.querySelectorAll('#modeChips .chip')].map(x=>x.dataset.mode);
       const r=G.Game.rollRoster({mode:'shotgun',mapId:'desert',diff:1,ranked:false});
       const all=[].concat(r.allies||[],r.foes||[]);
       return { n:G.MODES.length, id:m.id, name:m.name, short:m.short, team:m.team, time:m.time, target:m.target, ranked:!!m.ranked, desc:m.desc||'',
         pool:pool.length, allShotgun:pool.length>0&&pool.every(id=>WMAP[id]&&WMAP[id].cls==='霰弹枪'), skillsOff:G.skillsOff('shotgun'), noHexBase:G.NO_SKILL_MODES.includes('shotgun'),
-        sub:G.UI.modeSub(m), hasChip:chips.includes('shotgun'), chips:chips.length, cnt:(document.getElementById('quickModeCount')||{}).textContent||'', quickTxt:(document.getElementById('btnQuick')||{}).innerText||'',
+        sub:G.UI.modeSub(m), hasChip:chips.includes('shotgun'), chips:chips.length, quickTxt:(document.getElementById('btnQuick')||{}).innerText||'',
         rosterN:all.length, rosterAllShotgun:all.length===7&&all.every(p=>WMAP[p.weapon]&&WMAP[p.weapon].cls==='霰弹枪'), allyN:(r.allies||[]).length, foeN:(r.foes||[]).length }; })())`));
-    chk(tag + ' 模式元数据：霰弹对决 / SHOTGUN / 4v4 / 300s / 40 杀 / 排位；共 14 种模式，大厅模式格与计数同步', meta.n === 14 && meta.id === 'shotgun' && meta.name === '霰弹对决' && meta.short === 'SHOTGUN' && meta.team === 4 && meta.time === 300 && meta.target === 40 && meta.ranked && meta.hasChip && meta.chips === 14 && meta.cnt === '14 种' && /44 张地图/.test(meta.quickTxt) && /霰弹/.test(meta.sub), meta);
+    chk(tag + ' 模式元数据：霰弹对决 / SHOTGUN / 4v4 / 300s / 40 杀 / 排位；共 14 种模式，快速匹配部署页模式列表与大厅文案同步', meta.n === 14 && meta.id === 'shotgun' && meta.name === '霰弹对决' && meta.short === 'SHOTGUN' && meta.team === 4 && meta.time === 300 && meta.target === 40 && meta.ranked && meta.hasChip && meta.chips === 14 && /14 种模式 · 44 张地图/.test(meta.quickTxt) && /霰弹/.test(meta.sub), meta);
+    await ev(`document.getElementById('btnDeployBack').click()`); await wait(100);
     chk(tag + ' 武器池：全部为霰弹枪（' + meta.pool + ' 把），技能/海克斯禁用；部署名单 3 友 + 4 敌全部为霰弹枪', meta.pool >= 20 && meta.allShotgun && meta.skillsOff && meta.noHexBase && meta.rosterN === 7 && meta.rosterAllShotgun, { pool: meta.pool, all: meta.allShotgun, skillsOff: meta.skillsOff, roster: meta.rosterN });
 
     // ---------- ② 开局统一规则（玩家 + 人机） ----------
