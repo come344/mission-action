@@ -3,6 +3,10 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v96-M8.1 — 第一人称生命周期门控（2026-12-28，开发分支，进行中）
+- **死亡/观战/复活/退出**：`TaczRuntime` 新增 `setFirstPersonVisible/onPlayerDeath/onPlayerRespawn/releaseFirstPerson`；`updateFirstPerson` 仅 `p.alive && game.state==='battle' && game.subState==='playing' && !game.paused` 时推进/显示，否则隐藏并冻结 Animator，不每帧销毁。`Game.onKill` 玩家真实死亡路径当帧调用生命周期（隐藏枪械/手臂/火光、清 ADS/换弹/开火），`startSpectate`/`endMatch` 同步隐藏，`doRespawn` 复位后同展示键复用 Anchor 并从 idle 播 draw，展示键变化才重建；退出战斗沿用 `releaseFirstPerson`。
+- **测试**：`t162_v96_m8_fp.mjs` M8.1 5/5 PASS（真实 `Game.onKill` 当帧隐藏/清状态/1 Anchor、死亡镜头与观战冻结、5 次连续复活无重复、展示键变化重建、第三人称仅隐藏不销毁）。
+
 ## v96-M8.0 — 第一人称诊断环境（2026-12-28，开发分支，进行中）
 - **M8.0 诊断**：`src/g8_tacz.js` 新增默认关闭的 `TaczRuntime.setDebug/debugStart/debugStop/debugFrames/debugSnapshot`，环形缓冲记录 `alive/subState/paused/speedNow/bobT/adsK/reloading/switchT/state/clip/animTime/finished/anchorPos/anchorRot/camPos/camRot/muzzleWorld/pointerLocked` 等字段；可开关 `Viewmodel Debug` 3D 覆盖层（Anchor 轴、模型包围盒、muzzle/sight/左右握把 locator）及底部状态面板；默认关闭且不逐帧打印 console。`src/g1_data.js`/`src/g5_ui.js` 增加设置项 `vmDebug`（默认 false）。
 - **诊断结论（修改前实测 M4A1）**：行走/冲刺时 `WeaponAnchor` 额外 bob 用 `sin(p.bobT*9.5)`，在 60fps 下约 14Hz 高频摆动（xRange≈0.0086m、单帧Δy≈0.0038m），与相机 bob 不同频叠加；构成移动枪械抖动的直接根因。M8.2 将改轻量低频整体反馈并加移动迟滞。

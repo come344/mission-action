@@ -427,8 +427,58 @@
       // 初始姿态：static_idle / idle
       const idleName = ['static_idle', 'idle', 'idle_stand'].find(n => gun.anim && gun.anim.clips[n]);
       if (idleName) animator.play(idleName, { loop: true, silent: true });
-      return { gun, geo, anchor, fit, muzzle, flash, animator, idleName, state: 'idle', lastFireT: (opts.lastFireT != null ? opts.lastFireT : -99), lastReloading: false, lastWid: gun.id, att, autoScale: s, isPistol, hold, presentationKey: this.presentationKey(opts), created: performance.now() };
+      return { gun, geo, anchor, fit, muzzle, flash, animator, idleName, state: 'idle', lastFireT: (opts.lastFireT != null ? opts.lastFireT : -99), lastReloading: false, lastWid: gun.id, att, autoScale: s, isPistol, hold, presentationKey: this.presentationKey(opts), created: performance.now(), moving: false, moveHoldT: 0, lifecycle: 'alive' };
     },
+
+    /* v96-M8.1：第一人称生命周期（死亡/死亡镜头/观战/暂停隐藏，复活安全复用或重建，退出销毁） */
+    setFirstPersonVisible(visible, reason) {
+      const rec = this._vmRec;
+      if (rec) {
+        if (rec.anchor) rec.anchor.visible = !!visible;
+        if (rec.flash) rec.flash.visible = false;
+        if (rec.arms) rec.arms.visible = !!visible;
+      }
+      this._fpVisible = !!visible; this._fpHideReason = reason || '';
+      return this._fpVisible;
+    },
+    onPlayerDeath(game, p, reason) {
+      const rec = this._vmRec;
+      if (this._fpLifecycle === 'dead' && rec && rec.anchor && !rec.anchor.visible) return false;
+      this._fpLifecycle = 'dead'; this._fpHideReason = reason || 'death';
+      this.setFirstPersonVisible(false, reason || 'death');
+      if (rec) {
+        rec.state = 'idle';
+        try { if (rec.animator && rec.animator.stop) rec.animator.stop(); } catch (e) {}
+        rec.lastReloading = false; rec.lastFireT = p ? (p.lastFireT != null ? p.lastFireT : -99) : -99;
+        rec.moving = false; rec.moveHoldT = 0;
+      }
+      if (p) {
+        p.fireHeld = false; p.adsHeld = false; p.adsK = 0; p.reloading = false; p.reloadT = 0; p._sprintVis = 0;
+      }
+      return true;
+    },
+    onPlayerRespawn(game, p) {
+      this._fpLifecycle = 'alive'; this._fpHideReason = '';
+      const rec = this._vmRec;
+      if (rec && p) {
+        const key = this.presentationKey(p);
+        const wid = this.resolveId(p.weapon);
+        if (rec.lastWid === wid && rec.presentationKey === key) {
+          try { rec.animator.stop(); } catch (e) {}
+          rec.state = 'idle'; rec.lastReloading = false; rec.lastFireT = -99; rec.moving = false; rec.moveHoldT = 0;
+          if (rec.idleName) { try { rec.animator.play(rec.idleName, { loop: true, silent: true, restart: true }); } catch (e2) {} }
+          if (rec.animator.play('draw', { loop: false, fade: 0.08, restart: true })) rec.state = 'draw';
+          rec.anchor.visible = true; if (rec.flash) rec.flash.visible = false;
+          if (rec.arms) rec.arms.visible = true;
+          this._fpVisible = true;
+          return true;
+        }
+        this._destroyVm();
+      }
+      this._fpVisible = true;
+      return false;
+    },
+    releaseFirstPerson() { try { this._destroyVm(); } catch (e) {} this._fpLifecycle = 'idle'; this._fpVisible = false; this._fpHideReason = 'release'; },
 
     /* 第一人称每帧更新：由 Game.syncViewmodel 末尾调用；返回 true 表示已接管显示（隐藏原程序化枪模） */
     updateFirstPerson(game, dt, p, vm, scoped, third) {
@@ -436,7 +486,16 @@
       const gun = this.getGun(p.weapon); if (!gun) { if (this._vmRec) { this._destroyVm(); } return false; }
       const w = p.wdef; if (w && w.melee) { this._destroyVm(); return false; }
       // 第三人称：第一人称视模不显示，交由角色模型的 TaCZ LOD 挂枪（见 buildActorGun）
-      if (third) { if (this._vmRec && this._vmRec.anchor) this._vmRec.anchor.visible = false; return false; }
+      if (third) { if (this._vmRec && this._vmRec.anchor) this._vmRec.anchor.visible = false; if (this._vmRec && this._vmRec.flash) this._vmRec.flash.visible = false; return false; }
+      // v96-M8.1：仅存活 + 战斗 playing + 未暂停时允许显示/推进第一人称枪械；死亡/结束/观战/暂停立即隐藏且不推进动画
+      const aliveOk = !!p.alive && game.state === 'battle' && game.subState === 'playing' && !game.paused;
+      if (!aliveOk) {
+        if (!p.alive) this.onPlayerDeath(game, p, game.subState || 'dead');
+        else if (this._fpLifecycle === 'alive') { this._fpLifecycle = 'hidden'; this.setFirstPersonVisible(false, game.paused ? 'paused' : (game.subState || game.state || 'inactive')); }
+        return true;
+      }
+      if (this._fpLifecycle === 'dead') this.onPlayerRespawn(game, p);
+      else if (this._fpLifecycle === 'hidden') { this._fpLifecycle = 'alive'; this._fpHideReason = ''; this._fpVisible = true; }
       const presKey = this.presentationKey(p);
       if (!this._vmRec || this._vmRec.lastWid !== gun.id || this._vmRec.presentationKey !== presKey) {
         if (this._vmRec && this._vmRec.state !== 'put_away') G.TaczAudio.playDisplay(this._vmRec.gun, 'put_away');
@@ -561,7 +620,6 @@
       return true;
     },
 
-    releaseFirstPerson() { try { this._destroyVm(); } catch (e) {} },
     _destroyVm() {
       const rec = this._vmRec; if (!rec) return;
       try { if (rec.anchor) { if (rec.anchor.parent) rec.anchor.parent.remove(rec.anchor); rec.anchor.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isSprite && o.material) o.material.dispose(); else if (o.material && !o.isSprite) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => { try { m.dispose(); } catch (e) {} }); } }); } } catch (e) {}

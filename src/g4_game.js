@@ -3381,7 +3381,11 @@ const Game = G.Game = {
     victim.alive = false; victim.deaths++; victim.streak = 0; victim.deadT = 0; victim.corpseT = 0;
     victim.reloading = false; victim.reloadT = 0; victim.respawnT = 0; victim.speedNow = 0; victim.vel.x = 0; victim.vel.z = 0; victim.target = null;
     victim.medT = 0; if (victim._medProp) victim._medProp.visible = false; if (victim.isPlayer) this.hideFpMed();
-    if (victim.isPlayer) { this.pMatch.deaths++; victim.fireHeld = false; victim.adsHeld = false; victim.smartTarget = null; if (victim.mesh) victim.mesh.visible = false; this._pDeathT = this.time || 0; this._pDeathBy = killer || null; }
+    if (victim.isPlayer) {
+      this.pMatch.deaths++; victim.fireHeld = false; victim.adsHeld = false; victim.adsK = 0; victim.reloading = false; victim.reloadT = 0; victim._sprintVis = 0; victim.smartTarget = null; if (victim.mesh) victim.mesh.visible = false; this._pDeathT = this.time || 0; this._pDeathBy = killer || null;
+      // v96-M8.1：玩家真实死亡路径同一帧立即隐藏/冻结 TaCZ 第一人称枪械与手臂，清空火光（保留记录供复活复用）
+      if (G.TaczRuntime && G.TaczRuntime.onPlayerDeath) { try { G.TaczRuntime.onPlayerDeath(this, victim, 'killed'); } catch (e) {} }
+    }
     // 助攻
     if (victim.hits && victim.hits.length) {
       const seen = [];
@@ -3842,6 +3846,7 @@ const Game = G.Game = {
     mates.sort((a, b) => dist2(a.pos.x, a.pos.z, this.player.pos.x, this.player.pos.z) - dist2(b.pos.x, b.pos.z, this.player.pos.x, this.player.pos.z));
     this.specId = mates[0].id;
     this.subState = 'spectate'; this.playerLocked = true; this.frozenAI = false;
+    if (G.TaczRuntime && G.TaczRuntime.onPlayerDeath) { try { G.TaczRuntime.onPlayerDeath(this, this.player, 'spectate'); } catch (e) {} }
     if (this.viewRoot) this.viewRoot.visible = false;
     G.UI.setScope(false);
     this.camSnap = true;
@@ -3955,6 +3960,8 @@ const Game = G.Game = {
     else if (this.mode === 'melee') this.applyMeleeWeapon(p);   // 第 87 批：近战对决每次复活重新随机近战武器
     else if (this.mode === 'shotgun') this.applyShotgunWeapon(p);   // 第 94 批：霰弹对决复活统一霰弹枪（优先背包霰弹，否则本局随机霰弹）
     this.subState = 'playing'; this.playerLocked = false; this.frozenAI = false;
+    // v96-M8.1：复活按展示键复用同套视模并从头播 draw，或重建新枪；清空死亡残留火光
+    if (G.TaczRuntime && G.TaczRuntime.onPlayerRespawn) { try { G.TaczRuntime.onPlayerRespawn(this, p); } catch (e) {} }
     G.UI.showSpawnOv(null); G.UI.flashSpawn();
     this.camSnap = true;
     if (this.viewRoot) { this.viewRoot.visible = !G.S.settings.thirdPerson; }
@@ -6615,6 +6622,7 @@ const Game = G.Game = {
     opts = opts || {};
     this.subState = 'ended'; this.playerLocked = true; this.frozenAI = true;
     if (this.player) { this.player.fireHeld = false; this.player.adsHeld = false; this.player.smartADS = false; }
+    if (G.TaczRuntime && G.TaczRuntime.onPlayerDeath) { try { G.TaczRuntime.onPlayerDeath(this, this.player, 'match-end'); } catch (e) {} }
     G.UI.showSpawnOv(null); G.UI.showCountdown(0); G.UI.setScope(false); G.UI.setSpectate(null);
     if (this.killcam) { this.killcam = null; G.UI.hideKillcam(); }
     const p = this.player, pm = this.pMatch, mode = this.mode, mdef = this.mdef, ms = this.ms, cfg = this.cfg;
