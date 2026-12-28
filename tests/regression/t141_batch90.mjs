@@ -17,8 +17,8 @@ const chk = (name, ok, info) => { console.log((ok ? '  PASS ' : '  FAIL ') + nam
 // 静态：关键控制分支与提示存在
 chk('源码：driveVehicle 支持 heading 车体朝向模式，玩家输入使用 pManual/pThrottle，转向不再产生平移；旧版世界向量接口保留给人机/自动战斗',
   /driveVehicle\(v, dt, mx, mz, opt\)/.test(HTML) && /opt && opt\.heading/.test(HTML) && /v\.pManual = true; v\.pThrottle = th; v\.pSteer = st;/.test(HTML) && /v\.yaw -= dyaw; p\.yaw -= dyaw;/.test(HTML) && /v\.pManual = false; v\.pThrottle = 0; v\.pSteer = 0;/.test(HTML) && /if \(v\.pManual\) this\.driveVehicle\(v, dt, v\.pThrottle \|\| 0, 0, \{ heading: true \}\)/.test(HTML));
-chk('源码：骷髅眼凹路径已外移（中心 9.2 / 14.8），其余鼻孔/牙缝/头骨轮廓保持',
-  /M9\.2 10\.1C7\.8 10\.1 6\.7 11\.1 6\.7 12\.2/.test(HTML) && /M14\.8 10\.1C13\.4 10\.1 12\.3 11\.1 12\.3 12\.2/.test(HTML) && !/M9\.55 10\.1/.test(HTML) && !/M14\.45 10\.1/.test(HTML));
+chk('源码：第 96 批起骷髅改用战地 V 风格（倾斜大眼窝左右分开、含普通/爆头闪电两版），旧版眼凹路径已移除',
+  /G\.SKULL_SVG_HS/.test(HTML) && /M5\.45 13\.55C5\.35 13\.1/.test(HTML) && /M18\.55 13\.55C18\.65 13\.1/.test(HTML) && !/M9\.2 10\.1C7\.8/.test(HTML) && !/M14\.8 10\.1C13\.4/.test(HTML));
 chk('源码：登车提示按端区分（电脑端仅显示已登上载具名，不再输出键位操作提示；触屏保留摇杆上下/左右）',
   /G\.UI\.toast\(this\.isTouch \? '🚗 已登上「' \+ v\.def\.name \+ '」 · 摇杆上下前进\/后退、左右转向 · 点武器键切换 · F 下车' : '🚗 已登上「' \+ v\.def\.name \+ '」'\)/.test(HTML)
   && !/W\/S 前进\/后退 · A\/D 或 ←\/→ 只转向/.test(HTML));
@@ -45,15 +45,15 @@ async function run(tag, cfg) {
     })())`));
     chk(tag + ' 骷髅仍为单头骨 path、evenodd 镂空、7 段子路径（头骨+2眼窝+鼻孔+3牙缝）',
       sk.paths === 1 && sk.evenodd && sk.subs === 7, sk);
-    chk(tag + ' 两个眼凹向外分开 0.6（中心 9.2 / 14.8，宽 5.0 对称，互不相交且在头骨轮廓内）',
-      Math.abs(sk.gap - 0.6) < 0.02 && Math.abs(sk.cxL - 9.2) < 0.02 && Math.abs(sk.cxR - 14.8) < 0.02 && Math.abs((sk.cxL + sk.cxR) / 2 - 12) < 0.02 &&
-      Math.abs(sk.wL - 5.0) < 0.05 && Math.abs(sk.wR - 5.0) < 0.05 && sk.overlap === false && sk.inside, sk);
+    chk(tag + ' 两个倾斜大眼凹左右对称且分离（中心 8.08 / 15.92、间距 2.30、宽 5.54，互不相交且在头骨轮廓内）',
+      Math.abs(sk.gap - 2.3) < 0.03 && Math.abs(sk.cxL - 8.08) < 0.03 && Math.abs(sk.cxR - 15.92) < 0.03 && Math.abs((sk.cxL + sk.cxR) / 2 - 12) < 0.03 &&
+      Math.abs(sk.wL - 5.54) < 0.06 && Math.abs(sk.wR - 5.54) < 0.06 && sk.overlap === false && sk.inside, sk);
 
-    // 屏幕渲染预览（白 / 爆头红），截图人工复核两眼间距
+    // 屏幕渲染预览（普通白 / 爆头橙带闪电），截图人工复核样式与两眼间距
     const skShot = J(await ev(`JSON.stringify((()=>{
       const d = document.createElement('div'); d.id = 't141SkullDemo';
       d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#101820;display:flex;align-items:center;justify-content:center;gap:42px';
-      d.innerHTML = '<div class="s1" style="color:#fff;width:150px;height:150px">' + G.SKULL_SVG + '</div><div class="s2" style="color:#ff4757;width:150px;height:150px">' + G.SKULL_SVG + '</div>';
+      d.innerHTML = '<div class="s1" style="color:#fff;width:150px;height:150px">' + G.SKULL_SVG + '</div><div class="s2" style="color:#f78c0b;width:150px;height:150px">' + G.SKULL_SVG_HS + '</div>';
       document.body.appendChild(d);
       d.querySelectorAll('svg').forEach(s => { s.style.width = '150px'; s.style.height = '150px'; s.style.display = 'block'; });
       const r1 = d.querySelector('.s1 svg').getBoundingClientRect(), r2 = d.querySelector('.s2 svg').getBoundingClientRect();
@@ -62,7 +62,7 @@ async function run(tag, cfg) {
     await wait(120);
     await b.shot(DIR + 't141_skull_' + (cfg.m ? 'mb' : 'pc') + '.png');
     await ev(`(()=>{ const d=document.getElementById('t141SkullDemo'); if(d) d.remove(); return 1; })()`);
-    chk(tag + ' 骷髅预览渲染正常（白色非爆头 + 红色爆头，两枚头骨均 150×150 可见）',
+    chk(tag + ' 骷髅预览渲染正常（白色普通 + 橙色闪电爆头，两枚头骨均 150×150 可见）',
       skShot.w1 === 150 && skShot.h1 === 150 && skShot.w2 === 150 && skShot.h2 === 150, skShot);
 
     /* ---------- ① 玩家载具驾驶方式 ---------- */

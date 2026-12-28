@@ -5,7 +5,7 @@
 ```text
 tests/
 ├── lib/cdp.mjs          # 零依赖 CDP 驱动（Chromium + WebSocket；默认固定随机种子）
-├── regression/          # 活跃回归测试 t102–t146（44 个 .mjs）
+├── regression/          # 活跃回归测试 t102–t147（45 个 .mjs）
 ├── screenshots/         # 测试输出截图（Git 忽略；保留 .gitkeep）
 └── logs/                # test_full/test_one/balance 输出（Git 忽略；保留 .gitkeep）
 server/cloud-sync.test.mjs   # 云后端 Node 内置测试（无需浏览器）
@@ -27,8 +27,8 @@ bash scripts/check.sh                        # 语法 + ESLint + 跨文件声明
 bash scripts/preflight.sh                    # AI 交接门禁（改 src/ 必须同步文档/版本/测试）
 bash scripts/build.sh                        # 构建仓库根 使命行动.html（可加 --out / --cloud-api）
 bash scripts/test_one.sh t140_batch89.mjs    # 单跑（双端；日志写入 tests/logs/）
-bash scripts/test_smoke.sh                   # check+build+t146+t143+t142+t141+t140+t139+t107+t137（约 10–13 分钟）
-bash scripts/test_full.sh                    # 全量 t102–t146（顺序，约 45–65 分钟）
+bash scripts/test_smoke.sh                   # check+build+t147+t146+t143+t142+t141+t140+t139+t107+t137（约 11–14 分钟）
+bash scripts/test_full.sh                    # 全量 t102–t147（顺序，约 45–65 分钟）
 bash scripts/test_full.sh t143_batch92.mjs t142_batch91.mjs
 node --test server/cloud-sync.test.mjs       # 云后端自测
 node scripts/balance_report.mjs              # 平衡/地图体检（--no-match 跳过 30s 自动对局；--json）
@@ -36,10 +36,10 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 ```
 
 - `scripts/test_full.sh` 不因单个失败中止，会把每个日志写入 `tests/logs/full_<时间>.log` 与 `.summary.txt`；失败退出码非 0。
-- 不要并行跑多个浏览器测试（机器负载高会拖慢并放大超时）；CI 的 `smoke` job 顺序跑 8 个核心测试（t146/t143/t142/t141/t140/t139/t107/t137）。
+- 不要并行跑多个浏览器测试（机器负载高会拖慢并放大超时）；CI 的 `smoke` job 顺序跑 9 个核心测试（t147/t146/t143/t142/t141/t140/t139/t107/t137）。
 - `scripts/balance_report.mjs` 输出写入 `tests/logs/balance_report.json`，不发送遥测；`--no-match` 仅做数据/地图检查（约 10 秒）。
 
-## 3. 活跃回归清单（t102–t146）
+## 3. 活跃回归清单（t102–t147）
 
 | 测试文件 | 验收主题（取自文件头注释） |
 | --- | --- |
@@ -87,6 +87,7 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 | `t143_batch92.mjs` | 第 92 批验收：① 地面非小型载具装甲 ×3（tank 4800/ifv 3300/mlrs 2550；jeep/heli 900 不变），实测 120mm 主炮需 32/18/13/4/5 发；② 坦克/步战车 1 主炮 2 同轴机枪（独立冷却+专属音效），直升机 1 机炮 2 火箭弹 3 地狱火（自动锁定敌方载具/步兵、追踪转向加速、命中爆炸、解锁/拒绝身后目标、直射）；③ 载具右键 0.5× 变焦 FOV×0.5、HUD 武器/变焦按钮点选、下车复位与步行 ADS 回归；双端 69 项。 |
 | `t145_batch94.mjs` | 第 94 批验收：「霰弹对决」模式（4v4/300s/40 杀/排位，36 把霰弹池，统一规则/禁技能海克斯被动/禁拾取非霰弹）与云港物流城地面黄色横条 Z-fighting 闪烁修复（普通 94m / 大战场 136m 导流线几何高度防共面）；双端 28 项。 |
 | `t146_v94_ui_refined.mjs` | v94 修订验收：① 电脑端移除游戏内键位操作提示（开镜/收镜、奔跑、手雷蓄力、视角切换、载具变焦/锁定/登车、配装条），触屏反馈保留；② 大厅主按钮删除配装/生存模式改为排行榜/每日任务并与训练场对调，右侧删除排行榜/每日任务/枪皮且角色/背包/枪械改装置顶；③ 枪械皮肤并入枪械改装第 7 分类（装备/随机/原厂/筛选/持久化、背包直达、近战仅皮肤）；双端 32 项。 |
+| `t147_batch96.mjs` | 第 96 批（v94.2 回溯）验收：击杀骷髅改为战地 V 风格实体头骨——圆颅顶中央 V 形缺口、倾斜大眼窝、倒心形鼻孔、4 颗上牙；普通击杀白色、爆头橙色（#f78c0b）并在额头带贯通颅顶的闪电形镂空；双端 SVG 镂空点位/游戏内 3 枚堆叠/尺寸 22px 桌面 18px 手机/截图人工复核；双端 18 项。 |
 
 ## 4. 已知偶发失败与处理
 
@@ -98,12 +99,13 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 | `t121_batch71.mjs` | 桌面右键开镜在 350ms 等待下 adsK 卡 0.49 临界（>0.5 断言失败，adsHeld 已 true） | 第 89 批已将等待改为 550ms（不改开镜逻辑）；复跑 30/0 |
 | `t134_batch83.mjs` | 手机云片漂移断言（固定 `wait(600)` 后比较 `clouds.rotation.y`）在高负载全量中偶发未推进 | 第 91 批已改为轮询等待 rotation 增大（最多 15×200ms）；改后单跑 36/0 |
 | `t105_sprint_smart.mjs` / `t127_batch77.mjs` | 历史偶发（随机近战补刀 / 光圈消失时序） | 先单跑复核；稳定复现再修 |
+| `t107_clip_fix.mjs` | 冒烟中开局倒计时在 15s 等待内未完成，导致第三人称 `meshVis` 断言连续失败（单跑 31/0 通过） | v94.2 已将等待放宽到 30s，并在倒计时仍未结束时直接固定 `subState='playing'` / `countdown=0`（仅测试 setup）；单跑 31/0 |
 
 **原则**：偶发失败先看实际失败项是否与本次改动相关；不相关且单跑通过，记录到 HANDOFF 的“偶发项单跑通过”。若新改动导致稳定失败，必须修复后再提交。不要通过放宽断言来掩盖真实回归。
 
 ## 5. 如何为新批次写验收测试
 
-1. 命名：当前最后是 `t146_v94_ui_refined.mjs`，下一批用 `tests/regression/t147_batchXX.mjs`，依次递增。
+1. 命名：当前最后是 `t147_batch96.mjs`，下一批用 `tests/regression/t148_batchXX.mjs`，依次递增。
 2. 文件头统一路径头（复制即可，禁止写绝对路径）：
 
 ```js

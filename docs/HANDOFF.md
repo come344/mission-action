@@ -2,6 +2,19 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.2 / 第 96 批（击杀骷髅头改为战地 V 风格：普通白 / 爆头橙闪电）— 2026-12-28
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.2 / 第 96 批（回溯到 v94 生产线的骷髅美术更新）/ package 94.2.0**（基于 v94.1 `a72c9fb`，分支 `feat/v94.2-bfv-skull`） |
+| 图标实现 | `src/g5_defs.js`：`G.SKULL_SVG`（普通）与 `G.SKULL_SVG_HS`（爆头）均为 24×24 单 `<path fill="currentColor" fill-rule="evenodd">`、7 段子路径（外轮廓 + 2 眼窝 + 鼻孔 + 3 牙缝）；圆颅顶中央 V 形缺口、倾斜大眼窝、倒心形鼻孔、4 颗上牙；爆头版额头改为贯通颅顶的闪电形镂空。 |
+| 渲染与样式 | `src/g5_ui.js` `killSkullIcon(head)` 按 `head ? G.SKULL_SVG_HS : G.SKULL_SVG` 选择；`src/01_head.html` 普通 `.ksItem` 白色 `#fff`，爆头 `.ksItem.hs` 橙色 `#f78c0b` 配橙色投影（旧红色 `#ff3b30` 已移除）；图标位置（准星下方/击杀分数上方）、最多 3 枚、2.6 秒消失逻辑均未改。 |
+| 测试 | 新增 `tests/regression/t147_batch96.mjs` 双端 **18/0**（两版 SVG 单 path/7 子路径/镂空点位实测/200×200 预览截图/游戏内 2 普通 + 1 爆头堆叠与配色/桌面 22px 手机 18px/无脚本错误）；适配 `t133_batch82.mjs` 与 `t141_batch90.mjs` 的旧骷髅颜色/路径断言。 |
+| 回归 | `t133` 40/0、`t141` 33/0、`t124` 28/0、`t125` 48/0；冒烟 9 项：`t147` 18/0、`t146` 32/0、`t143` 69/0、`t142` 36/0、`t141` 33/0、`t140` 21/0、`t139` 43/0、`t137` 49/0 通过，`t107` 首次冒烟因开局倒计时等待 15s 在高负载下未完成导致 `meshVis` 偶发失败，单跑 31/0。 |
+| 测试抗偶发 | `tests/regression/t107_clip_fix.mjs` 开局等待由 150×100ms 放宽到 300×100ms，并在仍未进入 `playing` 时直接固定 `subState='playing'`、`countdown=0`（仅测试 setup，不改产品代码）；加固后单跑 31/0。 |
+| 构建 / 发布 | 产物 **2,812,388 字节**，sha256 `bd7aafde034af9220e060a20feb50dc4d2329b5bef71016ee32da69b32af9689`；tag `v94.2`；GitHub Release `v94.2`；线上 app `app_17mdm67kryn` release `7724200160791825391` finished（上一版 v94.1 release `7724188173068274626`）。 |
+| 交接注意 | 普通与爆头必须继续使用不同 SVG（爆头才有闪电镂空）；爆头主色保持橙色 `#f78c0b`，不要再改回红色；不要改变 `#killSkull` 的位置与堆叠上限。 |
+
 ## 0. v94.1（v94 修订：大厅入口重排 + 枪械皮肤并入枪械改装 + 电脑端取消操作提示）— 2026-12-28
 
 | 项目 | 值 |
@@ -37,25 +50,25 @@
 | 构建 / 发布 | 产物 **2,801,132 字节**，sha256 `f7774bc2f29f804954a94df78974ce2ad92d5da25cc5a7788d9cf432afb77b12`；tag `v93` = `33423e1`（已推 main）；线上 app `app_17mdm67kryn` release `7723763086020955351` finished |
 | 交接注意 | 不要恢复 `/未知信号`、`HIDDEN_CARDS`、`btnHidden`、`hiddenCache`、`hiddenFound/hiddenLog`（旧存档字段只做删除清理）；一键解锁（`hiddenUnlockAll` 设置项）保留，与本轮取消的「隐藏发现」无关；overhaul 分支 `feature/rendering-tacz-overhaul`（PR #1）在其自身分支继续，合并时注意 package.json 版本与 g4/g5/g1 小冲突 |
 
-## 1. 当前快照（v94.1）
+## 1. 当前快照（v94.2）
 
 | 项目 | 值 |
 | --- | --- |
-| 当前批次 / 版本 | **v94.1（v94 修订：大厅入口重排 + 枪械皮肤并入枪械改装 + 电脑端取消操作提示）/ package 94.1.0** |
-| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；tag `v94.1`（当前修订提交）；上一 tag `v94` = `9388670` |
+| 当前批次 / 版本 | **v94.2 / 第 96 批（击杀骷髅头改为战地 V 风格：普通白 / 爆头橙闪电）/ package 94.2.0** |
+| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；tag `v94.2`（当前提交）；上一 tag `v94.1` = `b9a5feb`（main 含其测试抗偶发跟进 `a72c9fb`） |
 | 线上应用 | `app_17mdm67kryn`（https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn） |
-| 当前线上 release | **v94.1：`7724188173068274626`（finished）**；上一版 v94：`7724178699893673242` |
+| 当前线上 release | **v94.2：`7724200160791825391`（finished）**；上一版 v94.1：`7724188173068274626`（finished） |
 | 构建产物 | 仓库根 `使命行动.html`（Git 忽略；`bash scripts/build.sh` 生成） |
-| 产物大小 / sha256（v94.1） | **2,808,930 字节** / `928e4449fe9ec82b7b6b86e2888a4bfb0694024aa88dcda2b5e397209a7962dd` |
+| 产物大小 / sha256（v94.2） | **2,812,388 字节** / `bd7aafde034af9220e060a20feb50dc4d2329b5bef71016ee32da69b32af9689` |
 | 更新时间 | 2026-12-28（UTC+8） |
-| 当前工作区 | v94.1 提交并推送后保持干净（含交接文档） |
+| 当前工作区 | v94.2 提交并推送后保持干净（含交接文档） |
 
 ## 2. 当前游戏规模
 
 - 地图 **35** 张：`G.STD_MAPS = 27`、`G.ARMOR_MAPS = 8`、`G.WAR_MAPS = 7`；42 项连通性（35 图 + 7 大战场加宽版）通过。
 - 模式 **14** 种：`tdm, dom, sd, koth, kc, ffa, gg, sniper, melee, pistol, surv, war, armor, shotgun`。
 - 数据池：武器 **328**、名片 **372**（公开 372 + 隐藏 0）、枪皮肤 **320**、角色/服装 **386**；存档版本 `G.SAVE_VERSION = 3`。
-- 源码：`build.manifest.json` 6 组共 12 个 JS 文件 + 2 个 HTML + build.py；`g4_game` 拆为 4 段、`g5_ui` 拆为 4 段；活跃回归 **44 个（t102–t146）**。
+- 源码：`build.manifest.json` 6 组共 12 个 JS 文件 + 2 个 HTML + build.py；`g4_game` 拆为 4 段、`g5_ui` 拆为 4 段；活跃回归 **45 个（t102–t147）**。
 
 ## 3. 第 92 批（v92）完成内容
 

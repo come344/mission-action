@@ -23,8 +23,8 @@ try {
   for (let i = 0; i < 150; i++) { if (await p.ev('!!(window.G&&G.Game&&G.UI&&G.UI.screen==="menu")')) break; await p.wait(100); }
   chk('启动无脚本错误', p.errors.length === 0, p.errors.slice(0, 3));
   await p.ev(`G.S.settings.thirdPerson=false; G.S.settings.smart=false; G.S.settings.autoBattle=false; G.S.settings.autoPath=false; G.S.settings.smartADS=false; G.S.settings.smartFire=false; G.Game.startBattle({mode:'tdm',mapId:'desert',diff:1,ranked:false});`);
-  for (let i = 0; i < 150; i++) { if (await p.ev("G.Game.subState==='playing'")) break; await p.wait(100); }
-  await p.ev(`(()=>{const g=G.Game; g.paused=true; g.frozenAI=true; g.playerLocked=false; window._origCols=g.map.colliders; g.map.colliders=[]; g.shake=0; window._origSmart={smart:g.player.smart,auto:g.player.autoBattle,ap:g.player.autoPath}; g.player.smart=false; g.player.autoBattle=false; g.player.autoPath=false;})()`);
+  for (let i = 0; i < 300; i++) { if (await p.ev("G.Game.subState==='playing'")) break; await p.wait(100); }
+  await p.ev(`(()=>{const g=G.Game; if(g.subState!=='playing'){ g.subState='playing'; g.countdown=0; g.playerLocked=false; } g.paused=true; g.frozenAI=true; g.playerLocked=false; window._origCols=g.map.colliders; g.map.colliders=[]; g.shake=0; window._origSmart={smart:g.player.smart,auto:g.player.autoBattle,ap:g.player.autoPath}; g.player.smart=false; g.player.autoBattle=false; g.player.autoPath=false;})()`);
 
   // ---------- 1. 碰撞体与站立/半蹲贴墙 ----------
   const standRes = J(await p.ev(`JSON.stringify((()=>{
