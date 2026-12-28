@@ -9,7 +9,7 @@
 | 批次 / 版本 | **v94.8 / 第 102 批（v94 生产线文案脱敏）/ package 94.8.0**（基于 v94.7 `4f2ff15`；临时工作树 `/tmp/mission-action-v94`，不要改本机 v96 工作树） |
 | 改动 | `src/g1_data.js` `rankedRule(rp)` 保留内部 `diff/bonus/diffName/tier` 与强度计算，新增 `boostPct/label/boostLabel`；公开标签只显示「标准竞技」或「段位加成 +x%」，不拼接新兵/老兵/精英/噩梦。`src/g5_ui.js` 排位部署页隐藏难度选择条与标题、`dpDiffTag` 显示「标准竞技」；匹配遮罩 `.mmTier` 与 `.mmLines` 第 2 行去除难度词；暂停面板排位行标题改为「竞技规则」并显示「标准竞技」；`rsSub`、回放标题、结算 `rankRule` 行、`diffMul` 行按 ranked 分支隐藏/中性化；普通娱乐模式自选难度保留。`src/g4_game.js` 仅注释同步，未改强度平衡。 |
 | 测试 | 新增 `tests/regression/t153_batch102.mjs` 双端 **14/0**（内部高 RP 仍 `diff=3/噩梦`、低 RP 仍 `diff=0/新兵`；公开 `label/boostLabel` 不含难度词；部署页隐藏难度条/标题、匹配遮罩段位与模式行无难度词、暂停面板「标准竞技」；桌面 1280×680 与手机 844×390 无脚本错误）；`scripts/test_smoke.sh` 扩为 **15 项**，默认冒烟 **15/15 全部通过**（t153/t152/t151/t150/t149/t148/t147/t146/t143/t142/t141/t140/t139/t107/t137）；`check.sh`（含 ESLint）通过；`balance_report --no-match` issues=0（44 图 + 9 宽版连通 53/53）；`node --test server/cloud-sync.test.mjs` 1/1 通过；活跃回归 **51 个（t102–t153）**；本轮未重跑 51 项全量。 |
-| 构建 / 发布 | 待发布：产物 **2,948,683 字节**，sha256 `2070099b7733d10d8021e97ade1e9a270bb0e90fa8b4c580b8285764f164a399`；tag `v94.8`；GitHub Release `v94.8`；线上 app `app_17mdm67kryn`；发布后回填 release_id 与 finished 状态。 |
+| 构建 / 发布 | 产物 **2,948,683 字节**，sha256 `2070099b7733d10d8021e97ade1e9a270bb0e90fa8b4c580b8285764f164a399`；tag `v94.8`；GitHub Release `v94.8`（REST id `501001109`，资产 `mission-action-v94.8.html` / `.sha256`）；线上 app `app_17mdm67kryn` release `7724363476055542741` finished。 |
 | 交接注意 | 内部 `diffNames=['新兵','老兵','精英','噩梦']` 和 `diffName` 仍可用于存档/历史/强度计算；不要把内部档位显示回排位部署、匹配遮罩、暂停、结算、回放或名片。普通娱乐模式玩家自选难度不要隐藏；「段位压制」公开文案统一为「段位加成」。若再改源码，发布前必须重新 `bash scripts/build.sh` 并重算字节数与 sha256。 |
 
 ## 0. v94.7 / 第 101 批（翻越障碍高度上限整体提升一半）— 2026-12-28
@@ -117,13 +117,13 @@
 | 项目 | 值 |
 | --- | --- |
 | 当前批次 / 版本 | **v94.8 / 第 102 批（排位公开界面隐藏内部难度档位）/ package 94.8.0** |
-| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；tag `v94.8`；上一 tag `v94.7` = `4f2ff15` |
+| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；commit `f819229`，tag `v94.8`；上一 tag `v94.7` = `4f2ff15` |
 | 线上应用 | `app_17mdm67kryn`（https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn） |
-| 当前线上 release | **v94.7：`7724337916176141292`（finished）**；v94.8 待发布；上一版 v94.6：`7724326540074405145`（finished） |
+| 当前线上 release | **v94.8：`7724363476055542741`（finished）**；上一版 v94.7：`7724337916176141292`（finished）；v94.6：`7724326540074405145`（finished） |
 | 构建产物 | 仓库根 `使命行动.html`（Git 忽略；`bash scripts/build.sh` 生成） |
 | 产物大小 / sha256（v94.8） | **2,948,683 字节** / `2070099b7733d10d8021e97ade1e9a270bb0e90fa8b4c580b8285764f164a399` |
 | 更新时间 | 2026-12-28（UTC+8） |
-| 当前工作区 | v94.8 源码、测试与文档已就绪，待提交、打 tag、GitHub Release 与覆盖发布 |
+| 当前工作区 | v94.8 源码、测试与文档已提交；tag、GitHub Release 与线上覆盖发布均已完成 |
 
 ## 2. 当前游戏规模
 
@@ -161,7 +161,7 @@
 - `tests/regression/t153_batch102.mjs`：**14/0 双端通过**（pc 1280×680 + mobile 844×390；内部高 RP 仍 `diff=3/噩梦`、低 RP 仍 `diff=0/新兵`，公开 `label/boostLabel` 不含难度词；排位部署页隐藏难度条/标题、顶部标签「标准竞技」；匹配遮罩段位行与模式行无难度词；暂停面板「标准竞技」；双端无脚本错误）。
 - `bash scripts/test_smoke.sh`（t153/t152/t151/t150/t149/t148/t147/t146/t143/t142/t141/t140/t139/t107/t137）：**15/15 全部通过，0 失败**（`SMOKE_EXIT=0`）。
 - `bash scripts/check.sh`（含 ESLint）、`node --test server/cloud-sync.test.mjs` 1/1、`node scripts/balance_report.mjs --no-match` issues=0（44 图 + 9 宽版连通 53/53）。
-- 构建 **2,948,683 字节**，sha256 `2070099b7733d10d8021e97ade1e9a270bb0e90fa8b4c580b8285764f164a399`；发布线上 `app_17mdm67kryn` 前回填 release_id 与 finished 状态。
+- 构建 **2,948,683 字节**，sha256 `2070099b7733d10d8021e97ade1e9a270bb0e90fa8b4c580b8285764f164a399`；线上 `app_17mdm67kryn` release `7724363476055542741` status **finished**。
 - 未重跑 51 项全量（沿用上批策略：新增专项 + 15 项核心冒烟全覆盖）。
 
 ### 第 101 批（2026-12-28）
