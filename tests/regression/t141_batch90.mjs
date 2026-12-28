@@ -19,8 +19,9 @@ chk('源码：driveVehicle 支持 heading 车体朝向模式，玩家输入使�
   /driveVehicle\(v, dt, mx, mz, opt\)/.test(HTML) && /opt && opt\.heading/.test(HTML) && /v\.pManual = true; v\.pThrottle = th; v\.pSteer = st;/.test(HTML) && /v\.yaw -= dyaw; p\.yaw -= dyaw;/.test(HTML) && /v\.pManual = false; v\.pThrottle = 0; v\.pSteer = 0;/.test(HTML) && /if \(v\.pManual\) this\.driveVehicle\(v, dt, v\.pThrottle \|\| 0, 0, \{ heading: true \}\)/.test(HTML));
 chk('源码：骷髅眼凹路径已外移（中心 9.2 / 14.8），其余鼻孔/牙缝/头骨轮廓保持',
   /M9\.2 10\.1C7\.8 10\.1 6\.7 11\.1 6\.7 12\.2/.test(HTML) && /M14\.8 10\.1C13\.4 10\.1 12\.3 11\.1 12\.3 12\.2/.test(HTML) && !/M9\.55 10\.1/.test(HTML) && !/M14\.45 10\.1/.test(HTML));
-chk('源码：登车提示同步新驾驶方式（PC: W/S 前进/后退、A/D 或 ←/→ 只转向；触屏：摇杆上下/左右）',
-  /W\/S 前进\/后退 · A\/D 或 ←\/→ 只转向/.test(HTML) && /摇杆上下前进\/后退、左右转向/.test(HTML));
+chk('源码：登车提示按端区分（电脑端仅显示已登上载具名，不再输出键位操作提示；触屏保留摇杆上下/左右）',
+  /G\.UI\.toast\(this\.isTouch \? '🚗 已登上「' \+ v\.def\.name \+ '」 · 摇杆上下前进\/后退、左右转向 · 点武器键切换 · F 下车' : '🚗 已登上「' \+ v\.def\.name \+ '」'\)/.test(HTML)
+  && !/W\/S 前进\/后退 · A\/D 或 ←\/→ 只转向/.test(HTML));
 
 async function run(tag, cfg) {
   console.log('==== ' + tag + ' ====');

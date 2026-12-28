@@ -105,7 +105,7 @@ async function run(tag, cfg) {
       return {tabs,firstPick,noGun,noOld,slotsReady,pickInL,pv,noSelectTxt,opts,tabOn,saved,onNow,pvAfter,activeAfter:G.UI.gsSlot};
     })())`));
     chk(tag + ' 枪械改装弹窗：六类配件标签（瞄准镜/枪口/枪管/握把/弹夹/枪托），无选择枪械、无旧横向配件条',
-      gs.slotsReady === 6 && gs.tabs.map(x=>x.id).join(',') === 'optic,muzzle,barrel,grip,mag,stock' && gs.noGun === 0 && gs.noOld === 0 && gs.noSelectTxt === true, { tabs: gs.tabs, noGun: gs.noGun, noOld: gs.noOld, noSelectTxt: gs.noSelectTxt });
+      gs.slotsReady === 7 && gs.tabs.map(x=>x.id).join(',') === 'optic,muzzle,barrel,grip,mag,stock,skins' && gs.noGun === 0 && gs.noOld === 0 && gs.noSelectTxt === true, { tabs: gs.tabs, noGun: gs.noGun, noOld: gs.noOld, noSelectTxt: gs.noSelectTxt });
     chk(tag + ' 配件板块在原选择枪械左栏位置：上方标签 + 下方选项列表（默认瞄准镜 ≥20 项），模型预览保留',
       gs.pickInL && gs.firstPick >= 20 && gs.pv, { firstPick: gs.firstPick, pickInL: gs.pickInL, pv: gs.pv });
     chk(tag + ' 点开「枪口」标签：下方只列枪口配件，点选消音器立即生效并持久化，预览重建',

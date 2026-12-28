@@ -108,8 +108,8 @@ async function run(tag, cfg) {
       tk.sel2 === 2 && tk.s2.n === 1 && tk.s2.kind === 'racer' && tk.s2.dmg === 18 && tk.s2.splash === 0 && tk.s2.speed === 150 && tk.s2.fcd === 0 && tk.s2.mg > 0.07 && tk.s2.mg <= 0.09, tk.s2);
     chk(tag + ' 坦克 1 号键切回主炮；3 号键无对应武器被拒绝（保持 1 号），1/2/3 键不再切换人物武器槽', tk.sel1 === 1 && tk.selAfter3 === 1 && tk.pslot === 0, { sel1: tk.sel1, after3: tk.selAfter3, pslot: tk.pslot });
     chk(tag + ' 坦克按住左键（fireHeld）真实帧触发主炮发射（updateVehicles → vehicleFire 当前槽位）', tk.hold.n >= 1 && tk.hold.kind === 'shell' && tk.hold.fcd > 2.2, tk.hold);
-    chk(tag + ' 坦克 HUD：显示 1 主炮 / 2 机枪 / 🔭 0.5×，当前槽位高亮，包含 1/2/3 切武器与右键变焦提示',
-      tk.hud.slots.length === 2 && tk.hud.slots[0].s === '1' && tk.hud.slots[0].on === true && tk.hud.slots[1].s === '2' && tk.hud.slots[1].on === false && tk.hud.zoomBtn === true && /主炮/.test(tk.hud.txt) && /机枪/.test(tk.hud.txt) && /0\.5×/.test(tk.hud.txt) && /右键变焦|点武器键/.test(tk.hud.txt), tk.hud);
+    chk(tag + ' 坦克 HUD：显示 1 主炮 / 2 机枪 / 🔭 0.5×，当前槽位高亮，电脑端不再输出键位操作提示（触屏保留点武器键切换）',
+      tk.hud.slots.length === 2 && tk.hud.slots[0].s === '1' && tk.hud.slots[0].on === true && tk.hud.slots[1].s === '2' && tk.hud.slots[1].on === false && tk.hud.zoomBtn === true && /主炮/.test(tk.hud.txt) && /机枪/.test(tk.hud.txt) && /0\.5×/.test(tk.hud.txt) && !/右键变焦|左键开火/.test(tk.hud.txt), tk.hud);
 
     await b.shot(DIR + `t143_${cfg.m ? 'mb' : 'pc'}_tank.png`);
 
@@ -251,8 +251,8 @@ async function run(tag, cfg) {
       hl.sel3 === 3 && hl.l0.hasT && !hl.l0.locked && hl.l1.prog > 0.3 && hl.l1.prog < 0.5 && hl.l1.locked === false && hl.l2.locked === false && hl.l3.locked === true && hl.l3.type === 'veh' && hl.l3.isTv === true && Math.abs(hl.l3.prog - 1) < 1e-6, { l0: hl.l0, l1: hl.l1, l2: hl.l2, l3: hl.l3 });
     chk(tag + ' 锁定信息 heliLockInfo：名称「敌方 CV-90 步战车」、locked=true、kind=veh、active=true',
       hl.info.locked && hl.info.kind === 'veh' && hl.info.active && hl.info.hasT && /^敌方 CV-90 步战车$/.test(hl.info.name), hl.info);
-    chk(tag + ' HUD 锁定反馈：vehLock 显示「🔒 已锁定：敌方 CV-90 步战车 · 左键发射地狱火」并带 locked 高亮，3 号武器键高亮带 🔒',
-      /on/.test(hl.hud.lockCls) && /locked/.test(hl.hud.lockCls) && /已锁定：敌方 CV-90 步战车/.test(hl.hud.lockTxt) && /地狱火/.test(hl.hud.lockTxt) && hl.hud.slot3.length === 3 && hl.hud.slot3[2].s === '3' && hl.hud.slot3[2].on === true && /🔒/.test(hl.hud.slot3[2].t) && /已锁定/.test(hl.hud.hintTxt), hl.hud);
+    chk(tag + ' HUD 锁定反馈：vehLock 显示「🔒 已锁定：敌方 CV-90 步战车」并带 locked 高亮，3 号武器键高亮带 🔒（电脑端不输出「左键发射」）',
+      /on/.test(hl.hud.lockCls) && /locked/.test(hl.hud.lockCls) && /已锁定：敌方 CV-90 步战车/.test(hl.hud.lockTxt) && !/左键发射/.test(hl.hud.lockTxt) && (!/地狱火/.test(hl.hud.lockTxt) || /点发射地狱火/.test(hl.hud.lockTxt)) && hl.hud.slot3.length === 3 && hl.hud.slot3[2].s === '3' && hl.hud.slot3[2].on === true && /🔒/.test(hl.hud.slot3[2].t) && /已锁定/.test(hl.hud.hintTxt), hl.hud);
     chk(tag + ' 发射地狱火：hellfire 弹种 / 340 伤害 / 5.4 溅射 / vehMul 1.5 / 追踪锁定目标 / 转向率 2.9 / 初速 24→最高 48',
       hl.fire === true && hl.sh.n === 1 && hl.sh.kind === 'hellfire' && hl.sh.dmg === 340 && hl.sh.splash === 5.4 && hl.sh.vehMul === 1.5 && hl.sh.homing && hl.sh.isTv && hl.sh.hk === 'veh' && hl.sh.turn === 2.9 && hl.sh.speed === 24 && hl.sh.maxSpeed === 48 && hl.sh.life > 7, hl.sh);
     chk(tag + ' 地狱火发射后进入独立冷却（约 4.2s），冷却中再按开火被拒绝',

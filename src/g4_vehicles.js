@@ -362,7 +362,7 @@ Object.assign(Game, {
     if (p.medT > 0) { G.UI.toast('💉 正在注射治疗，完成后才能上车'); return; }
     if (p.vehicle) { this.exitVehicle(p, false); return; }
     const v = this.findNearVehicle(p, 4.6);
-    if (!v) { G.UI.toast('🚗 附近没有可驾驶的载具（找到地面彩色圆环停机坪，靠近后按 F / 点「上车」）'); return; }
+    if (!v) { G.UI.toast('🚗 附近没有可驾驶的载具（找到地面彩色圆环停机坪即可上车）'); return; }
     this.enterVehicle(p, v);
   },
 
@@ -390,8 +390,7 @@ Object.assign(Game, {
       if (actor.mesh) actor.mesh.visible = false;
       this.camSnap = true;
       // 第 92 批：按车型显示武器槽位（坦克/步战车 1 主炮 2 同轴机枪；直升机 1 机炮 2 火箭弹 3 地狱火；右键 0.5× 变焦）
-      const _vhW = v.def.id === 'heli' ? '1 机炮 / 2 火箭弹 / 3 地狱火导弹' : ((v.def.id === 'tank' || v.def.id === 'ifv') ? '1 主炮 / 2 同轴机枪' : '1 主武器');
-      G.UI.toast('🚗 已登上「' + v.def.name + '」 · ' + (this.isTouch ? '摇杆上下前进/后退、左右转向 · 点武器键切换' : 'W/S 前进/后退 · A/D 或 ←/→ 只转向 · 左键开火 · ' + _vhW + ' · 右键 0.5× 变焦') + ' · F 下车');
+      G.UI.toast(this.isTouch ? '🚗 已登上「' + v.def.name + '」 · 摇杆上下前进/后退、左右转向 · 点武器键切换 · F 下车' : '🚗 已登上「' + v.def.name + '」');
       G.UI.medal(v.def.icon + ' 登上 ' + v.def.name, 'cy');
     }
     sfx('vehEnter', v.def && v.def.id ? { veh: v.def.id } : undefined);   // 第 85 批：上下车音按载具类型叠加专属音色
@@ -939,7 +938,7 @@ Object.assign(Game, {
   toggleVehicleZoom(v) {
     if (!v || !v.alive) return false;
     v.zoomOn = !v.zoomOn;
-    if (G.UI && G.UI.toast) G.UI.toast(v.zoomOn ? '🔭 0.5× 变焦开启' : '0.5× 变焦关闭');
+    if (G.UI && G.UI.toast && this.isTouch) G.UI.toast(v.zoomOn ? '🔭 0.5× 变焦开启' : '0.5× 变焦关闭');
     sfx('ui');
     return v.zoomOn;
   },
@@ -1017,7 +1016,7 @@ Object.assign(Game, {
         v.lockProg = Math.min(1, v.lockT / lockT);
         if (v.lockProg >= 1) {
           v.locked = true;
-          if (this.player === p) { if (G.UI && G.UI.toast) G.UI.toast('🔒 已锁定：' + best.name + ' · 左键发射地狱火'); sfx('ui'); }
+          if (this.player === p) { if (G.UI && G.UI.toast) G.UI.toast('🔒 已锁定：' + best.name + (this.isTouch ? ' · 点发射地狱火' : '')); sfx('ui'); }
         }
       } else { v.lockT = lockT; v.lockProg = 1; }
     } else if (!v.locked) {

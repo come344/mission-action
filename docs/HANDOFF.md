@@ -2,6 +2,20 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.1（v94 修订：大厅入口重排 + 枪械皮肤并入枪械改装 + 电脑端取消操作提示）— 2026-12-28
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.1（v94 修订）/ package 94.1.0**（基于 v94 `9388670`，分支 `fix/v94-lobby-ui`） |
+| 大厅主按钮 | `.mBtns` 删除「配装」「生存模式」，替换为「排行榜」「每日任务」并与训练场对调；最终顺序：快速匹配 / 排位赛 / 训练场 / 排行榜 / 每日任务。`btnBoards`/`btnDaily` 改为主按钮 `<b>/<small>` 结构，`boardBadge` 保留在排行榜 `<small>` 内，`ensureDailyChip` 同步「N 可领 / 每日刷新」与 `.hasDailyReady` 高亮。 |
+| 右侧菜单 | `.mSide` 删除 `btnBoards/btnDaily/btnSkins`（右侧排行榜、每日任务、枪皮入口全部移除）；顺序重排为 角色 → 背包 → 枪械改装 → 抽奖 → 军需箱 → 强化养成 → 名片 → 新手指引 → 成就 → 月签到 → 双倍经验 → 音乐 → 设置。 |
+| 枪械改装合并皮肤 | `openGunsmith(widArg)` 不再含「选择枪械」板块，默认当前背包主武器（可接受指定 wid）；左栏 7 个 `.gsSlotTab`：瞄准镜/枪口/枪管/握把/弹夹/枪托/枪械皮肤；`skins` 分类沿用 320 款皮肤卡片、筛选、装备/随机/恢复原厂与持久化，右栏保留 360° 模型预览与枪械信息；`openSkins(wid)` 改为跳转 `openGunsmith` 皮肤分类的兼容包装（背包「🎨 皮肤」按钮直达）；近战武器无 3D 预览时显示说明并正常保存配置。 |
+| 电脑端提示清理 | `g4_game.js` 取消 PC 开镜/收镜、手雷握紧、双击 W 奔跑 toast 与海克斯/连杀/配装切换提示中的键位文字；`g4_vehicles.js` 取消 PC 登车键位说明、0.5× 变焦 toast、锁定 toast 的「左键发射」；`g5_ui.js` 载具 HUD/近车/装甲/锁定/配装条在 PC 不再显示键位提示。手机触屏提示保留。 |
+| 测试 | 新增 `tests/regression/t146_v94_ui_refined.mjs` 双端 **32/0**（大厅顺序/可见性/排行榜/每日任务高亮/7 分类改装/皮肤装备筛选持久化/背包直达/近战无预览/PC toast 静默/手机提示保留/无脚本错误）；适配 `t106/t109/t112/t113/t124/t141/t142/t143`；`scripts/test_smoke.sh` 默认 8 项加入 t146。 |
+| 受影响回归 | `t106` 37/0、`t109` 36/0、`t110` 24/0、`t112` 52/0、`t113` 28/0、`t124` 28/0、`t142` 36/0、`t143` 69/0、`t145` 28/0；冒烟其余项 `t141` 33/0、`t140` 21/0、`t139` 43/0、`t107` 31/0、`t137` 49/0。 |
+| 构建 / 发布 | 产物 **2,808,930 字节**，sha256 `928e4449fe9ec82b7b6b86e2888a4bfb0694024aa88dcda2b5e397209a7962dd`；tag `v94.1`；GitHub Release `v94.1`；线上 app `app_17mdm67kryn` release `7724188173068274626` finished，上一版 v94 release `7724178699893673242`。 |
+| 交接注意 | 不要恢复 `btnSurvival/btnLoadout2/btnSkins` 及右侧 `btnBoards/btnDaily`；皮肤与配件统一由 `openGunsmith` 管理；PC 端游戏内操作提示保持静默，仅手机保留触屏引导。 |
+
 ## 0. 第 94 批（新增「霰弹对决」模式 + 云港物流城横条闪烁修复）— 2026-12-27
 
 | 项目 | 值 |
@@ -22,25 +36,25 @@
 | 构建 / 发布 | 产物 **2,801,132 字节**，sha256 `f7774bc2f29f804954a94df78974ce2ad92d5da25cc5a7788d9cf432afb77b12`；tag `v93` = `33423e1`（已推 main）；线上 app `app_17mdm67kryn` release `7723763086020955351` finished |
 | 交接注意 | 不要恢复 `/未知信号`、`HIDDEN_CARDS`、`btnHidden`、`hiddenCache`、`hiddenFound/hiddenLog`（旧存档字段只做删除清理）；一键解锁（`hiddenUnlockAll` 设置项）保留，与本轮取消的「隐藏发现」无关；overhaul 分支 `feature/rendering-tacz-overhaul`（PR #1）在其自身分支继续，合并时注意 package.json 版本与 g4/g5/g1 小冲突 |
 
-## 1. 当前快照（v92 基线）
+## 1. 当前快照（v94.1）
 
 | 项目 | 值 |
 | --- | --- |
-| 当前批次 / 版本 | **第 92 批（载具装甲 ×3 + 坦克/步战车/直升机武器槽 + 0.5× 变焦 + 地狱火锁定导弹）/ v92** |
-| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；tag `v92` = `b04c6ad`；上一 tag `v91` = `1dcfb80` |
+| 当前批次 / 版本 | **v94.1（v94 修订：大厅入口重排 + 枪械皮肤并入枪械改装 + 电脑端取消操作提示）/ package 94.1.0** |
+| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；tag `v94.1`（当前修订提交）；上一 tag `v94` = `9388670` |
 | 线上应用 | `app_17mdm67kryn`（https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn） |
-| 当前线上 release | **v92：`7723673048683400413`（finished）**；上一版 v91：`7723644227334654945` |
+| 当前线上 release | **v94.1：`7724188173068274626`（finished）**；上一版 v94：`7724178699893673242` |
 | 构建产物 | 仓库根 `使命行动.html`（Git 忽略；`bash scripts/build.sh` 生成） |
-| 产物大小 / sha256（v92） | **2,813,871 字节** / `8693c19f0cdf3536d77ef75dd56ec2990f3746437d7fea721f4049359539d633` |
-| 更新时间 | 2026-12-27（UTC+8） |
-| 当前工作区 | v92 提交并推送后保持干净（含交接文档） |
+| 产物大小 / sha256（v94.1） | **2,808,930 字节** / `928e4449fe9ec82b7b6b86e2888a4bfb0694024aa88dcda2b5e397209a7962dd` |
+| 更新时间 | 2026-12-28（UTC+8） |
+| 当前工作区 | v94.1 提交并推送后保持干净（含交接文档） |
 
-## 2. 当前游戏规模（未变）
+## 2. 当前游戏规模
 
 - 地图 **35** 张：`G.STD_MAPS = 27`、`G.ARMOR_MAPS = 8`、`G.WAR_MAPS = 7`；42 项连通性（35 图 + 7 大战场加宽版）通过。
-- 模式 **13** 种：`tdm, dom, sd, koth, kc, ffa, gg, sniper, melee, pistol, surv, war, armor`。
-- 数据池：武器 **328**、名片 **377**（公开 372 + 隐藏 5）、枪皮肤 **320**、角色/服装 **386**；存档版本 `G.SAVE_VERSION = 3`。
-- 源码：`build.manifest.json` 6 组共 12 个 JS 文件 + 2 个 HTML + build.py；`g4_game` 拆为 4 段、`g5_ui` 拆为 4 段；活跃回归 **42 个（t102–t143）**。
+- 模式 **14** 种：`tdm, dom, sd, koth, kc, ffa, gg, sniper, melee, pistol, surv, war, armor, shotgun`。
+- 数据池：武器 **328**、名片 **372**（公开 372 + 隐藏 0）、枪皮肤 **320**、角色/服装 **386**；存档版本 `G.SAVE_VERSION = 3`。
+- 源码：`build.manifest.json` 6 组共 12 个 JS 文件 + 2 个 HTML + build.py；`g4_game` 拆为 4 段、`g5_ui` 拆为 4 段；活跃回归 **44 个（t102–t146）**。
 
 ## 3. 第 92 批（v92）完成内容
 
