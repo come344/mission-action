@@ -2,6 +2,16 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.6 / 第 100 批（冲刺准星中心点 + 复活 3 秒/F 立即复活 + 击杀提示 3 组 + ~ 配装组选择界面）— 2026-12-28
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.6 / 第 100 批（v94 生产线交互修订）/ package 94.6.0**（基于 v94.5 `b2a61ad`，分支 `feat/v94.6-batch100`） |
+| 改动 | ① 冲刺准星：`frameHud` 按 `p.alive && p.sprinting && subState==='playing'` 切 `#crosshair.sprintDot`；`01_head.html` 隐藏四臂 `#chT/#chB/#chL/#chR` 立即 `opacity:0`，保留中心 `#chDot`，停止冲刺恢复；② 复活：普通/生存 `respawnT=3.0`（`showSpawnOv` 同步 3.0）；`KeyF` 在 `respawning` 且未暂停时立即 `doRespawn()`；`02_ui.html` `#spawnNow` 手机「立即复活」按钮，`.spawnOv` z-index 45 防 `#lookZone` 截获，PC 隐藏并提示「按 F 立即复活」；`doRespawn` 后 `relockCursor()`；倒地 killcam 2.5s 保持不变（3 秒口径为复活倒计时）；③ 击杀提示：`scorePop`/`killfeed` 上限均改 3（`killSkull` 原为 3），保留最新去最旧；④ `~` 配装组选择：`Backquote` 调 `openLoadoutGroupPicker()`（仅 4 张 `.bgPickCard`、无 `.wcard`/武器列表、隐藏 `.modalScroll`、`#modal.battleGroupPick`），再按 `~` 只关配装弹窗 / Esc 关闭，点击/触摸/1–4 数字键调 `selectLoadoutGroup(idx)` 仅设 `pendingGroup` 下次复活生效，禁止切换模式仅 toast 不打开，手机 `groupTip` 点击开同一面板；保留 `cycleLoadoutGroup()` 底层供旧回归。 |
+| 测试 | 新增 `tests/regression/t151_batch100.mjs` 双端 **37/0**（静态 3 条 + 桌面/手机冲刺准星、3 秒复活提示与 F/按钮立即复活/倒计时自动复活、5 次击杀后分数/播报/骷髅各 3 组、`~` 4 卡 0 武器卡与 `~`/Esc 关闭、真实点击+触摸选组与 pending 下次复活生效、数字键 1–4、shotgun 禁切提示不打开、全程无脚本错误）；适配 `t121` **30/0**（手机配装条先开面板再选组）；受影响 `t126` **22/0**、`t128` **50/0**、`t146` **32/0**、`t147` **18/0**；`scripts/test_smoke.sh` 扩为 **13 项**，默认冒烟 **13/13 全部通过**（t151/t150/t149/t148/t147/t146/t143/t142/t141/t140/t139/t107/t137）；本轮冒烟日志为 `/tmp/smoke100.log`（未纳入仓库）；`check.sh`（含 ESLint）、`balance_report --no-match` issues=0（53/53）、`server/cloud-sync.test.mjs` 1/1 通过；未重跑 49 项全量。 |
+| 构建 / 发布 | 产物 **2,947,482 字节**，sha256 `4ee01116bf9c9774fb4b9acccbdfb7695dd75279ef1427acc78284d62ebe33a3`；tag `v94.6`；GitHub Release `v94.6`；线上 app `app_17mdm67kryn` release `7724326540074405145` finished（上一版 v94.5 `7724300413079636957`）。 |
+| 交接注意 | 3 秒是 `respawning` 倒计时，不含 2.5s killcam；不要把 `#spawnNow` 的 `z-index:45` 或 `.spawnOv{z-index}` 删掉（否则手机点按钮会被 `#lookZone` 截获）；`KeyF` 立即复活分支必须在 `!this.playerLocked` 的 F 拾取/上下车逻辑之前，且用 `this.subState==='respawning' && !this.paused` 判定；`~` 键盘入口已改为打开面板而非 `cycleLoadoutGroup()`，不要在 `Backquote` 回退成直接循环；配装组弹窗打开时 `~` 只关自身、不关暂停/海克斯；`openLoadoutGroupPicker` 先清空 `#medals` 防止奖章盖标题，选择只改 `pendingGroup`，下次复活 `applyPendingGroup` 生效；`doRespawn` 的 `relockCursor()` 在弹窗释放鼠标后必须保留。 |
+
 ## 0. v94.5 / 第 99 批（修复大厅黑市打不开 + 装甲大图云层抬高 + 细节完善）— 2026-12-28
 
 | 项目 | 值 |
@@ -82,25 +92,25 @@
 | 构建 / 发布 | 产物 **2,801,132 字节**，sha256 `f7774bc2f29f804954a94df78974ce2ad92d5da25cc5a7788d9cf432afb77b12`；tag `v93` = `33423e1`（已推 main）；线上 app `app_17mdm67kryn` release `7723763086020955351` finished |
 | 交接注意 | 不要恢复 `/未知信号`、`HIDDEN_CARDS`、`btnHidden`、`hiddenCache`、`hiddenFound/hiddenLog`（旧存档字段只做删除清理）；一键解锁（`hiddenUnlockAll` 设置项）保留，与本轮取消的「隐藏发现」无关；overhaul 分支 `feature/rendering-tacz-overhaul`（PR #1）在其自身分支继续，合并时注意 package.json 版本与 g4/g5/g1 小冲突 |
 
-## 1. 当前快照（v94.5）
+## 1. 当前快照（v94.6）
 
 | 项目 | 值 |
 | --- | --- |
-| 当前批次 / 版本 | **v94.5 / 第 99 批（黑市入口/脏存档修复 + 装甲大图云层抬高 + 侧栏细节完善）/ package 94.5.0** |
-| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；tag `v94.5`（当前提交）；上一 tag `v94.4` = `aee7a5f` |
+| 当前批次 / 版本 | **v94.6 / 第 100 批（冲刺准星中心点 + 复活 3 秒/F 立即复活 + 击杀提示 3 组 + ~ 配装组选择界面）/ package 94.6.0** |
+| Git 基线 | `main` 已关联 `origin` = `https://github.com/come344/mission-action`（Public）；tag `v94.6`（当前提交）；上一 tag `v94.5` = `b2a61ad` |
 | 线上应用 | `app_17mdm67kryn`（https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn） |
-| 当前线上 release | **v94.5：`7724300413079636957`（finished）**；上一版 v94.4：`7724282381541346253`（finished） |
+| 当前线上 release | **v94.6：`7724326540074405145`（finished）**；上一版 v94.5：`7724300413079636957`（finished） |
 | 构建产物 | 仓库根 `使命行动.html`（Git 忽略；`bash scripts/build.sh` 生成） |
-| 产物大小 / sha256（v94.5） | **2,936,138 字节** / `b33b42fc7313416cc77833e9e15e6dc2984725372a9794ad3abfbfe6c007586e` |
+| 产物大小 / sha256（v94.6） | **2,947,482 字节** / `4ee01116bf9c9774fb4b9acccbdfb7695dd75279ef1427acc78284d62ebe33a3` |
 | 更新时间 | 2026-12-28（UTC+8） |
-| 当前工作区 | v94.5 提交并推送后保持干净（含交接文档） |
+| 当前工作区 | v94.6 提交并推送后保持干净（含交接文档） |
 
 ## 2. 当前游戏规模
 
 - 地图 **44** 张：`G.STD_MAPS = 34`、`G.ARMOR_MAPS = 10`、`G.WAR_MAPS = 9`；53 项连通性（44 图 + 9 大战场加宽版）通过；载具 **8** 类（tank/heli/ifv/jeep/mlrs/apc/spaa/jet），成就 **130** 项。
 - 模式 **14** 种：`tdm, dom, sd, koth, kc, ffa, gg, sniper, melee, pistol, surv, war, armor, shotgun`。
 - 数据池：武器 **328**、名片 **372**（公开 372 + 隐藏 0）、枪皮肤 **320**、角色/服装 **386**；存档版本 `G.SAVE_VERSION = 3`。
-- 源码：`build.manifest.json` 6 组共 12 个 JS 文件 + 2 个 HTML + build.py；`g4_game` 拆为 4 段、`g5_ui` 拆为 4 段；活跃回归 **48 个（t102–t150）**。
+- 源码：`build.manifest.json` 6 组共 12 个 JS 文件 + 2 个 HTML + build.py；`g4_game` 拆为 4 段、`g5_ui` 拆为 4 段；活跃回归 **49 个（t102–t151）**。
 
 ## 3. 第 92 批（v92）完成内容
 
@@ -126,6 +136,14 @@
    - 回归受影响：`t141` **33/0**、`t137` **49/0**、`t130` **22/0**、`t132` **31/0**；`test_smoke.sh` 默认加入 `t143_batch92`（现 7 项：t143/t142/t141/t140/t139/t107/t137）。
 
 ## 4. 验证记录
+
+### 第 100 批（2026-12-28）
+- `tests/regression/t151_batch100.mjs`：**37/0 双端通过**（pc 1280×680 + mobile 844×390；含冲刺准星、3 秒复活+F/触屏立即复活/倒计时自动复活、击杀分数/播报/骷髅各 3 组、`~` 配装组 4 卡 0 武器列表与 `~`/Esc 关闭、点击/触摸/数字键选组与 pending 下次复活生效、禁切模式）。
+- 适配/受影响旧测试：`t121_batch71` **30/0**、`t126` **22/0**、`t128` **50/0**、`t146` **32/0**、`t147` **18/0**。
+- `bash scripts/test_smoke.sh`（t151/t150/t149/t148/t147/t146/t143/t142/t141/t140/t139/t107/t137）：**13/13 全部通过，0 失败**（`SMOKE_EXIT=0`）。
+- `bash scripts/check.sh`（含 ESLint）、`node --test server/cloud-sync.test.mjs` 1/1、`node scripts/balance_report.mjs --no-match` issues=0（44 图 + 9 宽版连通 53/53）。
+- 构建 **2,947,482 字节**，sha256 `4ee01116bf9c9774fb4b9acccbdfb7695dd75279ef1427acc78284d62ebe33a3`；发布线上 `app_17mdm67kryn` release `7724326540074405145` status **finished**。
+- 未重跑 49 项全量（沿用第 99 批策略：新增专项 + 受影响回归 + 13 项核心冒烟全覆盖）。
 
 ### 第 92 批（2026-12-27）
 - `tests/regression/t143_batch92.mjs`：**69/0 双端通过**（pc 1280×680 + mobile 844×390）。
@@ -170,6 +188,7 @@
 ## 6. 已知问题 / 注意
 
 - **公网持久化云后端未部署**：仓库已提供服务端代码/镜像/本地测试，客户端支持 `--cloud-api`；线上当前仍可用旧版 ntfy 兼容回退。下一步部署后端后重新构建即可。
+- **第 100 批设计口径**：复活 3 秒 = `respawning` 倒计时（`showSpawnOv` 3.0）；死亡倒地镜头 `killcam` 2.5 秒不变，按 F / 触屏「立即复活」仅在 `respawning` 且未暂停时可用，`doRespawn` 后需 `relockCursor`；`~` 已改为打开只含 4 个配装组卡片的弹窗（不是直接循环），再按 `~` 只关自身、Esc 关闭，选择只写 `pendingGroup` 下次复活生效，`cycleLoadoutGroup()` 仅保留兼容底层/测试；冲刺准星依赖 `#crosshair.sprintDot` 即时隐藏四臂（不要加 transition 延迟）；`#spawnNow` 与 `.spawnOv` 的 `z-index:45` 不能删（手机 `#lookZone` 会截获点击）。
 - **第 91 批设计取舍**：签到第 7/14/21 天为「保留原角色/枪皮 + 追加晶体 50/100/150」，不是替换；抽奖晶体上限仅作用于 `doDraw` 抽奖奖池（军需箱/通行证/隐藏奖励未改）；单场结算晶体上限写入 `G.UI.res.credits`（其他对局外奖励如通行证/宝箱另计）；手机端没有 Shift/Ctrl/C 键，触屏冲刺/滑铲保持原逻辑（简易触控半蹲键奔跑变滑铲、独立滑铲按钮）。
 - **枪械改装新交互**：固定改装当前背包主武器（`S.loadout.primary`），换枪需到背包；翻页/滚动位置 `_modalKeepScroll` 保留；`gsPick` 必须用 `G.gunsmithFor(wid)` 取默认配置，避免新枪 optic 被存空。
 - **键位冲突注意**：`KeyC` 在 `sprintHeld` 时滑铲、否则蹲下；单独 `ControlLeft` 不再滑铲；`KeyZ` 趴下、空格跳跃/翻越、滑铲中空格滑铲跳保持原逻辑；改键位须同时回归 `t142/t105/t121/t134`。

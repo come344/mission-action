@@ -206,9 +206,11 @@ try {
   await wait(80);
   const gpVis = J(await ev(`JSON.stringify((()=>{const e=document.getElementById('groupTip');const r=e.getBoundingClientRect();const el=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {w:Math.round(r.width),disp:getComputedStyle(e).display,hit:el?!!el.closest('#groupTip'):false};})())`));
   chk('配装条出现时可见且可点（触摸命中自身）', gpVis.w > 0 && gpVis.disp !== 'none' && gpVis.hit === true, gpVis);
-  await tap2('groupTip', 60); await wait(100);
-  const gp = J(await ev(`JSON.stringify({pending:G.Game.pendingGroup,active:G.Game.activeGroup})`));
-  chk('移动中点击「配装条」：成功预选下一组配装', gp.pending != null || gp.active !== 0, gp);
+  await tap2('groupTip', 60); await wait(180);
+  const gpOpen = J(await ev(`JSON.stringify({open:!!G.UI.modalOpen,pick:!!G.UI.groupPickerOpen,cards:document.querySelectorAll('#modalBody .bgPickCard').length,wcards:document.querySelectorAll('#modalBody .wcard').length})`));
+  await ev(`(()=>{const el=document.querySelector('#modalBody .bgPickCard[data-val="1"]'); if(el) el.click(); return 1;})()`); await wait(180);
+  const gp = J(await ev(`JSON.stringify({pending:G.Game.pendingGroup,active:G.Game.activeGroup,modal:!!G.UI.modalOpen})`));
+  chk('移动中点击「配装条」：打开配装组选择界面（4 组、不显示武器列表）并点选第 2 组', gpOpen.open && gpOpen.pick && gpOpen.cards === 4 && gpOpen.wcards === 0 && gp.pending === 1 && gp.active === 0 && !gp.modal, { gpOpen, gp });
   await ev(`G.Game.pendingGroup=null;`);
 
   // 连杀奖励按钮：验证不再被右侧视角层遮挡，且多指可触发

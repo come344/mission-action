@@ -942,6 +942,8 @@ const UI = G.UI = {
   /* ============================ 弹窗基础 ============================ */
   openModal(title, sub, bodyHtml, foot) {
     this.disposeGsPreview();
+    this.groupPickerOpen = false;
+    const _mdOld = this.$('modal'); if (_mdOld) _mdOld.classList.remove('battleGroupPick');
     const _mbx0 = document.querySelector('#modal .modalBox'); if (_mbx0) _mbx0.classList.remove('wideGs');
     if (this.boardTimer) { clearInterval(this.boardTimer); this.boardTimer = null; }
     if (this.boardShown) this.hideBoard();
@@ -975,6 +977,8 @@ const UI = G.UI = {
   },
   closeModal() {
     this.disposeGsPreview();
+    this.groupPickerOpen = false;
+    { const _mdC = this.$('modal'); if (_mdC) _mdC.classList.remove('battleGroupPick'); }
     if (this.boardTimer) { clearInterval(this.boardTimer); this.boardTimer = null; }
     const _mb = this.$('modalBody');
     if (_mb && _mb._anim) { cancelAnimationFrame(_mb._anim); _mb._anim = 0; _mb._target = null; }
@@ -992,6 +996,47 @@ const UI = G.UI = {
       try { this.refreshMenu(); } catch (e) {}
       clearTimeout(this._popT); this._popT = setTimeout(() => { this._autoPopups(); }, 260);
     }
+  },
+  /* 第 100 批：战斗内 ~ 配装组选择界面 —— 只显示四组自定义配装组卡片（不显示所有武器列表），点击 / 数字键 1–4 自由选择；~ 或 Esc 关闭 */
+  openLoadoutGroupPicker() {
+    const g = Game, p = g && g.player;
+    if (!g || g.state !== 'battle' || !p || g.subState === 'ended') return;
+    const lm = g.loadoutGroupLockMsg ? g.loadoutGroupLockMsg() : '';
+    if (lm) { this.toast(lm); return; }
+    const arr = (G.S && Array.isArray(G.S.loadouts) && G.S.loadouts.length) ? G.S.loadouts : [];
+    if (!arr.length) return;
+    const cur = Math.max(0, Math.min(arr.length - 1, g.activeGroup != null ? g.activeGroup : (G.S.loadoutIdx | 0)));
+    const pend = (g.pendingGroup != null && g.pendingGroup !== cur) ? g.pendingGroup : -1;
+    const picked = pend >= 0 ? pend : cur;
+    const wn = id => (WMAP[id] && WMAP[id].name) || '未装备';
+    const ln = id => { const l = ((typeof LETHALS !== 'undefined' && LETHALS) || []).find(x => x.id === id); return (l && l.name) || '—'; };
+    const cards = arr.map((raw, i) => {
+      const lo = raw || {};
+      const isAct = i === cur, isPend = i === pend, isPick = i === picked;
+      const tag = isPend ? '<em class="bgTag pend">下次复活生效</em>' : (isAct ? '<em class="bgTag cur">当前使用</em>' : '');
+      return `<button type="button" class="bgPickCard${isPick ? ' picked' : ''}${isAct ? ' active' : ''}${isPend ? ' pending' : ''}" data-act="battleGroupPick" data-val="${i}">
+        <div class="bgPickTop"><i>${i + 1}</i><b>配装${i + 1}「${escapeHtml(lo.name || '')}」</b>${tag}</div>
+        <div class="bgPickLine"><span>主武器 <strong>${escapeHtml(wn(lo.primary))}</strong></span><span>副武器 <strong>${escapeHtml(wn(lo.secondary))}</strong></span><span>近战 <strong>${escapeHtml(wn(lo.melee))}</strong></span></div>
+        <div class="bgPickLine"><span>投掷物 ${escapeHtml(ln(lo.lethal))} / ${escapeHtml(ln(lo.tactical))}</span><span>被动 ${(lo.perks || []).length} 项</span></div>
+      </button>`;
+    }).join('');
+    const body = `<div class="bgPickHint">只显示配装组界面，不显示所有武器 · 选择后将在<b>阵亡后下次复活</b>生效</div>
+      <div class="bgPickSub">点击配装组卡片或按 <kbd>1–4</kbd> 直接选择 · 再按 <kbd>~</kbd> 或 <kbd>Esc</kbd> 关闭</div>
+      <div class="bgPickGrid">${cards}</div>`;
+    { const _mds = this.$('medals'); if (_mds) _mds.innerHTML = ''; }   // 清掉复活保护等奖章提示，避免压住配装组面板标题
+    this.releaseCursor();
+    this.openModal('配装组选择', '自由选择配装组 · 只切换配装组，不打开武器列表', body, [{ label: '关闭', cls: 'ghost', fn: () => this.closeModal() }]);
+    this.groupPickerOpen = true;
+    const md = this.$('modal'); if (md) md.classList.add('battleGroupPick');
+  },
+  chooseBattleGroup(idx) {
+    if (!this.groupPickerOpen) return;
+    if (Game.selectLoadoutGroup) Game.selectLoadoutGroup(idx);
+    this.closeModal();
+  },
+  chooseBattleGroupByIndex(i) {
+    if (!this.groupPickerOpen) return;
+    if (!Number.isNaN(i)) this.chooseBattleGroup(i);
   },
   /* 第 12 批：释放 / 重新获取鼠标指针（海克斯弹窗显示鼠标；选择后自动回到射击视角） */
   releaseCursor() {
@@ -1172,6 +1217,7 @@ const UI = G.UI = {
     const el = e.target.closest('[data-act]'); if (!el) return;
     const act = el.dataset.act, val = el.dataset.val; const S = G.S;
     audioInit(); sfx('ui');
+    if (act === 'battleGroupPick') { this.chooseBattleGroup(parseInt(val, 10)); return; }   // 第 100 批：~ 配装组选择界面
     if (act === 'bmBuy') {
       const res = G.bmBuy(S, val);
       if (res.ok) { sfx('rank'); this.toast('🏪 ' + res.msg); this.keepScroll(() => this.openBlackMarket()); }
@@ -2845,7 +2891,7 @@ const UI = G.UI = {
     if (name !== 'hud') { this.setScope(false); if (this.setDeathCam) this.setDeathCam(false); const sr1 = this.$('sightRet'); if (sr1) { sr1.classList.remove('on'); sr1._on = false; } }
     if (name === 'menu' && this.hideKillCard) this.hideKillCard();
     this.screen = name;
-    if (this.modalOpen && name !== 'hud' && name !== 'results') { this.$('modal').classList.remove('on'); this.modalOpen = false; }
+    if (this.modalOpen && name !== 'hud' && name !== 'results') { this.$('modal').classList.remove('on'); this.modalOpen = false; this.groupPickerOpen = false; this.$('modal').classList.remove('battleGroupPick'); }
   },
   onBattleStart() {
     this.hideBoard(); this.hexOpen = false; this._hexIds = null;
@@ -2856,10 +2902,11 @@ const UI = G.UI = {
     this.$('hurtVig').style.opacity = 0; this.$('dmgDir').style.opacity = 0;
     this.$('countdown').classList.add('hide'); this.cdShown = -1;
     this.$('spawnOv').classList.remove('on');
+    { const _sn0 = this.$('spawnNow'); if (_sn0) _sn0.style.display = 'none'; }
     this.$('banner').classList.remove('on');
     this.$('scopeVig').style.display = 'none';
     { const sr0 = this.$('sightRet'); if (sr0) { sr0.classList.remove('on'); sr0._on = false; } }   // 第 45 批：重置镜上准星
-    this.$('crosshair').style.opacity = 1;
+    { const ch0 = this.$('crosshair'); ch0.style.opacity = 1; ch0._sp = false; ch0.classList.remove('sprintDot'); }
     if (this.setDeathCam) this.setDeathCam(false);
     this.syncStanceBtns();
     this.hitT = 0; this.hurtT = 0; this.mmT = 0;
@@ -2924,7 +2971,7 @@ const UI = G.UI = {
     const row = document.createElement('div'); row.className = 'spRow';
     row.innerHTML = '<div class="spMain"><i>+</i><b>0</b><em>' + escapeHtml(mainLabel) + '</em></div>' + (subs.length ? '<div class="spSubs">' + subs.slice(0, 4).map(x => '<span>' + escapeHtml(x) + '</span>').join('') + '</div>' : '');
     box.appendChild(row);
-    while (box.children.length > 4) box.removeChild(box.firstChild);
+    while (box.children.length > 3) box.removeChild(box.firstChild);   // 第 100 批：击杀分数最多同时显示 3 组
     const num = row.querySelector('b'), t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now()), dur = 420;
     const tick = (now) => {
       const k = Math.min(1, Math.max(0, (now - t0) / dur));
@@ -3065,7 +3112,7 @@ const UI = G.UI = {
       ? `<span class="u ${kr}">${escapeHtml(killerName)}</span><span class="w">[${escapeHtml(weaponName)}${head ? ' · 爆头' : ''}]</span><span class="v ${vr}">${escapeHtml(victimName)}</span>`
       : `<span class="u ${vr}">${escapeHtml(victimName)}</span><span class="w">阵亡</span>`;
     box.insertBefore(d, box.firstChild);
-    while (box.children.length > 5) box.removeChild(box.lastChild);
+    while (box.children.length > 3) box.removeChild(box.lastChild);   // 第 100 批：击杀播报字体最多同时显示 3 组
     setTimeout(() => { if (d.parentNode) d.parentNode.removeChild(d); }, 4600);
   },
   hurtFrom(attacker, dmg) {
@@ -3265,10 +3312,13 @@ const UI = G.UI = {
   },
   showSpawnOv(text, t, total) {
     const el = this.$('spawnOv'); if (!el) return;
-    if (!text) { el.classList.remove('on'); return; }
+    if (!text) { el.classList.remove('on'); const b0 = this.$('spawnNow'); if (b0) b0.style.display = 'none'; return; }
     el.classList.add('on');
-    this.setText('spawnOvText', text + ' ' + Math.max(0, t).toFixed(1) + 's');
+    // 第 100 批：复活倒计时 3 秒；电脑端提示按 F 立即复活，触屏显示「立即复活」按钮
+    const pcHint = !Game.isTouch ? ' · 按 F 立即复活' : '';
+    this.setText('spawnOvText', text + ' ' + Math.max(0, t).toFixed(1) + 's' + pcHint);
     const bar = this.$('spawnOvBar'); if (bar) bar.style.width = clamp((1 - t / total) * 100, 0, 100) + '%';
+    const btn = this.$('spawnNow'); if (btn) btn.style.display = Game.isTouch ? 'inline-flex' : 'none';
   },
   showCountdown(t, text) {
     const el = this.$('countdown'); if (!el) return;
@@ -3577,7 +3627,8 @@ const UI = G.UI = {
     tapBtn('btnPause', () => { if (G_.state === 'battle') this.pauseGame(); }, { uiSfx: true, phase: 'up' });
     tapBtn('btnView', () => { if (G_.state === 'battle') G_.toggleView(); }, { uiSfx: true });
     tapBtn('btnHex', () => { if (G_.state === 'battle') this.openHexChoice(); }, { uiSfx: true, phase: 'up' });
-    tapBtn('groupTip', () => { if (G_.cycleLoadoutGroup) G_.cycleLoadoutGroup(); }, { uiSfx: true });
+    tapBtn('groupTip', () => { if (G_.state === 'battle' && this.openLoadoutGroupPicker) this.openLoadoutGroupPicker(); }, { uiSfx: true });
+    tapBtn('spawnNow', () => { if (G_.state === 'battle' && G_.subState === 'respawning' && G_.doRespawn) G_.doRespawn(); }, { uiSfx: true, phase: 'up' });
     tapBtn('btnChatTeam', () => this.openChatInput('team'), { uiSfx: true, phase: 'up' });
     tapBtn('btnChatAll', () => this.openChatInput('all'), { uiSfx: true, phase: 'up' });
     tapBtn('chatSendBtn', () => this.sendChatInput(), { phase: 'up' });
@@ -4197,6 +4248,9 @@ const UI = G.UI = {
       const ironAds = (wdc.optic || 'iron') === 'iron';
       const adsFade = thirdV ? 1 : (ironAds ? clamp(1 - adsK / 0.32, 0, 1) : clamp(1 - (adsK - 0.15) / 0.45, 0, 1));
       const showCh = p.alive && (G_.subState === 'playing') && (thirdV || !this.scopeOn) && adsFade > 0.02;
+      // 第 100 批：冲刺时准星只保留中心橙色圆点（隐藏四臂），停止冲刺立即恢复完整准星
+      const sprintDot = !!(p.alive && p.sprinting && G_.subState === 'playing');
+      if (ch._sp !== sprintDot) { ch._sp = sprintDot; ch.classList.toggle('sprintDot', sprintDot); }
       // 准心开合 = 真实子弹散布角度换算到屏幕像素：开镜/静止收紧、移动/连射/跳跃明显放大 → 所见即所打
       const op = showCh ? (thirdV ? '1' : (Math.round(adsFade * 100) / 100).toString()) : '0';
       if (ch._op !== op) { ch._op = op; ch.style.opacity = op; }
@@ -4295,11 +4349,11 @@ const UI = G.UI = {
     if (G_.mode === 'gg') { txt = '🎒 军备竞赛 · 统一武器（配装切换已禁用）'; }
     else if (pend >= 0) {
       const gl = arr[pend] || {}; const w = WMAP[gl.primary] || {};
-      txt = '🎒 已选 配装' + (pend + 1) + '「' + (gl.name || '') + '」' + (w.name ? ' · ' + w.name : '') + ' · 下次复活生效' + (G_.isTouch ? '（再点继续切换）' : '');
+      txt = '🎒 已选 配装' + (pend + 1) + '「' + (gl.name || '') + '」' + (w.name ? ' · ' + w.name : '') + ' · 下次复活生效' + (G_.isTouch ? '（再点打开选择）' : '');
       cls = ' pending';
     } else {
       const gl = arr[cur] || {}; const w = WMAP[gl.primary] || {};
-      txt = '🎒 配装' + (cur + 1) + '/' + arr.length + '「' + (gl.name || '') + '」' + (w.name ? ' · ' + w.name : '') + (G_.isTouch ? ' · 点此切换' : '');
+      txt = '🎒 配装' + (cur + 1) + '/' + arr.length + '「' + (gl.name || '') + '」' + (w.name ? ' · ' + w.name : '') + (G_.isTouch ? ' · 点此选择' : '');
     }
     if (gt._t !== txt || gt._c !== cls) { gt._t = txt; gt._c = cls; gt.textContent = txt; gt.className = cls; }
   },

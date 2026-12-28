@@ -539,10 +539,43 @@ input[type=range]{pointer-events:auto;width:130px;accent-color:#ff8f3c}
 @keyframes toastIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 .cd{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
 .cd b{font-size:40px;font-weight:900;color:var(--or2);text-shadow:0 4px 24px rgba(255,120,30,.5);letter-spacing:.06em;font-size:min(9vw,54px)}
-.spawnOv{position:absolute;inset:0;background:rgba(4,6,9,.55);display:none;align-items:center;justify-content:center;flex-direction:column;gap:8px;pointer-events:none}
+.spawnOv{position:absolute;inset:0;z-index:45;background:rgba(4,6,9,.55);display:none;align-items:center;justify-content:center;flex-direction:column;gap:8px;pointer-events:none}
 .spawnOv.on{display:flex}
 .spawnOv b{font-size:12px;color:var(--or2);letter-spacing:.2em}
 .spawnOv .bar{width:150px}
+/* 第 100 批：触屏端复活等待时显示「立即复活」按钮（电脑端按 F 立即复活，按钮隐藏） */
+.spawnOv #spawnNow{display:none;pointer-events:auto;align-items:center;justify-content:center;min-width:132px;height:36px;padding:0 18px;margin-top:2px;border:1px solid rgba(255,180,120,.8);background:linear-gradient(180deg,#ffad66,#df6a2b);color:#180c05;font-family:inherit;font-size:12px;font-weight:900;letter-spacing:.12em;cursor:pointer;clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px)}
+.spawnOv #spawnNow:active{filter:brightness(1.12)}
+
+/* 第 100 批：~ 配装组选择界面（只显示配装组卡片，不显示武器列表） */
+#modal.battleGroupPick .modalBox{max-width:760px}
+#modal.battleGroupPick .modalScroll{display:none!important}
+.bgPickHint{font-size:11.5px;color:#e5edf5;line-height:1.55}
+.bgPickHint b{color:var(--or2)}
+.bgPickSub{font-size:9.5px;color:var(--dim);margin:3px 0 10px}
+.bgPickSub kbd{font-family:inherit;font-size:9.5px;font-weight:900;color:#08131a;background:#9adcf5;border-radius:3px;padding:1px 5px;margin:0 2px}
+.bgPickGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.bgPickCard{position:relative;display:block;width:100%;text-align:left;padding:10px 11px 9px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.035);color:#e9f1f8;font-family:inherit;cursor:pointer;pointer-events:auto;transition:border-color .12s,background .12s,box-shadow .12s}
+.bgPickCard:hover{border-color:rgba(255,160,90,.6);background:rgba(255,143,60,.1)}
+.bgPickCard.active{border-color:rgba(58,215,255,.55);background:rgba(58,215,255,.08)}
+.bgPickCard.pending{border-color:var(--or);background:rgba(255,143,60,.14)}
+.bgPickCard.picked{box-shadow:0 0 0 1px rgba(255,143,60,.55),0 6px 20px rgba(0,0,0,.35)}
+.bgPickTop{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.bgPickTop i{font-style:normal;font-size:11px;font-weight:900;color:#0a1118;background:var(--or2);width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;border-radius:2px;flex:none}
+.bgPickTop b{font-size:13px;letter-spacing:.02em}
+.bgTag{font-style:normal;font-size:8.5px;font-weight:900;padding:2px 6px;border-radius:2px;margin-left:auto;white-space:nowrap}
+.bgTag.cur{color:#8fe9ff;border:1px solid rgba(58,215,255,.45);background:rgba(58,215,255,.12)}
+.bgTag.pend{color:#ffd1a6;border:1px solid rgba(255,143,60,.55);background:rgba(255,143,60,.18)}
+.bgPickLine{display:flex;flex-wrap:wrap;gap:3px 10px;margin-top:5px;font-size:10px;color:#b8c5d2;line-height:1.45}
+.bgPickLine strong{color:#f1f6fb;font-weight:800}
+@media (max-height:480px), (max-width:620px){
+  .bgPickGrid{gap:6px}
+  .bgPickCard{padding:7px 8px}
+  .bgPickTop b{font-size:11px}
+  .bgPickLine{font-size:8.5px;margin-top:3px;gap:2px 8px}
+  .bgPickHint{font-size:9.5px}
+  .bgPickSub{display:none}
+}
 /* ===== 第 28 批：手机端横屏适配 =====
  * 1) 触屏设备竖持时（很多 App 内置 WebView 不会跟随手机旋转），默认把整个 #stage 顺时针旋转 90°，
  *    逻辑尺寸交换为 100dvh × 100dvw —— 用户把手机横过来即可看到完整横屏战场，不再被整屏提示卡死。
@@ -746,6 +779,8 @@ html.forceLand #stage{position:fixed;inset:auto;left:0;top:0;width:100vh;height:
 #chT,#chB{width:2px;height:9px;left:21px}
 #chL,#chR{width:9px;height:2px;top:21px}
 #chDot{left:21px;top:21px;width:2px;height:2px;border-radius:50%;background:#ffb066!important;box-shadow:0 0 4px rgba(255,140,60,.95),0 0 1px #000!important}
+/* 第 100 批：冲刺时准星只保留中心橙色圆点，隐藏四臂；停止冲刺恢复完整准星 */
+#crosshair.sprintDot #chT,#crosshair.sprintDot #chB,#crosshair.sprintDot #chL,#crosshair.sprintDot #chR{opacity:0}
 
 /* ----- 第 12 批：长按 Tab 战况浮层（非模态，不暂停、不弹鼠标） ----- */
 #boardOv{position:absolute;inset:0;z-index:36;display:none;align-items:center;justify-content:center;pointer-events:none;background:rgba(4,8,12,.72);padding:14px}

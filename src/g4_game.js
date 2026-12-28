@@ -1913,6 +1913,10 @@ const Game = G.Game = {
       if (ui && ui.modalOpen && ui.hexOpen && /^(Digit|Numpad)[123]$/.test(e.code)) {
         e.preventDefault(); if (!e.repeat) ui.pickHexByIndex(parseInt(e.code.slice(-1), 10) - 1); return;
       }
+      // 第 100 批：~ 配装组选择界面打开时，1–4 数字键直接选择对应配装组
+      if (ui && ui.modalOpen && ui.groupPickerOpen && /^(Digit|Numpad)[1-4]$/.test(e.code)) {
+        e.preventDefault(); if (!e.repeat && ui.chooseBattleGroupByIndex) ui.chooseBattleGroupByIndex(parseInt(e.code.slice(-1), 10) - 1); return;
+      }
       // 第 12 批：记分板改为「长按 Tab 显示、松开立即消失」——纯覆盖层，不暂停、不弹鼠标
       if (e.code === 'Tab') { if (ui && !ui.modalOpen) { if (!e.repeat) ui.boardDown(); } return; }
       // 第 32 批：J 呼出（团队）聊天、K 呼出（全部）聊天；不暂停游戏，输入时自动释放鼠标
@@ -1922,10 +1926,16 @@ const Game = G.Game = {
         return;
       }
       if (e.repeat) return;
-      // 第 46 批：游戏中按 ~（Backquote）循环选择三组自定义配装，阵亡后下一次复活生效
+      // 第 100 批：按 ~（Backquote）打开「配装组选择」界面（只显示配装组，不显示所有武器）；再次按 ~ 或 Esc 关闭
+      // 旧版直接循环切换的 cycleLoadoutGroup 保留作为底层逻辑，实际由选择界面直接指定某一组（自由选择，无需循环）
       if (e.code === 'Backquote' || e.key === '~' || e.key === '`') {
         e.preventDefault();
-        if (ui && !ui.modalOpen) this.cycleLoadoutGroup();
+        if (ui && ui.modalOpen) {
+          if (ui.groupPickerOpen) ui.closeModal();   // 再按 ~ 关闭配装组界面（不误关暂停/海克斯等其他弹窗）
+          return;
+        }
+        if (ui && ui.openLoadoutGroupPicker) ui.openLoadoutGroupPicker();
+        else this.cycleLoadoutGroup();
         return;
       }
       if (e.code === 'Space') this.input.jump = true;
@@ -1979,6 +1989,12 @@ const Game = G.Game = {
       if (isAlt) { if (!ui.modalOpen && !this.playerLocked) { if (this.noHex) G.UI.toast('⛔ ' + (this.cfg.ranked ? '排位赛' : (this.mode === 'melee' ? '近战对决' : this.mode === 'pistol' ? '手枪对决' : this.mode === 'shotgun' ? '霰弹对决' : '爆破 / 军备竞赛模式')) + '已禁用海克斯强化'); else ui.openHexChoice(); } return; }
       if (e.code === 'KeyV') this.toggleView();
       if (e.code === 'KeyF') {
+        // 第 100 批：阵亡等待复活（3 秒）期间按 F 立即复活；不影响观战切人 / 正常拾取 / 上下车
+        if (this.subState === 'respawning') {
+          e.preventDefault();
+          if (!this.paused) this.doRespawn();
+          return;
+        }
         if (this.subState === 'spectate') this.spectateNext();
         else if (!this.playerLocked && p && p.alive) {
           // 第 39 批：F 优先拾取脚下掉落武器；不在掉落物旁时保持 F 上车 / 下车
@@ -2130,7 +2146,7 @@ const Game = G.Game = {
     this.updatePlayer(dt);
     if (this.subState === 'respawning') {
       this.respawnT -= dt;
-      G.UI.showSpawnOv('重新部署', this.respawnT, 1.6);
+      G.UI.showSpawnOv('重新部署', this.respawnT, 3.0);
       if (this.respawnT <= 0) this.doRespawn();
     }
     for (const a of this.actors) if (a.isBot) a.updateBot(dt);
@@ -3813,12 +3829,12 @@ const Game = G.Game = {
     }
     this.frozenAI = false;
     if (this.mode === 'surv') {
-      // 第 59 批：玩家 5 次复活机会 —— 有剩余次数则 2.2 秒后在安全区复活，用尽才结算
+      // 第 59 批：玩家 5 次复活机会 —— 有剩余次数则 3 秒后在安全区复活（第 100 批：3 秒，期间 F 可立即复活），用尽才结算
       const ms = this.ms;
       if ((ms.survLives || 0) > 0) {
         ms.survLives--;
-        this.subState = 'respawning'; this.respawnT = 2.2; this.playerLocked = true; this.frozenAI = false;
-        if (G.UI && G.UI.showSpawnOv) G.UI.showSpawnOv('复活中 · 剩余 ' + ms.survLives + '/5', 2.2, 1.6);
+        this.subState = 'respawning'; this.respawnT = 3.0; this.playerLocked = true; this.frozenAI = false;
+        if (G.UI && G.UI.showSpawnOv) G.UI.showSpawnOv('复活中 · 剩余 ' + ms.survLives + '/5', 3.0, 3.0);
         if (G.UI && G.UI.toast) G.UI.toast('❤ 你已阵亡，触发复活（剩余 ' + ms.survLives + ' / 5 次）');
         sfx('respawn');
       } else {
@@ -3836,8 +3852,8 @@ const Game = G.Game = {
       G.UI.setSpectate(null);
       return;
     }
-    this.subState = 'respawning'; this.respawnT = 1.6; this.playerLocked = true;
-    G.UI.showSpawnOv('重新部署', 1.6, 1.6);
+    this.subState = 'respawning'; this.respawnT = 3.0; this.playerLocked = true;
+    G.UI.showSpawnOv('重新部署', 3.0, 3.0);
   },
   /* ---------------- 爆破观战：阵亡后看存活队友打完本回合 ---------------- */
   specMates() { return this.actors.filter(a => a.alive && !a.isPlayer && a.team === 0); },
@@ -3890,6 +3906,38 @@ const Game = G.Game = {
   },
 
   /* ---------------- 第 46 批：三组自定义配装（游戏内 ~ 选择 → 下次复活生效） ---------------- */
+  // 第 100 批：统一返回当前模式是否禁止切换配装组（与 ~ 选择界面 / cycleLoadoutGroup 共用规则）
+  loadoutGroupLockMsg() {
+    if (this.mode === 'gg') return '🔒 军备竞赛统一规则：本模式不能切换配装组';
+    if (this.mode === 'melee') return '🔒 近战对决统一规则：本模式不能切换配装组';
+    if (this.mode === 'pistol') return '🔒 手枪对决仅限手枪：本模式不能切换配装组';   // 第 88 批
+    if (this.mode === 'shotgun') return '🔒 霰弹对决仅限霰弹枪：本模式不能切换配装组';   // 第 94 批
+    return '';
+  },
+  // 第 100 批：配装组选择界面直接指定某一组（自由选择；只改 pendingGroup，阵亡后下次复活由 applyPendingGroup 生效）
+  selectLoadoutGroup(idx) {
+    if (!this.player || this.state !== 'battle') return false;
+    const lm = this.loadoutGroupLockMsg();
+    if (lm) { if (G.UI && G.UI.toast) G.UI.toast(lm); return false; }
+    const arr = (G.S && Array.isArray(G.S.loadouts) && G.S.loadouts.length) ? G.S.loadouts : null;
+    if (!arr) return false;
+    idx = Math.max(0, Math.min(arr.length - 1, parseInt(idx, 10) || 0));
+    const cur = Math.max(0, Math.min(arr.length - 1, this.activeGroup != null ? this.activeGroup : (G.S.loadoutIdx | 0)));
+    this.pendingGroup = (idx === cur) ? null : idx;
+    const sel = (this.pendingGroup != null) ? this.pendingGroup : cur;
+    const lo = arr[sel] || G.S.loadout || {};
+    const wn = id => (WMAP[id] && WMAP[id].name) || '—';
+    const nm = '配装' + (sel + 1) + '「' + (lo.name || '') + '」';
+    if (this.pendingGroup != null) {
+      if (G.UI && G.UI.toast) G.UI.toast('🎒 已选 ' + nm + '：主 ' + wn(lo.primary) + ' / 副 ' + wn(lo.secondary) + ' / 近战 ' + wn(lo.melee) + ' · 阵亡后下次复活生效');
+    } else {
+      if (G.UI && G.UI.toast) G.UI.toast('🎒 继续使用 ' + nm + '（取消切换，当前这条命不变）');
+    }
+    if (G.UI && G.UI.showGroupTip) G.UI.showGroupTip(5);
+    if (G.UI && G.UI.refreshGroupTip) G.UI.refreshGroupTip();
+    sfx('ui');
+    return true;
+  },
   cycleLoadoutGroup() {
     if (!this.player || this.state !== 'battle') return;
     if (this.mode === 'gg') { if (G.UI && G.UI.toast) G.UI.toast('🔒 军备竞赛统一规则：本模式不能切换配装组'); return; }
@@ -3961,6 +4009,7 @@ const Game = G.Game = {
     else if (this.mode === 'melee') this.applyMeleeWeapon(p);   // 第 87 批：近战对决每次复活重新随机近战武器
     else if (this.mode === 'shotgun') this.applyShotgunWeapon(p);   // 第 94 批：霰弹对决复活统一霰弹枪（优先背包霰弹，否则本局随机霰弹）
     this.subState = 'playing'; this.playerLocked = false; this.frozenAI = false;
+    if (G.UI && G.UI.relockCursor) G.UI.relockCursor();   // 第 100 批：阵亡期间打开过配装组界面（释放过鼠标）→ 复活后重新锁定指针
     G.UI.showSpawnOv(null); G.UI.flashSpawn();
     this.camSnap = true;
     if (this.viewRoot) { this.viewRoot.visible = !G.S.settings.thirdPerson; }
