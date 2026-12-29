@@ -45,8 +45,8 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
         clamp3:(()=>{ const s={loadoutIdx:9}; G.normalizeLoadouts(s); return {idx:s.loadoutIdx, same:s.loadout===s.loadouts[3]}; })()
       };
     })())`));
-    chk(tag + ' 默认配装为 4 组：突击组 / 爆破组 / 侦察组 / 火力组',
-      d.n === 4 && d.names.join(',') === '突击组,爆破组,侦察组,火力组', d);
+    chk(tag + ' 默认配装为 4 组：突击组 / 爆破组 / 狙击组 / 火力组',
+      d.n === 4 && d.names.join(',') === '突击组,爆破组,狙击组,火力组', d);
     chk(tag + ' 火力组默认主武器为轻机枪（MG3 风暴 w31_lmg02，已解锁、弹链 100 发）且副武器为手枪',
       d.fg.primary === 'w31_lmg02' && d.fg.cls === '轻机枪' && d.fg.mag >= 80 && d.fg.dmg > 0 && d.fg.secondary === 'deagle' && d.fg.sCls === '手枪', d.fg);
     chk(tag + ' 火力组投掷物 / 4 个被动均为有效 id（军需官 / 铁壁 / 神射 / 弹药补给）',

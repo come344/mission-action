@@ -15,8 +15,8 @@ let pass = 0, fail = 0; const fails = [];
 const chk = (name, ok, info) => { console.log((ok ? '  PASS ' : '  FAIL ') + name + (ok ? '' : ' :: ' + JSON.stringify(info))); if (ok) pass++; else { fail++; fails.push(name); } };
 
 // ---------- 静态源码检查 ----------
-chk('源码：经济上限常量已就位（抽奖 CP 80 / 抽奖强化晶体 50 / 单场强化晶体 25）',
-  /DRAW_CP_MAX = 80, DRAW_CREDITS_MAX = 50, MATCH_CREDITS_MAX = 25/.test(HTML) && /Math\.min\(G\.MATCH_CREDITS_MAX \|\| 25/.test(HTML) && /Math\.min\(DRAW_CP_MAX, rndInt\(30, 80\)\)/.test(HTML) && /Math\.min\(DRAW_CREDITS_MAX, rndInt\(20, 50\)\)/.test(HTML));
+chk('源码：强化晶体已删除（结算字段恒 0，抽奖/军需箱/通行证不再产出）',
+  /const creditsGain = 0;/.test(HTML) && /Math\.min\(DRAW_CP_MAX, rndInt\(30, 80\)\)/.test(HTML) && !/kind: 'credits'/.test(HTML));
 chk('源码：枪械改装已改用 gsSlotTabs/gsOptList/gsSlot，不再输出选择枪械列表（data-act="gsCat"/"gsGun" 模板已移除）',
   /gsSlotTabs/.test(HTML) && /data-act="gsSlot"/.test(HTML) && /gsOptList/.test(HTML) && !/data-act="gsCat"/.test(HTML) && !/class="catTab gsGunBtn/.test(HTML) && !/🔫 选择枪械/.test(HTML));
 chk('源码：冲刺键映射（Shift=1 双手抱枪，Ctrl=0 单手举枪）与 冲刺键+C 滑铲已写入输入处理',
@@ -41,25 +41,25 @@ async function run(tag, cfg) {
       const out={}; const S=G.S;
       out.consts={cp:G.DRAW_CP_MAX, cr:G.DRAW_CREDITS_MAX, match:G.MATCH_CREDITS_MAX};
       // 签到里程碑：第 7 / 14 / 21 天强化晶体 50 / 100 / 150
-      const dayTest=(day,count,last)=>{ S.sign={month:'2027-01',count,last,total:count,log:[]}; S.credits=0; S.unlockAll=true; const r=G.claimMonthlySign(new Date(2027,0,day,10)); return {ok:r.ok,day:r.day,credits:S.credits,text:r.rec&&r.rec.text,desc:G.MONTH_SIGN_REWARDS[day-1].desc}; };
+      const dayTest=(day,count,last)=>{ S.sign={month:'2027-01',count,last,total:count,log:[]}; S.unlockAll=true; const r=G.claimMonthlySign(new Date(2027,0,day,10)); return {ok:r.ok,day:r.day,hasCredits:('credits' in S),text:r.rec&&r.rec.text,desc:G.MONTH_SIGN_REWARDS[day-1].desc}; };
       out.d7=dayTest(7,6,'2027-01-06'); out.d14=dayTest(14,13,'2027-01-13'); out.d21=dayTest(21,20,'2027-01-20');
       out.signCfg=[6,13,20].map(i=>({day:i+1,cr:(G.MONTH_SIGN_REWARDS[i].items.find(x=>x.kind==='credits')||{}).amount||0,desc:G.MONTH_SIGN_REWARDS[i].desc}));
       S.unlockAll=false;
       // 抽奖 400 次统计实际到账
-      G.syncWeek(S); S.cp=100000; S.cpTotal=100000; S.draw.left=5000; S.credits=0;
+      G.syncWeek(S); S.cp=100000; S.cpTotal=100000; S.draw.left=5000;
       let maxCp=0,maxCr=0,cpN=0,crN=0,bad=[];
       for(let i=0;i<400;i++){ const r=G.doDraw(); if(!r||!r.ok) continue; const txt=(r.prize&&r.prize.text)||''; const m1=txt.match(/CP \\+(\\d+)/); if(m1){ const n=+m1[1]; cpN++; if(n>maxCp)maxCp=n; if(n>80) bad.push('CP '+n); } const m2=txt.match(/强化晶体 \\+(\\d+)/); if(m2){ const n=+m2[1]; crN++; if(n>maxCr)maxCr=n; if(n>50) bad.push('CR '+n); } }
-      out.draw={maxCp,maxCr,cpN,crN,bad};
+      out.draw={maxCp,maxCr,cpN,crN,bad,hasCredits:('credits' in S)};
       return out;
     })())`));
     chk(tag + ' 奖励上限常量：抽奖 CP=80、抽奖强化晶体=50、单场强化晶体=25',
       rw.consts.cp === 80 && rw.consts.cr === 50 && rw.consts.match === 25, rw.consts);
-    chk(tag + ' 签到第 7 / 14 / 21 天各含强化晶体 +50 / +100 / +150（保留原角色/枪皮奖励）',
-      rw.signCfg[0].cr === 50 && rw.signCfg[1].cr === 100 && rw.signCfg[2].cr === 150 && /50/.test(rw.signCfg[0].desc) && /100/.test(rw.signCfg[1].desc) && /150/.test(rw.signCfg[2].desc), rw.signCfg);
-    chk(tag + ' 实际签到第 7/14/21 天：强化晶体到账 +50 / +100 / +150',
-      rw.d7.ok && rw.d7.day === 7 && rw.d7.credits === 50 && rw.d14.ok && rw.d14.day === 14 && rw.d14.credits === 100 && rw.d21.ok && rw.d21.day === 21 && rw.d21.credits === 150 && /强化晶体 \+50/.test(rw.d7.text) && /强化晶体 \+100/.test(rw.d14.text) && /强化晶体 \+150/.test(rw.d21.text), { d7: rw.d7, d14: rw.d14, d21: rw.d21 });
-    chk(tag + ' 抽奖 400 次：CP 实际到账全部 ≤80、强化晶体全部 ≤50（两类均出现且无越界）',
-      rw.draw.cpN >= 10 && rw.draw.crN >= 10 && rw.draw.maxCp <= 80 && rw.draw.maxCp > 0 && rw.draw.maxCr <= 50 && rw.draw.maxCr > 0 && rw.draw.bad.length === 0, rw.draw);
+    chk(tag + ' 签到第 7 / 14 / 21 天已移除强化晶体（保留原角色/枪皮奖励，改折算 CP）',
+      rw.signCfg[0].cr === 0 && rw.signCfg[1].cr === 0 && rw.signCfg[2].cr === 0 && !/强化晶体/.test(rw.signCfg[0].desc + rw.signCfg[1].desc + rw.signCfg[2].desc), rw.signCfg);
+    chk(tag + ' 实际签到第 7/14/21 天：不再发放强化晶体，已拥有角色/枪皮折算 CP +120/+140/+160',
+      rw.d7.ok && rw.d7.day === 7 && rw.d7.hasCredits === false && rw.d14.ok && rw.d14.day === 14 && rw.d14.hasCredits === false && rw.d21.ok && rw.d21.day === 21 && rw.d21.hasCredits === false && /CP \+120/.test(rw.d7.text) && /CP \+140/.test(rw.d14.text) && /CP \+160/.test(rw.d21.text), { d7: rw.d7, d14: rw.d14, d21: rw.d21 });
+    chk(tag + ' 抽奖 400 次：CP 实际到账全部 ≤80、强化晶体不再产出',
+      rw.draw.cpN >= 10 && rw.draw.crN === 0 && rw.draw.maxCp <= 80 && rw.draw.maxCp > 0 && rw.draw.bad.length === 0 && rw.draw.hasCredits === false, rw.draw);
 
     // 单场结算强化晶体上限 25（用超高战绩触发原公式远超 25 的情况）
     const matchCap = J(await ev(`JSON.stringify((()=>{
@@ -75,8 +75,8 @@ async function run(tag, cfg) {
       try{ G.UI.hideMatchEnd&&G.UI.hideMatchEnd(); G.UI.closeModal&&G.UI.closeModal(); }catch(e){}
       return out;
     })())`));
-    chk(tag + ' 单场结算结果中的强化晶体字段封顶 25 点（即使战绩极高也不超过 25）',
-      matchCap.ended === true && matchCap.creditsField === 25 && matchCap.cap === 25, matchCap);
+    chk(tag + ' 单场结算不再发放强化晶体（字段恒为 0）',
+      matchCap.ended === true && matchCap.creditsField === 0, matchCap);
 
     /* ---------- ③ 枪械改装新 UI ---------- */
     const gs = J(await ev(`JSON.stringify((()=>{

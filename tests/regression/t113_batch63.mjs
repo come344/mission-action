@@ -92,7 +92,7 @@ async function run(tag, opts) {
     const switchRes = J(await p.ev(`JSON.stringify((()=>{
       G.UI.closeModal();
       const S=G.S; S.loadouts[0].primary='awm'; S.loadouts[0].secondary='glock'; G.selectLoadout(0); G.persist();
-      G.UI.loadoutCat='狙击枪'; G.UI.openLoadout();
+      G.S.loadoutIdx=2; G.selectLoadout(2); G.UI.loadoutCat='狙击枪'; G.UI.openLoadout();
       const b=document.querySelector('#modalBody .wSkinBtn[data-val="awm"]'); const hasBtn=!!b; if(b) b.click();
       const mb=document.getElementById('modalBody');
       return { hasBtn, wid:G.UI.gsWid, head:(mb.querySelector('.gsHead')||{innerText:''}).innerText, hasGunPick:mb.querySelectorAll('[data-act="gsGun"],.gsGunBtn').length, slot:mb.querySelector('.gsSlotTab.on')?.dataset.val };

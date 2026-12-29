@@ -2089,7 +2089,12 @@ const Game = G.Game = {
         const vslot = /^(?:Digit|Numpad)([123])$/.exec(e.code);
         if (vslot) { e.preventDefault(); this.selectVehicleWeapon(p.vehicle, parseInt(vslot[1], 10)); return; }
       } else {
-        if (e.code === 'Digit1') p.switchWeapon(0);
+        // 第 112 批：火箭筒改为 5 号键；1 号键不再选择火箭筒槽位
+        if (e.code === 'Digit5' || e.code === 'Numpad5') {
+          const _ri = (p.slots || []).findIndex(w => G.WMAP[w] && G.WMAP[w].cls === '火箭筒');
+          if (_ri >= 0) { e.preventDefault(); p.switchWeapon(_ri); return; }
+        }
+        if (e.code === 'Digit1') { const _w0 = G.WMAP[p.slots && p.slots[0]]; if (!(_w0 && _w0.cls === '火箭筒')) p.switchWeapon(0); }
         if (e.code === 'Digit2') p.switchWeapon(1);
         if (e.code === 'Digit3') p.switchWeapon(2);
       }
@@ -3871,15 +3876,15 @@ const Game = G.Game = {
     const _ac = () => { if (G.UI && G.UI.actionCard) G.UI.actionCard(p, '连杀奖励', (_sk && _sk.name) || id); };
     if (id === 'uav') {
       p.uavT = 15;
-      G.UI.toast('📡 无人侦察机已上线：持续 15 秒扫描小地图，全部敌人位置显示在小地图'); sfx('sonar'); _ac();
+      G.UI.toast('📡 无人侦察机已上线：持续 15 秒扫描小地图，全部敌人位置显示在小地图'); if (G.UI.banner) G.UI.banner('无人机已启动', '持续 15 秒 · 小地图显示全部敌人', 2600); sfx('sonar'); _ac();
     } else if (id === 'counteruav') {
       p.counterUavT = 15;
       for (const a of this.actors) { if (a === p || !a.isBot || !this.isEnemy(p, a)) continue; a.scanT = 0; }
-      G.UI.toast('🛰 反侦察机已上线：干扰敌方无人机侦察 15 秒'); sfx('beep'); _ac();
+      G.UI.toast('🛰 反侦察机已上线：干扰敌方无人机侦察 15 秒'); if (G.UI.banner) G.UI.banner('反无人机已启动', '干扰敌方侦察 15 秒', 2600); sfx('beep'); _ac();
     } else if (id === 'sentry') {
-      this.spawnTurret(p); G.UI.toast('🔫 哨戒机枪已部署！自动扫射 18 秒'); sfx('turret'); _ac();
+      this.spawnTurret(p); G.UI.toast('🔫 哨戒机枪已部署！自动扫射 18 秒'); if (G.UI.banner) G.UI.banner('哨戒机枪已启动', '自动扫射 18 秒', 2600); sfx('turret'); _ac();
     } else if (id === 'heli') {
-      this.spawnHeli(); G.UI.toast('🚁 空中直升机支援已抵达！自动巡猎 15 秒'); sfx('heli'); _ac();
+      this.spawnHeli(); G.UI.toast('🚁 空中直升机支援已抵达！自动巡猎 15 秒'); if (G.UI.banner) G.UI.banner('武装直升机支援已启动', '自动巡猎 15 秒', 2600); sfx('heli'); _ac();
     }
   },
   /* ---------------- 第 44 批：COD 风格第三人称倒地镜头（取消旧死亡回放面板） ---------------- */
@@ -7037,11 +7042,8 @@ const Game = G.Game = {
     S.matchesToday = (S.matchesToday || 0) + 1;
     S.weekKills = (S.weekKills || 0) + pm.kills;        // 第 14 批：本周击杀计入周榜
     G.addDaily('matches', 1); if (win) G.addDaily('wins', 1);
-    // 第 7 批：强化晶体结算（局外养成货币）
-    // 第 91 批：单场比赛强化晶体最多 25 点
-    const creditsGain = Math.min(G.MATCH_CREDITS_MAX || 25, Math.max(5, Math.round((pm.score / 22 + pm.kills * 2 + (win ? 18 : 4) + pm.waves * 6) * ((this.player && this.player.mods && this.player.mods.credit) || 1))));
-    S.credits = (S.credits || 0) + creditsGain;
-    st.creditsTotal = (st.creditsTotal || 0) + creditsGain;
+    // 第 112 批：强化晶体道具已删除，结算不再发放
+    const creditsGain = 0;
     // 第 14 批：每模式结算丰富奖励 —— CP 点数 + 军需箱（开箱奖励）+ 随机额外奖励；MVP / 胜利 / 排位 / 生存波数越多越丰厚
     const _maxScore = this.actors.reduce((mx, a) => Math.max(mx, a.score || 0), 0);
     const isMvp = (pm.score || 0) >= _maxScore && (pm.score || 0) > 0;

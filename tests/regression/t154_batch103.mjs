@@ -96,7 +96,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
     await wait(280);
     const back1 = J(await ev(`JSON.stringify((()=>{ const mb=document.getElementById('modalBody'); return { on:document.getElementById('modal').classList.contains('on'), title:document.getElementById('modalTitle').innerText, mbTop:mb.scrollTop, cat:G.UI.loadoutCat, ret:!!G.UI._gsReturnToLoadout, foot:document.getElementById('modalFoot').innerText, hasM4:!!mb.querySelector('.wSkinBtn[data-val="m4a1"]') }; })())`));
     chk(tag + ' 关闭改装界面后自动回到背包界面，恢复进入前的分类与滚动位置',
-      back1.on && /背包/.test(back1.title) && back1.mbTop === bagScroll.top && back1.cat === 'all' && !back1.ret && /完成/.test(back1.foot) && back1.hasM4, { bagScroll, back1 });
+      back1.on && /背包/.test(back1.title) && back1.mbTop === bagScroll.top && back1.cat === '突击步枪' && !back1.ret && /完成/.test(back1.foot) && back1.hasM4, { bagScroll, back1 });
 
     // 换另一把武器再次打开；用右上角 ✕ 关闭同样回背包
     await ev(`(()=>{ const mb=document.getElementById('modalBody'); const max=Math.max(0,mb.scrollHeight-mb.clientHeight); mb.scrollTop=Math.min(45,max); const btn=[...mb.querySelectorAll('.wSkinBtn')].find(x=>x.dataset.val!=='m4a1' && G.WMAP[x.dataset.val] && !G.WMAP[x.dataset.val].melee); window.__w103=btn.dataset.val; btn.click(); })()`); await wait(380);

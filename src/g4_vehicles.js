@@ -635,7 +635,7 @@ Object.assign(Game, {
   pmScore(v) { if (this.player) { this.pMatch.score += v; } },
 
   respawnVehicle(v) {
-    v.alive = true; v.hp = v.maxHp; v.driver = null; v.bound = false; v.team = v.ownerTeam;
+    v.alive = true; v.hp = v.maxHp; v.lastHitT = -99; v.driver = null; v.bound = false; v.team = v.ownerTeam;
     v.pos.set(v.spawnX, v.def.fly ? v.def.alt : (v.spawnY || 0), v.spawnZ);
     v.yaw = v.aimYaw = v.spawnYaw; v.aimPitch = 0; v.faceYaw = null;
     v.vel.x = 0; v.vel.z = 0; v.speedNow = 0; v.fireCd = 0.7; v.mainCd = 1.4; v.burstLeft = 0; v.stuckT = 0;
@@ -1636,6 +1636,8 @@ Object.assign(Game, {
         continue;
       }
       v.hitFlash = Math.max(0, v.hitFlash - dt);
+      // 第 112 批：载具受损 10 秒后每秒恢复 5% 最大生命
+      if (v.hp < v.maxHp && this.time - (v.lastHitT == null ? -99 : v.lastHitT) >= 10) v.hp = Math.min(v.maxHp, v.hp + v.maxHp * 0.05 * dt);
       v.fireCd = Math.max(0, v.fireCd - dt);
       v.mainCd = Math.max(0, (v.mainCd || 0) - dt);
       v.mgCd = Math.max(0, (v.mgCd || 0) - dt);

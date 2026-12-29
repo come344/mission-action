@@ -2,6 +2,20 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.18 / 第 112 批（载具回血 + 连杀顶部提示 + 删除强化晶体 + 配装分组武器分类/火箭筒 5 键）— 2026-12-29
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.18 / 第 112 批（v94 载具/连杀/经济/配装修订）/ package 94.18.0**（基于 v94.17 `faa0ff2`；工作树 `/tmp/mission-action-v94`） |
+| 载具回血 | `g4_vehicles.js` updateVehicles（alive 循环 hitFlash 后）：`if (v.hp < v.maxHp && this.time - v.lastHitT >= 10) v.hp = Math.min(v.maxHp, v.hp + v.maxHp * 0.05 * dt)`；复活重置 `v.lastHitT=-99`；伤害时沿用既有 `lastHitT=this.time`。 |
+| 连杀顶部提示 | `g4_game.js useStreak` 四个分支各加 `G.UI.banner('无人机已启动' / '反无人机已启动' / '哨戒机枪已启动' / '武装直升机支援已启动', 副文案, 2600)`，沿用 `#banner`（top:17% 屏幕中上方），底部 toast 保留；测试断言 `#banner.on`、位置与文案。 |
+| 删除强化晶体 | `g1_data.js`：默认存档删 `credits`，normalize `if ('credits' in s) delete s.credits`；BP 常规/满级额外、签到第 2/9/16/22/25 天与第 7/14/21 天附加晶体、抽奖、军需箱、meta 满级折算全部改 CP（`credits` 分支全删）；`applyReward` 无 credits；结算 `creditsGain=0`（`res.credits=0`）；`n_credit` 成就改「百战老兵：累计 20 场」。`g5_ui.js` 移除大厅 mEventText/抽奖/军需箱/签到/结算中强化晶体文案；`openMeta()`/`META_UPS` 仍保留供旧测试。签到第 9 天更名「战术补给包」保 31 天名称唯一。 |
+| 配装分类/狙击组 | `g5_ui.js openLoadout` 定义 `LOADOUT_GROUPS` 4 组 cats：突击 `[突击步枪,射手步枪,手枪,近战]`、爆破 `[冲锋枪,霰弹枪,火箭筒,手枪,近战]`、狙击 `[狙击枪,射手步枪,手枪,近战]`、火力 `[轻机枪,手枪,近战]`；无 `all`，`loadoutCat` 不在当前组则回退首个；`pickGroup` 重置 `loadoutCat=null`；`g1_data.js` `_lo3` 更名「狙击组」，旧档 `侦察组` 自动迁移为狙击组。旧测试中 `loadoutCat='all'`/`侦察组` 已同步。 |
+| 火箭筒 5 键 | `g4_game.js bindInput`：`Digit5/Numpad5` 找 `slots` 中 `WMAP[w].cls==='火箭筒'` 的槽并 `p.switchWeapon`；`Digit1` 仅当 slot0 不是火箭筒时切换。E/触屏切枪循环保持。 |
+| 验证 | 新增 `t163_batch112.mjs` 双端 **24/0**；同步并回归 t115 26/0、t142 36/0、t109、t113 28/0、t128 50/0、t151 37/37、t146 36/0、t154 28/0、t162 27/0、t110 24/0；`check.sh` 通过。 |
+| 构建 / 发布 | 产物 **3,059,616 字节**，sha256 `0cd7e80e298696b733b0ea6ee37fd8d7c861a857c1a29ed453c623f47a949b19`；package `94.18.0`；tag `v94.18`（`FEATURE_PLACEHOLDER`）；GitHub Release `GH_PENDING`；线上 app `app_17mdm67kryn` release `ONLINE_PENDING` finished。 |
+| 交接注意 | 载具回血依赖 `lastHitT`，改动载具伤害路径必须刷新它；`useStreak` 提示文案集中在 4 个 `G.UI.banner` 调用；强化晶体字段已从默认档删除，勿恢复任何 rewards/签到/抽奖/军需箱 credits 产出或 UI 文案（旧档读取由 normalize 清理）；配装分类必须走 `LOADOUT_GROUPS` 且不要让旧的 `loadoutCat='all'` 回流；火箭筒固定 5 键不可被 1 键抢回；`_lo3` 名称「狙击组」与旧测试 t128/t151 已同步。 |
+
 ## 0. v94.17 / 第 111 批（冲刺 + 改装三色技能 + 连杀 UAV/反侦察/哨戒/直升机 + 改装全框滚轮）— 2026-12-29
 
 | 项目 | 值 |

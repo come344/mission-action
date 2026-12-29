@@ -78,7 +78,7 @@ try {
   await p.wait(650);
   const pv1 = J(await p.ev(`JSON.stringify((()=>{ const pv = G.UI._gsPv, cv = document.getElementById('gsPv'); const mb=document.getElementById('modalBody'); return { modal: document.getElementById('modal').classList.contains('on'), hasPv: !!pv, canvas: !!cv && cv.width === 640 && cv.height === 340, calls: pv && pv.renderer ? pv.renderer.info.render.calls : 0, yaw: pv ? pv.yaw : null, auto: pv ? pv.auto : null, tip: !!document.querySelector('#gsPvWrap .gsPvTip'), gunName: mb ? mb.innerText.indexOf('W59')>=0 || mb.innerText.indexOf('w59')>=0 || mb.innerText.indexOf('雷霆')>=0 : false, slotTabs: mb ? mb.querySelectorAll('[data-act="gsSlot"]').length : 0, pickBtns: mb ? mb.querySelectorAll('[data-act="gsPick"]').length : 0, gunBtns: mb ? mb.querySelectorAll('[data-act="gsGun"],.gsGunBtn,.gsCat').length : -1 }; })())`));
   chk('枪械改装弹窗出现 360° 模型预览画布并持续渲染', pv1.modal && pv1.hasPv && pv1.canvas && pv1.calls > 0 && pv1.tip, pv1);
-  chk('第 91 批改版：选择枪械板块已移除（无枪械按钮），左栏为六类配件标签 + 下方选项列表（当前主武器 w59_ar01）', pv1.slotTabs === 7 && pv1.pickBtns >= 5 && pv1.gunBtns === 0, pv1);
+  chk('第 91/111 批改版：选择枪械板块已移除，左栏为 10 分类标签（六类配件+三色技能+皮肤）+ 下方选项列表（当前主武器 w59_ar01）', pv1.slotTabs === 10 && pv1.pickBtns >= 5 && pv1.gunBtns === 0, pv1);
   await p.ev(`(()=>{ const b = document.querySelector('.gsPvOps button[data-val="45"]'); if (b) b.click(); })()`);
   await p.wait(160);
   const pv2 = J(await p.ev(`JSON.stringify((()=>{ const pv = G.UI._gsPv; return { yaw: pv ? pv.yaw : null, auto: pv ? pv.auto : null }; })())`));
@@ -101,9 +101,9 @@ try {
   await p.ev(`G.UI.closeModal()`);
 
   // ---------- 5. 大厅弹窗性能（分批渲染） ----------
-  await p.ev(`G.UI.loadoutCat='all'; G.UI.openLoadout();`); await p.wait(150);
+  await p.ev(`G.UI.loadoutCat='突击步枪'; G.UI.openLoadout();`); await p.wait(150);
   const lo = J(await p.ev(`JSON.stringify({ cards: document.querySelectorAll('#modalBody .wcard').length, perks: document.querySelectorAll('#modalBody .chip[data-act="pickPerk"]').length, lethals: document.querySelectorAll('#modalBody .chip[data-act="pickLethal"]').length })`));
-  chk('背包「全部」分批渲染（≤200 张武器卡）并显示全部 28 个被动 / 28 个投掷物', lo.cards <= 200 && lo.perks === 28 && lo.lethals === 28, lo);
+  chk('背包按默认组「突击步枪」分类渲染（不再有「全部」，≤200 张武器卡）并显示全部 28 个被动 / 28 个投掷物', lo.cards > 0 && lo.cards <= 200 && lo.perks === 28 && lo.lethals === 28, lo);
   await p.ev(`G.UI.closeModal()`); await p.wait(100);
   await p.ev(`G.UI.charTag='全部'; G.UI._charTagCur=null; G.UI.openChar();`); await p.wait(280);
   const ch = J(await p.ev(`JSON.stringify({ cards: document.querySelectorAll('#modalBody .outCard').length, more: !!document.querySelector('[data-act="charMore"]'), tabs: Array.from(document.querySelectorAll('#modalBody .catTab')).map(x => x.getAttribute('data-val')) })`));

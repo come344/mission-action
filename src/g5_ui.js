@@ -475,7 +475,7 @@ const UI = G.UI = {
     this.setText('boostLabel', S.boostNext ? '双倍：开✓' : '双倍：关');
     this.setText('boostCount', S.boostNext ? '×2' : '卡×' + (S.tokens || 0));
     const bb = this.$('btnBoost'); if (bb) { bb.classList.toggle('boostOn', !!S.boostNext); bb.style.color = S.boostNext ? 'var(--or2)' : ''; }
-    this.setText('mEventText', (S.boostNext ? '🔥 双倍经验：已开启（下一场战斗生效）' : '双倍经验：未开启') + ' · 今日已战斗 ' + (S.matchesToday || 0) + ' 场 · 双倍卡 ×' + (S.tokens || 0) + ' · 强化晶体 ◈' + (S.credits || 0) + ' · CP ' + Math.floor(S.cp || 0));
+    this.setText('mEventText', (S.boostNext ? '🔥 双倍经验：已开启（下一场战斗生效）' : '双倍经验：未开启') + ' · 今日已战斗 ' + (S.matchesToday || 0) + ' 场 · 双倍卡 ×' + (S.tokens || 0) + ' · CP ' + Math.floor(S.cp || 0));
     const dl = this.$('drawBadge'); if (dl) dl.textContent = (S.draw ? S.draw.left : 5) + '/5';
     const _boxN = S.boxes || 0;
     const cb = this.$('crateBadge'); if (cb) cb.textContent = '×' + _boxN;
@@ -670,7 +670,7 @@ const UI = G.UI = {
     const lastHtml = last ? `<div class="drawResult pop" style="--c1:${last.c1};--c2:${last.c2}">
         <div class="drIcon">${last.icon}</div>
         <div class="drTxt"><b>${escapeHtml(last.name)}</b><span>${escapeHtml(last.text || '')}</span><em>${last.free ? '免费抽奖' : 'CP 追加抽奖'} · ${last.tier === 'legend' ? '传说' : last.tier === 'epic' ? '史诗' : last.tier === 'rare' ? '稀有' : '普通'}奖励</em></div>
-      </div>` : `<div class="drawStage"><div class="drawRing"><b>🎁</b><span>奖池：CP 点数 / 强化养成直升 / 双倍经验卡 / 强化晶体 / 作战经验</span></div></div>`;
+      </div>` : `<div class="drawStage"><div class="drawRing"><b>🎁</b><span>奖池：CP 点数 / 强化养成直升 / 双倍经验卡 / 作战经验</span></div></div>`;
     const log = (d.log || []).slice(0, 6).map(r => `<div class="drawLogRow"><i>${r.icon}</i><b>${escapeHtml(r.name)}</b><span>${escapeHtml(r.text || '')}</span></div>`).join('') || `<div class="miniNote">本周还没有抽奖记录，点下方按钮试试手气！</div>`;
     const canFree = left > 0, canCp = (S.cp || 0) >= G.DRAW_COST;
     const body = `<div class="drawTop">
@@ -684,7 +684,7 @@ const UI = G.UI = {
       </div>
       <div class="secTitle" style="margin-top:6px">本周抽奖记录（累计 ${d.total || 0} 次）</div>
       <div class="drawLog">${log}</div>`;
-    this.openModal('幸运抽奖 · 每周 5 次', '活动奖励：CP / 强化养成直升 / 双倍经验卡 / 强化晶体 / 经验', body, [{ label: '关闭', fn: () => this.closeModal() }]);
+    this.openModal('幸运抽奖 · 每周 5 次', '活动奖励：CP / 强化养成直升 / 双倍经验卡 / 经验', body, [{ label: '关闭', fn: () => this.closeModal() }]);
     ['btnLottery', 'btnLotteryTop'].forEach(id => { const el = this.$(id); if (el) el.classList.add('sideOn'); });
   },
   doDraw() {
@@ -705,7 +705,7 @@ const UI = G.UI = {
         <div class="crHead"><b style="color:${last.color}">${last.rarityName}</b><span>${last.free ? '免费军需箱' : 'CP 开启'} · 共 ${last.items.length} 件奖励</span></div>
         <div class="crGlow"></div><div class="crBox">📦</div>
         <div class="crItems">${last.items.map((it, i) => `<div class="crItem pop" style="animation-delay:${i * 0.09}s;--ic:${it.color || '#ffc46b'}"><i>${it.icon}</i><b>${escapeHtml(it.label)}</b><span>×${it.amount}</span><em>${escapeHtml(it.text || '')}</em></div>`).join('')}</div>
-      </div>` : `<div class="crateEmpty"><div class="crBox idle">📦</div><b>服役宝箱 · 每场结算必得</b><span>完成任意模式（含训练场）都会结算丰富奖励：CP 点数、军需箱、强化晶体与经验。开箱随机获得 CP、强化晶体、双倍经验卡、强化养成 +1 级等。</span></div>`;
+      </div>` : `<div class="crateEmpty"><div class="crBox idle">📦</div><b>服役宝箱 · 每场结算必得</b><span>完成任意模式（含训练场）都会结算丰富奖励：CP 点数、军需箱与经验。开箱随机获得 CP、双倍经验卡、强化养成 +1 级等。</span></div>`;
     const log = (S.crateLog || []).slice(0, 6).map(r => `<div class="drawLogRow"><i>📦</i><b style="color:${r.color}">${r.rarityName}</b><span>${r.items.map(i => i.icon + i.label + ' +' + i.amount).join(' · ')}</span></div>`).join('');
     const body = `<div class="crateTop"><span>📦 我的军需箱 <b>${boxes}</b></span><span>💎 CP <b>${cp}</b></span><span>下次 CP 开启：<b>${G.CP_CRATE_COST} CP</b></span></div>
       ${reveal}
@@ -715,7 +715,7 @@ const UI = G.UI = {
       </div>
       <div class="miniNote">开箱概率：普通 55% / 精良 28% / 史诗 13% / 传说 4%（传说必出额外军需箱 + 强化养成直升）。每局结算（胜利 / 失败 / 平局 / 生存 / 排位）都送军需箱，MVP 与排位 / 大战场再额外多送。</div>
       ${log ? `<div class="secTitle" style="margin-top:6px">最近开箱记录</div><div class="drawLog">${log}</div>` : ''}`;
-    this.openModal('军需箱', '每模式结算奖励 · 开箱得 CP / 强化晶体 / 养成 / 双倍卡', body, [{ label: '关闭', fn: () => this.closeModal() }]);
+    this.openModal('军需箱', '每模式结算奖励 · 开箱得 CP / 养成 / 双倍卡', body, [{ label: '关闭', fn: () => this.closeModal() }]);
     ['btnCrate', 'btnCrateTop'].forEach(id => { const el = this.$(id); if (el) el.classList.add('sideOn'); });
   },
   doOpenCrate(useCp) {
@@ -1300,7 +1300,7 @@ const UI = G.UI = {
     if (act === 'pickGroup') {
       // 第 46 批：切换正在编辑的配装组（1/2/3）
       const gi = parseInt(val, 10); if (!(gi >= 0 && gi < ((G.S.loadouts && G.S.loadouts.length) || 4))) return;
-      G.selectLoadout(gi); sfx('ui');
+      G.selectLoadout(gi); this.loadoutCat = null; sfx('ui');
       const _gl = G.S.loadouts[gi]; this.toast('正在编辑：配装' + (gi + 1) + '「' + ((_gl && _gl.name) || '') + '」');
       this.keepScroll(() => this.openLoadout()); return;
     }
@@ -2224,49 +2224,38 @@ const UI = G.UI = {
     const sec = WEAPONS.filter(w => w.cls === '手枪');
     const mel = WEAPONS.filter(w => w.cls === '近战');
     const curMelee = (lo.melee && WMAP[lo.melee]) ? lo.melee : 'knife';
-    // 第 7 批：背包武器分类（标签页筛选 + 分组标题，一眼辨别枪械类型）
-    const CATS = [
-      { id: 'all', name: '全部', icon: '▦' },
-      { id: '突击步枪', name: '步枪', icon: '▮' }, { id: '冲锋枪', name: '冲锋枪', icon: '▯' },
-      { id: '霰弹枪', name: '霰弹', icon: '≋' }, { id: '狙击枪', name: '狙击', icon: '⌖' },
-      { id: '射手步枪', name: '射手', icon: '➹' }, { id: '轻机枪', name: '机枪', icon: '▤' },
-      { id: '火箭筒', name: '火箭筒', icon: '✹' }, { id: '手枪', name: '手枪', icon: '⌐' },
-      { id: '近战', name: '近战', icon: '†' }
+    // 第 112 批：移除「全部」；按配装组限定武器分类（突击/爆破/狙击/火力）
+    const _groups = (Array.isArray(S.loadouts) && S.loadouts.length) ? S.loadouts : [lo];
+    const _gIdx = Math.max(0, Math.min(_groups.length - 1, S.loadoutIdx | 0));
+    const _gNames = ['突击组', '爆破组', '狙击组', '火力组'];
+    const LOADOUT_GROUPS = [
+      { name: '突击组', cats: ['突击步枪', '射手步枪', '手枪', '近战'] },
+      { name: '爆破组', cats: ['冲锋枪', '霰弹枪', '火箭筒', '手枪', '近战'] },
+      { name: '狙击组', cats: ['狙击枪', '射手步枪', '手枪', '近战'] },
+      { name: '火力组', cats: ['轻机枪', '手枪', '近战'] }
     ];
-    const primClsOrder = ['突击步枪', '冲锋枪', '霰弹枪', '狙击枪', '射手步枪', '轻机枪', '火箭筒'];
-    const cat = this.loadoutCat || 'all';
-    const catTabs = `<div class="catTabs">${CATS.map(c => {
-      const n = c.id === 'all' ? (prim.length + sec.length + mel.length) : (c.id === '手枪' ? sec.length : (c.id === '近战' ? mel.length : prim.filter(w => w.cls === c.id).length));
-      if (c.id !== 'all' && c.id !== '手枪' && c.id !== '近战' && !primClsOrder.includes(c.id)) return '';
-      return `<button class="catTab${cat === c.id ? ' on' : ''}" data-act="pickCat" data-val="${c.id}">${c.icon} ${c.name}<i>${n}</i></button>`;
+    const CAT_DEFS = {
+      '突击步枪': { name: '步枪', icon: '▮' }, '冲锋枪': { name: '冲锋枪', icon: '▯' }, '霰弹枪': { name: '霰弹', icon: '≋' },
+      '狙击枪': { name: '狙击', icon: '⌖' }, '射手步枪': { name: '射手', icon: '➹' }, '轻机枪': { name: '机枪', icon: '▤' },
+      '火箭筒': { name: '火箭筒', icon: '✹' }, '手枪': { name: '手枪', icon: '⌐' }, '近战': { name: '近战', icon: '†' }
+    };
+    const _allowed = ((LOADOUT_GROUPS[_gIdx] || LOADOUT_GROUPS[0]).cats || []).slice();
+    let cat = this.loadoutCat;
+    if (!cat || _allowed.indexOf(cat) < 0) { cat = _allowed[0]; this.loadoutCat = cat; }
+    const catTabs = `<div class="catTabs">${_allowed.map(id => {
+      const d = CAT_DEFS[id] || { name: id, icon: '▸' };
+      const n = id === '手枪' ? sec.length : (id === '近战' ? mel.length : prim.filter(w => w.cls === id).length);
+      return `<button class="catTab${cat === id ? ' on' : ''}" data-act="pickCat" data-val="${id}">${d.icon} ${d.name}<i>${n}</i></button>`;
     }).join('')}</div>`;
     let primHtml = '';
-    if (cat === 'all') {
-      // 第 59 批：枪械总量扩充后「全部」每个枪系先展示 16 把（含当前已装备），完整列表点击对应分类标签查看，显著降低大厅 DOM 卡顿
-      const _capList = (list, curId) => {
-        const cap = 16; if (list.length <= cap) return list;
-        const out = list.slice(0, cap);
-        const cur = list.find(w => w.id === curId);
-        if (cur && !out.includes(cur)) out[out.length - 1] = cur;
-        return out;
-      };
-      primHtml = primClsOrder.map(cls => {
-        const list = prim.filter(w => w.cls === cls); if (!list.length) return '';
-        const shown = _capList(list, lo.primary);
-        const more = list.length > shown.length ? ` · 显示前 ${shown.length} 把（点「${cls}」标签查看全部 ${list.length} 把）` : '';
-        return `<div class="catHead"><b>${cls}</b><span>${list.length} 把 · 已装备 ${WMAP[lo.primary].cls === cls ? '✓ ' + WMAP[lo.primary].name : '—'}${more}</span></div><div class="mGrid">${shown.map(w => wcard(w, 'pickPrimary', lo.primary === w.id)).join('')}</div>`;
-      }).join('');
-      // 「全部」也附带副武器手枪分组，避免只看全部时找不到手枪
-      { const shown = _capList(sec, lo.secondary); primHtml += `<div class="catHead"><b>手枪</b><span>${sec.length} 把 · 副武器 · 已装备 ${WMAP[lo.secondary].name}${sec.length > shown.length ? ' · 点「手枪」标签查看全部' : ''}</span></div><div class="mGrid">${shown.map(w => wcard(w, 'pickSecondary', lo.secondary === w.id)).join('')}</div>`; }
-      // 第 25 批 / 第 59 批：近战武器分组
-      { const shown = _capList(mel, curMelee); primHtml += `<div class="catHead"><b>近战</b><span>${mel.length} 把 · 第三槽近战武器 · 已装备 ${WMAP[curMelee].name}${mel.length > shown.length ? ' · 点「近战」标签查看全部' : ''}</span></div><div class="mGrid">${shown.map(w => wcard(w, 'pickMelee', curMelee === w.id)).join('')}</div>`; }
-    } else if (cat === '近战') {
+    if (cat === '近战') {
       primHtml = `<div class="catHead"><b>近战武器</b><span>${mel.length} 把 · 第三槽近战武器（按 3 切换）· 已装备 ${WMAP[curMelee].name}</span></div><div class="mGrid">${mel.map(w => wcard(w, 'pickMelee', curMelee === w.id)).join('')}</div>`;
     } else if (cat === '手枪') {
       primHtml = `<div class="catHead"><b>副武器 · 手枪</b><span>${sec.length} 把 · 已装备 ${WMAP[lo.secondary].name}</span></div><div class="mGrid">${sec.map(w => wcard(w, 'pickSecondary', lo.secondary === w.id)).join('')}</div>`;
     } else {
       const list = prim.filter(w => w.cls === cat);
-      primHtml = `<div class="catHead"><b>${cat}</b><span>${list.length} 把 · 已装备 ${WMAP[lo.primary].cls === cat ? '✓ ' + WMAP[lo.primary].name : '—'}</span></div><div class="mGrid">${list.map(w => wcard(w, 'pickPrimary', lo.primary === w.id)).join('')}</div>`;
+      const _slotTip = cat === '火箭筒' ? ' · 战斗中使用 5 号键切换' : '';
+      primHtml = `<div class="catHead"><b>${(CAT_DEFS[cat] && CAT_DEFS[cat].name) || cat}</b><span>${list.length} 把${_slotTip} · 已装备 ${WMAP[lo.primary].cls === cat ? '✓ ' + WMAP[lo.primary].name : '—'}</span></div><div class="mGrid">${list.map(w => wcard(w, 'pickPrimary', lo.primary === w.id)).join('')}</div>`;
     }
     const _pkKeys = ['perk1', 'perk2', 'perk3', 'perk4'], _pkIdx = ['①', '②', '③', '④'];
     const _pkList = _pkKeys.map(k => lo[k]).filter(Boolean);
@@ -2274,10 +2263,7 @@ const UI = G.UI = {
       const slot = _pkList.indexOf(p.id); const on = slot >= 0;
       return `<div class="chip${on ? ' on' : ''}" data-act="pickPerk" data-val="${p.id}" style="flex:1 1 146px"><b>${p.name} ${on ? _pkIdx[slot] : ''}</b><span>${p.desc}</span></div>`;
     };
-    // 第 46 批：三组自定义配装 —— 顶部切换要编辑的组，下面全部内容只写入当前选中的组
-    const _groups = (Array.isArray(S.loadouts) && S.loadouts.length) ? S.loadouts : [lo];
-    const _gIdx = Math.max(0, Math.min(_groups.length - 1, S.loadoutIdx | 0));
-    const _gNames = ['突击组', '爆破组', '侦察组', '火力组'];
+    // 第 46 批：四组自定义配装 —— 顶部切换要编辑的组，下面全部内容只写入当前选中的组
     const groupTabs = `<div class="loGroups">${_groups.map((g, i) => {
       const gw = WMAP[g.primary] || {}, gs = WMAP[g.secondary] || {}, gm = WMAP[g.melee] || {};
       return `<button class="loGroup${i === _gIdx ? ' on' : ''}" data-act="pickGroup" data-val="${i}">
@@ -2290,7 +2276,7 @@ const UI = G.UI = {
     const body = `
       ${groupTabs}
       <div class="secTitle">配装${_gIdx + 1}「${lo.name || _gNames[_gIdx] || ''}」· 主武器 ${WMAP[lo.primary].name} / 副武器 ${WMAP[lo.secondary].name} / 近战 ${WMAP[curMelee].name}</div>
-      <div class="miniNote">按枪械类型标签页筛选，或「全部」按 步枪 → 冲锋枪 → 霰弹 → 狙击 → 射手 → 机枪 → 火箭筒 → 手枪 分组浏览；「手枪」标签只看副武器。军衔晋升自动解锁更多枪械（当前军衔：${G.rankNameOf(rank)}）。<b style="color:var(--or2)">每把枪下方「🔧 改装」按钮可打开枪械改装界面，修改配件与枪械皮肤，关闭后自动返回背包；共 ${G.GUN_SKINS.length} 款像素皮肤（含动态 ${G.GUN_SKINS.filter(x => x.dyn).length} 款 · 二次元 ${G.GUN_SKINS.filter(x => x.anime).length} 款）可自由装备，第一人称 / 第三人称 / 掉落物通用；对局中的其他角色每局也会随机使用皮肤。</div>
+      <div class="miniNote">武器分类已按当前配装组限定：${_allowed.map(id => (CAT_DEFS[id] && CAT_DEFS[id].name) || id).join(' / ')}；切换配装组会自动切换对应分类。军衔晋升自动解锁更多枪械（当前军衔：${G.rankNameOf(rank)}）。<b style="color:var(--or2)">每把枪下方「🔧 改装」按钮可打开枪械改装界面，修改配件与枪械皮肤，关闭后自动返回背包；共 ${G.GUN_SKINS.length} 款像素皮肤（含动态 ${G.GUN_SKINS.filter(x => x.dyn).length} 款 · 二次元 ${G.GUN_SKINS.filter(x => x.anime).length} 款）可自由装备，第一人称 / 第三人称 / 掉落物通用；对局中的其他角色每局也会随机使用皮肤。</div>
       ${catTabs}
       ${primHtml}
       <div class="secTitle" style="margin-top:10px">致命投掷物 · ${LETHALS.find(l => l.id === lo.lethal).name}</div>
@@ -2657,7 +2643,7 @@ const UI = G.UI = {
         <span class="miniNote" style="margin:0">${hintTxt}</span>
       </div>
       <div class="msGrid">${cells}</div>
-      <div class="miniNote">🎁 每月签到 31 天奖励各不相同：CP / 强化晶体 / 双倍经验卡 / 作战经验 / 军需箱 / 随机强化养成 / 限定角色 / 动态枪皮。已拥有的角色或枪皮自动折算为 CP，不会落空；每月 1 日自动重置。</div>
+      <div class="miniNote">🎁 每月签到 31 天奖励各不相同：CP / 双倍经验卡 / 作战经验 / 军需箱 / 随机强化养成 / 限定角色 / 动态枪皮。已拥有的角色或枪皮自动折算为 CP，不会落空；每月 1 日自动重置。</div>
       <div class="secTitle" style="margin-top:6px">本月签到记录（${info.count} 天）</div>
       <div class="drawLog">${logHtml}</div>`;
     this.openModal('📅 每月签到', `${info.y}年${info.m + 1}月 · 每日奖励各不相同 · 累计签到 ${info.total} 天`, body, [{ label: '关闭', fn: () => { this.ensureSignChip(); this.closeModal(); } }]);
@@ -4039,7 +4025,7 @@ const UI = G.UI = {
     // 经验
     this.setText('rsXpTotal', '+' + res.total + ' XP');
     let lines = res.xpLines.map(l => `<div class="row"><span>${l.k}</span><b>+${l.v}</b></div>`).join('');
-    // 第 14 批：每模式结算丰富奖励 —— CP 点数 / 军需箱 / 强化晶体
+    // 第 14 批：每模式结算丰富奖励 —— CP 点数 / 军需箱
     lines += `<div class="row" style="color:#8fe6ff"><span>💎 CP 点数（开箱 / 抽奖通用货币）</span><b style="color:#8fe6ff">+${res.cp || 0}</b></div>`;
     lines += `<div class="row" style="color:#ffc46b"><span>📦 军需箱${res.isMvp ? '（含 MVP 奖励）' : ''}</span><b style="color:#ffc46b">+${res.crates || 0}</b></div>`;
     if (res.ranked && res.rankBonus > 0) lines += `<div class="row" style="color:#ff9d7a"><span>段位加成（传奇段位 +${Math.round(res.rankBonus * 100)}%）</span><b style="color:#ff9d7a">${res.rankRule || ''}</b></div>`;
@@ -4048,7 +4034,6 @@ const UI = G.UI = {
     if (res.trainMul !== 1) mul += `<div class="row"><span>训练场</span><b>×${res.trainMul}</b></div>`;
     if (res.boost) mul += `<div class="row" style="color:#ffc46b"><span>🔥 双倍经验卡生效</span><b style="color:#ffc46b">×2</b></div>`;
     if (res.warRankMul > 1) mul += `<div class="row" style="color:#ffd24a"><span>🔥 大战场排位双倍（RP 与经验 ×2）</span><b style="color:#ffd24a">×${res.warRankMul}</b></div>`;
-    lines += `<div class="row" style="color:#e0b3ff"><span>◈ 强化晶体（结算获得 · 去「强化养成」升级）</span><b style="color:#e0b3ff">+${res.credits || 0}</b></div>`;
     if (res.bpGain > 0) {
       const _bpt = res.bpBought ? ((res.bpExtraLv ? '已满级 · 额外 Lv.' + res.bpExtraLv : 'Lv.' + res.bpLv) + ' / ' + G.BP_MAX_LV) : '未购买 · 100CP 解锁';
       lines += `<div class="row" style="color:#ffd24a"><span>🎫 赛季通行证经验（${_bpt}）</span><b style="color:#ffd24a">+${res.bpGain}${res.bpUp ? ' · 升 ' + res.bpUp + ' 级' : ''}${res.bpExtraUp ? ' · 满级额外 +' + res.bpExtraUp : ''}</b></div>`;
@@ -4070,7 +4055,7 @@ const UI = G.UI = {
     this.setText('rsCardRank', '军衔 ' + r.name); this.setText('rsCardTier', '段位 ' + (res.tierAfter || (t.name + ' ' + t.div)) + ' · ' + S.rp + ' RP');
     // 成就与任务
     const items = [];
-    items.push(`<div class="it"><i>🎁</i><span>结算奖励：+${res.cp || 0} CP · 军需箱 ×${res.crates || 0} · 强化晶体 +${res.credits || 0}${res.isMvp ? ' · 本场 MVP' : ''}（点右侧「开箱」立即开启军需箱）</span></div>`);
+    items.push(`<div class="it"><i>🎁</i><span>结算奖励：+${res.cp || 0} CP · 军需箱 ×${res.crates || 0}${res.isMvp ? ' · 本场 MVP' : ''}（点右侧「开箱」立即开启军需箱）</span></div>`);
     if (res.bpGain > 0) {
       const _rr = res.bpRewards || [];
       if (_rr.length) items.push(`<div class="it"><i>🎫</i><span>赛季通行证奖励 ×${_rr.length}：${_rr.slice(0, 3).map(x => x.text).join(' · ')}${_rr.length > 3 ? ' …等' : ''}</span></div>`);

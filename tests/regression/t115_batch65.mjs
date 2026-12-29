@@ -110,6 +110,7 @@ try {
     out.descs = new Set(R.map(r => r.desc)).size;
     out.sigs = new Set(R.map(r => JSON.stringify(r.items))).size;
     out.allHave = R.every(r => r.icon && r.name && r.desc && Array.isArray(r.items) && r.items.length > 0 && ['common','rare','epic','legend'].includes(r.tier));
+    out.hasCredits = R.some(r => r.items.some(i => i.kind === 'credits') || /强化晶体/.test(r.desc || ''));
     out.day7 = R[6]; out.day14 = R[13]; out.day21 = R[20]; out.day28 = R[27];
     out.day28Ultimate = R[27].name === '月度终极大奖' && R[27].items.some(x => x.kind === 'skin' && x.id) && R[27].items.some(x => x.kind === 'cp') && R[27].items.some(x => x.kind === 'box');
     out.specialValid = ['outfit','skin'].every(k => R.filter(r => r.items[0].kind === k).every(r => { const it = r.items[0]; return k === 'outfit' ? (it.idx >= 0 && G.OUTFITS[it.idx]) : (!!it.id && !!G.GUN_SKIN_MAP[it.id]); }));
@@ -123,7 +124,7 @@ try {
     };
     return out;
   })())`));
-  chk('31 天签到奖励名称/图标/描述/实际内容全部两两不同且字段完整', d1.n === 31 && d1.names === 31 && d1.icons === 31 && d1.descs === 31 && d1.sigs === 31 && d1.allHave, d1);
+  chk('31 天签到奖励名称/图标/描述/实际内容全部两两不同且字段完整', d1.n === 31 && d1.names === 31 && d1.icons === 31 && d1.descs === 31 && d1.sigs === 31 && d1.allHave && d1.hasCredits === false, d1);
   chk('第 28 天为月度终极大奖（传说动态枪皮+CP+军需箱），限定角色/枪皮配置均有效', d1.day28Ultimate && d1.specialValid && d1.day7.items[0].idx >= 0 && d1.day14.items[0].id && d1.day21.items[0].idx >= 0, { d28: d1.day28, d7: d1.day7, d14: d1.day14 });
   chk('自然月天数计算正确：12 月 31 天 / 2 月 28 天 / 4 月 30 天', d1.daysCheck.dec === 31 && d1.daysCheck.feb === 28 && d1.daysCheck.apr === 30 && d1.daysCheck.key === '2026-12' && d1.daysCheck.today === '2026-12-24', d1.daysCheck);
 
@@ -133,7 +134,7 @@ try {
     // 重置为干净状态（仅测试页内存 + 存档）
     S.sign = { month: '', count: 0, last: '', total: 0, log: [] };
     S.unlockedOutfits = []; S.unlockedSkins = []; S.unlockAll = false;
-    S.cp = 1000; S.cpTotal = 1000; S.credits = 0; S.tokens = 0; S.boxes = 0; S.stats.signIns = 0;
+    S.cp = 1000; S.cpTotal = 1000; S.tokens = 0; S.boxes = 0; S.stats.signIns = 0;
     S.meta = {}; G.META_UPS.forEach(u => S.meta[u.id] = 0);
     S.totalXP = 0; S.rank = 1; S.bp = null;
     // 12 月 1 日首次签到 + 同日重复
@@ -143,7 +144,7 @@ try {
     out.dup = { ok: dup.ok, msg: dup.msg, cnt: S.sign.count, cp: S.cp };
     // 12 月 2 日继续
     const r2 = G.claimMonthlySign(new Date(2026, 11, 2, 10));
-    out.r2 = { ok: r2.ok, day: r2.day, name: r2.rec && r2.rec.name, credits: S.credits, cnt: S.sign.count };
+    out.r2 = { ok: r2.ok, day: r2.day, name: r2.rec && r2.rec.name, cp: S.cp, cnt: S.sign.count };
     // 12 月 3~31 日逐日签到，记录关键天数结果
     const names = [r1.rec.name, r2.rec.name]; const days = [1, 2]; let allOk = r1.ok && r2.ok;
     let metaBeforeD30 = null, metaBeforeD31 = null, metaAfterD31 = null, cpBeforeD28 = 0, boxesBeforeD28 = 0, cpBeforeD31 = 0, creditsBeforeD31 = 0;
@@ -170,7 +171,7 @@ try {
     return out;
   })())`));
   chk('同一天只能签到 1 次：首次成功、同日再签被拒绝且进度/CP 不变', d2.r1.ok && d2.r1.day === 1 && d2.r1.name === '开门红' && d2.r1.cp === 1088 && d2.dup.ok === false && d2.dup.cnt === 1 && d2.dup.cp === 1088 && /今日已签到/.test(d2.dup.msg), { r1: d2.r1, dup: d2.dup });
-  chk('次日可继续签到：第 2 天奖励强化晶体 +28 到账', d2.r2.ok && d2.r2.day === 2 && d2.r2.name === '精炼补给' && d2.r2.credits === 28, d2.r2);
+  chk('次日可继续签到：第 2 天奖励 CP 点数 +28 到账（强化晶体已删除，改为 CP）', d2.r2.ok && d2.r2.day === 2 && d2.r2.name === '精炼补给' && d2.r2.cp === 1116, d2.r2);
   chk('12 月 31 天逐日签到全部成功，31 个奖励名称互不重复，累计签到 31 天', d2.flow.allOk && d2.flow.days.length === 31 && d2.flow.uniqueNames === 31 && d2.flow.count === 31 && d2.flow.total === 31 && d2.flow.last === '2026-12-31', { flow: d2.flow });
   chk('第 7 天解锁二次元角色、第 14 天解锁传说动态枪皮，第 28 天终极大奖（枪皮+CP500+军需箱×2）到账', d2.d28 && d2.d28.ok && d2.d28.name === '月度终极大奖' && d2.d28.boxDelta === 2 && d2.d28.cpDelta >= 500 && d2.d28.outfitUnlocked && d2.d28.skin14Unlocked && d2.d28.skin28Unlocked, d2.d28);
   chk('第 30 天月度奖金 CP +488、第 31 天强化大师强化养成 +5 级实际生效', d2.d30 && d2.d30.name === '月度奖金' && d2.d30.cpDelta === 488 && d2.d31 && d2.d31.metaDelta === 5, { d30: d2.d30, d31: d2.d31 });
@@ -204,7 +205,7 @@ try {
   chk('已拥有或一键解锁时：第 7 天折算 CP+120、第 14 天折算 CP+140、第 28 天折算 CP+240 且 CP+500/军需箱×2 照发', d3.fb.f7.ok && /CP \+120/.test(d3.fb.f7.text) && d3.fb.f14.ok && /CP \+140/.test(d3.fb.f14.text) && d3.fb.f28.ok && /CP \+240/.test(d3.fb.f28.text) && d3.fb.f28.cp === 840 && d3.fb.f28.boxes === 2, d3.fb);
 
   // 恢复干净存档，避免测试状态污染截图/后续使用
-  await ev(`(() => { const S = G.S; S.sign = { month: '', count: 0, last: '', total: 0, log: [] }; S.unlockedOutfits = []; S.unlockedSkins = []; S.unlockAll = false; S.cp = 1000; S.cpTotal = 1000; S.credits = 0; S.tokens = 0; S.boxes = 0; S.unlockAll = false; G.persist(); G.UI.refreshMenu(); return 1; })()`);
+  await ev(`(() => { const S = G.S; S.sign = { month: '', count: 0, last: '', total: 0, log: [] }; S.unlockedOutfits = []; S.unlockedSkins = []; S.unlockAll = false; S.cp = 1000; S.cpTotal = 1000; S.tokens = 0; S.boxes = 0; S.unlockAll = false; G.persist(); G.UI.refreshMenu(); return 1; })()`);
   chk('桌面端全流程无脚本错误', b.errors.length === 0, b.errors.slice(0, 3));
 } finally { await b.close(); }
 

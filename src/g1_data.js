@@ -3483,7 +3483,7 @@ function bpRewardAt(level, seasonIdx, seasonId) {
     return make('gem', { icon: '⚙', rarity: 'rare', name: '随机强化养成 +1 级', desc: '76 项局外养成随机一项 +1 级（全部满级后折算 CP）', n: 1 });
   }
   if (rr < 0.46) return make('cp', { icon: '💎', rarity: 'common', name: 'CP +' + cpN, desc: '赛季通行证点数，可用于开箱 / 抽奖 / 购买赛季通行证', n: cpN });
-  if (rr < 0.74) { const n = 15 + tier * 10 + Math.floor(rng() * 20); return make('credits', { icon: '◈', rarity: 'common', name: '强化晶体 +' + n, desc: '用于局外养成升级', n }); }
+  if (rr < 0.74) { const n = cpN + 10 + tier * 4 + Math.floor(rng() * 14); return make('cp', { icon: '💎', rarity: 'common', name: 'CP +' + n, desc: '赛季通行证点数，可用于开箱 / 抽奖 / 购买赛季通行证', n }); }
   if (rr < 0.9) return make('crate', { icon: '📦', rarity: 'common', name: '军需箱 ×1', desc: '大厅军需箱 +1', n: 1 });
   return make('token', { icon: '🔥', rarity: 'common', name: '双倍经验卡 ×1', desc: '下一场战斗经验 ×2', n: 1 });
 }
@@ -3508,7 +3508,6 @@ G._bpCacheKeys = function () { return Object.keys(_bpCache); };   // 第 86 批�
 function bpRewardText(r) {
   switch (r.type) {
     case 'cp': return 'CP +' + r.n;
-    case 'credits': return '强化晶体 +' + r.n;
     case 'crate': return '军需箱 +' + r.n;
     case 'token': return '双倍经验卡 +' + r.n;
     case 'gem': return '随机强化养成 +' + r.n + ' 级';
@@ -3525,7 +3524,6 @@ function bpApply(s, r) {
   const S = s, coll = S.bp.coll;
   switch (r.type) {
     case 'cp': S.cp = (S.cp || 0) + (r.n || 0); S.cpTotal = (S.cpTotal || 0) + (r.n || 0); break;
-    case 'credits': S.credits = (S.credits || 0) + (r.n || 0); break;
     case 'crate': S.boxes = (S.boxes || 0) + (r.n || 0); S.cratesTotal = (S.cratesTotal || 0) + (r.n || 0); break;
     case 'token': S.tokens = (S.tokens || 0) + (r.n || 0); break;
     case 'gem': { const m = addRandomMeta(r.n || 1); if (m && m.text) r._metaText = m.text; break; }
@@ -3547,7 +3545,7 @@ function bpApply(s, r) {
 function bpExtraRandomReward(rng) {
   const rr = rng();
   if (rr < 0.24) { const n = 30 + Math.floor(rng() * 70); return { type: 'cp', icon: '💎', rarity: 'rare', name: 'CP +' + n, n, desc: '赛季通行证满级后随机奖励' }; }
-  if (rr < 0.42) { const n = 40 + Math.floor(rng() * 80); return { type: 'credits', icon: '◈', rarity: 'rare', name: '强化晶体 +' + n, n, desc: '赛季通行证满级后随机奖励' }; }
+  if (rr < 0.42) { const n = 40 + Math.floor(rng() * 80); return { type: 'cp', icon: '💎', rarity: 'rare', name: 'CP +' + n, n, desc: '赛季通行证满级后随机奖励' }; }
   if (rr < 0.56) return { type: 'crate', icon: '📦', rarity: 'rare', name: '军需箱 ×1', n: 1, desc: '赛季通行证满级后随机奖励' };
   if (rr < 0.68) { const cd = bpRandCard(rng); return { type: 'card', icon: '🖼', rarity: 'epic', name: '个性名片 · ' + cd.name, id: cd.id, cname: cd.name, desc: '名片图鉴 +1（满级随机奖励）' }; }
   if (rr < 0.78) { const sk = bpRareSkin(rng, null); return { type: 'skin', icon: '🎨', rarity: 'epic', name: '稀有枪皮 · ' + sk.name, id: sk.id, sname: sk.name, desc: '枪械皮肤图鉴 +1（满级随机奖励）' }; }
@@ -3877,7 +3875,7 @@ function defaultSave() {
     /* 第 98 批：大厅黑市（每周一轮随机高价商品，不卖 CP / 不重复）+ 新成就未读提示 */
     bm: { week: '', prevWeek: '', offers: [], bought: [], owned: [], weapons: {}, log: [], refreshedAt: 0 }, bmWeapons: {},
     achNew: [], achQueue: [],
-    credits: 0, meta: { dmg: 0, hp: 0, reload: 0, speed: 0, head: 0, luck: 0, rpm: 0, mag: 0, spread: 0, regen: 0, lifesteal: 0, ads: 0, nadeDmg: 0, nadeRadius: 0, melee: 0, drop: 0, lethalCd: 0, tacticalCd: 0, armor: 0, tough: 0, headProtect: 0, ammo: 0, crit: 0, startArmor: 0, xp: 0, credit: 0 },
+    meta: { dmg: 0, hp: 0, reload: 0, speed: 0, head: 0, luck: 0, rpm: 0, mag: 0, spread: 0, regen: 0, lifesteal: 0, ads: 0, nadeDmg: 0, nadeRadius: 0, melee: 0, drop: 0, lethalCd: 0, tacticalCd: 0, armor: 0, tough: 0, headProtect: 0, ammo: 0, crit: 0, startArmor: 0, xp: 0, credit: 0 },
     daily: { date: '', items: [] },
     ach: {},
     stats: {
@@ -4017,7 +4015,7 @@ function normalizeLoadouts(s) {
       if (!WMAP[_lo1.secondary] || WMAP[_lo1.secondary].cls !== '手枪') _lo1.secondary = _baseLo.secondary;
       if (!WMAP[_lo1.melee] || !WMAP[_lo1.melee].melee) _lo1.melee = _baseLo.melee;
       const _lo2 = Object.assign({}, _baseLo, { name: '爆破组', lethal: 'semtex', tactical: 'smoke', perk1: 'tough', perk2: 'blast', perk3: 'deadeye', perk4: 'marksman', optic: 'reddot' });
-      const _lo3 = Object.assign({}, _baseLo, { name: '侦察组', lethal: 'thermite', tactical: 'sonar', perk1: 'scout', perk2: 'runner', perk3: 'vulture', perk4: 'medic', optic: 'holo' });
+      const _lo3 = Object.assign({}, _baseLo, { name: '狙击组', lethal: 'thermite', tactical: 'sonar', perk1: 'scout', perk2: 'runner', perk3: 'vulture', perk4: 'medic', optic: 'holo' });
       // 第 78 批：新增第四组「火力组」—— 轻机枪（解锁等级 1 的 MG3 风暴）+ 高爆手雷 + 弹匣/抗伤类被动，主打持续压制
       const _lo4 = Object.assign({}, _baseLo, { name: '火力组', primary: 'w31_lmg02', secondary: 'deagle', lethal: 'he', tactical: 'flash', perk1: 'armorer', perk2: 'tough', perk3: 'deadeye', perk4: 'supply', optic: 'reddot' });
       const _fbOf = i => (i === 0 ? _lo1 : (i === 1 ? _lo2 : (i === 2 ? _lo3 : _lo4)));
@@ -4027,7 +4025,7 @@ function normalizeLoadouts(s) {
       s.loadouts = arr.map((lo, i) => _normLo(lo, _fbOf(i)));
       if (!s.loadouts[0].name) s.loadouts[0].name = '突击组';
       if (!s.loadouts[1].name) s.loadouts[1].name = '爆破组';
-      if (!s.loadouts[2].name) s.loadouts[2].name = '侦察组';
+      if (!s.loadouts[2].name || s.loadouts[2].name === '侦察组') s.loadouts[2].name = '狙击组';
       if (!s.loadouts[3].name) s.loadouts[3].name = '火力组';
       s.loadoutIdx = Math.max(0, Math.min(3, parseInt(s.loadoutIdx, 10) || 0));
       s.loadout = s.loadouts[s.loadoutIdx];
@@ -4136,6 +4134,7 @@ function loadSave() {
   }
   // 第 14 批：旧存档迁移 —— CP 初始补足 1000 / 赛季与周榜初始化 / 跨赛季按最高段位软重置
   if (typeof s.cp !== 'number' || !isFinite(s.cp)) s.cp = 1000;
+  if ('credits' in s) delete s.credits;   // 第 112 批：删除强化晶体道具（旧档清理）
   if (typeof s.cpTotal !== 'number') s.cpTotal = s.cp;
   if (typeof s.boxes !== 'number') s.boxes = 0;
   if (typeof s.weekKills !== 'number') s.weekKills = 0;
@@ -4398,19 +4397,18 @@ function addRandomMeta(times) {
   const names = []; let n = 0, extra = 0;
   for (let i = 0; i < times; i++) {
     const pool = META_UPS.filter(u => (S.meta[u.id] || 0) < u.max);
-    if (!pool.length) { extra += 80; S.credits = (S.credits || 0) + 80; continue; }
+    if (!pool.length) { extra += 80; continue; }
     const u = pool[Math.floor(Math.random() * pool.length)];
     S.meta[u.id] = (S.meta[u.id] || 0) + 1; n++; names.push(u.name + ' Lv.' + S.meta[u.id]);
   }
   let text = names.join(' / ');
-  if (extra) text += (text ? ' · ' : '') + '已满级折算强化晶体 +' + extra;
+  if (extra) { S.cp = (S.cp || 0) + extra; S.cpTotal = (S.cpTotal || 0) + extra; text += (text ? ' · ' : '') + '已满级折算 CP +' + extra; }
   return { n, text };
 }
 function applyReward(p) {
   const S = G.S, out = [];
   for (const it of (p.items || [])) {
     if (it.kind === 'cp') { S.cp = (S.cp || 0) + it.amount; S.cpTotal = (S.cpTotal || 0) + it.amount; out.push('CP +' + it.amount); }
-    else if (it.kind === 'credits') { S.credits = (S.credits || 0) + it.amount; out.push('强化晶体 +' + it.amount); }
     else if (it.kind === 'tokens') { S.tokens = (S.tokens || 0) + it.amount; out.push('双倍经验卡 +' + it.amount); }
     else if (it.kind === 'xp') { const r = grantXP(it.amount); out.push('经验 +' + it.amount + (r.ups > 0 ? '（军衔晋升 → ' + G.rankNameOf(r.after) + '）' : '')); }
     else if (it.kind === 'meta') { const m = addRandomMeta(it.amount); out.push(m.text); }
@@ -4447,29 +4445,29 @@ const _msOutfitIdx = (name) => OUTFITS.findIndex(o => o.name === name);
 const _msSkinId = (name) => { const sk = GUN_SKINS.find(s => s.name === name); return sk ? sk.id : ''; };
 const MONTH_SIGN_REWARDS = [
   { icon: '🧧', name: '开门红', desc: 'CP 点数 +88', tier: 'common', items: [{ kind: 'cp', amount: 88 }] },
-  { icon: '💠', name: '精炼补给', desc: '强化晶体 +28', tier: 'common', items: [{ kind: 'credits', amount: 28 }] },
+  { icon: '💠', name: '精炼补给', desc: 'CP 点数 +28', tier: 'common', items: [{ kind: 'cp', amount: 28 }] },
   { icon: '🔥', name: '双倍补给', desc: '双倍经验卡 ×1', tier: 'common', items: [{ kind: 'tokens', amount: 1 }] },
   { icon: '📘', name: '战术笔记', desc: '作战经验 +280', tier: 'common', items: [{ kind: 'xp', amount: 280 }] },
   { icon: '⚙️', name: '强化芯片', desc: '随机强化养成 +1 级', tier: 'rare', items: [{ kind: 'meta', amount: 1 }] },
   { icon: '📦', name: '军需小箱', desc: '军需箱 ×1', tier: 'rare', items: [{ kind: 'box', amount: 1 }] },
-  { icon: '🎭', name: '上杉·景', desc: '解锁二次元角色「上杉·景」+ 强化晶体 +50', dup: '已拥有则折算 CP +120', tier: 'legend', items: [{ kind: 'outfit', idx: _msOutfitIdx('上杉·景'), fallbackCp: 120 }, { kind: 'credits', amount: 50 }] },
+  { icon: '🎭', name: '上杉·景', desc: '解锁二次元角色「上杉·景」', dup: '已拥有则折算 CP +120', tier: 'legend', items: [{ kind: 'outfit', idx: _msOutfitIdx('上杉·景'), fallbackCp: 120 }] },
   { icon: '💰', name: '战区津贴', desc: 'CP 点数 +128', tier: 'common', items: [{ kind: 'cp', amount: 128 }] },
-  { icon: '💎', name: '晶体矿包', desc: '强化晶体 +48', tier: 'common', items: [{ kind: 'credits', amount: 48 }] },
+  { icon: '💎', name: '战术补给包', desc: 'CP 点数 +48', tier: 'common', items: [{ kind: 'cp', amount: 48 }] },
   { icon: '⚡', name: '双倍指令', desc: '双倍经验卡 ×2', tier: 'rare', items: [{ kind: 'tokens', amount: 2 }] },
   { icon: '📗', name: '实战手记', desc: '作战经验 +480', tier: 'common', items: [{ kind: 'xp', amount: 480 }] },
   { icon: '🛠️', name: '强化模组', desc: '随机强化养成 +2 级', tier: 'rare', items: [{ kind: 'meta', amount: 2 }] },
   { icon: '🎁', name: '军需补给箱', desc: '军需箱 ×2', tier: 'rare', items: [{ kind: 'box', amount: 2 }] },
-  { icon: '🎨', name: '青鸟信笺', desc: '解锁传说动态枪皮「青鸟信笺」+ 强化晶体 +100', dup: '已拥有则折算 CP +140', tier: 'legend', items: [{ kind: 'skin', id: _msSkinId('青鸟信笺'), fallbackCp: 140 }, { kind: 'credits', amount: 100 }] },
+  { icon: '🎨', name: '青鸟信笺', desc: '解锁传说动态枪皮「青鸟信笺」', dup: '已拥有则折算 CP +140', tier: 'legend', items: [{ kind: 'skin', id: _msSkinId('青鸟信笺'), fallbackCp: 140 }] },
   { icon: '💵', name: '前线奖金', desc: 'CP 点数 +188', tier: 'rare', items: [{ kind: 'cp', amount: 188 }] },
-  { icon: '🔷', name: '高纯晶体', desc: '强化晶体 +68', tier: 'common', items: [{ kind: 'credits', amount: 68 }] },
+  { icon: '🔷', name: '高额津贴', desc: 'CP 点数 +68', tier: 'common', items: [{ kind: 'cp', amount: 68 }] },
   { icon: '📙', name: '老兵教程', desc: '作战经验 +680', tier: 'rare', items: [{ kind: 'xp', amount: 680 }] },
   { icon: '🧬', name: '超频核心', desc: '随机强化养成 +3 级', tier: 'epic', items: [{ kind: 'meta', amount: 3 }] },
   { icon: '🎟️', name: '双倍特权', desc: '双倍经验卡 ×3', tier: 'rare', items: [{ kind: 'tokens', amount: 3 }] },
   { icon: '🗃️', name: '军需大箱', desc: '军需箱 ×3', tier: 'epic', items: [{ kind: 'box', amount: 3 }] },
-  { icon: '🏅', name: '伊达·政', desc: '解锁二次元角色「伊达·政」+ 强化晶体 +150', dup: '已拥有则折算 CP +160', tier: 'legend', items: [{ kind: 'outfit', idx: _msOutfitIdx('伊达·政'), fallbackCp: 160 }, { kind: 'credits', amount: 150 }] },
-  { icon: '🪙', name: '稀有晶簇', desc: '强化晶体 +98', tier: 'rare', items: [{ kind: 'credits', amount: 98 }] },
+  { icon: '🏅', name: '伊达·政', desc: '解锁二次元角色「伊达·政」', dup: '已拥有则折算 CP +160', tier: 'legend', items: [{ kind: 'outfit', idx: _msOutfitIdx('伊达·政'), fallbackCp: 160 }] },
+  { icon: '🪙', name: '稀有奖金', desc: 'CP 点数 +98', tier: 'rare', items: [{ kind: 'cp', amount: 98 }] },
   { icon: '🔶', name: '实战演练', desc: '作战经验 +980', tier: 'rare', items: [{ kind: 'xp', amount: 980 }] },
-  { icon: '🧪', name: '精炼晶液', desc: '强化晶体 +120', tier: 'epic', items: [{ kind: 'credits', amount: 120 }] },
+  { icon: '🧪', name: '精炼奖金', desc: 'CP 点数 +120', tier: 'epic', items: [{ kind: 'cp', amount: 120 }] },
   { icon: '🎫', name: '双倍周卡', desc: '双倍经验卡 ×4', tier: 'epic', items: [{ kind: 'tokens', amount: 4 }] },
   { icon: '📚', name: '作战档案', desc: '作战经验 +1200', tier: 'epic', items: [{ kind: 'xp', amount: 1200 }] },
   { icon: '🗄️', name: '军需巨箱', desc: '军需箱 ×4', tier: 'epic', items: [{ kind: 'box', amount: 4 }] },
@@ -4569,7 +4567,7 @@ function doDraw(now) {
   if (!prize) {
     if (r < 0.42) { const n = Math.min(DRAW_CP_MAX, rndInt(30, 80)); prize = { tier: 'epic', icon: '💎', name: 'CP 点数 ×' + n, c1: '#2a8fd8', c2: '#8fe6ff', items: [{ kind: 'cp', amount: n }] }; }
     else if (r < 0.58) { const n = rndInt(1, 2); prize = { tier: 'rare', icon: '🔥', name: '双倍经验卡 ×' + n, c1: '#c25a1a', c2: '#ffc46b', items: [{ kind: 'tokens', amount: n }] }; }
-    else if (r < 0.74) { const n = Math.min(DRAW_CREDITS_MAX, rndInt(20, 50)); prize = { tier: 'rare', icon: '◈', name: '强化晶体 ×' + n, c1: '#2f7f6a', c2: '#7cf0d4', items: [{ kind: 'credits', amount: n }] }; }
+    else if (r < 0.74) { const n = Math.min(DRAW_CP_MAX, rndInt(20, 50)); prize = { tier: 'rare', icon: '💎', name: 'CP 点数 ×' + n, c1: '#2a8fd8', c2: '#8fe6ff', items: [{ kind: 'cp', amount: n }] }; }
     else { const n = rndInt(300, 900); prize = { tier: 'common', icon: '✦', name: '作战经验 ×' + n, c1: '#3a5670', c2: '#b9d8f2', items: [{ kind: 'xp', amount: n }] }; }
   }
   const out = applyReward(prize);
@@ -4585,10 +4583,10 @@ G.doDraw = doDraw;
 
 /* ---- 军需箱：每场模式结算必得；没有免费箱时可用 100 CP 开启 ---- */
 const CRATE_RARITY = {
-  common: { name: '普通军需箱', color: '#9fb2c4', cp: [30, 60], credits: [8, 20], tokenP: 0.25, tokenMax: 1, metaP: 0.12, xpP: 0.5, xp: [100, 240] },
-  rare: { name: '精良军需箱', color: '#5fd6ff', cp: [60, 110], credits: [20, 40], tokenP: 0.45, tokenMax: 1, metaP: 0.30, xpP: 0.6, xp: [200, 420] },
-  epic: { name: '史诗军需箱', color: '#c58bff', cp: [110, 190], credits: [40, 75], tokenP: 0.7, tokenMax: 2, metaP: 0.55, xpP: 0.7, xp: [400, 700] },
-  legend: { name: '传说军需箱', color: '#ffc94e', cp: [200, 360], credits: [80, 140], tokenP: 1, tokenMax: 2, metaP: 1, xpP: 1, xp: [700, 1200] }
+  common: { name: '普通军需箱', color: '#9fb2c4', cp: [30, 60], tokenP: 0.25, tokenMax: 1, metaP: 0.12, xpP: 0.5, xp: [100, 240] },
+  rare: { name: '精良军需箱', color: '#5fd6ff', cp: [60, 110], tokenP: 0.45, tokenMax: 1, metaP: 0.30, xpP: 0.6, xp: [200, 420] },
+  epic: { name: '史诗军需箱', color: '#c58bff', cp: [110, 190], tokenP: 0.7, tokenMax: 2, metaP: 0.55, xpP: 0.7, xp: [400, 700] },
+  legend: { name: '传说军需箱', color: '#ffc94e', cp: [200, 360], tokenP: 1, tokenMax: 2, metaP: 1, xpP: 1, xp: [700, 1200] }
 };
 G.CRATE_RARITY = CRATE_RARITY; G.CP_CRATE_COST = CP_CRATE_COST; G.DRAW_MAX = DRAW_MAX; G.DRAW_COST = DRAW_COST; G.DRAW_CP_MAX = DRAW_CP_MAX; G.DRAW_CREDITS_MAX = DRAW_CREDITS_MAX; G.MATCH_CREDITS_MAX = MATCH_CREDITS_MAX;
 function openCrate(useCp, now) {
@@ -4606,7 +4604,6 @@ function openCrate(useCp, now) {
   const allMaxedMeta = G.metaAllMaxed && G.metaAllMaxed();
   // 第 104 批：强化全满后，军需箱不再开出强化，对应概率折算为额外 CP
   const cpN = rndInt(cfg.cp[0], cfg.cp[1]) + (allMaxedMeta ? 120 : 0); items.push({ icon: '💎', label: allMaxedMeta ? 'CP 点数（强化已满级加成）' : 'CP 点数', kind: 'cp', amount: cpN, color: '#8fe6ff' });
-  const crN = rndInt(cfg.credits[0], cfg.credits[1]); items.push({ icon: '◈', label: '强化晶体', kind: 'credits', amount: crN, color: '#7cf0d4' });
   if (Math.random() < cfg.tokenP) items.push({ icon: '🔥', label: '双倍经验卡', kind: 'tokens', amount: rndInt(1, cfg.tokenMax), color: '#ffc46b' });
   if (!allMaxedMeta && Math.random() < cfg.metaP) items.push({ icon: '⚙', label: '随机强化养成 +1 级', kind: 'meta', amount: 1, color: '#c58bff' });
   if (Math.random() < cfg.xpP) items.push({ icon: '✦', label: '作战经验', kind: 'xp', amount: rndInt(cfg.xp[0], cfg.xp[1]), color: '#b9d8f2' });
@@ -5014,7 +5011,7 @@ const ACHS = [
   { id: 'n_hex5', name: '海克斯大师', icon: '✦', desc: '累计获得 5 个海克斯强化', check: s => (s.stats.hexTotal || 0) >= 5 },
   { id: 'n_meta3', name: '强化先锋', icon: '⛨', desc: '任意一项局外养成升到 3 级', check: s => Object.keys(s.meta || {}).some(k => (s.meta[k] || 0) >= 3) },
   { id: 'n_stance', name: '战术卧倒', icon: '▽', desc: '在蹲下 / 匍匐姿态下完成 1 次击杀', check: s => (s.stats.stanceKills || 0) >= 1 },
-  { id: 'n_credit', name: '富甲一方', icon: '◈', desc: '累计获得 300 个强化晶体', check: s => (s.stats.creditsTotal || 0) >= 300 },
+  { id: 'n_credit', name: '百战老兵', icon: '⚔', desc: '累计完成 20 场对局', check: s => (s.matches || 0) >= 20 },
   { id: 'n_war10', name: '大战场勇士', icon: '⛺', desc: '在大战场模式累计击杀 10 人', check: s => (s.stats.warKills || 0) >= 10 },
   { id: 'n_modes4', name: '全能战士', icon: '❖', desc: '体验过 4 种不同模式', check: s => Object.keys(s.stats.modePlays || {}).length >= 4 }
 ];

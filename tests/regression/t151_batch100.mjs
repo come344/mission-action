@@ -105,8 +105,8 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
     const op = await modeState();
     chk(tag + ' 按 ~ 打开「配装组选择」界面：暂停战斗、4 个配装组卡片、0 个武器选择卡（不显示所有武器）',
       op.modal && op.pick && op.paused && op.vis && /配装组选择/.test(op.title) && op.cards === 4 && op.wcards === 0 && !/data-act="pickGun"/.test(await ev('document.getElementById("modalBody").innerHTML')), op);
-    chk(tag + ' 选择面板列出四组配装名（突击组/爆破组/侦察组/火力组）并标注当前使用',
-      /突击组/.test(op.body) && /爆破组/.test(op.body) && /侦察组/.test(op.body) && /火力组/.test(op.body) && /当前使用/.test(op.body), op.body);
+    chk(tag + ' 选择面板列出四组配装名（突击组/爆破组/狙击组/火力组）并标注当前使用',
+      /突击组/.test(op.body) && /爆破组/.test(op.body) && /狙击组/.test(op.body) && /火力组/.test(op.body) && /当前使用/.test(op.body), op.body);
     await b.shot(DIR + `t151_${cfg.m ? 'mb' : 'pc'}_group_picker.png`);
     await openKey();
     const cl1 = await modeState();
@@ -129,7 +129,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
     const pkExtra = J(await ev(`JSON.stringify((()=>{const g=G.Game,t=(document.getElementById('toast')||{}).textContent||'',gt=(document.getElementById('groupTip')||{}).textContent||'',p=g.player; return {toast:t,gt,active:g.activeGroup,pending:g.pendingGroup,idx:G.S.loadoutIdx,primary:(G.S.loadouts[2]||{}).primary,pw:p.slots&&p.slots[0],gtDisp:getComputedStyle(document.getElementById('groupTip')).display};})())`));
     chk(tag + ' 点击第 3 组卡片：立即选择（pendingGroup=2）并关闭界面，尚未复活生效（activeGroup/index 仍为 0）',
       cardPt.vis && !pk.modal && !pk.pick && !pk.paused && pk.pending === 2 && pk.active === 0 && pk.idx === 0 && pk.wcards === 0, { cardPt, pk, pkExtra });
-    chk(tag + ' 选择后提示「已选 配装3『侦察组』…下次复活生效」且配装条同步显示',
+    chk(tag + ' 选择后提示「已选 配装3『狙击组』…下次复活生效」且配装条同步显示',
       /配装3/.test(pkExtra.toast) && /下次复活生效/.test(pkExtra.toast) && /配装3/.test(pkExtra.gt) && pkExtra.gtDisp !== 'none', pkExtra);
     // 复活时应用该组
     const ap = J(await ev(`JSON.stringify((()=>{const g=G.Game; g.doRespawn(); return {active:g.activeGroup,pending:g.pendingGroup,idx:G.S.loadoutIdx,pw:g.player.slots&&g.player.slots[0],primary:(G.S.loadouts[2]||{}).primary,alive:!!g.player.alive};})())`));
