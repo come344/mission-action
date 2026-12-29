@@ -1781,7 +1781,7 @@ const STREAKS = [
 ];
 G.STREAKS = STREAKS;
 /* 爆破 / 军备 / 狙击 三类竞技模式禁用全部主动技能（连杀奖励 / 脉冲扫描 / 投掷物） */
-G.NO_SKILL_MODES = ['sd', 'gg', 'sniper', 'melee', 'pistol', 'shotgun'];   // 第 94 批：霰弹对决同样禁用全部技能 / 投掷物 / 连杀
+G.NO_SKILL_MODES = ['sd', 'gg', 'sniper', 'melee', 'pistol', 'shotgun', 'roulette'];   // 第 104 批：轮盘大乱斗同样禁用全部技能 / 投掷物 / 连杀
 G.skillsOff = function (mode) { return G.NO_SKILL_MODES.indexOf(mode) >= 0; };
 
 /* ============ 第 12 批：海克斯强化 —— 取消银/金/彩分级，统一配色，全部改为「机制」而非数值 ============ */
@@ -1812,7 +1812,13 @@ G.SKILL_CD = 18;            // 玩家每次释放连杀技能后的个人冷却�
 G.SKILL_GLOBAL_CD = 8;      // 全场技能公共节奏锁：任意玩家/人机释放技能后 8 秒内不可再放
 G.BOT_SKILL_CD_MIN = 18; G.BOT_SKILL_CD_MAX = 28;   // 人机连续两次连杀技能的间隔（秒）
 G.baseMods = function () { return { dmg: 1, rpm: 1, reload: 1, speed: 1, head: 1, spread: 1, lethalCd: 1, drop: 1, mag: 1, regen: 0, lifesteal: 0, luck: 0, hp: 0,
-  ads: 1, nadeDmg: 1, nadeRadius: 1, melee: 1, armor: 1, tough: 1, ammo: 1, xp: 1, credit: 1, crit: 0, tacticalCd: 1, headProtect: 1, startArmor: 0 }; };
+  ads: 1, nadeDmg: 1, nadeRadius: 1, melee: 1, armor: 1, tough: 1, ammo: 1, xp: 1, credit: 1, crit: 0, tacticalCd: 1, headProtect: 1, startArmor: 0,
+  /* 第 104 批：新增 50 项强化养成（共 76 项，玩家永久升级 / 人机随机共用同一套换算） */
+  arDmg: 1, smgDmg: 1, shotgunDmg: 1, lmgDmg: 1, sniperDmg: 1, pistolDmg: 1, rocketDmg: 1, closeDmg: 1, longDmg: 1, lowHpDmg: 1,
+  armorPen: 0, critDmg: 1, recoilCtl: 1, adsSpread: 1, hipSpread: 1, shootMove: 1, burstCtl: 1, vehicleDmg: 1,
+  bulletArmor: 1, meleeArmor: 1, closeArmor: 1, longArmor: 1, lowHpArmor: 1, vehicleResist: 1, spawnShield: 0, regenDelay: 0, healPower: 1, medSpeed: 1,
+  killHeal: 0, killReload: 1, ammoOnKill: 0, sprintSpeed: 1, adsMove: 1, crouchSpeed: 1, slideBoost: 1, vaultSpeed: 1, reloadMove: 1, swapSpeed: 1, strafeSpeed: 1, lowHpSpeed: 1,
+  slideCd: 1, vaultCd: 1, vehicleSpeed: 1, vehicleTurn: 1, killRush: 1, killGuard: 1, flashResist: 1, slowResist: 1, medArmor: 1, lowHpRegen: 0 }; };
 G.rollHexOptions = function (n, luck) {
   const pool = HEXES.slice();
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
@@ -1848,10 +1854,61 @@ const META_UPS = [
   { id: 'crit',       name: '致命一击', icon: '✦', per: '暴击率 +4% / 级',    desc: '每级提升 4% 概率造成 1.6 倍暴击伤害（对局中同样生效）', max: 10, base: 75, step: 40 },
   { id: 'startArmor', name: '战备护甲', icon: '◈', per: '开局护甲 +8 / 级',   desc: '每局出生额外获得 8 点护甲生命（可再叠加拾取插板）', max: 10, base: 70, step: 40 },
   { id: 'xp',         name: '经验增幅', icon: '★', per: '经验获取 +5% / 级',  desc: '每级提升 5% 对局结算经验',                 max: 10, base: 70, step: 40 },
-  { id: 'credit',     name: '晶体增幅', icon: '💎', per: '强化晶体 +6% / 级', desc: '每级提升 6% 对局结算强化晶体',             max: 10, base: 70, step: 40 }
+  { id: 'credit',     name: '晶体增幅', icon: '💎', per: '强化晶体 +6% / 级', desc: '每级提升 6% 对局结算强化晶体',             max: 10, base: 70, step: 40 },
+  /* ---- 第 104 批：新增 50 项强化养成（总 76 项；更贵，全部满级后不再获得强化） ---- */
+  { id: 'arDmg',      name: '步枪精通', icon: '▰', per: '步枪伤害 +4% / 级', desc: '每级提升突击步枪 4% 伤害', max: 10, base: 85, step: 55 },
+  { id: 'smgDmg',     name: '冲锋枪精通', icon: '≋', per: '冲锋枪伤害 +4% / 级', desc: '每级提升冲锋枪 4% 伤害', max: 10, base: 80, step: 50 },
+  { id: 'shotgunDmg', name: '霰弹枪精通', icon: '✸', per: '霰弹枪伤害 +4% / 级', desc: '每级提升霰弹枪 4% 伤害', max: 10, base: 80, step: 50 },
+  { id: 'lmgDmg',     name: '机枪压制', icon: '▦', per: '机枪伤害 +4% / 级', desc: '每级提升轻机枪 4% 伤害', max: 10, base: 80, step: 50 },
+  { id: 'sniperDmg',  name: '狙击精通', icon: '◎', per: '狙击/射手伤害 +4% / 级', desc: '每级提升狙击枪 / 射手步枪 4% 伤害', max: 10, base: 90, step: 55 },
+  { id: 'pistolDmg',  name: '手枪精通', icon: '⌁', per: '手枪伤害 +5% / 级', desc: '每级提升手枪 5% 伤害', max: 10, base: 70, step: 45 },
+  { id: 'rocketDmg',  name: '火箭专精', icon: '🚀', per: '火箭伤害 +5% / 级', desc: '每级提升火箭筒伤害 5%', max: 8, base: 95, step: 60 },
+  { id: 'closeDmg',   name: '近距爆发', icon: '✦', per: '10米内伤害 +3% / 级', desc: '每级提升 10 米内造成的伤害 3%', max: 10, base: 80, step: 50 },
+  { id: 'longDmg',    name: '远距射手', icon: '➶', per: '30米外伤害 +3% / 级', desc: '每级提升 30 米外造成的伤害 3%', max: 10, base: 80, step: 50 },
+  { id: 'lowHpDmg',   name: '背水增伤', icon: '♨', per: '残血伤害 +5% / 级', desc: '生命低于 40% 时，每级提升 5% 伤害', max: 8, base: 85, step: 55 },
+  { id: 'armorPen',   name: '破甲穿透', icon: '⛏', per: '护甲穿透 +4% / 级', desc: '每级提升 4% 对带甲目标伤害（无甲目标效果减半）', max: 10, base: 95, step: 60 },
+  { id: 'critDmg',    name: '暴击强化', icon: '✹', per: '暴击伤害 +8% / 级', desc: '每级提升暴击伤害倍率 8%（基础 1.6 倍）', max: 8, base: 85, step: 55 },
+  { id: 'recoilCtl',  name: '后坐抑制', icon: '⌖', per: '后坐力 -4% / 级', desc: '每级降低 4% 开火后坐力上跳', max: 10, base: 80, step: 50 },
+  { id: 'adsSpread',  name: '镜内稳定', icon: '◉', per: '开镜散布 -4% / 级', desc: '每级降低 4% 开镜状态散布', max: 10, base: 80, step: 50 },
+  { id: 'hipSpread',  name: '腰射稳定', icon: '✧', per: '腰射散布 -4% / 级', desc: '每级降低 4% 腰射状态散布', max: 10, base: 80, step: 50 },
+  { id: 'shootMove',  name: '移动射击', icon: '⇥', per: '移动散布 -4% / 级', desc: '每级降低 4% 移动时的额外散布', max: 8, base: 85, step: 55 },
+  { id: 'burstCtl',   name: '连射控制', icon: '≣', per: '连射散布 -5% / 级', desc: '每级降低 5% 连续射击带来的散布增长', max: 8, base: 80, step: 55 },
+  { id: 'vehicleDmg', name: '载具猎手', icon: '🚙', per: '对载具伤害 +5% / 级', desc: '每级提升 5% 对敌方载具的伤害', max: 10, base: 85, step: 55 },
+  { id: 'bulletArmor',name: '防弹内衬', icon: '▣', per: '子弹减伤 +2% / 级', desc: '每级降低 2% 受到的子弹伤害', max: 10, base: 85, step: 50 },
+  { id: 'meleeArmor', name: '近战护具', icon: '🗡', per: '近战减伤 +4% / 级', desc: '每级降低 4% 受到的近战伤害', max: 8, base: 80, step: 50 },
+  { id: 'closeArmor', name: '近距护盾', icon: '▤', per: '10米内减伤 +2% / 级', desc: '每级降低 2% 10 米内受到的伤害', max: 10, base: 80, step: 50 },
+  { id: 'longArmor',  name: '远距掩体', icon: '▥', per: '30米外减伤 +2% / 级', desc: '每级降低 2% 30 米外受到的伤害', max: 10, base: 80, step: 50 },
+  { id: 'lowHpArmor', name: '残血铁壁', icon: '⬢', per: '残血减伤 +3% / 级', desc: '生命低于 40% 时，每级额外降低 3% 所受伤害', max: 8, base: 85, step: 55 },
+  { id: 'vehicleResist',name:'载具装甲', icon: '🛡', per: '载具受伤 -4% / 级', desc: '驾驶载具时每级降低 4% 载具受到的伤害', max: 10, base: 85, step: 55 },
+  { id: 'spawnShield',name: '快速部署', icon: '⚡', per: '出生保护 +0.3秒 / 级', desc: '每次复活额外获得 0.3 秒出生保护', max: 8, base: 80, step: 50 },
+  { id: 'regenDelay', name: '战地急救', icon: '✚', per: '脱战回血延迟 -0.3秒 / 级', desc: '每级缩短 0.3 秒脱战回血等待时间', max: 8, base: 80, step: 50 },
+  { id: 'healPower',  name: '治疗强化', icon: '♥', per: '打针回复量 +6% / 级', desc: '每级提升 6% 注射器回复生命量', max: 10, base: 75, step: 45 },
+  { id: 'medSpeed',   name: '快速注射', icon: '💉', per: '打针速度 +5% / 级', desc: '每级缩短 5% 注射器使用时间', max: 10, base: 75, step: 45 },
+  { id: 'killHeal',   name: '击杀回复', icon: '❤', per: '击杀回血 +1 / 级', desc: '每次击杀额外回复 1 点生命', max: 10, base: 80, step: 50 },
+  { id: 'killReload', name: '击杀换弹', icon: '⟳', per: '击杀后换弹 +8% / 级', desc: '击杀后 4 秒内换弹速度提升 8% / 级', max: 8, base: 85, step: 50 },
+  { id: 'ammoOnKill', name: '击杀补给', icon: '▤', per: '击杀补弹 +3% / 级', desc: '每次击杀补回弹匣容量 3% / 级的备弹', max: 8, base: 75, step: 45 },
+  { id: 'sprintSpeed',name: '冲刺强化', icon: '»', per: '冲刺速度 +3% / 级', desc: '每级提升 3% 冲刺移动速度', max: 10, base: 80, step: 50 },
+  { id: 'adsMove',    name: '镜内机动', icon: '⇄', per: '开镜移速 +4% / 级', desc: '每级提升 4% 开镜状态下的移动速度', max: 8, base: 80, step: 50 },
+  { id: 'crouchSpeed',name: '蹲行强化', icon: '⌄', per: '蹲行速度 +4% / 级', desc: '每级提升 4% 蹲姿 / 匍匐移动速度', max: 8, base: 75, step: 45 },
+  { id: 'slideBoost', name: '滑铲爆发', icon: '➤', per: '滑铲速度 +4% / 级', desc: '每级提升 4% 滑铲初速与距离', max: 8, base: 80, step: 50 },
+  { id: 'vaultSpeed', name: '翻越提速', icon: '⇡', per: '翻越速度 +6% / 级', desc: '每级缩短 6% 障碍翻越动作时间', max: 8, base: 75, step: 45 },
+  { id: 'reloadMove', name: '换弹机动', icon: '↻', per: '换弹移速 +5% / 级', desc: '每级减少 5% 换弹时的移动减速', max: 8, base: 70, step: 45 },
+  { id: 'swapSpeed',  name: '快速切枪', icon: '⇆', per: '切枪速度 +6% / 级', desc: '每级提升 6% 武器切换速度', max: 8, base: 75, step: 45 },
+  { id: 'strafeSpeed',name: '横移强化', icon: '↔', per: '横移速度 +4% / 级', desc: '每级提升 4% 横向移动速度', max: 8, base: 75, step: 45 },
+  { id: 'lowHpSpeed', name: '残血疾走', icon: '≫', per: '残血移速 +3% / 级', desc: '生命低于 40% 时，每级提升 3% 移动速度', max: 8, base: 80, step: 50 },
+  { id: 'slideCd',    name: '滑铲冷却', icon: '◷', per: '滑铲冷却 -5% / 级', desc: '每级缩短 5% 滑铲冷却时间', max: 8, base: 75, step: 45 },
+  { id: 'vaultCd',    name: '翻越冷却', icon: '◴', per: '翻越冷却 -6% / 级', desc: '每级缩短 6% 翻越冷却时间', max: 8, base: 75, step: 45 },
+  { id: 'vehicleSpeed',name:'引擎调校', icon: '⚙', per: '载具速度 +3% / 级', desc: '驾驶载具时每级提升 3% 移动速度', max: 10, base: 80, step: 50 },
+  { id: 'vehicleTurn',name: '转向调校', icon: '⟲', per: '载具转向 +5% / 级', desc: '驾驶载具时每级提升 5% 转向速度', max: 8, base: 75, step: 45 },
+  { id: 'killRush',   name: '击杀冲刺', icon: '⇶', per: '击杀后移速 +4% / 级', desc: '击杀后 3 秒内移动速度提升 4% / 级', max: 8, base: 80, step: 50 },
+  { id: 'killGuard',  name: '击杀护体', icon: '✜', per: '击杀后减伤 +3% / 级', desc: '击杀后 3 秒内减伤 3% / 级', max: 8, base: 85, step: 55 },
+  { id: 'flashResist',name: '闪光抗性', icon: '◐', per: '闪光时间 -6% / 级', desc: '每级缩短 6% 闪光 / 震慑持续时间', max: 8, base: 70, step: 45 },
+  { id: 'slowResist', name: '减速抗性', icon: '❄', per: '减速效果 -8% / 级', desc: '每级降低 8% 受到减速效果的影响', max: 8, base: 70, step: 45 },
+  { id: 'medArmor',   name: '注射护盾', icon: '✚', per: '打针时减伤 +5% / 级', desc: '注射治疗期间每级额外降低 5% 所受伤害', max: 8, base: 80, step: 50 },
+  { id: 'lowHpRegen', name: '残血恢复', icon: '❤', per: '残血回血 +0.3/秒 / 级', desc: '生命低于 40% 时，每级额外每秒回复 0.3 生命', max: 8, base: 80, step: 50 }
 ];
 G.META_UPS = META_UPS;
-/* 第 64 批：其他角色的随机强化只从「战斗中确实生效」的 22 项里抽（经验 / 晶体 / 海克斯积攒 / 弹药补给为玩家专属） */
+/* 第 104 批：其他角色的随机强化从 72 项战斗类里抽（经验 / 晶体 / 海克斯积攒 / 弹药补给 4 项为玩家专属）；总池 76 项 */
 G.BOT_META_GROW_MAX = 4;
 G.BOT_META_EXCLUDE = ['luck', 'drop', 'xp', 'credit'];
 G.BOT_META_POOL = META_UPS.filter(u => G.BOT_META_EXCLUDE.indexOf(u.id) < 0);
@@ -1864,9 +1921,19 @@ G.applyMetaToRaw = function (m, lv) {
   m.ads += L('ads') * 0.04; m.nadeDmg += L('nadeDmg') * 0.06; m.nadeRadius += L('nadeRadius') * 0.04; m.melee += L('melee') * 0.10; m.drop += L('drop') * 0.06;
   m.lethalCd += L('lethalCd') * -0.03; m.tacticalCd += L('tacticalCd') * -0.04; m.armor += L('armor') * -0.05; m.tough += L('tough') * -0.02; m.headProtect += L('headProtect') * -0.06;
   m.ammo += L('ammo') * 0.06; m.crit += L('crit') * 0.04; m.startArmor += L('startArmor') * 8; m.xp += L('xp') * 0.05; m.credit += L('credit') * 0.06;
+  /* 第 104 批：50 项新强化换算 */
+  m.arDmg += L('arDmg') * 0.04; m.smgDmg += L('smgDmg') * 0.04; m.shotgunDmg += L('shotgunDmg') * 0.04; m.lmgDmg += L('lmgDmg') * 0.04; m.sniperDmg += L('sniperDmg') * 0.04; m.pistolDmg += L('pistolDmg') * 0.05;
+  m.rocketDmg += L('rocketDmg') * 0.05; m.closeDmg += L('closeDmg') * 0.03; m.longDmg += L('longDmg') * 0.03; m.lowHpDmg += L('lowHpDmg') * 0.05; m.armorPen += L('armorPen') * 0.04; m.critDmg += L('critDmg') * 0.08;
+  m.recoilCtl += L('recoilCtl') * -0.04; m.adsSpread += L('adsSpread') * -0.04; m.hipSpread += L('hipSpread') * -0.04; m.shootMove += L('shootMove') * -0.04; m.burstCtl += L('burstCtl') * -0.05; m.vehicleDmg += L('vehicleDmg') * 0.05;
+  m.bulletArmor += L('bulletArmor') * -0.02; m.meleeArmor += L('meleeArmor') * -0.04; m.closeArmor += L('closeArmor') * -0.02; m.longArmor += L('longArmor') * -0.02; m.lowHpArmor += L('lowHpArmor') * -0.03; m.vehicleResist += L('vehicleResist') * -0.04;
+  m.spawnShield += L('spawnShield') * 0.3; m.regenDelay += L('regenDelay') * -0.3; m.healPower += L('healPower') * 0.06; m.medSpeed += L('medSpeed') * 0.05; m.killHeal += L('killHeal') * 1; m.killReload += L('killReload') * 0.08;
+  m.ammoOnKill += L('ammoOnKill') * 0.03; m.sprintSpeed += L('sprintSpeed') * 0.03; m.adsMove += L('adsMove') * 0.04; m.crouchSpeed += L('crouchSpeed') * 0.04; m.slideBoost += L('slideBoost') * 0.04; m.vaultSpeed += L('vaultSpeed') * 0.06;
+  m.reloadMove += L('reloadMove') * 0.05; m.swapSpeed += L('swapSpeed') * 0.06; m.strafeSpeed += L('strafeSpeed') * 0.04; m.lowHpSpeed += L('lowHpSpeed') * 0.03; m.slideCd += L('slideCd') * -0.05; m.vaultCd += L('vaultCd') * -0.06;
+  m.vehicleSpeed += L('vehicleSpeed') * 0.03; m.vehicleTurn += L('vehicleTurn') * 0.05; m.killRush += L('killRush') * 0.04; m.killGuard += L('killGuard') * -0.03; m.flashResist += L('flashResist') * -0.06; m.slowResist += L('slowResist') * -0.08; m.medArmor += L('medArmor') * -0.05; m.lowHpRegen += L('lowHpRegen') * 0.3;
   return m;
 };
 G.normalizeMods = function (raw) {
+  const mul = (v, lo, hi) => Math.min(hi, Math.max(lo, Number.isFinite(v) ? v : 1));
   return {
     dmg: Math.max(0.2, raw.dmg), rpm: Math.max(0.3, raw.rpm), reload: Math.min(1, Math.max(0.35, raw.reload)),
     speed: Math.max(0.5, raw.speed), head: Math.max(0.5, raw.head), spread: Math.max(0.30, raw.spread),
@@ -1876,10 +1943,39 @@ G.normalizeMods = function (raw) {
     melee: Math.max(0.4, raw.melee), armor: Math.min(1, Math.max(0.3, raw.armor)), tough: Math.min(1, Math.max(0.4, raw.tough)),
     headProtect: Math.min(1, Math.max(0.35, raw.headProtect)), ammo: Math.max(0.5, raw.ammo), xp: Math.max(0.5, raw.xp),
     credit: Math.max(0.5, raw.credit), crit: Math.min(0.75, Math.max(0, raw.crit)), tacticalCd: Math.min(1, Math.max(0.35, raw.tacticalCd)),
-    startArmor: Math.max(0, raw.startArmor)
+    startArmor: Math.max(0, raw.startArmor),
+    arDmg: mul(raw.arDmg, 0.5, 2.5), smgDmg: mul(raw.smgDmg, 0.5, 2.5), shotgunDmg: mul(raw.shotgunDmg, 0.5, 2.5), lmgDmg: mul(raw.lmgDmg, 0.5, 2.5), sniperDmg: mul(raw.sniperDmg, 0.5, 2.5), pistolDmg: mul(raw.pistolDmg, 0.5, 2.5),
+    rocketDmg: mul(raw.rocketDmg, 0.5, 2.5), closeDmg: mul(raw.closeDmg, 0.5, 2.2), longDmg: mul(raw.longDmg, 0.5, 2.2), lowHpDmg: mul(raw.lowHpDmg, 0.5, 2.2), armorPen: Math.min(0.8, Math.max(0, raw.armorPen || 0)), critDmg: mul(raw.critDmg, 1, 2.5),
+    recoilCtl: mul(raw.recoilCtl, 0.4, 1), adsSpread: mul(raw.adsSpread, 0.35, 1), hipSpread: mul(raw.hipSpread, 0.35, 1), shootMove: mul(raw.shootMove, 0.35, 1), burstCtl: mul(raw.burstCtl, 0.35, 1), vehicleDmg: mul(raw.vehicleDmg, 0.5, 3),
+    bulletArmor: mul(raw.bulletArmor, 0.35, 1), meleeArmor: mul(raw.meleeArmor, 0.35, 1), closeArmor: mul(raw.closeArmor, 0.35, 1), longArmor: mul(raw.longArmor, 0.35, 1), lowHpArmor: mul(raw.lowHpArmor, 0.35, 1), vehicleResist: mul(raw.vehicleResist, 0.35, 1),
+    spawnShield: Math.min(5, Math.max(0, raw.spawnShield || 0)), regenDelay: Math.min(0, Math.max(-4, raw.regenDelay || 0)), healPower: mul(raw.healPower, 0.5, 3), medSpeed: mul(raw.medSpeed, 0.5, 2.5),
+    killHeal: Math.min(30, Math.max(0, raw.killHeal || 0)), killReload: mul(raw.killReload, 1, 3), ammoOnKill: Math.min(0.5, Math.max(0, raw.ammoOnKill || 0)),
+    sprintSpeed: mul(raw.sprintSpeed, 0.5, 2.5), adsMove: mul(raw.adsMove, 0.5, 2.5), crouchSpeed: mul(raw.crouchSpeed, 0.5, 2.5), slideBoost: mul(raw.slideBoost, 0.5, 2.5), vaultSpeed: mul(raw.vaultSpeed, 0.5, 2.5),
+    reloadMove: mul(raw.reloadMove, 0.5, 2.5), swapSpeed: mul(raw.swapSpeed, 0.5, 2.5), strafeSpeed: mul(raw.strafeSpeed, 0.5, 2.5), lowHpSpeed: mul(raw.lowHpSpeed, 0.5, 2.5),
+    slideCd: mul(raw.slideCd, 0.35, 1), vaultCd: mul(raw.vaultCd, 0.35, 1), vehicleSpeed: mul(raw.vehicleSpeed, 0.5, 2.5), vehicleTurn: mul(raw.vehicleTurn, 0.5, 2.5),
+    killRush: mul(raw.killRush, 0.5, 2.5), killGuard: mul(raw.killGuard, 0.35, 1), flashResist: mul(raw.flashResist, 0.3, 1), slowResist: mul(raw.slowResist, 0.25, 1), medArmor: mul(raw.medArmor, 0.35, 1), lowHpRegen: Math.min(4, Math.max(0, raw.lowHpRegen || 0))
   };
 };
-/* 第 64 批：人机随机强化养成 v2 —— 从 22 项战斗强化无放回随机 8~14 项，数量与等级随难度 / 等级 / 段位浮动 */
+/* 第 104 批：强化武器类型 / 距离 / 残血增伤与距离减伤辅助（玩家与人机共用） */
+G.metaWeaponMul = function (mods, w) {
+  if (!mods || !w) return 1;
+  let m = 1;
+  if (w.rocket) m *= (mods.rocketDmg || 1);
+  const cls = String(w.cls || '');
+  if (cls.indexOf('步枪') >= 0 && cls.indexOf('狙击') < 0 && cls.indexOf('霰弹') < 0) m *= (mods.arDmg || 1);
+  else if (cls.indexOf('冲锋') >= 0) m *= (mods.smgDmg || 1);
+  else if (cls.indexOf('霰弹') >= 0) m *= (mods.shotgunDmg || 1);
+  else if (cls.indexOf('机枪') >= 0) m *= (mods.lmgDmg || 1);
+  else if (cls.indexOf('狙击') >= 0 || cls.indexOf('射手') >= 0) m *= (mods.sniperDmg || 1);
+  else if (cls.indexOf('手枪') >= 0) m *= (mods.pistolDmg || 1);
+  return m;
+};
+G.metaDistMul = function (mods, d) { if (!mods) return 1; return d <= 10 ? (mods.closeDmg || 1) : (d >= 30 ? (mods.longDmg || 1) : 1); };
+G.metaDistArmorMul = function (mods, d) { if (!mods) return 1; return d <= 10 ? (mods.closeArmor || 1) : (d >= 30 ? (mods.longArmor || 1) : 1); };
+G.metaLowHpMul = (actor, key) => { const m = actor && actor.mods; if (!m) return 1; return (actor.hp <= actor.maxHp * 0.4) ? (m[key] || 1) : 1; };
+G.metaAllMaxed = function () { const mt = (G.S && G.S.meta) || {}; return META_UPS.every(u => (mt[u.id] || 0) >= u.max); };
+G.META_META_CP_FALLBACK = 60;   // 强化全满后，每次强化奖励折算 CP
+/* 第 104 批：人机随机强化养成 v2 —— 从 72 项战斗强化无放回随机 8~14 项，数量与等级随难度 / 等级 / 段位浮动 */
 G.rollBotMeta = function (power) {
   power = clamp(power == null ? 0.4 : power, 0, 1);
   // 无放回抽取，保证每名角色每局拥有 8~14 项不同强化，且数量本身也随机
@@ -1894,7 +1990,8 @@ G.rollBotMeta = function (power) {
   }
   return lv;
 };
-G.metaCost = function (def, lvl) { return def.base + def.step * lvl; };
+/* 第 104 批：强化更贵（整体 ×1.6），并且全部 76 项满级后不再获得强化 */
+G.metaCost = function (def, lvl) { return Math.round((def.base + def.step * lvl) * 1.6); };
 G.metaLevel = function (id) { return ((G.S && G.S.meta && G.S.meta[id]) || 0); };
 
 const CHAT_LINES = {
@@ -3356,7 +3453,7 @@ function bpRewardAt(level, seasonIdx, seasonId) {
   if (level % 5 === 0) {
     if (rr < 0.42) { const cd = bpRandCard(rng); return make('card', { icon: '🖼', rarity: 'rare', name: '个性名片 · ' + cd.name, desc: '名片图鉴 +1（' + (cd.static ? '静态' : '动态') + '）', id: cd.id, cname: cd.name }); }
     if (rr < 0.72) return make('crate', { icon: '📦', rarity: 'rare', name: '军需箱 ×1', desc: '大厅军需箱 +1（可开出 CP / 强化养成 / 枪皮）', n: 1 });
-    return make('gem', { icon: '⚙', rarity: 'rare', name: '随机强化养成 +1 级', desc: '26 项局外养成随机一项 +1 级', n: 1 });
+    return make('gem', { icon: '⚙', rarity: 'rare', name: '随机强化养成 +1 级', desc: '76 项局外养成随机一项 +1 级（全部满级后折算 CP）', n: 1 });
   }
   if (rr < 0.46) return make('cp', { icon: '💎', rarity: 'common', name: 'CP +' + cpN, desc: '赛季通行证点数，可用于开箱 / 抽奖 / 购买赛季通行证', n: cpN });
   if (rr < 0.74) { const n = 15 + tier * 10 + Math.floor(rng() * 20); return make('credits', { icon: '◈', rarity: 'common', name: '强化晶体 +' + n, desc: '用于局外养成升级', n }); }
@@ -3518,6 +3615,7 @@ const MODES = [
   { id: 'melee', name: '近战对决', short: 'MELEE', team: 4, time: 300, target: 40, ranked: true, desc: '4v4 纯近战对决：禁用枪械、投掷物、技能与海克斯，全员每局随机近战武器（每局/每次复活重新随机），先到 40 击杀获胜。' },
   { id: 'pistol', name: '手枪对决', short: 'PISTOL', team: 4, time: 300, target: 40, ranked: true, desc: '4v4 手枪对决：只准使用手枪（玩家使用背包副武器手枪，人机随机手枪），禁用技能与海克斯，先到 40 击杀获胜。' },
   { id: 'shotgun', name: '霰弹对决', short: 'SHOTGUN', team: 4, time: 300, target: 40, ranked: true, desc: '4v4 霰弹枪对决：全员仅使用霰弹枪（玩家优先使用背包主武器中的霰弹枪，否则随机霰弹枪；人机随机霰弹枪），禁用技能/海克斯/被动，统一 100 生命，禁切配装与拾取非霰弹枪，先到 40 击杀获胜。' },
+  { id: 'roulette', name: '轮盘大乱斗', short: 'ROULETTE', team: 4, time: 300, target: 40, ranked: true, desc: '4v4 同步轮盘：每 20 秒全场转盘一次，所有玩家与人机强制换成同一把随机武器（步枪/冲锋枪/霰弹/狙击/轻机枪/手枪/近战/火箭筒八类轮转），禁技能/海克斯/被动/配件/配装切换与拾取，100 生命纯拼适应力，先到 40 击杀获胜。' },
   { id: 'surv', name: '生存模式', short: 'SURVIVAL', team: 1, time: 0, target: 0, ranked: false, desc: '单人迎战一波波敌人围剿，撑得越久奖励越丰厚（娱乐模式，不参与排位）。' },
   { id: 'war', name: '大战场', short: 'WAR', team: 8, time: 480, target: 90, ranked: true, desc: '三方阵营 24 人混战：蓝隼特遣队（我方）／赤焰军团／沙暴佣兵 互相厮杀；战场散落武器与装备，靠近即可智能拾取越战越强；先到 90 杀获胜。排位赛胜利 RP 与经验双倍。' }
 ,
@@ -3556,6 +3654,27 @@ const MODE_WEAPON = {
   shotgun: WEAPONS.filter(w => w.cls === '霰弹枪').map(w => w.id)
 };
 G.MODE_WEAPON = MODE_WEAPON;
+/* 第 104 批：轮盘大乱斗 —— 八类武器轮盘，每 20 秒全员同步转盘（同阶段所有人同一把武器） */
+const ROULETTE_WHEEL = [
+  { key: 'ar', name: '突击步枪', icon: '🔫', cls: ['突击步枪'] },
+  { key: 'smg', name: '冲锋枪', icon: '💥', cls: ['冲锋枪'] },
+  { key: 'shotgun', name: '霰弹枪', icon: '🧨', cls: ['霰弹枪'] },
+  { key: 'sniper', name: '狙击枪', icon: '🎯', cls: ['狙击枪', '射手步枪'] },
+  { key: 'lmg', name: '轻机枪', icon: '⚙', cls: ['轻机枪'] },
+  { key: 'pistol', name: '手枪', icon: '🔫', cls: ['手枪'] },
+  { key: 'melee', name: '近战', icon: '🔪', melee: true },
+  { key: 'rocket', name: '火箭筒', icon: '🚀', rocket: true }
+];
+G.ROULETTE_WHEEL = ROULETTE_WHEEL;
+G.ROULETTE_STEP = 20;
+G.rouletteWeaponPool = function (def) {
+  if (!def) return [];
+  if (def.melee) return WEAPONS.filter(w => w.melee);
+  if (def.rocket) return WEAPONS.filter(w => w.rocket);
+  const cls = def.cls || [];
+  return WEAPONS.filter(w => cls.indexOf(w.cls) >= 0 && !w.melee);
+};
+
 
 /* ============================================================
  * 第 15 批：5 种可驾驶载具（玩家与人机共用；车头/炮口朝 -Z，与干员模型一致）
@@ -4237,9 +4356,14 @@ function bmBuy(s, uid) {
 G.bmEnsure = bmEnsure; G.bmBuy = bmBuy; G.bmOffersFor = bmOffersFor; G.bmIsOwned = bmIsOwned;
 G.bmWeekInfo = function (now) { const w = weekKeyOf(now || Date.now()); return { week: w.key, daysLeft: w.daysLeft, reset: w.end }; };
 
-/* 通用奖励发放（抽奖 / 开箱共用） */
+/* 通用奖励发放（抽奖 / 开箱共用）· 第 104 批：全部 76 项强化满级后不再发放强化，折算 CP */
 function addRandomMeta(times) {
   const S = G.S; S.meta = S.meta || {};
+  if (G.metaAllMaxed()) {
+    const cp = (G.META_META_CP_FALLBACK || 60) * Math.max(1, times || 1);
+    S.cp = (S.cp || 0) + cp; S.cpTotal = (S.cpTotal || 0) + cp;
+    return { n: 0, cp, text: '强化已全部满级，改发 CP +' + cp };
+  }
   const names = []; let n = 0, extra = 0;
   for (let i = 0; i < times; i++) {
     const pool = META_UPS.filter(u => (S.meta[u.id] || 0) < u.max);
@@ -4398,9 +4522,10 @@ function doDraw(now) {
   if (free) S.draw.left--;
   else if ((S.cp || 0) >= DRAW_COST) S.cp -= DRAW_COST;
   else return { ok: false, msg: '本周 5 次免费抽奖已用完，CP 也不足 ' + DRAW_COST + '（打对局 / 开箱 / 抽奖都能获得 CP）' };
+  const allMaxedMeta = G.metaAllMaxed();
   const r = Math.random(); let prize = null;
-  if (r < 0.02) prize = { tier: 'legend', icon: '★', name: '传说 · 强化养成直升 ×3', c1: '#ff8f3c', c2: '#ffd24a', items: [{ kind: 'meta', amount: 3 }] };
-  else if (r < 0.09) prize = { tier: 'epic', icon: '◈', name: '史诗 · 强化养成直升 ×2', c1: '#8f5cff', c2: '#d7b8ff', items: [{ kind: 'meta', amount: 2 }] };
+  if (!allMaxedMeta && r < 0.02) prize = { tier: 'legend', icon: '★', name: '传说 · 强化养成直升 ×3', c1: '#ff8f3c', c2: '#ffd24a', items: [{ kind: 'meta', amount: 3 }] };
+  else if (!allMaxedMeta && r < 0.09) prize = { tier: 'epic', icon: '◈', name: '史诗 · 强化养成直升 ×2', c1: '#8f5cff', c2: '#d7b8ff', items: [{ kind: 'meta', amount: 2 }] };
   else if (r < 0.25) {
     // 第 86 批：抽奖随机补发未拥有的名片 / 枪皮 / 角色 / 武器（收藏全满时回落下方常规奖池）
     const g = (G.grantRandomMissing ? G.grantRandomMissing(['card', 'skin', 'char', 'weapon']) : null);
@@ -4447,10 +4572,12 @@ function openCrate(useCp, now) {
   }
   const r = Math.random(), rarity = r < 0.04 ? 'legend' : r < 0.17 ? 'epic' : r < 0.45 ? 'rare' : 'common';
   const cfg = CRATE_RARITY[rarity], items = [];
-  const cpN = rndInt(cfg.cp[0], cfg.cp[1]); items.push({ icon: '💎', label: 'CP 点数', kind: 'cp', amount: cpN, color: '#8fe6ff' });
+  const allMaxedMeta = G.metaAllMaxed && G.metaAllMaxed();
+  // 第 104 批：强化全满后，军需箱不再开出强化，对应概率折算为额外 CP
+  const cpN = rndInt(cfg.cp[0], cfg.cp[1]) + (allMaxedMeta ? 120 : 0); items.push({ icon: '💎', label: allMaxedMeta ? 'CP 点数（强化已满级加成）' : 'CP 点数', kind: 'cp', amount: cpN, color: '#8fe6ff' });
   const crN = rndInt(cfg.credits[0], cfg.credits[1]); items.push({ icon: '◈', label: '强化晶体', kind: 'credits', amount: crN, color: '#7cf0d4' });
   if (Math.random() < cfg.tokenP) items.push({ icon: '🔥', label: '双倍经验卡', kind: 'tokens', amount: rndInt(1, cfg.tokenMax), color: '#ffc46b' });
-  if (Math.random() < cfg.metaP) items.push({ icon: '⚙', label: '随机强化养成 +1 级', kind: 'meta', amount: 1, color: '#c58bff' });
+  if (!allMaxedMeta && Math.random() < cfg.metaP) items.push({ icon: '⚙', label: '随机强化养成 +1 级', kind: 'meta', amount: 1, color: '#c58bff' });
   if (Math.random() < cfg.xpP) items.push({ icon: '✦', label: '作战经验', kind: 'xp', amount: rndInt(cfg.xp[0], cfg.xp[1]), color: '#b9d8f2' });
   if (rarity === 'legend' || (rarity === 'epic' && Math.random() < 0.35)) items.push({ icon: '🎁', label: '额外军需箱', kind: 'box', amount: 1, color: '#ffc94e' });
   // 第 86 批：军需箱随机开出「未拥有」的名片 / 枪皮 / 角色 / 武器（全部集齐则折算 CP）

@@ -41,8 +41,8 @@ function weaponTraitDmgMul(w, dist) {
 function weaponTraitHit(attacker, w, target, dmg) {
   const tr = (G.weaponTrait ? G.weaponTrait(w) : null); if (!tr) return;
   if (tr.id === 'slow' && target && target.alive) {
-    target.slowT = Math.max(target.slowT || 0, 2.0);
-    target.slowMul = Math.min(target.slowMul || 1, 0.82);
+    if (target.applySlow) target.applySlow(2.0, 0.82);
+    else { target.slowT = Math.max(target.slowT || 0, 2.0); target.slowMul = Math.min(target.slowMul || 1, 0.82); }
   }
   if (tr.id === 'vamp' && attacker && attacker.alive && attacker.hp < attacker.maxHp) {
     attacker.hp = Math.min(attacker.maxHp, attacker.hp + Math.max(1, (dmg || 0) * 0.04));
@@ -862,12 +862,25 @@ class Actor {
     this.mesh.add(grp); this._medProp = grp;
     return grp;
   }
+  /* 第 104 批：强化抗性辅助（闪光 / 震慑与减速效果按强化等级削减，玩家与人机共用） */
+  applyBlind(sec) {
+    if (!this.alive) return;
+    const fr = (this.mods && this.mods.flashResist) || 1;
+    this.blindT = Math.max(this.blindT || 0, Math.max(0.05, sec * fr));
+  }
+  applySlow(sec, mul) {
+    if (!this.alive) return;
+    const sr = (this.mods && this.mods.slowResist) || 1;
+    const eff = 1 - (1 - Math.min(1, mul == null ? 0.6 : mul)) * sr;
+    this.slowT = Math.max(this.slowT || 0, sec);
+    this.slowMul = Math.min(this.slowMul || 1, eff);
+  }
   startMedInject(silent) {
     if (!this.alive || this.medT > 0 || this.vaultT > 0 || this.vehicle || this.medUses <= 0) return false;
     if (this.hp >= this.maxHp - 0.5) return false;
     if (this.game && this.game.paused) return false;
     this.medUses--;
-    this.medT = this.medT0 = 1.45;
+    this.medT = this.medT0 = clamp(1.45 / ((this.mods && this.mods.medSpeed) || 1), 0.55, 1.8);   // 第 104 批：快速注射缩短打针时间
     this.reloading = false; this.reloadT = 0;
     this.slideT = 0; this._slideVis = 0; this.sprinting = false;
     if (this._pendThrow) this._pendThrow = null;
@@ -902,7 +915,7 @@ class Actor {
     if (!this.alive) { this.medT = 0; if (this._medProp) this._medProp.visible = false; return; }
     const prev = this.medT;
     this.medT = Math.max(0, this.medT - dt);
-    const healTotal = this.maxHp * 0.65;
+    const healTotal = this.maxHp * 0.65 * ((this.mods && this.mods.healPower) || 1);
     // 注射 0.15s 后开始起效，1.45s 内平滑回复 65% 最大生命
     const activeDt = Math.max(0, Math.min(prev, dt - Math.max(0, 0.15 - ((this.medT0 || 1.45) - prev))));
     if (activeDt > 0) this.hp = Math.min(this.maxHp, this.hp + (healTotal / (this.medT0 || 1.45)) * activeDt);
@@ -926,12 +939,12 @@ class Actor {
     if (!info || !this.alive || this.vehicle || this.onGround === false) return false;
     if (this.medT > 0 || this.vaultT > 0) return false;
     this.setStance('stand');
-    this.vaultT = this.vaultDur = info.dur || 0.58;
+    this.vaultT = this.vaultDur = Math.max(0.25, (info.dur || 0.58) / clamp((this.mods && this.mods.vaultSpeed) || 1, 0.6, 2));   // 第 104 批：翻越提速
     this.vaultFromX = this.pos.x; this.vaultFromZ = this.pos.z;
     this.vaultToX = info.tx; this.vaultToZ = info.tz;
     this.vaultPeak = info.peak || 1.0; this.vaultTop = info.top || 0.8;
     this.vaultDirX = info.dirX || 0; this.vaultDirZ = info.dirZ || 0;
-    this.vaultCd = Math.max(this.vaultCd || 0, 0.45);
+    this.vaultCd = Math.max(this.vaultCd || 0, 0.45 * ((this.mods && this.mods.vaultCd) || 1));
     this.slideT = 0; this._slideVis = 0; this.vy = 0; this.onGround = false;
     this.vel.x = 0; this.vel.z = 0; this.speedNow = 0; this.sprinting = false;
     if (this._pendThrow) this._pendThrow = null;
@@ -967,7 +980,7 @@ class Actor {
     this.reactT = 0; this.fireCd = 0; this.reloading = false; this.reloadT = 0; this.blindT = 0;
     if (this.isBot && this._pickedWeapon) this.restoreOwnWeapon();   // 第 43 批：人机阵亡重生后丢弃拾取武器，恢复自有武器
     this.mag = this.wdef.mag; this.res = this.wdef.res;
-    this.strafeT = 0; this.strafeDir = 1; this.spawnProtect = (G.SPAWN_PROTECT || 3.0); this.flashT = 0; this.hits = []; this.throwAnimT = 0;
+    this.strafeT = 0; this.strafeDir = 1; this.spawnProtect = (G.SPAWN_PROTECT || 3.0) + ((this.mods && this.mods.spawnShield) || 0); this.flashT = 0; this.hits = []; this.throwAnimT = 0;
     this.medT = 0; this.medUses = this.medMax || 3; if (this._medProp) this._medProp.visible = false;   // 第 42 批：阵亡复活后刷新打针次数（每次复活 3 次）
     this.vehicle = null;   // 第 15 批：死亡 / 重生后自动脱离载具
     this.slideT = 0; this.slideCd = 0; this._slideVis = 0;
@@ -1036,7 +1049,7 @@ class Actor {
     this.reloading = true;
     const _trR = (G.weaponTrait ? G.weaponTrait(this.wdef) : null);
     const _flR = (G.weaponFeel ? G.weaponFeel(this.wdef) : null);
-    this.reloadT = this.wdef.reload * (_flR ? _flR.reload : 1) * ((this.perks && this.perks.indexOf('fast') >= 0) ? 0.72 : 1) * ((this.perks && this.perks.indexOf('killerTempo') >= 0 && this.tempoT && this.game.time < this.tempoT) ? 0.75 : 1) * (this.mods ? this.mods.reload : 1) * (this.isPlayer ? 1 : rnd(0.95, 1.2)) * ((_trR && _trR.id === 'quick') ? 0.75 : 1);   // 第 43/59 批：速换 +25% / 杀戮节奏（击杀后 4 秒）+25%
+    this.reloadT = this.wdef.reload * (_flR ? _flR.reload : 1) * ((this.perks && this.perks.indexOf('fast') >= 0) ? 0.72 : 1) * ((this.perks && this.perks.indexOf('killerTempo') >= 0 && this.tempoT && this.game.time < this.tempoT) ? 0.75 : 1) * (this.mods ? this.mods.reload : 1) * ((this._killReloadT && this.game.time < this._killReloadT && this.mods && this.mods.killReload > 1) ? (1 / this.mods.killReload) : 1) * (this.isPlayer ? 1 : rnd(0.95, 1.2)) * ((_trR && _trR.id === 'quick') ? 0.75 : 1);   // 第 43/59/104 批：速换 + 杀戮节奏 + 击杀换弹强化
     this.reloadT0 = this.reloadT;
     if (this.isPlayer) sfx(this.wdef.rocket ? 'rocketLoad' : 'reload', { dur: this.reloadT, rocket: !!this.wdef.rocket });
     else {
@@ -1139,11 +1152,11 @@ class Actor {
       const muz = this.muzzleWorld();
       FX.tracer(muz.x, muz.y, muz.z, ex, ey, ez, this.team === 1 ? 0xffb890 : 0xaef0ff, 0.028);
       if (bestVeh) {
-        const dmg = w.dmg * falloff(w, bestT) * sniperRangeMul(w, bestT) * skill.dmg * (this.dmgScale || 1) * ((this.mods && this.mods.dmg) || 1) * weaponTraitDmgMul(w, bestT);
+        const dmg = w.dmg * falloff(w, bestT) * sniperRangeMul(w, bestT) * skill.dmg * (this.dmgScale || 1) * ((this.mods && this.mods.dmg) || 1) * weaponTraitDmgMul(w, bestT) * G.metaWeaponMul(this.mods, w) * G.metaDistMul(this.mods, bestT) * G.metaLowHpMul(this, 'lowHpDmg');
         g.damageVehicle(bestVeh, dmg * 0.35, this, { weapon: this.weapon, bullet: true });
         if (p < 2) FX.burst(ex, ey, ez, 2, 0xffe0a0, 2.2, 0.05, 0.25, { up: 0.6 });
       } else if (best) {
-        const dmg = w.dmg * falloff(w, best.t) * sniperRangeMul(w, best.t) * skill.dmg * (this.dmgScale || 1) * ((this.mods && this.mods.dmg) || 1) * weaponTraitDmgMul(w, best.t) * (best.head ? 1.75 * weaponTraitHeadMul(w) * ((this.mods && this.mods.head) || 1) : 1) * ((this.mods && this.mods.crit && Math.random() < this.mods.crit) ? 1.6 : 1);
+        const dmg = w.dmg * falloff(w, best.t) * sniperRangeMul(w, best.t) * skill.dmg * (this.dmgScale || 1) * ((this.mods && this.mods.dmg) || 1) * weaponTraitDmgMul(w, best.t) * G.metaWeaponMul(this.mods, w) * G.metaDistMul(this.mods, best.t) * G.metaLowHpMul(this, 'lowHpDmg') * (best.head ? 1.75 * weaponTraitHeadMul(w) * ((this.mods && this.mods.head) || 1) : 1) * ((this.mods && this.mods.crit && Math.random() < this.mods.crit) ? 1.6 * ((this.mods && this.mods.critDmg) || 1) : 1);
         const ok = best.actor.takeDamage(dmg, this, { head: best.head, weapon: this.weapon, dist: best.t });
         if (ok) weaponTraitHit(this, w, best.actor, dmg);
         // 第 55 批：人机海克斯命中效果（液氮减速 / 燃焰点燃 / 连锁电弧）同样生效
@@ -1216,7 +1229,7 @@ class Actor {
     this.fireCd = 0.8;
     this.meleeAnimT = 0.26;
     if (dist2(this.pos.x, this.pos.z, t.pos.x, t.pos.z) < 2.4) {
-      const dmg = this.wdef.dmg * this.skill.dmg * (this.dmgScale || 1) * ((this.mods && this.mods.melee) || 1) * weaponTraitDmgMul(this.wdef, 2);
+      const dmg = this.wdef.dmg * this.skill.dmg * (this.dmgScale || 1) * ((this.mods && this.mods.melee) || 1) * weaponTraitDmgMul(this.wdef, 2) * G.metaLowHpMul(this, 'lowHpDmg') * ((this.mods && this.mods.closeDmg) || 1);
       const ok = t.takeDamage(dmg, this, { weapon: this.weapon || 'knife', melee: true });
       if (ok) weaponTraitHit(this, this.wdef, t, dmg);
     }
@@ -1238,6 +1251,13 @@ class Actor {
     if (_mm.tough < 1) dmg *= _mm.tough;
     if (opts.explosive && _mm.armor < 1) dmg *= _mm.armor;
     if (opts.head && _mm.headProtect < 1) dmg *= _mm.headProtect;
+    /* 第 104 批：新增防护类强化（子弹 / 近战 / 距离 / 残血 / 打针 / 击杀后减伤）与攻击方破甲穿透 */
+    if (!opts.explosive) dmg *= (opts.melee ? (_mm.meleeArmor || 1) : (_mm.bulletArmor || 1));
+    if (opts.dist != null) dmg *= G.metaDistArmorMul(_mm, opts.dist);
+    if (this.hp <= this.maxHp * 0.4) dmg *= (_mm.lowHpArmor || 1);
+    if (this.medT > 0) dmg *= (_mm.medArmor || 1);
+    if (this._killGuardT && g.time < this._killGuardT) dmg *= (_mm.killGuard || 1);
+    if (attacker && attacker !== this && attacker.mods && attacker.mods.armorPen > 0 && !opts.explosive) dmg *= 1 + attacker.mods.armorPen * (((this.lootHp || 0) > 0) ? 1 : 0.5);
     const _pk = this.perks || [];
     // 第 9 批：被动技能减伤 / 增伤 / 防爆护盾
     if (_pk.indexOf('tough') >= 0) dmg *= 0.88;
@@ -1391,7 +1411,8 @@ class Actor {
     if (this.adrenalineT > 0) { this.adrenalineT -= dt; if (this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + 10 * dt); }
     if (this.flashT > 0) { this.flashT -= dt; if (this.flashT <= 0 && this.flash) this.flash.visible = false; }
     this.fireCd -= dt;
-    if (this.mods && this.mods.regen && this.hp < this.maxHp && this.game.time - this.lastDamageT > 5) this.hp = Math.min(this.maxHp, this.hp + this.mods.regen * dt);
+    if (this.mods && this.mods.regen && this.hp < this.maxHp && this.game.time - this.lastDamageT > Math.max(0.8, 5 + (this.mods.regenDelay || 0))) this.hp = Math.min(this.maxHp, this.hp + this.mods.regen * dt);
+    if (this.mods && this.mods.lowHpRegen && this.hp <= this.maxHp * 0.4 && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + this.mods.lowHpRegen * dt);   // 第 104 批：残血回复强化
     // 第 9 批：被动「战地医疗」人机也生效
     if (this.perks && this.perks.indexOf('medic') >= 0 && this.hp < this.maxHp && this.game.time - this.lastDamageT > 3.2) this.hp = Math.min(this.maxHp, this.hp + 15 * dt);
     // 第 59 批：被动「生命活力」 —— 脱战 1.8 秒即开始回血（人机通用）
@@ -1417,6 +1438,13 @@ class Actor {
     }
     if (this.medT > 0) { this.speedNow = 0; this.vel.x = 0; this.vel.z = 0; this.sprinting = false; this.animate(dt); return; }
     let mvx = 0, mvz = 0, spd = 4.05 * skill.speed * (w.mob || 1) * this.stanceSpeedMul() * ((this.mods && this.mods.speed) || 1);
+    /* 第 104 批：人机同样享受新增机动强化（蹲行 / 残血 / 击杀冲刺 / 横移 / 冲刺） */
+    if (this.mods) {
+      if (this.stance !== 'stand') spd *= (this.mods.crouchSpeed || 1);
+      if (this.hp <= this.maxHp * 0.4) spd *= (this.mods.lowHpSpeed || 1);
+      if (this._killRushT && g.time < this._killRushT) spd *= (this.mods.killRush || 1);
+      if (this.target && this.seesTarget) spd *= (this.mods.strafeSpeed || 1);
+    }
     // 第 9 批：被动移速 / 减速场 / 肾上腺素
     if (this.perks) { if (this.perks.indexOf('sprint') >= 0) spd *= 1.13; if (this.perks.indexOf('runner') >= 0) spd *= 1.09; if (this.perks.indexOf('killerTempo') >= 0 && this.tempoT && g.time < this.tempoT) spd *= 1.08; }
     if (this.slowT > 0) spd *= (this.slowMul || 0.6);
@@ -1645,7 +1673,7 @@ class Actor {
     if (this.slideT > 0) {
       // 滑铲：锁定方向 + 初速爆发后衰减
       const sk = this.slideT / (this.slideT0 || 0.78);
-      const ss = 6.9 * (0.55 + 0.45 * sk) * (this.skill ? this.skill.speed : 1) * (w.mob || 1);
+      const ss = 6.9 * (0.55 + 0.45 * sk) * (this.skill ? this.skill.speed : 1) * (w.mob || 1) * ((this.mods && this.mods.slideBoost) || 1);
       this.vel.x = this.slideDX * ss; this.vel.z = this.slideDZ * ss;
       // 滑铲尘烟拖尾（每 80ms 一小簇，靠近玩家才生成以省性能）
       if (!this._slideFxT || g.time - this._slideFxT > 0.08) {
@@ -1680,7 +1708,7 @@ class Actor {
         if (gd > 7.5 && this.sprintMood > 0.4) bSprint = true;
       }
       this.sprinting = bSprint;
-      if (bSprint) spd *= 1.30;
+      if (bSprint) spd *= 1.30 * ((this.mods && this.mods.sprintSpeed) || 1);
       this.vel.x = mvx * spd; this.vel.z = mvz * spd;
     } else { this.vel.x = 0; this.vel.z = 0; this.sprinting = false; }
     if (this.vel.x || this.vel.z) {
@@ -2181,7 +2209,7 @@ class Player extends Actor {
     if (target === this.slot || this.pendingSlot === target) return;
     this.syncSlot();
     const _trSw = (G.weaponTrait ? G.weaponTrait(this.defForSlot(target)) : null);
-    this.pendingSlot = target; this.switchT = 0.34 * ((_trSw && _trSw.id === 'quick') ? 0.75 : 1) * ((this.perks && this.perks.indexOf('sleight') >= 0) ? 0.65 : 1);   // 第 43/59 批：速换特性 +25% / 战术速拔切枪 +35%
+    this.pendingSlot = target; this.switchT = 0.34 * ((_trSw && _trSw.id === 'quick') ? 0.75 : 1) * ((this.perks && this.perks.indexOf('sleight') >= 0) ? 0.65 : 1) / clamp((this.mods && this.mods.swapSpeed) || 1, 0.5, 2.5);   // 第 43/59/104 批：速换特性 / 战术速拔 / 快速切枪强化
     this.reloading = false; this.reloadT = 0;
     sfx('ui');
   }
@@ -2265,9 +2293,11 @@ class Player extends Actor {
     if (w.melee) return 0;
     const ads = this.adsK;
     const autoK = this.isPlayer && this.autoBattle;
-    const moveK = this.speedNow > 1 ? (autoK ? 1.2 : 1 + (this.perks.includes('marksman') ? 0.32 : 0.55) * (1 - ads * 0.62)) : 1;
-    let base = w.spread * moveK * (this.onGround ? 1 : 1.5) * (1 + Math.min(autoK ? 0.62 : 1.4, this.shotsHeat * 0.16 * (1 - ads * 0.6)));
-    let k = lerp(1, w.ads * (this.perks.includes('deadeye') ? 0.8 : 1), ads);
+    const _mm = this.mods || {};
+    let moveK = this.speedNow > 1 ? (autoK ? 1.2 : 1 + (this.perks.includes('marksman') ? 0.32 : 0.55) * (1 - ads * 0.62)) : 1;
+    if (this.speedNow > 1) moveK *= 1 - (1 - (_mm.shootMove || 1)) * clamp((this.speedNow - 1) / 3.5, 0, 1);   // 第 104 批：移动射击散布削减
+    let base = w.spread * moveK * (this.onGround ? 1 : 1.5) * (1 + Math.min(autoK ? 0.62 : 1.4, this.shotsHeat * 0.16 * (_mm.burstCtl || 1) * (1 - ads * 0.6)));
+    let k = lerp(_mm.hipSpread || 1, w.ads * (_mm.adsSpread || 1) * (this.perks.includes('deadeye') ? 0.8 : 1), ads);
     if (this.perks && this.perks.includes('stabilizer')) k *= 0.92;   // 第 59 批：稳定器 —— 开镜散布 -8%
     // 第 25 批修复：狙击对决（sniper）不开镜时也保持竞技级精度 —— 准星对准胸口即可命中（开镜保持更稳），
     // 原腰射散布 1.2°~1.4° 在 20m 外半径 0.5m，瞄准胸口也会随机打空，被反馈为「开镜/不开镜都打不中」。
@@ -2316,7 +2346,7 @@ class Player extends Actor {
     this.fireCd = (60 / w.rpm) / ((this.isPlayer && this.mods) ? this.mods.rpm : 1) * ((_trF.id === 'rapid') ? (1 / 1.12) : 1);
     this.shotsHeat = Math.min(10, this.shotsHeat + 1); this.heatT = 0.35;
     const _flF = (G.weaponFeel ? G.weaponFeel(w) : null);
-    const kk = (w.recoil || 1) * (this.adsK > 0.5 ? 0.82 : 1) * (this.perks.includes('marksman') ? 0.75 : 1) * (this.perks.includes('stabilizer') ? 0.82 : 1) * ((_trF.id === 'steady') ? 0.78 : 1) * (_flF ? _flF.kick : 1);
+    const kk = (w.recoil || 1) * (this.adsK > 0.5 ? 0.82 : 1) * (this.perks.includes('marksman') ? 0.75 : 1) * (this.perks.includes('stabilizer') ? 0.82 : 1) * ((_trF.id === 'steady') ? 0.78 : 1) * (_flF ? _flF.kick : 1) * ((this.mods && this.mods.recoilCtl) || 1);
     sfx('gunshot', { wid: this.weapon });   // 第 39 批：每把武器独立枪声
     // 第 25 批修复：先以「当前准星方向」结算这一发子弹（playerShoot 读 p.kick / p.kickYaw），
     // 之后才叠加后坐力给下一发；原先先加后坐力导致每一发第一帧就上抬 ~0.77°，狙击枪远距离直接越过头部判空。
@@ -2382,11 +2412,12 @@ class Player extends Actor {
     if (!this.alive) return;
     const g = this.game;
     const since = g.time - this.lastDamageT;
-    const delay = this.perks.includes('vitality') ? 1.8 : (this.perks.includes('medic') ? 3.2 : 5);
+    const delay = Math.max(0.8, (this.perks.includes('vitality') ? 1.8 : (this.perks.includes('medic') ? 3.2 : 5)) + ((this.mods && this.mods.regenDelay) || 0));
     if (since > delay && this.hp < this.maxHp) {
-      const extra = (this.isPlayer && this.mods && this.mods.regen) ? this.mods.regen : 0;
+      const extra = (this.mods && this.mods.regen) ? this.mods.regen : 0;
       this.hp = Math.min(this.maxHp, this.hp + ((this.perks.includes('medic') ? 15 : 9) + extra) * (this.perks.includes('vitality') ? 1.15 : 1) * dt);
     }
+    if (this.mods && this.mods.lowHpRegen && this.hp <= this.maxHp * 0.4 && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + this.mods.lowHpRegen * dt);   // 第 104 批：残血恢复强化
   }
 }
 

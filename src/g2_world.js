@@ -34,60 +34,415 @@ G.mat = mat;
  *  - pixelSky(meta)       ：64×32 像素天空盒（色带渐变 + 方块云 + 日月 + 夜景星点 + 剪影）
  * ============================================================ */
 const PIXC = {}, PIXGEO = {}, PIX_MAT = {};
-const PIX_TILE = 2.0;                         // 8×8 像素贴图块覆盖 2 米 → 1 像素 ≈ 0.25m
+const PIX_TILE = 2.0;                         // 贴图块覆盖 2 米（高清图集 512²，细节线宽 1~6px）
+let _pixStyle = 'metal';                      // 当前贴图主题（地图构建期由 buildMap 切换，其余默认金属工业风）
+let _pixMapKeys = null;                       // 构建当前地图时创建的贴图 key 集合，随地图释放统一回收显存
+const PIX_LRU = [];                           // 超过上限时淘汰最久未使用的地图贴图，避免切图累积显存
+const PIX_CACHE_MAX = 96;
+/* 第 104 批：高清主题建筑贴图 —— 44 张地图按建筑风格映射到 10 套主题（砖墙/石砌/混凝土/工业钢构/金属波纹板/木构/灰泥/砂岩/雪地/现代玻璃幕墙） */
+const PIX_STYLE_MAP = {
+  oldtown: 'brick', campus: 'brick', school: 'brick', railway: 'brick', armorruins: 'brick',
+  museum: 'stone', quarry: 'stone', ruins: 'sandstone', canyon: 'sandstone', desert: 'sandstone',
+  armordunes: 'sandstone', armorairbase: 'sandstone', farmland: 'sandstone', vineyard: 'wood',
+  jungle: 'wood', armorjungle: 'wood', island: 'plaster', resort: 'plaster', ski: 'snow', snow: 'snow',
+  armorsnow: 'snow', arcticport: 'snow', harbor: 'metal', docks: 'metal', shipyard: 'metal',
+  armorport: 'metal', armornaval: 'metal', armorsolar: 'metal', skyport: 'metal', train: 'concrete',
+  metro: 'concrete', bunker: 'concrete', armorvalley: 'concrete', factory: 'industrial',
+  reactor: 'industrial', fortress: 'industrial', volcano: 'industrial', armorfield: 'industrial',
+  airport: 'modern', casino: 'modern', megacity: 'modern', night: 'modern', hospital: 'modern',
+  stadium: 'modern'
+};
+function pixelStyleForMap(meta) {
+  const id = (meta && meta.id) || '';
+  if (PIX_STYLE_MAP[id]) return PIX_STYLE_MAP[id];
+  return ({
+    night: 'modern', urban: 'brick', desert: 'sandstone', snow: 'snow', jungle: 'wood', island: 'plaster',
+    harbor: 'metal', metro: 'concrete', factory: 'industrial', train: 'brick'
+  })[meta && meta.kind] || 'concrete';
+}
 function rgbOf(c) { return [(c >> 16) & 255, (c >> 8) & 255, c & 255]; }
 function hexOf(r, g, b) { r = Math.round(clamp(r, 0, 255)); g = Math.round(clamp(g, 0, 255)); b = Math.round(clamp(b, 0, 255)); return (r << 16) | (g << 8) | b; }
 function shade(c, f) { const a = rgbOf(c); return hexOf(a[0] * f, a[1] * f, a[2] * f); }
 function mixColor(a, b, t) { const A = rgbOf(a), B = rgbOf(b); return hexOf(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t); }
-function cssHex(c) { return '#' + ('000000' + c.toString(16)).slice(-6); }
-function pixelSet(color) {
-  if (PIXC[color]) return PIXC[color];
-  const N = 8, CELL = 16, Q = N * CELL, W = Q * 2;   // 每个分区 128px（8×8 像素格，每格 16px）
-  const cv = document.createElement('canvas'); cv.width = cv.height = W;
-  const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
-  const px = (qx, qy, ix, iy, col) => { c.fillStyle = cssHex(col); c.fillRect(qx * Q + ix * CELL, qy * Q + iy * CELL, CELL, CELL); };
-  const R = mulberry32((color * 2654435761 + 0x9e3779b9) >>> 0);
-  // 分区 0：棋盘平铺（两阶明暗 + 少量高光/暗斑）
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const r = R(); let f = (x + y) % 2 === 0 ? 1.0 : 0.92;
-    if (r < 0.09) f += 0.10; else if (r > 0.91) f -= 0.10;
-    px(0, 0, x, y, shade(color, f));
+function cssHex(c) { return '#' + ('000000' + (c >>> 0).toString(16)).slice(-6); }
+function cssA(c, a) { const v = rgbOf(c); return 'rgba(' + v[0] + ',' + v[1] + ',' + v[2] + ',' + a + ')'; }
+
+/* 高清 2×2 图集（每个分区 256²）：Q0 地面/板砖  Q1 墙体  Q2 金属板/木箱  Q3 斜纹警示/沙袋
+ * 每套主题的 Q1/Q2 使用不同纹理结构（砖缝 / 砌石块 / 模板孔 / 波纹钢 / 木板 / 灰泥 / 砂岩层 / 雪霜冰棱 / 玻璃幕墙），
+ * 同一主色在不同地图会自动套用该地图主题，避免所有地图看起来都是同一种方块。 */
+function pixDrawAtlas(cv, color, style) {
+  const c = cv.getContext('2d');
+  const Q = 256, W = 512;
+  const R = mulberry32((color * 2654435761 + 0x9e3779b9 + style.length * 7919 + style.charCodeAt(0) * 131) >>> 0);
+  const rnd = (a, b) => a + R() * (b - a);
+  const line = (x1, y1, x2, y2, col, a, w) => { c.strokeStyle = cssA(col, a == null ? 1 : a); c.lineWidth = w || 1; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); };
+  const poly = pts => { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.closePath(); };
+  const speckle = (ox, oy, n, dark, light, maxS) => {
+    for (let i = 0; i < n; i++) {
+      const x = ox + R() * Q, y = oy + R() * Q, s = rnd(1, maxS || 2.6);
+      c.fillStyle = cssA(R() < 0.5 ? dark : light, rnd(0.05, 0.16));
+      c.fillRect(x, y, s, s);
+    }
+  };
+  const crack = (ox, oy, col, alpha) => {
+    let x = ox + rnd(20, Q - 20), y = oy + rnd(10, Q - 60);
+    c.strokeStyle = cssA(col, alpha); c.lineWidth = 1.3; c.beginPath(); c.moveTo(x, y);
+    for (let i = 0; i < 7; i++) { x += rnd(-16, 18); y += rnd(8, 22); c.lineTo(x, y); }
+    c.stroke();
+  };
+  const grime = (ox, oy, h, col, a) => {
+    const g = c.createLinearGradient(0, oy + Q - h, 0, oy + Q);
+    g.addColorStop(0, cssA(col, 0)); g.addColorStop(1, cssA(col, a));
+    c.fillStyle = g; c.fillRect(ox, oy + Q - h, Q, h);
+  };
+
+  // ============ Q0：地面 / 地砖 / 木板 / 花纹钢板 ============
+  (function q0() {
+    const ox = 0, oy = 0;
+    c.fillStyle = cssHex(shade(color, 0.92)); c.fillRect(ox, oy, Q, Q);
+    if (style === 'wood') {
+      for (let r = 0; r < 8; r++) {
+        const y = oy + r * 32, tone = 0.92 + R() * 0.16;
+        c.fillStyle = cssHex(shade(color, tone)); c.fillRect(ox, y, Q, 32);
+        c.fillStyle = cssA(0x000000, 0.32); c.fillRect(ox, y, Q, 2.5);
+        c.fillStyle = cssA(0xffffff, 0.10); c.fillRect(ox, y + 3, Q, 1.5);
+        for (let k = 0; k < 9; k++) {
+          const gy = y + rnd(5, 29); c.strokeStyle = cssA(R() < 0.5 ? 0x000000 : 0xffffff, rnd(0.05, 0.13)); c.lineWidth = 1;
+          c.beginPath(); c.moveTo(ox + rnd(0, 60), gy);
+          for (let x = 20; x <= Q; x += 32) c.lineTo(ox + x, gy + Math.sin(x * 0.05 + r) * 2.2);
+          c.stroke();
+        }
+        const jx = ox + ((r * 97 + 41) % (Q - 30)) + 10; c.fillStyle = cssA(0x000000, 0.45); c.fillRect(jx, y + 2, 3, 28);
+        c.fillStyle = cssA(0xffe7b0, 0.16); c.fillRect(jx + 3, y + 2, 1, 28);
+      }
+    } else if (style === 'metal' || style === 'industrial' || style === 'modern') {
+      c.fillStyle = cssHex(shade(color, 0.97)); c.fillRect(ox, oy, Q, Q);
+      // 2×2 钢板 + 菱形防滑凸纹
+      for (let gy = 0; gy < 2; gy++) for (let gx = 0; gx < 2; gx++) {
+        const tx = ox + gx * 128, ty = oy + gy * 128;
+        c.fillStyle = cssHex(shade(color, 0.95 + ((gx + gy) % 2) * 0.05)); c.fillRect(tx + 2, ty + 2, 124, 124);
+        c.fillStyle = cssA(0x000000, 0.34); c.fillRect(tx, ty, 128, 2); c.fillRect(tx, ty, 2, 128);
+        c.fillStyle = cssA(0xffffff, 0.10); c.fillRect(tx + 2, ty + 2, 124, 1.5);
+        for (let ry = 10; ry < 122; ry += 14) for (let rx = 10; rx < 122; rx += 14) {
+          const dir = ((rx + ry) / 14 | 0) % 2 === 0;
+          c.strokeStyle = cssA(dir ? 0xffffff : 0x000000, dir ? 0.16 : 0.22); c.lineWidth = 2.2;
+          c.beginPath(); c.moveTo(tx + rx - 3, ty + ry + (dir ? 2 : -2)); c.lineTo(tx + rx + 3, ty + ry + (dir ? -2 : 2)); c.stroke();
+        }
+        c.fillStyle = cssA(0x000000, 0.45);
+        [[8, 8], [120, 8], [8, 120], [120, 120]].forEach(p => { c.beginPath(); c.arc(tx + p[0], ty + p[1], 3.2, 0, 6.3); c.fill(); });
+      }
+      for (let i = 0; i < 5; i++) { const sx = ox + rnd(10, 240), sy = oy + rnd(10, 240); line(sx, sy, sx + rnd(-40, 40), sy + rnd(-40, 40), 0xffffff, 0.13, 1.2); }
+      speckle(ox, oy, 140, 0x000000, 0xffffff, 2);
+    } else {
+      // 石砖 / 混凝土 / 灰泥 / 砂岩 / 雪地：4×4 石板错缝
+      const rows = 8, bh = 32;
+      for (let r = 0; r < rows; r++) {
+        const off = (r % 2) * 32;
+        for (let j = -1; j < 5; j++) {
+          const bx = ox + off + j * 64, by = oy + r * bh;
+          if (bx >= ox + Q) continue;
+          const t = 0.9 + R() * 0.16;
+          c.fillStyle = cssHex(shade(color, t));
+          c.fillRect(Math.max(ox, bx + 1.5), by + 1.5, Math.min(61, Q - (bx - ox)), bh - 3);
+          if (bx >= ox - 1) { c.fillStyle = cssA(0xffffff, 0.09); c.fillRect(bx + 2, by + 2, 58, 1.5); }
+          c.fillStyle = cssA(0x000000, 0.16); c.fillRect(bx + 2, by + bh - 4, 58, 2);
+          if (R() < 0.22) poly([[bx + 3, by + 2], [bx + 13, by + 2], [bx + 3, by + 13]]), (c.fillStyle = cssHex(shade(color, 0.62)), c.fill());
+        }
+      }
+      c.strokeStyle = cssA(0x000000, 0.34); c.lineWidth = 1.5;
+      for (let r = 0; r <= 8; r++) { c.beginPath(); c.moveTo(ox, oy + r * 32); c.lineTo(ox + Q, oy + r * 32); c.stroke(); }
+      speckle(ox, oy, 420, 0x000000, 0xffffff, 3);
+      crack(ox, oy, 0x000000, 0.32); crack(ox, oy, 0x000000, 0.22);
+      if (style === 'modern') { c.save(); c.beginPath(); c.rect(ox, oy, Q, Q); c.clip(); const g = c.createLinearGradient(ox, oy, ox + Q, oy + Q); g.addColorStop(0.25, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255,0.18)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(ox, oy, Q, Q); c.restore(); }
+      if (style === 'sandstone') { for (let y = 6; y < Q; y += 11) { c.strokeStyle = cssA(0x6b4a22, 0.12); c.lineWidth = 1.5; c.beginPath(); for (let x = 0; x <= Q; x += 16) c.lineTo(ox + x, oy + y + Math.sin(x * 0.06 + y) * 2.4); c.stroke(); } }
+    }
+  })();
+
+  // ============ Q1：墙体（按主题区分结构） ============
+  (function q1() {
+    const ox = Q, oy = 0;   // 图集右上分区（pixelGeo q=1: qx=0.5, qy=0）
+    c.fillStyle = cssHex(shade(color, 0.56)); c.fillRect(ox, oy, Q, Q);
+    if (style === 'brick') {
+      const bh = 32, bw = 64;
+      for (let r = 0; r < 8; r++) {
+        const off = (r % 2) * 32;
+        for (let j = -1; j < 5; j++) {
+          const bx = ox + off + j * bw + 2, by = oy + r * bh + 2, w = bw - 4, h = bh - 4;
+          if (bx > ox + Q) continue;
+          let tc = color; if (R() < 0.12) tc = mixColor(color, 0x9a5a3c, 0.35); else if (R() < 0.1) tc = mixColor(color, 0x3c3a42, 0.3);
+          c.fillStyle = cssHex(shade(tc, 0.84 + R() * 0.28)); c.fillRect(bx, by, w, h);
+          c.fillStyle = cssA(0xffffff, 0.13); c.fillRect(bx + 1, by + 1, w - 2, 2);
+          c.fillStyle = cssA(0x000000, 0.22); c.fillRect(bx + 1, by + h - 3, w - 2, 3);
+          if (R() < 0.12) { c.fillStyle = cssHex(shade(color, 0.55)); c.fillRect(bx + rnd(2, w - 10), by + rnd(2, h - 8), rnd(3, 8), rnd(2, 5)); }
+        }
+      }
+      for (let i = 0; i < 6; i++) { const x = ox + rnd(10, 246); const g = c.createLinearGradient(0, oy, 0, oy + Q); g.addColorStop(0, cssA(0x000000, 0)); g.addColorStop(1, cssA(0x000000, rnd(0.10, 0.2))); c.fillStyle = g; c.fillRect(x, oy, rnd(4, 12), Q); }
+      grime(ox, oy, 44, 0x1c2018, 0.28);
+      for (let i = 0; i < 3; i++) { c.fillStyle = cssA(0x3f5a30, 0.14); c.beginPath(); c.ellipse(ox + rnd(10, 240), oy + Q - rnd(4, 26), rnd(12, 30), rnd(4, 10), 0, 0, 6.3); c.fill(); }
+      speckle(ox, oy, 190, 0x000000, 0xffffff, 2.4);
+    } else if (style === 'stone') {
+      for (let r = 0; r < 4; r++) {
+        const by = oy + r * 64; let x = ox - (r % 2) * 28;
+        while (x < ox + Q) {
+          const w = [76, 58, 88, 66][((R() * 4) | 0)];
+          const t = 0.82 + R() * 0.26;
+          c.fillStyle = cssHex(shade(color, t)); c.fillRect(x + 2, by + 2, w - 4, 60);
+          c.fillStyle = cssA(0xffffff, 0.13); c.fillRect(x + 3, by + 3, w - 6, 2);
+          c.fillStyle = cssA(0x000000, 0.25); c.fillRect(x + 3, by + 57, w - 6, 3);
+          c.fillStyle = cssA(0x000000, 0.08); c.fillRect(x + w - 6, by + 4, 3, 56);
+          for (let k = 0; k < 5; k++) { const cxx = x + rnd(6, w - 8), cyy = by + rnd(8, 54); line(cxx, cyy, cxx + rnd(-8, 10), cyy + rnd(-8, 10), R() < 0.5 ? 0x000000 : 0xffffff, 0.12, 1.2); }
+          x += w;
+        }
+      }
+      speckle(ox, oy, 280, 0x000000, 0xffffff, 3);
+      crack(ox, oy, 0x000000, 0.34); grime(ox, oy, 52, 0x1a201c, 0.30);
+      for (let i = 0; i < 5; i++) { c.fillStyle = cssA(0x3b5a34, 0.13); c.beginPath(); c.ellipse(ox + rnd(0, 250), oy + rnd(Q - 34, Q), rnd(16, 34), rnd(6, 14), 0, 0, 6.3); c.fill(); }
+    } else if (style === 'concrete' || style === 'industrial') {
+      c.fillStyle = cssHex(shade(color, 0.96));
+      for (let gx = 0; gx < 4; gx++) { c.fillStyle = cssHex(shade(color, 0.91 + (gx % 2) * 0.07)); c.fillRect(ox + gx * 64 + 1, oy, 62, Q); }
+      for (let gy = 0; gy <= 4; gy++) { c.fillStyle = cssA(0x000000, 0.32); c.fillRect(ox, oy + gy * 64, Q, 2.5); c.fillStyle = cssA(0xffffff, 0.09); c.fillRect(ox, oy + gy * 64 + 2.5, Q, 1.5); }
+      for (let gy = 0; gy < 4; gy++) for (let gx = 0; gx < 4; gx++) {
+        const hx = ox + gx * 64 + 32, hy = oy + gy * 64 + 22;
+        c.fillStyle = cssA(0x000000, 0.5); c.beginPath(); c.arc(hx, hy, 4, 0, 6.3); c.fill();
+        c.fillStyle = cssA(0xffffff, 0.16); c.beginPath(); c.arc(hx - 1, hy - 1, 1.6, 0, 6.3); c.fill();
+        if (R() < 0.6) { const g = c.createLinearGradient(0, hy, 0, hy + rnd(30, 64)); g.addColorStop(0, cssA(0x1b1d1c, 0.22)); g.addColorStop(1, cssA(0x1b1d1c, 0)); c.fillStyle = g; c.fillRect(hx - 3, hy, 6, 60); }
+      }
+      if (style === 'industrial') {
+        // 工业钢构：中部钢梁腰线 + 铆钉
+        c.fillStyle = cssHex(shade(color, 0.52)); c.fillRect(ox, oy + 108, Q, 40);
+        c.fillStyle = cssA(0xffffff, 0.16); c.fillRect(ox, oy + 108, Q, 3);
+        c.fillStyle = cssA(0x000000, 0.42); c.fillRect(ox, oy + 144, Q, 4);
+        for (let rx = 12; rx < Q; rx += 24) { c.fillStyle = cssA(0x000000, 0.55); c.beginPath(); c.arc(ox + rx, oy + 128, 4, 0, 6.3); c.fill(); c.fillStyle = cssA(0xffffff, 0.22); c.beginPath(); c.arc(ox + rx - 1.2, oy + 126.8, 1.6, 0, 6.3); c.fill(); }
+        for (let i = 0; i < 4; i++) { const sx = ox + rnd(10, 240), sy = oy + rnd(20, 100); line(sx, sy, sx + rnd(-30, 30), sy + rnd(12, 40), 0x7a4a22, 0.22, 2); }
+      }
+      for (let i = 0; i < 5; i++) { const sx = ox + rnd(10, 240), sy = oy + rnd(10, 240); line(sx, sy, sx + rnd(-36, 36), sy + rnd(-24, 24), 0x000000, 0.14, 1.4); }
+      speckle(ox, oy, 500, 0x000000, 0xffffff, 2.8); crack(ox, oy, 0x000000, 0.32); grime(ox, oy, 46, 0x181a1a, 0.26);
+    } else if (style === 'metal') {
+      // 竖向波纹钢板：亮暗竖条 + 水平接缝 + 铆钉 + 锈迹
+      for (let x = 0; x < Q; x += 16) {
+        const g = c.createLinearGradient(ox + x, 0, ox + x + 16, 0);
+        g.addColorStop(0, cssHex(shade(color, 0.72))); g.addColorStop(0.28, cssHex(shade(color, 1.06)));
+        g.addColorStop(0.55, cssHex(shade(color, 0.98))); g.addColorStop(0.82, cssHex(shade(color, 0.78))); g.addColorStop(1, cssHex(shade(color, 0.66)));
+        c.fillStyle = g; c.fillRect(ox + x, oy, 16, Q);
+      }
+      for (let gy = 0; gy < 2; gy++) {
+        const sy = oy + gy * 128; c.fillStyle = cssA(0x000000, 0.45); c.fillRect(ox, sy, Q, 4); c.fillStyle = cssA(0xffffff, 0.16); c.fillRect(ox, sy + 4, Q, 1.5);
+        for (let rx = 8; rx < Q; rx += 24) { c.fillStyle = cssA(0x000000, 0.5); c.beginPath(); c.arc(ox + rx, sy + 14, 3.4, 0, 6.3); c.fill(); c.fillStyle = cssA(0xffffff, 0.25); c.beginPath(); c.arc(ox + rx - 1, sy + 13, 1.2, 0, 6.3); c.fill(); }
+      }
+      for (let i = 0; i < 6; i++) { const rx = ox + rnd(8, 246), ry = oy + rnd(0, 170); const g = c.createLinearGradient(0, ry, 0, ry + rnd(30, 90)); g.addColorStop(0, cssA(0x8a4a1c, 0.32)); g.addColorStop(1, cssA(0x6b3a1a, 0)); c.fillStyle = g; c.fillRect(rx, ry, rnd(3, 9), 90); }
+      for (let i = 0; i < 5; i++) { const sx = ox + rnd(8, 240), sy = oy + rnd(10, 240); line(sx, sy, sx + rnd(-26, 26), sy + rnd(-18, 18), 0xffffff, 0.15, 1.1); }
+      grime(ox, oy, 30, 0x101418, 0.34);
+    } else if (style === 'wood') {
+      for (let r = 0; r < 8; r++) {
+        const y = oy + r * 32, tone = 0.84 + R() * 0.26;
+        const g = c.createLinearGradient(0, y, 0, y + 32); g.addColorStop(0, cssHex(shade(color, tone * 1.12))); g.addColorStop(1, cssHex(shade(color, tone * 0.78)));
+        c.fillStyle = g; c.fillRect(ox, y, Q, 32);
+        c.fillStyle = cssA(0x000000, 0.42); c.fillRect(ox, y, Q, 3.5); c.fillStyle = cssA(0xffe2b0, 0.13); c.fillRect(ox, y + 3.5, Q, 1.5);
+        for (let k = 0; k < 6; k++) { const gy = y + rnd(7, 28); c.strokeStyle = cssA(R() < 0.55 ? 0x000000 : 0xffffff, rnd(0.06, 0.15)); c.lineWidth = 1; c.beginPath(); c.moveTo(ox, gy); for (let x = 16; x <= Q; x += 16) c.lineTo(ox + x, gy + Math.sin(x * 0.045 + r * 1.3 + k) * 2.4); c.stroke(); }
+        if (R() < 0.5) { const kx = ox + rnd(24, 220), ky = y + rnd(10, 24); c.fillStyle = cssA(0x000000, 0.32); c.beginPath(); c.ellipse(kx, ky, 5.5, 3.2, 0, 0, 6.3); c.fill(); c.strokeStyle = cssA(0x000000, 0.22); c.lineWidth = 1; c.beginPath(); c.ellipse(kx, ky, 10, 5.6, 0, 0, 6.3); c.stroke(); }
+        c.fillStyle = cssA(0x000000, 0.5); c.beginPath(); c.arc(ox + 10, y + 16, 2.2, 0, 6.3); c.fill(); c.beginPath(); c.arc(ox + Q - 10, y + 16, 2.2, 0, 6.3); c.fill();
+      }
+      grime(ox, oy, 34, 0x14180f, 0.30);
+    } else if (style === 'plaster') {
+      c.fillStyle = cssHex(shade(color, 0.97)); c.fillRect(ox, oy, Q, Q);
+      for (let i = 0; i < 70; i++) { c.fillStyle = cssA(R() < 0.5 ? 0xffffff : 0x000000, rnd(0.025, 0.07)); c.beginPath(); c.ellipse(ox + rnd(0, Q), oy + rnd(0, Q), rnd(8, 34), rnd(5, 18), rnd(0, 3), 0, 6.3); c.fill(); }
+      c.strokeStyle = cssA(0x3a2f22, 0.45); c.lineWidth = 1.4; c.beginPath(); c.moveTo(ox + 38, oy + 24); c.lineTo(ox + 52, oy + 50); c.lineTo(ox + 44, oy + 76); c.lineTo(ox + 62, oy + 98); c.stroke();
+      c.beginPath(); c.moveTo(ox + 176, oy + 130); c.lineTo(ox + 190, oy + 154); c.lineTo(ox + 174, oy + 180); c.stroke();
+      // 剥落灰泥露出红砖
+      c.save(); c.beginPath(); c.moveTo(ox + 142, oy + 190); c.lineTo(ox + 180, oy + 172); c.lineTo(ox + 226, oy + 186); c.lineTo(ox + 240, oy + 232); c.lineTo(ox + 148, oy + 244); c.closePath(); c.clip();
+      c.fillStyle = cssHex(mixColor(color, 0x9c5540, 0.62)); c.fillRect(ox + 140, oy + 168, 104, 88);
+      for (let r = 0; r < 4; r++) for (let j = -1; j < 4; j++) { c.fillStyle = cssA(0x000000, 0.28); c.fillRect(ox + 142 + j * 30 + (r % 2) * 14, oy + 174 + r * 18, 26, 2); }
+      c.restore();
+      c.strokeStyle = cssA(0x000000, 0.35); c.lineWidth = 2; c.beginPath(); c.moveTo(ox + 142, oy + 190); c.lineTo(ox + 180, oy + 172); c.lineTo(ox + 226, oy + 186); c.lineTo(ox + 240, oy + 232); c.lineTo(ox + 148, oy + 244); c.stroke();
+      speckle(ox, oy, 300, 0x000000, 0xffffff, 2.4); grime(ox, oy, 40, 0x2a241a, 0.22);
+    } else if (style === 'sandstone') {
+      for (let r = 0; r < 4; r++) {
+        const by = oy + r * 64; let x = ox - (r % 2) * 36;
+        while (x < ox + Q) {
+          const w = [92, 72, 108, 80][((R() * 4) | 0)];
+          c.fillStyle = cssHex(shade(color, 0.84 + R() * 0.24)); c.fillRect(x + 2, by + 2, w - 4, 60);
+          c.fillStyle = cssA(0xffffff, 0.10); c.fillRect(x + 2, by + 2, w - 4, 2.5); c.fillStyle = cssA(0x000000, 0.22); c.fillRect(x + 2, by + 58, w - 4, 4);
+          for (let yy = by + 10; yy < by + 58; yy += 9) { c.strokeStyle = cssA(0x6d4a20, 0.16); c.lineWidth = 1.4; c.beginPath(); for (let xx = x + 2; xx <= x + w - 4; xx += 12) c.lineTo(xx, yy + Math.sin(xx * 0.08 + yy) * 2.2); c.stroke(); }
+          x += w;
+        }
+      }
+      speckle(ox, oy, 480, 0x3a2a14, 0xffffff, 3.2); crack(ox, oy, 0x3a2814, 0.35); grime(ox, oy, 46, 0x5a3f1e, 0.28);
+    } else if (style === 'snow') {
+      c.fillStyle = cssHex(mixColor(color, 0xd8e6f2, 0.32)); c.fillRect(ox, oy, Q, Q);
+      for (let gx = 0; gx < 4; gx++) { c.fillStyle = cssA(gx % 2 ? 0xffffff : 0x8fa6bc, 0.10); c.fillRect(ox + gx * 64, oy, 64, Q); c.fillStyle = cssA(0x243a52, 0.32); c.fillRect(ox + gx * 64, oy, 2.5, Q); }
+      for (let gy = 0; gy < 4; gy++) { c.fillStyle = cssA(0x243a52, 0.28); c.fillRect(ox, oy + gy * 64, Q, 2.5); c.fillStyle = cssA(0xffffff, 0.22); c.fillRect(ox, oy + gy * 64 + 2.5, Q, 2); }
+      for (let i = 0; i < 150; i++) { c.fillStyle = cssA(0xffffff, rnd(0.12, 0.4)); c.beginPath(); c.arc(ox + rnd(0, Q), oy + rnd(0, Q), rnd(1, 3.2), 0, 6.3); c.fill(); }
+      speckle(ox, oy, 220, 0x30506e, 0xffffff, 2.6); crack(ox, oy, 0x2b4763, 0.3);
+      // 檐口冰棱
+      for (let i = 0; i < 16; i++) { const ix = ox + 6 + i * 16 + rnd(-4, 4), len = rnd(12, 34); poly([[ix - 4, oy + Q - 4], [ix + 4, oy + Q - 4], [ix + rnd(-2, 2), oy + Q - 4 + len]]); c.fillStyle = cssA(0xdff2ff, 0.6); c.fill(); }
+      grime(ox, oy, 30, 0x4a6a86, 0.18);
+    } else if (style === 'modern') {
+      // 现代幕墙：4×4 玻璃窗格 + 深色窗框 + 反光斜纹 + 少量暖色亮灯
+      const pane = 64;
+      for (let gy = 0; gy < 4; gy++) for (let gx = 0; gx < 4; gx++) {
+        const px = ox + gx * pane + 3, py = oy + gy * pane + 3, pw = pane - 6, ph = pane - 6;
+        const lit = R() < 0.18;
+        const g = c.createLinearGradient(px, py, px + pw, py + ph);
+        const glass = lit ? mixColor(color, 0xffd98a, 0.55) : mixColor(color, 0x7fb2e0, 0.34);
+        g.addColorStop(0, cssHex(shade(glass, 1.30))); g.addColorStop(0.5, cssHex(shade(glass, 0.94))); g.addColorStop(1, cssHex(shade(glass, 0.66)));
+        c.fillStyle = g; c.fillRect(px, py, pw, ph);
+        c.save(); c.beginPath(); c.rect(px, py, pw, ph); c.clip();
+        c.fillStyle = cssA(0xffffff, 0.20); c.beginPath(); c.moveTo(px - 10, py + 30); c.lineTo(px + 22, py - 8); c.lineTo(px + 42, py - 8); c.lineTo(px - 10, py + 58); c.closePath(); c.fill();
+        c.fillStyle = cssA(0x0c1a26, 0.25); c.fillRect(px, py + ph - 8, pw, 8);
+        c.restore();
+        c.fillStyle = cssA(0xffffff, 0.16); c.fillRect(px, py, pw, 1.6); c.fillRect(px, py, 1.6, ph);
+        c.fillStyle = cssA(0x000000, 0.4); c.fillRect(px, py + ph - 1.6, pw, 2); c.fillRect(px + pw - 1.6, py, 2, ph);
+      }
+      for (let gx = 0; gx <= 4; gx++) { c.fillStyle = cssHex(shade(color, 0.36)); c.fillRect(ox + gx * pane - 2, oy, 5, Q); }
+      for (let gy = 0; gy <= 4; gy++) { c.fillStyle = cssHex(shade(color, 0.32)); c.fillRect(ox, oy + gy * pane - 2, Q, 5); c.fillStyle = cssA(0xffffff, 0.13); c.fillRect(ox, oy + gy * pane - 2, Q, 1.2); }
+      grime(ox, oy, 36, 0x0a121a, 0.22);
+    } else {
+      // 未知主题兜底：原有像素砖
+      for (let r = 0; r < 8; r++) for (let j = 0; j < 4; j++) { c.fillStyle = cssHex(shade(color, (r + j) % 2 ? 0.96 : 0.86)); c.fillRect(ox + j * 64 + 2, oy + r * 32 + 2, 60, 28); }
+    }
+  })();
+
+  // ============ Q2：金属板 / 木箱 / 预制板（通用道具面） ============
+  (function q2() {
+    const ox = Q, oy = Q;
+    if (style === 'wood') {
+      // 木箱：竖板 + 上下横档 + 铆钉
+      c.fillStyle = cssHex(shade(color, 0.86)); c.fillRect(ox, oy, Q, Q);
+      for (let gx = 0; gx < 6; gx++) {
+        const x = ox + gx * 43, t = 0.86 + R() * 0.22;
+        c.fillStyle = cssHex(shade(color, t)); c.fillRect(x + 1.5, oy, 40, Q);
+        c.fillStyle = cssA(0x000000, 0.38); c.fillRect(x, oy, 3, Q);
+        for (let k = 0; k < 5; k++) { const gxp = x + rnd(6, 36); c.strokeStyle = cssA(0x000000, rnd(0.05, 0.12)); c.lineWidth = 1; c.beginPath(); c.moveTo(gxp, oy); for (let y = 12; y <= Q; y += 18) c.lineTo(gxp + Math.sin(y * 0.05 + gx) * 2, oy + y); c.stroke(); }
+      }
+      for (const by of [oy + 14, oy + Q - 38]) { c.fillStyle = cssHex(shade(color, 0.66)); c.fillRect(ox, by, Q, 24); c.fillStyle = cssA(0xffffff, 0.14); c.fillRect(ox, by, Q, 2.4); c.fillStyle = cssA(0x000000, 0.4); c.fillRect(ox, by + 22, Q, 3); for (let nx = 14; nx < Q; nx += 32) { c.fillStyle = cssA(0x1c1c1c, 0.7); c.beginPath(); c.arc(ox + nx, by + 12, 3, 0, 6.3); c.fill(); } }
+      c.strokeStyle = cssA(0x000000, 0.45); c.lineWidth = 6; c.strokeRect(ox + 3, oy + 3, Q - 6, Q - 6);
+    } else if (style === 'stone' || style === 'sandstone') {
+      // 石/砂岩：粗砌块 + 铁箍铆钉
+      for (let r = 0; r < 4; r++) for (let j = 0; j < 2; j++) { const bx = ox + j * 128 + (r % 2 ? 0 : 0), by = oy + r * 64; c.fillStyle = cssHex(shade(color, 0.84 + R() * 0.24)); c.fillRect(bx + 2, by + 2, 124, 60); c.fillStyle = cssA(0xffffff, 0.10); c.fillRect(bx + 2, by + 2, 124, 2.5); c.fillStyle = cssA(0x000000, 0.26); c.fillRect(bx + 2, by + 58, 124, 4); }
+      c.fillStyle = cssA(0x2e2a24, 0.55); c.fillRect(ox + 10, oy + 96, Q - 20, 18); c.fillRect(ox + 10, oy + 184, Q - 20, 18);
+      for (let nx = 30; nx < Q - 14; nx += 42) for (const ny of [oy + 105, oy + 193]) { c.fillStyle = cssA(0x111111, 0.6); c.beginPath(); c.arc(ox + nx, ny, 3.2, 0, 6.3); c.fill(); c.fillStyle = cssA(0xffffff, 0.25); c.beginPath(); c.arc(ox + nx - 1, ny - 1, 1.2, 0, 6.3); c.fill(); }
+      speckle(ox, oy, 260, 0x000000, 0xffffff, 2.6);
+    } else if (style === 'concrete') {
+      // 预制混凝土板：2×2 板缝 + 吊装孔 + 水渍
+      c.fillStyle = cssHex(shade(color, 0.95)); c.fillRect(ox, oy, Q, Q);
+      for (let gy = 0; gy < 2; gy++) for (let gx = 0; gx < 2; gx++) {
+        const px = ox + gx * 128, py = oy + gy * 128;
+        c.fillStyle = cssHex(shade(color, 0.9 + R() * 0.12)); c.fillRect(px + 2, py + 2, 124, 124);
+        c.fillStyle = cssA(0x000000, 0.36); c.fillRect(px, py, 128, 3); c.fillRect(px, py, 3, 128);
+        c.fillStyle = cssA(0xffffff, 0.10); c.fillRect(px + 3, py + 3, 122, 1.6);
+        for (const hx of [px + 24, px + 104]) for (const hy of [py + 24, py + 104]) { c.fillStyle = cssA(0x000000, 0.45); c.beginPath(); c.arc(hx, hy, 4.2, 0, 6.3); c.fill(); c.fillStyle = cssA(0xffffff, 0.16); c.beginPath(); c.arc(hx - 1, hy - 1, 1.5, 0, 6.3); c.fill(); }
+        for (let i = 0; i < 2; i++) { const g = c.createLinearGradient(0, py + 28, 0, py + 110); g.addColorStop(0, cssA(0x222426, 0.18)); g.addColorStop(1, cssA(0x222426, 0)); c.fillStyle = g; c.fillRect(px + rnd(18, 100), py + 26, rnd(4, 8), 86); }
+      }
+      speckle(ox, oy, 360, 0x000000, 0xffffff, 2.4); crack(ox, oy, 0x000000, 0.3);
+    } else if (style === 'plaster') {
+      c.fillStyle = cssHex(shade(color, 0.95)); c.fillRect(ox, oy, Q, Q);
+      for (let i = 0; i < 46; i++) { c.fillStyle = cssA(R() < 0.5 ? 0xffffff : 0x000000, rnd(0.03, 0.08)); c.beginPath(); c.ellipse(ox + rnd(0, Q), oy + rnd(0, Q), rnd(10, 36), rnd(6, 20), rnd(0, 3), 0, 6.3); c.fill(); }
+      c.strokeStyle = cssA(0x3a2f22, 0.4); c.lineWidth = 1.4; c.beginPath(); c.moveTo(ox + 60, oy + 30); c.lineTo(ox + 72, oy + 66); c.lineTo(ox + 58, oy + 94); c.stroke();
+      for (let nx = 16; nx < Q; nx += 56) for (const ny of [oy + 14, oy + Q - 14]) { c.fillStyle = cssA(0x000000, 0.5); c.beginPath(); c.arc(ox + nx, ny, 2.6, 0, 6.3); c.fill(); c.fillStyle = cssA(0xffffff, 0.2); c.beginPath(); c.arc(ox + nx - 1, ny - 1, 1, 0, 6.3); c.fill(); }
+      speckle(ox, oy, 260, 0x000000, 0xffffff, 2.4);
+    } else if (style === 'snow') {
+      c.fillStyle = cssHex(mixColor(color, 0xcfe2f2, 0.26)); c.fillRect(ox, oy, Q, Q);
+      c.fillStyle = cssA(0x26435e, 0.3); c.fillRect(ox, oy + 126, Q, 3); c.fillRect(ox + 126, oy, 3, Q);
+      c.fillStyle = cssA(0xffffff, 0.14); c.fillRect(ox, oy + 129, Q, 2); c.fillRect(ox + 129, oy, 2, Q);
+      for (let i = 0; i < 80; i++) { c.fillStyle = cssA(0xffffff, rnd(0.12, 0.36)); c.beginPath(); c.ellipse(ox + rnd(0, Q), oy + rnd(0, Q), rnd(4, 18), rnd(2, 8), 0, 0, 6.3); c.fill(); }
+      for (let i = 0; i < 6; i++) { c.fillStyle = cssA(0x7a9ab6, 0.2); c.beginPath(); c.ellipse(ox + rnd(0, Q), oy + rnd(0, Q), rnd(12, 30), rnd(4, 9), 0, 0, 6.3); c.fill(); }
+      speckle(ox, oy, 160, 0x3c5c7a, 0xffffff, 2.4);
+    } else if (style === 'modern') {
+      // 铝塑板/金属幕墙：2×2 分格 + 竖向拉丝 + 反光渐变
+      for (let gy = 0; gy < 2; gy++) for (let gx = 0; gx < 2; gx++) {
+        const px = ox + gx * 128, py = oy + gy * 128;
+        const g = c.createLinearGradient(px, py, px, py + 128);
+        g.addColorStop(0, cssHex(shade(mixColor(color, 0xdfeaf4, 0.2), 1.22))); g.addColorStop(0.5, cssHex(shade(color, 0.98))); g.addColorStop(1, cssHex(shade(color, 0.72)));
+        c.fillStyle = g; c.fillRect(px + 2, py + 2, 124, 124);
+        for (let k = 0; k < 40; k++) { c.strokeStyle = cssA(R() < 0.5 ? 0xffffff : 0x000000, rnd(0.03, 0.09)); c.lineWidth = 1; const lx = px + rnd(4, 124); c.beginPath(); c.moveTo(lx, py + 3); c.lineTo(lx, py + 127); c.stroke(); }
+        c.fillStyle = cssA(0x000000, 0.4); c.fillRect(px, py, 128, 3); c.fillRect(px, py, 3, 128);
+        c.fillStyle = cssA(0xffffff, 0.22); c.fillRect(px + 3, py + 3, 122, 2);
+      }
+      for (const p of [[10, 10], [118, 10], [10, 118], [118, 118], [10, 74], [118, 74], [74, 10], [74, 118], [74, 74]]) { c.fillStyle = cssA(0x000000, 0.45); c.beginPath(); c.arc(ox + p[0] + 20, oy + p[1] + 20, 2.4, 0, 6.3); c.fill(); }
+      grime(ox, oy, 30, 0x0b1620, 0.16);
+    } else {
+      // 金属板（brick/metal/industrial/sandstone）：2×2 钢板 + 折边 + 铆钉 + 划痕/锈迹
+      for (let gy = 0; gy < 2; gy++) for (let gx = 0; gx < 2; gx++) {
+        const px = ox + gx * 128, py = oy + gy * 128;
+        const g = c.createLinearGradient(px, py, px, py + 128);
+        g.addColorStop(0, cssHex(shade(color, 1.14))); g.addColorStop(0.5, cssHex(shade(color, 0.97))); g.addColorStop(1, cssHex(shade(color, 0.78)));
+        c.fillStyle = g; c.fillRect(px + 2, py + 2, 124, 124);
+        c.fillStyle = cssA(0x000000, 0.42); c.fillRect(px, py, 128, 3); c.fillRect(px, py, 3, 128);
+        c.fillStyle = cssA(0xffffff, 0.18); c.fillRect(px + 3, py + 3, 122, 2); c.fillRect(px + 3, py + 3, 2, 122);
+        for (const p of [[14, 14], [112, 14], [14, 112], [112, 112]]) { c.fillStyle = cssA(0x000000, 0.52); c.beginPath(); c.arc(px + p[0], py + p[1], 3.4, 0, 6.3); c.fill(); c.fillStyle = cssA(0xffffff, 0.28); c.beginPath(); c.arc(px + p[0] - 1.1, py + p[1] - 1.1, 1.4, 0, 6.3); c.fill(); }
+        c.fillStyle = cssA(0x000000, 0.25); c.fillRect(px + 64, py + 3, 2, 122);
+      }
+      for (let i = 0; i < 6; i++) { const sx = ox + rnd(10, 240), sy = oy + rnd(10, 240); line(sx, sy, sx + rnd(-36, 36), sy + rnd(-28, 28), 0xffffff, rnd(0.08, 0.2), 1.2); }
+      for (let i = 0; i < 4; i++) { const rx = ox + rnd(12, 234), ry = oy + rnd(30, 200); const g = c.createLinearGradient(0, ry, 0, ry + rnd(24, 60)); g.addColorStop(0, cssA(0x7a421a, 0.3)); g.addColorStop(1, cssA(0x5c3318, 0)); c.fillStyle = g; c.fillRect(rx, ry, rnd(3, 8), 62); }
+      speckle(ox, oy, 220, 0x000000, 0xffffff, 2.4); grime(ox, oy, 26, 0x101214, 0.28);
+    }
+  })();
+
+  // ============ Q3：警示斜纹 / 沙袋编织（斜纹 + 麻布经纬 + 磨损） ============
+  (function q3() {
+    const ox = 0, oy = Q;   // 图集左下分区（pixelGeo q=3: qx=0, qy=0.5）
+    c.fillStyle = cssHex(shade(color, 0.58)); c.fillRect(ox, oy, Q, Q);
+    c.save(); c.beginPath(); c.rect(ox, oy, Q, Q); c.clip();
+    c.translate(ox + Q / 2, oy + Q / 2); c.rotate(-Math.PI / 4);
+    for (let x = -320; x < 320; x += 64) {
+      c.fillStyle = cssHex(shade(color, 1.04)); c.fillRect(x, -320, 32, 640);
+      c.fillStyle = cssA(0xffffff, 0.12); c.fillRect(x + 2, -320, 3, 640);
+      c.fillStyle = cssA(0x000000, 0.22); c.fillRect(x + 29, -320, 3, 640);
+    }
+    c.restore();
+    // 麻布经纬
+    for (let i = 0; i < Q; i += 6) {
+      c.fillStyle = cssA(0x000000, 0.08); c.fillRect(ox, oy + i, Q, 1.4);
+      c.fillStyle = cssA(0xffffff, 0.06); c.fillRect(ox + i, oy, 1.4, Q);
+    }
+    for (let i = 0; i < 26; i++) { c.fillStyle = cssA(0x000000, rnd(0.06, 0.16)); c.beginPath(); c.ellipse(ox + rnd(0, Q), oy + rnd(0, Q), rnd(6, 26), rnd(3, 10), rnd(0, 3), 0, 6.3); c.fill(); }
+    for (let i = 0; i < 7; i++) { const sx = ox + rnd(6, 250), sy = oy + rnd(6, 250); line(sx, sy, sx + rnd(-28, 28), sy + rnd(-18, 18), 0x000000, 0.25, 1.5); }
+    c.fillStyle = cssA(0x000000, 0.34); c.fillRect(ox, oy, Q, 4); c.fillRect(ox, oy + Q - 5, Q, 5);
+    grime(ox, oy, 30, 0x141410, 0.25);
+  })();
+}
+function pixelSet(color, style) {
+  style = style || _pixStyle || 'metal';
+  const key = style + '|' + color;
+  let e = PIXC[key];
+  if (!e) {
+    // 第 104 批：高清主题贴图 —— 512² 图集绘制后拆成 4 张 256² 独立可平铺贴图（总像素不变）。
+    // 这样几何体 UV 可以直接按面尺寸重复（RepeatWrapping），修复此前图集 UV 取模后整面只采样到 1 个像素、墙面看起来纯色的问题。
+    const atlas = document.createElement('canvas'); atlas.width = atlas.height = 512;
+    pixDrawAtlas(atlas, color, style);
+    const mats = [];
+    for (let q = 0; q < 4; q++) {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+      const cx = cv.getContext('2d'); cx.imageSmoothingEnabled = false;
+      const sx = (q & 1) * 256, sy = (q >> 1) * 256;
+      cx.drawImage(atlas, sx, sy, 256, 256, 0, 0, 256, 256);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.magFilter = THREE.LinearFilter;
+      tex.minFilter = THREE.NearestMipmapLinearFilter;
+      tex.generateMipmaps = true;
+      tex.anisotropy = 8;
+      const mm = new THREE.MeshLambertMaterial({ color: 0xffffff, map: tex }); mm.__shared = true; mats.push(mm);
+    }
+    e = { tex: mats[0].map, mats, style, color, __shared: true };
+    PIXC[key] = e;
+    PIX_LRU.push(key);
+    // LRU：仅淘汰非当前地图构建中的旧贴图
+    let guard = 0;
+    while (PIX_LRU.length > PIX_CACHE_MAX && guard++ < 512) {
+      const old = PIX_LRU.shift();
+      if (!old || old === key) continue;
+      if (_pixMapKeys && _pixMapKeys.has(old)) { PIX_LRU.push(old); if (PIX_LRU.length > PIX_CACHE_MAX + 32) break; continue; }
+      const oe = PIXC[old]; if (!oe) continue;
+      try { oe.mats.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); } catch (err) { }
+      delete PIXC[old];
+    }
+  } else if (_pixMapKeys && !_pixMapKeys.has(key)) {
+    const li = PIX_LRU.indexOf(key); if (li >= 0) { PIX_LRU.splice(li, 1); PIX_LRU.push(key); }
   }
-  // 分区 1：像素砖墙（4 行错缝砖 + 暗色砖缝）
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const row = y >> 1;
-    const mortar = (y % 2 === 0) || ((x + (row % 2) * 2) % 4 === 0);
-    const col = mortar ? mixColor(color, 0x11161c, 0.46) : shade(color, ((x * 3 + y * 5) % 7 === 0) ? 1.10 : (((x + row) % 2) ? 0.98 : 0.89));
-    px(1, 0, x, y, col);
-  }
-  // 分区 2：铆接金属板（四边描边 + 四角铆钉高光 + 中缝 + 上亮下暗）
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const edge = x === 0 || y === 0 || x === N - 1 || y === N - 1;
-    const rivet = ((x === 1 || x === N - 2) && (y === 1 || y === N - 2));
-    const seam = x === 4 && y > 1 && y < N - 2;
-    let f = 0.97 - (y / N) * 0.07;
-    if (edge) f = 0.70; else if (rivet) f = 1.18; else if (seam) f = 0.72;
-    px(0, 1, x, y, shade(color, f));
-  }
-  // 分区 3：警示斜纹（亮暗相间斜条 + 上下暗边）
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const band = ((x + y) % 4) < 2;
-    let col = band ? shade(color, 0.92) : shade(color, 0.58);
-    if (y === 0 || y === N - 1) col = shade(color, 0.44);
-    px(1, 1, x, y, col);
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.magFilter = THREE.NearestFilter;
-  // 第 66 批：各项异性过滤 8x + 三线性 mip 过渡，大幅改善斜视角地面/墙面远处糊化与切换距离过近
-  tex.minFilter = THREE.NearestMipmapLinearFilter;
-  tex.generateMipmaps = true;
-  tex.anisotropy = 8;
-  const mats = [];
-  for (let q = 0; q < 4; q++) { const mm = new THREE.MeshLambertMaterial({ color: 0xffffff, map: tex }); mm.__shared = true; mats.push(mm); }
-  PIXC[color] = { tex, mats };
-  return PIXC[color];
+  if (_pixMapKeys) _pixMapKeys.add(key);
+  return e;
 }
 /* 8 个固定象限，避免像素出血 */
 let _pixShared = null;
@@ -97,11 +452,7 @@ function pixelShared() {
   for (let q = 0; q < 4; q++) {
     const mk = (unit, ru, rv) => {
       const g = unit.clone(); const uv = g.attributes.uv;
-      const qx = (q & 1) * 0.5, qy = (q >> 1) * 0.5, span = 0.492, inset = 0.004;
-      for (let i = 0; i < uv.count; i++) {
-        const tu = (uv.getX(i) * ru) % 1, tv = (uv.getY(i) * rv) % 1;
-        uv.setXY(i, qx + inset + tu * span, qy + inset + tv * span);
-      }
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * ru, uv.getY(i) * rv);   // 独立贴图直接平铺（RepeatWrapping）
       uv.needsUpdate = true; g.__shared = true; return g;
     };
     _pixShared.cyl.push(mk(UNIT_CYL, 2, 2));
@@ -115,18 +466,15 @@ function pixelGeo(quad, w, h, d) {
   if (PIXGEO[key]) return PIXGEO[key];
   const geo = UNIT_BOX.clone();
   const uv = geo.attributes.uv;
-  const qx = (quad & 1) * 0.5, qy = (quad >> 1) * 0.5, span = 0.492, inset = 0.004;
   const rep = n => Math.max(1, Math.min(14, Math.round(n / PIX_TILE)));
   const rx = rep(d), ry = rep(h), rz = rep(w), rd = rep(d);
-  // BoxGeometry 面序：+X -X +Y -Y +Z -Z，每面 4 个顶点
+  // BoxGeometry 面序：+X -X +Y -Y +Z -Z，每面 4 个顶点；UV 直接按面尺寸重复（0..ru / 0..rv），由贴图 RepeatWrapping 平铺
   const reps = [[rx, ry], [rx, ry], [rz, rd], [rz, rd], [rz, ry], [rz, ry]];
   for (let f = 0; f < 6; f++) {
     const ru = reps[f][0], rv = reps[f][1];
     for (let k = 0; k < 4; k++) {
       const i = f * 4 + k;
-      const u = uv.getX(i), v = uv.getY(i);
-      const tu = (u * ru + 1e-5) % 1, tv = (v * rv + 1e-5) % 1;
-      uv.setXY(i, qx + inset + tu * span, qy + inset + tv * span);
+      uv.setXY(i, uv.getX(i) * ru, uv.getY(i) * rv);
     }
   }
   uv.needsUpdate = true;
@@ -289,6 +637,16 @@ G.disposeMapGroup = function (group) {
       if (!m.__shared) { try { m.dispose(); } catch (e) { } }
     }
   });
+  // 第 104 批：回收本张地图生成的高清主题贴图缓存，避免切换地图后显存累积
+  const pk = group.userData && group.userData.pixKeys;
+  if (pk && pk.length) {
+    pk.forEach(k => {
+      const e = PIXC[k]; if (!e) return;
+      try { e.mats.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); } catch (err) { }
+      delete PIXC[k];
+      const li = PIX_LRU.indexOf(k); if (li >= 0) PIX_LRU.splice(li, 1);
+    });
+  }
 };
 /* 枪械合批：枪身所有刚性小件合并，保留 muzzle（枪口参考点 Object3D）与 mag（换弹时独立移动的弹匣组） */
 function mergeGunParts(gun) {
@@ -357,43 +715,95 @@ function buildOperatorLOD(group) {
   return m;
 }
 
-/* 地面：16×16 像素格，按地图主题生成不同碎石 / 雪点 / 沙砾 / 铺砖噪点 */
+/* 第 104 批：高清地面主题贴图 —— 512²（低画质/省电 256²）可平铺纹理：
+ * 16×16 铺装格 + 大板缝 + 细砂/碎石颗粒 + 裂缝/水渍/油渍 + 各主题（雪地/沙漠/丛林/海岛/城市硬地）专属细节 */
 function pixelGround(base, kind) {
-  const N = 16, CELL = 8, W = N * CELL;             // 128×128
+  const q = (G.S && G.S.settings && G.S.settings.quality) || 'mid';
+  const low = q === 'low' || _skyPowerSave();
+  const W = low ? 256 : 512, N = 16, CELL = W / N;
   const cv = document.createElement('canvas'); cv.width = cv.height = W;
   const c = cv.getContext('2d');
   const R = mulberry32((base * 2246822519 + 0x51ed27) >>> 0);
   const snow = kind === 'snow', desert = kind === 'desert', jungle = kind === 'jungle', island = kind === 'island';
   const urban = kind === 'urban' || kind === 'metro' || kind === 'factory' || kind === 'harbor' || kind === 'train';
+  const night = kind === 'night';
   const accent = snow ? 0xf4fbff : desert ? 0xe6cfa0 : jungle ? 0x9fc46a : island ? 0xf2e0b0 : urban ? 0x9aa6b2 : mixColor(base, 0xffffff, 0.25);
+  const aCss = (col, a) => { const v = rgbOf(col); return 'rgba(' + v[0] + ',' + v[1] + ',' + v[2] + ',' + a + ')'; };
+  // 底色 + 16×16 铺装格
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const r = R();
-    let f = (x + y) % 2 === 0 ? 1.0 : 0.92;
-    let col = shade(base, f);
-    // 块边暗线（大铺砖块感）
-    if ((x % 8 === 0 && y % 8 < 7) || (y % 8 === 0 && x % 8 < 7)) col = shade(col, 0.86);
-    if (r < 0.07) col = shade(base, 0.74);
-    else if (r > 0.93) col = mixColor(base, accent, snow ? 0.55 : 0.42);
-    else if (r > 0.86) col = shade(base, 0.96 + R() * 0.1);
-    c.fillStyle = cssHex(col); c.fillRect(x * CELL, y * CELL, CELL, CELL);
+    let f = (x + y) % 2 === 0 ? 1.0 : 0.94;
+    if (R() < 0.10) f += 0.05; else if (R() > 0.90) f -= 0.06;
+    const col = shade(base, f);
+    c.fillStyle = cssHex(col); c.fillRect(x * CELL, y * CELL, CELL + 1, CELL + 1);
   }
-  // 主题点缀像素簇
-  const dots = snow ? 16 : desert ? 12 : jungle ? 18 : 10;
-  for (let i = 0; i < dots; i++) {
-    const x = R() * N | 0, y = R() * N | 0;
-    c.fillStyle = cssHex(mixColor(base, accent, 0.7));
-    c.fillRect(x * CELL, y * CELL, CELL, CELL / 2 | 0 || 2);
+  const px = W / 512; // 细节尺寸按分辨率缩放（256 时 0.5）
+  // 大板缝（每 8 格 = 1 米铺装） + 细格缝
+  for (let i = 0; i <= N; i += 8) {
+    c.fillStyle = cssA(0x000000, 0.34); c.fillRect(0, i * CELL, W, 3 * px);
+    c.fillStyle = cssA(0x000000, 0.34); c.fillRect(i * CELL, 0, 3 * px, W);
+    c.fillStyle = cssA(0xffffff, 0.10); c.fillRect(0, i * CELL + 3 * px, W, 1.5 * px);
+    c.fillStyle = cssA(0xffffff, 0.10); c.fillRect(i * CELL + 3 * px, 0, 1.5 * px, W);
+  }
+  for (let i = 0; i < N; i++) {
+    c.fillStyle = cssA(0x000000, 0.09); c.fillRect(0, i * CELL, W, 1 * px);
+    c.fillStyle = cssA(0x000000, 0.09); c.fillRect(i * CELL, 0, 1 * px, W);
+  }
+  // 细砂 / 碎石颗粒（每格内 3 颗，按格定位避免接缝）
+  const grain = snow ? 18 : desert ? 16 : jungle ? 20 : urban ? 22 : 16;
+  for (let gy = 0; gy < N; gy++) for (let gx = 0; gx < N; gx++) {
+    for (let k = 0; k < grain; k++) {
+      const x = gx * CELL + R() * CELL, y = gy * CELL + R() * CELL, s = rnd(1, 3.4) * px;
+      const r = R();
+      let col, a;
+      if (r < 0.45) { col = 0x000000; a = 0.10 + R() * 0.12; }
+      else if (r < 0.82) { col = accent; a = 0.12 + R() * 0.16; }
+      else { col = 0xffffff; a = 0.10 + R() * 0.12; }
+      c.fillStyle = cssA(col, a); c.fillRect(x, y, s, s);
+      if (r > 0.94) { c.fillStyle = cssA(0x000000, 0.18); c.fillRect(x, y + s, s * 1.2, 1 * px); }
+    }
+  }
+  // 主题大块变化
+  if (snow) {
+    for (let i = 0; i < 28; i++) { c.fillStyle = cssA(0xffffff, 0.16 + R() * 0.2); c.beginPath(); c.ellipse(R() * W, R() * W, rnd(14, 48) * px, rnd(5, 16) * px, R() * 3, 0, 6.3); c.fill(); }
+    for (let i = 0; i < 14; i++) { c.fillStyle = cssA(0x8fb4d6, 0.14); c.beginPath(); c.ellipse(R() * W, R() * W, rnd(10, 34) * px, rnd(4, 10) * px, R() * 3, 0, 6.3); c.fill(); }
+  } else if (desert) {
+    for (let i = 0; i < 20; i++) {
+      const y = R() * W; c.strokeStyle = cssA(0x8a6a3a, 0.12); c.lineWidth = rnd(1.5, 4) * px;
+      c.beginPath(); for (let x = 0; x <= W; x += 16 * px) c.lineTo(x, y + Math.sin(x / W * Math.PI * 2 * 3 + i) * 7 * px); c.stroke();
+      c.strokeStyle = cssA(0xfff0c8, 0.10); c.lineWidth = rnd(1, 2.5) * px;
+      c.beginPath(); for (let x = 0; x <= W; x += 16 * px) c.lineTo(x, y + 5 * px + Math.sin(x / W * Math.PI * 2 * 3 + i) * 7 * px); c.stroke();
+    }
+  } else if (jungle) {
+    for (let i = 0; i < 26; i++) { c.fillStyle = cssA(R() < 0.6 ? 0x3e6b2c : 0x7fa84a, 0.14 + R() * 0.12); c.beginPath(); c.ellipse(R() * W, R() * W, rnd(12, 44) * px, rnd(8, 22) * px, R() * 3, 0, 6.3); c.fill(); }
+    for (let i = 0; i < 18; i++) { const gx = R() * W, gy = R() * W; for (let k = 0; k < 5; k++) { c.strokeStyle = cssA(0x86b656, 0.26); c.lineWidth = 1.6 * px; c.beginPath(); c.moveTo(gx, gy); c.lineTo(gx + rnd(-9, 9) * px, gy - rnd(5, 14) * px); c.stroke(); } }
+  } else if (island) {
+    for (let i = 0; i < 18; i++) { c.fillStyle = cssA(R() < 0.5 ? 0xe8d7a8 : 0x8a9a5a, 0.13); c.beginPath(); c.ellipse(R() * W, R() * W, rnd(16, 46) * px, rnd(8, 16) * px, R() * 3, 0, 6.3); c.fill(); }
+  } else if (urban || night) {
+    // 硬地：油渍、水渍、细裂缝
+    for (let i = 0; i < 12; i++) { c.fillStyle = cssA(0x15191d, 0.12 + R() * 0.1); c.beginPath(); c.ellipse(R() * W, R() * W, rnd(10, 38) * px, rnd(6, 18) * px, R() * 3, 0, 6.3); c.fill(); }
+    for (let i = 0; i < 8; i++) { c.fillStyle = cssA(0x9ec4e2, 0.08 + R() * 0.06); c.beginPath(); c.ellipse(R() * W, R() * W, rnd(10, 32) * px, rnd(5, 14) * px, R() * 3, 0, 6.3); c.fill(); }
+  } else {
+    for (let i = 0; i < 10; i++) { c.fillStyle = cssA(R() < 0.5 ? 0x000000 : 0xffffff, 0.05 + R() * 0.05); c.beginPath(); c.ellipse(R() * W, R() * W, rnd(16, 44) * px, rnd(8, 20) * px, R() * 3, 0, 6.3); c.fill(); }
+  }
+  // 细裂缝（限制在内部避免跨图接缝）
+  for (let k = 0; k < 5; k++) {
+    let x = rnd(30, W - 30), y = rnd(30, W - 90);
+    c.strokeStyle = cssA(0x000000, 0.30); c.lineWidth = 1.4 * px; c.beginPath(); c.moveTo(x, y);
+    for (let i = 0; i < 6; i++) { x += rnd(-24, 24) * px; y += rnd(8, 18) * px; if (x < 16 || x > W - 16) x = clamp(x, 16, W - 16); c.lineTo(x, y); }
+    c.stroke();
   }
   const t = new THREE.CanvasTexture(cv);
   t.__owned = true;   // 第 86 批：每张地图独立地面贴图，换图/退出时 dispose 释放显存
+  t.__hiRes = W;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
-  t.magFilter = THREE.NearestFilter;
+  t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.NearestMipmapLinearFilter;
   t.generateMipmaps = true;
   t.anisotropy = 8;   // 第 66 批：地面贴图各向异性 8x
   return t;
 }
+
 /* 天空：64×32 像素画，映射到天空穹顶（画布 y=15 即地平线 / 穹顶赤道，y<15 为可见天空；
  * 水平 repeat×4 环绕 360°，所以云、日月、城市天际线/沙丘/雪山剪影有像素颗粒感而不会被拉成巨幅色块） */
 function _skyPowerSave() { return !!(G.Game && G.Game.isTouch && G.S && G.S.settings && G.S.settings.powerSave !== false); }
@@ -1096,7 +1506,7 @@ const DOM_EXTRA = {
   armorsolar: [[-0.31, 0.25], [0.31, 0.25]]
 };
 G.DOM_EXTRA = DOM_EXTRA;
-function buildMap(mapId, big, opt) {
+function _buildMapInner(mapId, big, opt) {
   const _perfT0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
   opt = opt || {};
   // big = true：大战场专属超宽版（全图 1.45 倍，布局按 S 等比放大，寻路网格自适应重建）
@@ -1278,6 +1688,24 @@ function buildMap(mapId, big, opt) {
   try { if (G.anisoDeep) G.anisoDeep(g); } catch (e) { }
   if (G.Perf && G.Perf.mark) { try { G.Perf.mark('mapBuild:' + map.id, +(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - _perfT0).toFixed(1)); } catch (e) { } }
   return map;
+}
+/* 第 104 批：构建地图时切换该图专属高清贴图主题，并记录本次生成的贴图以便换图时释放显存 */
+function buildMap(mapId, big, opt) {
+  const baseMeta = MMAPD[mapId] || MAPS[0];
+  const prevStyle = _pixStyle, prevKeys = _pixMapKeys;
+  _pixStyle = pixelStyleForMap(big ? Object.assign({}, baseMeta, { big: true }) : baseMeta);
+  _pixMapKeys = new Set();
+  try {
+    const map = _buildMapInner(mapId, big, opt);
+    if (map && map.group) {
+      map.group.userData = map.group.userData || {};
+      map.group.userData.pixStyle = _pixStyle;
+      map.group.userData.pixKeys = Array.from(_pixMapKeys);
+    }
+    return map;
+  } finally {
+    _pixStyle = prevStyle; _pixMapKeys = prevKeys;
+  }
 }
 G.buildMap = buildMap;
 
@@ -2704,6 +3132,9 @@ function opPixelTex(kind, a, b, seed) {
   // 第 66 批：角色 16×16 贴图开启 mipmap + 各向异性 8x（远距离不再闪烁糊成噪点）
   tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 8;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  // 第 104 批性能修复：角色贴图以底色 a 为主（少量点缀 b/阴影），直接给出平均色缓存，
+  // 避免 buildOperatorLOD 的 texAvgColor 对每张 16×16 画布做 drawImage+getImageData（软件渲染每次同步读回约 40ms，开局会多花数秒）。
+  { const ac = rgbOf(a); tex.__avg = [ac[0] / 255, ac[1] / 255, ac[2] / 255]; }
   OP_TEX_CACHE.set(key, tex);
   return tex;
 }
@@ -2744,6 +3175,67 @@ function rigMat(color) {
     });
   }
   return _rigMatCache[k];
+}
+/* 第 104 批：二次元 / 动漫角色专属鞋子（6 款随机：运动鞋 / 短靴 / 玛丽珍 / 毛绒便鞋 / 轻甲战靴 / 凉鞋）；
+   只有 of.anime 角色调用，其他角色保持原战术战靴不变；玩家 / 人机 / 大厅均按 seed + 角色哈希可复现随机 */
+const ANIME_SHOE_STYLES = [
+  { style: 'sport', name: '运动鞋', main: 0xf4f6fa, acc: 0xff5a7a, sole: 0x20242b },
+  { style: 'boot', name: '短靴', main: 0x2a2f3a, acc: 0xd8a72c, sole: 0x121418 },
+  { style: 'mary', name: '玛丽珍', main: 0x1e2430, acc: 0xf2f4f8, sole: 0x0f1115 },
+  { style: 'slipper', name: '毛绒便鞋', main: 0xffc7dd, acc: 0xffffff, sole: 0xe9d9df },
+  { style: 'armor', name: '轻甲战靴', main: 0xd7dde5, acc: 0xff6b3d, sole: 0x333942 },
+  { style: 'sandal', name: '凉鞋', main: 0x8a5a3c, acc: 0xf1d7b0, sole: 0x3b2a1e }
+];
+function animeShoePick(of, seed) {
+  of = of || OUTFITS[0];
+  let h = ((Number(seed) || 0) * 2654435761) ^ ((of.name || '').length * 97) ^ ((of.hair != null ? of.hair : of.helm) & 0xffff) ^ ((of.uni || 0) & 0xffff);
+  h = (h ^ (h >>> 15)) >>> 0; h = Math.imul(h, 2246822519) >>> 0; h = (h ^ (h >>> 13)) >>> 0;
+  const idx = h % ANIME_SHOE_STYLES.length, base = ANIME_SHOE_STYLES[idx];
+  return { idx, style: base.style, name: base.name,
+    main: mixColor(base.main, of.accent, 0.20), acc: mixColor(base.acc, of.hair != null ? of.hair : of.helm, 0.25), sole: base.sole };
+}
+function addAnimeShoe(hip, s, of, seed, box, makeMat, low) {
+  const p = animeShoePick(of, seed), idx = p.idx;
+  const put = (parent, w, h, d, mat, x, y, z) => box(parent, w, h, d, mat, x, y + 0.035, z || 0);   // 整体抬高 3.5cm，使鞋底与旧战靴地面接触一致
+  const mainM = makeMat(p.main, 41 + idx), accM = makeMat(p.acc, 48 + idx), soleM = makeMat(p.sole, 55 + idx);
+  // 鞋底 + 中底
+  put(hip, 0.215 * s, 0.065, 0.35, soleM, 0, -0.945, -0.05);
+  if (!low) put(hip, 0.205 * s, 0.022, 0.335, accM, 0, -0.905, -0.05);
+  // 鞋跟 + 鞋面 + 鞋头
+  put(hip, 0.2 * s, 0.115, 0.16, mainM, 0, -0.868, 0.04);
+  put(hip, 0.195 * s, 0.095, 0.19, mainM, 0, -0.878, -0.105);
+  put(hip, 0.18 * s, 0.07, 0.11, accM, 0, -0.895, -0.175);
+  if (idx === 0) {                       // 运动鞋：侧条 + 鞋舌 + 鞋带
+    put(hip, 0.03 * s, 0.07, 0.22, accM, 0.102 * s, -0.878, -0.05);
+    put(hip, 0.03 * s, 0.07, 0.22, accM, -0.102 * s, -0.878, -0.05);
+    put(hip, 0.1 * s, 0.055, 0.05, accM, 0, -0.825, 0.02);
+    if (!low) for (let k = 0; k < 3; k++) put(hip, 0.12 * s, 0.018, 0.018, accM, 0, -0.872 - k * 0.022, -0.055 - k * 0.038);
+  } else if (idx === 1) {                // 短靴：加高鞋筒 + 翻边 + 搭扣
+    put(hip, 0.175 * s, 0.2, 0.19, mainM, 0, -0.8, 0.025);
+    put(hip, 0.195 * s, 0.055, 0.215, accM, 0, -0.705, 0.025);
+    if (!low) { put(hip, 0.2 * s, 0.035, 0.06, accM, 0, -0.82, -0.07); put(hip, 0.05, 0.018, 0.05, soleM, 0.108 * s, -0.82, -0.07); put(hip, 0.05, 0.018, 0.05, soleM, -0.108 * s, -0.82, -0.07); }
+  } else if (idx === 2) {                // 玛丽珍：脚背横带 + 小方跟
+    put(hip, 0.212 * s, 0.038, 0.055, accM, 0, -0.842, -0.085);
+    put(hip, 0.06, 0.03, 0.065, mainM, 0.105 * s, -0.842, -0.085);
+    put(hip, 0.06, 0.03, 0.065, mainM, -0.105 * s, -0.842, -0.085);
+    put(hip, 0.16 * s, 0.05, 0.11, soleM, 0, -0.975, 0.08);
+  } else if (idx === 3) {                // 毛绒便鞋：厚毛绒鞋口 + 圆头
+    put(hip, 0.22 * s, 0.09, 0.16, accM, 0, -0.838, 0.055);
+    put(hip, 0.215 * s, 0.055, 0.115, accM, 0, -0.858, -0.145);
+    if (!low) for (let k = 0; k < 4; k++) put(hip, 0.045 * s, 0.05, 0.05, accM, (k % 2 ? 0.075 : -0.075) * s, -0.79, k < 2 ? 0.085 : -0.005);
+  } else if (idx === 4) {                // 轻甲战靴：厚护甲片 + 侧甲 + 后跟甲
+    put(hip, 0.205 * s, 0.085, 0.115, accM, 0, -0.892, -0.165);
+    put(hip, 0.04 * s, 0.09, 0.22, accM, 0.104 * s, -0.865, -0.04);
+    put(hip, 0.04 * s, 0.09, 0.22, accM, -0.104 * s, -0.865, -0.04);
+    put(hip, 0.19 * s, 0.17, 0.055, mainM, 0, -0.835, 0.135);
+    if (!low) put(hip, 0.16 * s, 0.05, 0.15, mainM, 0, -0.78, 0.04);
+  } else {                               // 凉鞋：鞋底 + 三条绑带
+    put(hip, 0.2 * s, 0.045, 0.06, accM, 0, -0.866, -0.12);
+    put(hip, 0.2 * s, 0.045, 0.05, accM, 0, -0.862, -0.005);
+    put(hip, 0.205 * s, 0.055, 0.07, accM, 0, -0.865, 0.095);
+    put(hip, 0.17 * s, 0.05, 0.17, mainM, 0, -0.825, 0.085);
+    if (!low) put(hip, 0.07 * s, 0.04, 0.055, accM, 0, -0.86, -0.06);
+  }
 }
 function buildOperatorRig(of, gender, gear) {
   of = of || OUTFITS[0];
@@ -2787,7 +3279,8 @@ function buildOperatorRig(of, gender, gear) {
   for (let i = 0; i < 2; i++) {
     const sx = i ? 1 : -1; const lg = new THREE.Group(); lg.position.set(sx * 0.125 * s, 0.9, 0);
     box(lg, 0.2 * s, 0.76, 0.23, mUni, 0, -0.38, 0);
-    box(lg, 0.21 * s, 0.16, 0.31, mBoot, 0, -0.86, -0.04);
+    if (of.anime) addAnimeShoe(lg, s, of, (gear && gear.seed) || 0, box, (c) => rigMat(mixColor(c, of.accent, 0.10)), true);   // 第 104 批：二次元低模同步鞋子
+    else box(lg, 0.21 * s, 0.16, 0.31, mBoot, 0, -0.86, -0.04);
     root.add(lg); legs.push(lg);
   }
   // 双臂（肩部枢轴 y=1.46）
@@ -2806,6 +3299,7 @@ function buildOperatorRig(of, gender, gear) {
   box(gun, 0.085, 0.13, 0.9, gm, 0, 0.01, -0.2);
   box(gun, 0.072, 0.2, 0.24, gm2, 0, -0.12, 0.05);
   root.add(gun);
+  root.userData.shoes = of.anime ? animeShoePick(of, (gear && gear.seed) || 0) : null;
   return { root, parts: { legs, arms, gun, head: null, gunHand: null }, gun };
 }
 
@@ -2829,6 +3323,7 @@ function buildOperator(opt) {
   const faceM = opMat('face', of.skin, of.eye != null ? of.eye : 0x3fb8ff, 19);
   const visorM = opMat('visor', 0x101820, 0x63e2ff, 20, 0x0a3546);
   const parts = { legs: [], arms: [], head: null, gunHand: null };
+  const _shoePick = anime ? animeShoePick(of, opt.seed != null ? opt.seed : 0) : null;
   const box = (parent, w, h, d, mat, x, y, z, rx, ry, rz) => {
     const m = new THREE.Mesh(UNIT_BOX, mat); m.scale.set(w, h, d); m.position.set(x || 0, y || 0, z || 0); if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz; parent.add(m); return m;
   };
@@ -2848,7 +3343,8 @@ function buildOperator(opt) {
     box(hip, 0.2 * s, 0.42, 0.23, uniM, 0, -0.21, 0);
     box(hip, 0.215 * s, 0.085, 0.25, helmM, 0, -0.42, -0.01);
     box(hip, 0.18 * s, 0.4, 0.21, uniM, 0, -0.66, 0);
-    box(hip, 0.2 * s, 0.16, 0.32, bootM, 0, -0.86, -0.045);
+    if (anime) addAnimeShoe(hip, s, of, opt.seed != null ? opt.seed : 0, box, (c, k) => opMat('shoe' + k, c, of.accent, k), false);   // 第 104 批：仅二次元角色换随机鞋
+    else box(hip, 0.2 * s, 0.16, 0.32, bootM, 0, -0.86, -0.045);
     group.add(hip); parts.legs.push(hip);
   }
 
@@ -3186,7 +3682,7 @@ function buildOperator(opt) {
   } else {
   // 第 19 批：整身单网格 LOD（远距离显示）→ 第 24 批改为「可动手脚低模」优先（远看也在走路），单网格 LOD 仅作降级备份
   try {
-    const rig = buildOperatorRig(of, gender, { vest: vestStyle, pack: packStyle });
+    const rig = buildOperatorRig(of, gender, { vest: vestStyle, pack: packStyle, seed: opt.seed != null ? opt.seed : 0 });
     group.add(rig.root);
     group.userData.rig = rig;
     try { const lodMesh = buildOperatorLOD(group); lodMesh.name = 'actorLodBak'; group.add(lodMesh); group.userData.lodBak = lodMesh; } catch (e2) {}
@@ -3205,6 +3701,7 @@ function buildOperator(opt) {
   group.userData.gender = gender;
   group.userData.outfit = of.name; group.userData.anime = anime;
   group.userData.gear = { vest: vestStyle, pack: packStyle };   // 第 82 批：战斗背心 / 战术背包款式（0-2 / 0-3）
+  group.userData.shoes = _shoePick ? { idx: _shoePick.idx, style: _shoePick.style, name: _shoePick.name, count: 2 } : null;   // 第 104 批：二次元专属鞋
   return group;
 }
 G.buildOperator = buildOperator;

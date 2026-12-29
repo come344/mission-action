@@ -45,13 +45,16 @@ async function run(tag, opts) {
   // 4) 对局结束：先在游戏内 HUD 上显示胜利横幅（含排位晋级 白银 III → 白银 II），结算页暂隐藏
   await p.ev(`(()=>{ G.S.rp=660; G.Game.pMatch.kills=8; G.Game.pMatch.score=900; G.Game.endMatch(true,{reason:'排位验收'}); })()`);
   await p.wait(700);
-  const trans = J(await p.ev(`JSON.stringify((()=>{
+  // 第 104 批：触屏按钮淡出为 CSS transition；低帧率软件渲染下 700ms 可能尚未完成过渡，轮询最多再等 900ms。
+  const readEndBanner = () => p.ev(`JSON.stringify((()=>{
     const me=document.getElementById('matchEnd'), rs=document.getElementById('results'), hud=document.getElementById('hud');
     const cs=getComputedStyle(me), rcs=getComputedStyle(rs);
     const touchHidden = document.getElementById('touch') ? (+getComputedStyle(document.getElementById('touch')).opacity === 0 || getComputedStyle(document.getElementById('touch')).display==='none') : true;
     const crEl=document.getElementById('crosshair'); const cr=crEl ? (getComputedStyle(crEl).visibility==='hidden' ? 0 : +getComputedStyle(crEl).opacity) : null;
     return {on:me.classList.contains('on'), r:me.dataset.r, title:document.getElementById('meTitle').innerText, sub:document.getElementById('meSub').innerText, op:+cs.opacity, hudOn:hud.classList.contains('on'), hudEnd:hud.classList.contains('endBanner'), rsDisplay:rcs.display, rsPending:rs.classList.contains('pending'), touchHidden, cr, rp:G.S.rp, delta:G.UI.res?G.UI.res.rpDelta:0, tb:G.UI.res?G.UI.res.tierBefore:'', ta:G.UI.res?G.UI.res.tierAfter:''};
-  })())`));
+  })())`);
+  let trans = J(await readEndBanner());
+  for (let i = 0; i < 9 && !trans.touchHidden; i++) { await p.wait(100); trans = J(await readEndBanner()); }
   await p.shot(DIR + 't103_' + tag + '_ingame_win.png');
   chk(tag + ' 对局结束先在游戏内战场画面显示「胜利」横幅（HUD 保持可见、触屏/准心隐藏、结算页隐藏）', trans.on && trans.r === 'win' && trans.title === '胜利' && trans.op > 0.8 && trans.hudOn && trans.hudEnd && trans.rsDisplay === 'none' && trans.rsPending && trans.touchHidden && (trans.cr === null || trans.cr === 0), trans);
   chk(tag + ' 胜利横幅副标题提示排位晋级「白银 III → 白银 II」，RP 实际按结算增加', /排位晋级 白银 III → 白银 II/.test(trans.sub) && trans.tb === '白银 III' && trans.ta === '白银 II' && trans.rp === 660 + trans.delta && trans.delta > 0, trans);

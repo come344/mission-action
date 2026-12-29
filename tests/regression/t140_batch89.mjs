@@ -31,7 +31,7 @@ try {
   const balOut = path.join(os.tmpdir(), 'cod_balance_t140.json');
   execFileSync(process.execPath, [path.join(ROOT, 'scripts/balance_report.mjs'), '--no-match', '--out=' + balOut], { cwd: ROOT, timeout: 120000, stdio: 'pipe' });
   const bal = JSON.parse(fs.readFileSync(balOut, 'utf8'));
-  chk('平衡报告脚本：328 武器分系统计 / 14 模式 rollRoster / 53 地图连通性全通过且 issues=0', bal.issues.length === 0 && bal.weapons.total === 328 && bal.modes && Object.keys(bal.modes).length === 14 && bal.maps.ok === bal.maps.totalChecked && bal.maps.bad === 0 && bal.weapons['突击步枪'].n >= 30, { issues: bal.issues, maps: bal.maps });
+  chk('平衡报告脚本：328 武器分系统计 / 15 模式 rollRoster / 53 地图连通性全通过且 issues=0', bal.issues.length === 0 && bal.weapons.total === 328 && bal.modes && Object.keys(bal.modes).length === 15 && bal.maps.ok === bal.maps.totalChecked && bal.maps.bad === 0 && bal.weapons['突击步枪'].n >= 30, { issues: bal.issues, maps: bal.maps });
   try { fs.unlinkSync(balOut); } catch (e) { }
 } catch (e) { chk('平衡报告脚本：运行成功且 issues=0', false, String(e.message || e)); }
 

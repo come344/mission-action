@@ -3,6 +3,17 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.10 — 第 104 批（2026-12-29，强化 76 项 + 全局高清主题贴图 + 动漫角色鞋 + 轮盘大乱斗 + 载具朝向修复 + 暗色训练场大厅）
+- **强化养成 50 项（26→76）**：`src/g1_data.js` 新增 50 项强化、价格 ×1.6 更贵；满级后 `addRandomMeta` 按 60 CP/次折算，军需箱/抽卡满级跳过强化；`BOT_META_POOL` 72 项，人机随机与玩家共用；全部新数值接入 `g3_actors/g4_game/g4_vehicles`；`openMeta` 显示 76 项/满级停发。
+- **所有地图墙壁/建筑/地面高清主题贴图**：44 张地图映射 10 大主题 `PIX_STYLE_MAP`；`pixelSet/pixDrawAtlas` 重写为 4×256² 图集 CanvasTexture + Repeat + 各向异性 8 + LRU 96 缓存；`pixelGeo` UV 平铺、`pixelGround` 512²；释放路径同步。
+- **仅二次元/动漫角色加鞋**：6 款鞋（sport/boot/mary/slipper/armor/sandal）按角色随机，高/低模同步，玩家与人机随机，其他角色不变。
+- **新模式「轮盘大乱斗 roulette」**：MODES 第 15 项（4v4/300s/40 杀/排位），8 类轮盘事件每 20 分推进共 24 阶段，禁技能/海克斯/被动、100 血；快速匹配文案 15 种模式 · 44 张地图。
+- **载具反向驾驶修复**：`enterVehicle` 上车强制对齐车体 `yaw/aimYaw/aimPitch/faceYaw` 与 `camSnap`，5 张装甲图×8 类载具双端验证。
+- **大厅背景改为暗色室内训练场**：暗色雾效 + 砖墙/钢柱桁架 + 4 靶纸/射击台/武器箱 + 4 吊灯与光锥 + 3 SpotLight。
+- **性能与稳定性**：`opPixelTex` 写入 `tex.__avg` 平均色缓存，避免逐张贴图 `getImageData` 同步读回，开局恢复 ~1–2s；修复测试暴露的时序与云贴图假设。
+- **测试**：新增 `tests/regression/t155_batch104.mjs` 双端 28/0；旧回归模式 14→15、强化池 22→72 适配；修复 t103/t105/t123/t124/t127 测试时序、t129 性能恢复 40/0、t106 37/0；全量 53 项首轮 51/53，t133/t137 两处测试侧断言修正后单跑 40/0、49/0，最终 53/53 全部通过。
+- **构建与发布**：产物 3,032,977 字节，sha256 `8df4051bb433fa9e816c45093fe6a3130a2be0382e8d49a70c73c11cd9419908`；package `94.10.0`；tag `v94.10`；GitHub Release `v94.10`；线上 app `app_17mdm67kryn` release TBD finished。
+
 ## v94.9 — 第 103 批（2026-12-29，枪械改装并入背包 + 滚动位置保持 + 删除大厅模式面板 + 黑市统一黑色）
 - **枪械改装并入背包**：`src/02_ui.html` 删除右侧 `btnGunsmith` 独立入口，侧栏从 14 项变为 13 项（角色→背包居顶）；`src/g5_ui.js` 删除 `on('btnGunsmith')` 绑定；`openLoadout()` 每把武器卡片下方按钮由「🎨 皮肤」改为「🔧 改装」（`.wSkinBtn[data-act="openGunsmith"][data-val=wid]`，显示原厂 / N 项配件 / 近战涂装），点击直达该枪改装界面（近战直通第 7 类皮肤）；`openGunsmith` 标注「关闭后返回背包」；`closeModal()` 通过 `_gsReturnToLoadout{scroll,cat}` 恢复原背包分类、滚动位置并重开 `openLoadout()`（右上角 ✕、Esc、底部「← 返回背包」均生效）。背包与新手指引说明同步更新；`openSkins()` 仅保留兼容旧调用。
 - **改装选择配件后不回顶**：`openGunsmith()` 重渲染前记录 `.gsOptList` 与 `.gsSkGrid` 的 `scrollTop`，同一视图 key（`wid|slot|skinTag`）恢复原滚动位置；切换槽位或皮肤筛选标签时归零；重新由背包打开/关闭弹窗时清空 `_gsRenderedKey`，不会串用上次位置。

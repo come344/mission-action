@@ -35,7 +35,7 @@ three.min.js  (r157，内联为独立 <script>)
 ## 2. 模块职责与常用改动入口
 
 ### `src/01_head.html` / `src/02_ui.html`
-- 全部 CSS 与静态 DOM；`btnQuick` 文案「选择模式与地图 · 14 种模式 · 44 张地图」、部署页 `#modeChips`（第 103 批已删除大厅左下 `modePanel`/`quickModeCount`/`.qchip` 模式格，模式只在部署页选择）、侧边菜单（`btnChar`→`btnLoadout` 居顶，第 93 批已删除 `btnHidden`、第 103 批已删除独立 `btnGunsmith`）、弹窗骨架、触屏按钮；`#btnBM` 使用与其它 `.mSideBtn` 相同的黑色幽灵按钮样式。
+- 全部 CSS 与静态 DOM；`btnQuick` 文案「选择模式与地图 · 15 种模式 · 44 张地图」、部署页 `#modeChips`（第 103 批已删除大厅左下 `modePanel`/`quickModeCount`/`.qchip` 模式格，模式只在部署页选择；第 104 批新增第 15 种 `roulette` 轮盘大乱斗 chips）、侧边菜单（`btnChar`→`btnLoadout` 居顶，第 93 批已删除 `btnHidden`、第 103 批已删除独立 `btnGunsmith`）、弹窗骨架、触屏按钮；`#btnBM` 使用与其它 `.mSideBtn` 相同的黑色幽灵按钮样式。第 104 批大厅 3D 背景由 `buildMenuScene` 生成暗色室内战术训练场 + 顶部 4 盏吊灯（`menuRange` 标记 `indoor-training-range`）。
 - **静态计数文案不随 MODES/MAPS 自动更新**，改数量时必须同步，旧测试会断言。
 
 ### `src/g1_data.js`（约 5440 行）
@@ -43,7 +43,8 @@ three.min.js  (r157，内联为独立 <script>)
 | --- | --- |
 | 武器/配件/投掷物/被动/角色/名片/皮肤 | `WEAPONS`, `WMAP`, `ATTS`, `CARDS`, `CARDS_B31`, `PUBLIC_CARDS`（= `CARDS`，372 张均为普通名片）, `GUN_SKINS`, `OUTFITS` |
 | 隐藏奖励 | 第 93 批已取消（无隐藏发现入口/未知信号/隐藏专属名片；旧存档 legacy 字段在迁移与合并时删除） |
-| 地图/模式元数据 | `MAPS`(35), `STD_MAPS`(27), `ARMOR_MAPS`(8), `WAR_MAPS`(7), `MMAPD`, `MODES`(13), `MODE_WEAPON`, `NO_SKILL_MODES`, `skillsOff()` |
+| 地图/模式元数据 | `MAPS`(44), `STD_MAPS`(34), `ARMOR_MAPS`(10), `WAR_MAPS`(9), `MMAPD`, `MODES`(15，第 104 批含 `roulette` 轮盘大乱斗), `MODE_WEAPON`, `NO_SKILL_MODES`（含 `roulette`）, `skillsOff()`, `ROULETTE_WHEEL`(8 类)/`ROULETTE_STEP=20`/`rouletteWeaponPool` |
+| 强化养成（第 104 批） | `baseMods()`/`META_UPS` **76 项**（新增 50 项：武器/距离/残血增伤、穿甲/暴击、后坐力/散布/连发、载具增减伤、弹/近/远/残血/医疗/载具减伤、出生保护、恢复/打药/击杀回复换弹补弹、移动/开镜/蹲/滑铲/翻越/换弹/切枪/横移/残血移速、滑铲翻越冷却、载具速转、击杀冲刺护盾、闪光/减速抗性、医疗减伤）；`metaCost`=(base+step×lv)×1.6；`BOT_META_POOL` 72 项；`metaAllMaxed()` 满级后 `addRandomMeta` 按 `META_META_CP_FALLBACK=60` CP/次、抽奖/军需箱跳过强化并额外折算 CP |
 | 存档与迁移 | `defaultSave()`(v3), `loadSave()`, `migrateSave()`, `G.SAVE_VERSION=3`, `SAVE_MIGRATIONS`（v1→v2 关闭辅助，v2→v3 删除旧隐藏奖励遗留字段 hiddenFound/hiddenLog；新字段必须追加迁移） |
 | 通行证/签到/抽奖/军需箱 | `bpRewardsFor`, `claimMonthlySign`, `doDraw`, `openCrate`, `_bpCache`, `_seasonGen` |
 | 音频 | `audioInit()`, `sfx()`, `G.VEH_SFX` |
@@ -52,7 +53,8 @@ three.min.js  (r157，内联为独立 <script>)
 - `buildMap(mapId, big, opt)`：返回 `{ meta, group, colliders, destructibles, spawns, zones, sites, hpSpots, vehPads, nav, ... }`；大战场 `big=true` 整图 ×1.45。
 - `G.validateMapConnectivity(map)`（第 89 批）：主连通域覆盖率、全部出生点/据点/炸弹点/热点可达、阵营基地到目标点存在路径、基地到全部目标点平均距离公平度（默认阈值 reachRatio≥0.60 / 公平度≤2.6）。全量结果见 `tests/regression/t140_batch89.mjs`。
 - `BLD_STYLE` / `DOM_EXTRA` / `theme` 表 + `layCampus/layOldtown/laySkyport/layArmorsolar/...`；`skyport` 用 `_k=S/94` 代理缩放适配大战场。
-- `buildOperator` / `buildOperatorRig` / `buildOperatorLOD`（背心前板 `-Z`、背包 `+Z`）；`pixelSky` / `skyCloudTexture` / `skyClouds2D`（第 99 批起云底按 `max(42, S*0.32)` 抬高，装甲 200×200 大图云底 ≥64m，避免低云贴建筑）。
+- `buildOperator` / `buildOperatorRig` / `buildOperatorLOD`（背心前板 `-Z`、背包 `+Z`；第 104 批仅动漫角色走 `animeShoePick`+`addAnimeShoe` 6 款鞋并写 `userData.shoes`）；`pixelSky` / `skyCloudTexture` / `skyClouds2D`（第 99 批起云底按 `max(42, S*0.32)` 抬高，装甲 200×200 大图云底 ≥64m，避免低云贴建筑）。
+- 第 104 批高清贴图：`PIX_STYLE_MAP`（44 图→10 主题砖/石/混凝土/工业/金属/木/灰泥/砂岩/雪/现代）、`pixelStyleForMap`、`pixDrawAtlas`（4×256² CanvasTexture，Repeat/Linear/anisotropy=8，`PIX_LRU` 96）、`pixelSet`/`pixelGeo`（uv 平铺）/`pixelGround`（512²，省电 256²）；`buildMap` 写 `group.userData.pixStyle/pixKeys`，`disposeMapGroup` 释放。
 
 ### `src/g3_actors.js`（约 2400 行）
 - 第一人称手臂/武器建模、瞄具模型、角色高模、枪皮材质、`FX.burst` 等特效；打针左臂仅留针眼红点（无贴纸/音效）；`_e1/_e2/_e3` 共享临时向量也定义在此文件顶部。
@@ -113,20 +115,20 @@ three.min.js  (r157，内联为独立 <script>)
 ## 4. 测试与工具架构
 
 - `tests/lib/cdp.mjs`：零依赖 CDP 驱动；**默认固定 `Math.random` 种子 0x88C0FFEE**（mulberry32，可由 `launch({seed})` 覆盖、`seed:false` 关闭）并标记 `navigator.webdriver=true`（自动化环境跳过新手引导自动弹窗，避免阻塞既有测试）；`shot()` 自动 `mkdir -p`；返回 `seed/resetRandom`。
-- `tests/regression/t102–t154`：52 个双端批次验收，各自解析 `ROOT/FILE/DIR`，不硬编码机器路径。
+- `tests/regression/t102–t155`：53 个双端批次验收，各自解析 `ROOT/FILE/DIR`，不硬编码机器路径。
 - `scripts/check.sh`：node syntax + python syntax + 测试语法 + 跨文件顶层声明冲突 + ESLint（`no-redeclare/no-undef/no-dupe-keys/no-unreachable/no-constant-condition/no-func-assign/no-obj-calls/no-unsafe-negation/valid-typeof`）+ 硬编码路径检查。
 - `scripts/preflight.sh`：改动 `src/` 时强制同一批修改 `docs/HANDOFF.md / CHANGELOG.md / docs/RELEASES.md / package.json / tests/regression/*`，并阻止构建产物/归档/截图日志进入暂存区。
-- `scripts/test_smoke.sh`：默认 `t154_batch103 + t153_batch102 + t152_batch101 + t151_batch100 + t150_batch99 + t149_batch98 + t148_v943_hall_chips + t147_batch96 + t146_v94_ui_refined + t143_batch92 + t142_batch91 + t141_batch90 + t140_batch89 + t139_batch88 + t107_clip_fix`（15 个核心测试，约 16–20 分钟）；GitHub Actions `smoke` job 使用 Chromium 执行。
+- `scripts/test_smoke.sh`：默认 `t155_batch104 + t154_batch103 + t153_batch102 + t152_batch101 + t151_batch100 + t150_batch99 + t149_batch98 + t148_v943_hall_chips + t147_batch96 + t146_v94_ui_refined + t143_batch92 + t142_batch91 + t141_batch90 + t140_batch89 + t139_batch88 + t107_clip_fix`（16 个核心测试，约 18–22 分钟）；GitHub Actions `smoke` job 使用 Chromium 执行。
 - `scripts/balance_report.mjs`：本地无头体检（`--no-match` 不跑自动对局，默认跑 30s TDM 模拟）；不发送遥测。
 
 ## 5. 历史坑点（改动前必读）
 
 1. **UI/聊天禁止“人机”字样**：用「敌方 / 对手 / 队友 / 干员 / 随机档案」等替代。
-2. **静态 HTML 计数不会自动跟随 MODES/MAPS**：`02_ui.html` 的「选择模式与地图 · 14 种模式 · 44 张地图」必须手改；`quickModeCount`/`modePanel`/`.qchip` 已在第 103 批随大厅模式面板删除，不要再加回。
+2. **静态 HTML 计数不会自动跟随 MODES/MAPS**：`02_ui.html` 的「选择模式与地图 · 15 种模式 · 44 张地图」必须手改；`quickModeCount`/`modePanel`/`.qchip` 已在第 103 批随大厅模式面板删除，不要再加回。
 3. **大战场大图 1.45 倍**：固定坐标布局需随 `S` 缩放（见 `laySkyport`）。
 4. **拆分后的源文件**：同一组的碎片拼在同一个 `<script>` 中；不要把 `g4_setup`/`g5_defs` 等移出组或不更新 manifest；跨文件重复 `function` 会静默覆盖（`check.sh` 会拦）。
 5. **`buildOperator` 与 `buildOperatorRig` 要同步**：背心前板 `-Z`、背包 `+Z`。
-6. **内存释放**：独占几何/材质/贴图用完即释放；共享资源标 `__shared`；地图缓存单图 LRU；`cleanupBattle` 重置隐藏信号/太阳/星空/载具状态。
+6. **内存释放**：独占几何/材质/贴图用完即释放；共享资源标 `__shared`；地图缓存单图 LRU；`cleanupBattle` 重置隐藏信号/太阳/星空/载具状态；第 104 批高清贴图缓存 `PIX_LRU` 在 `disposeMapGroup` 中跟随地图释放，勿移除。
 7. **贴图滤镜**：`pixelSky` `_noAniso` 不进 8x 各向异性；2D 云/天空不要加各向异性。
 8. **`grantRandomMissing` 本身不 `persist()`**：由调用方统一持久化。
 9. **云港物流城黄色导流线**：`laySkyport` 中央地台顶 y=0.08，黄色导流线若与地台同高会 Z-fighting；现为 `h=0.025, y=0.10`（底距 0.02m），灰色传送带 `h=0.015, y=0.10`，修改时保持错层。

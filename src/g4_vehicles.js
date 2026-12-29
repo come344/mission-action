@@ -485,6 +485,10 @@ Object.assign(Game, {
     if (!actor || !actor.alive || !v || !v.alive || v.driver) return false;
     if (actor.vehicle) this.exitVehicle(actor, false);
     v.driver = actor; actor.vehicle = v;
+    /* 第 104 批：修复“反向开车” —— 上次车辆时把玩家视角/炮塔朝向对齐车头（-Z 前进），镜头立即追尾到车尾；
+       原先沿用上车前人物朝向，会出现镜头看车头、按 W 却朝镜头方向开的反向错觉（PC / 触屏同源） */
+    actor.yaw = v.yaw; actor.pitch = 0; v.aimYaw = v.yaw; v.aimPitch = 0; if (v.def && v.def.fly) v.faceYaw = v.yaw;
+    if (!actor.isBot) { actor.sprinting = false; this.camSnap = true; }
     v.engineT = 0;   // 第 86 批：上车立即触发一次引擎 / 旋翼声，不必等随机冷却
     if (actor.medT > 0) { actor.medT = 0; if (actor._medProp) actor._medProp.visible = false; if (actor.isPlayer) this.hideFpMed(); }
     v.team = actor.team;
@@ -570,6 +574,9 @@ Object.assign(Game, {
     if (opts.bullet) mul = ({ tank: 0.14, heli: 0.5, ifv: 0.24, jeep: 1.0, mlrs: 0.3 }[def.id] || 0.5);
     else if (opts.explosive || opts.direct) mul = ({ tank: 0.72, heli: 1.0, ifv: 0.9, jeep: 1.15, mlrs: 1.0 }[def.id] || 1);
     dmg = Math.max(1, dmg * mul);
+    /* 第 104 批：载具猎手（攻击方对载具加伤）/ 载具装甲（驾驶方载具减伤） */
+    if (attacker && attacker.mods && attacker.mods.vehicleDmg) dmg *= attacker.mods.vehicleDmg;
+    if (v.driver && v.driver.mods && v.driver.mods.vehicleResist < 1) dmg *= v.driver.mods.vehicleResist;
     v.hp -= dmg; v.hitFlash = 0.25; v.lastHitT = this.time;
     if (attacker && attacker.alive) v.lastAttacker = attacker;
     // 受击火花（限流）
@@ -692,6 +699,7 @@ Object.assign(Game, {
   /* ---------------- 驾驶物理（玩家与人机共用） ---------------- */
   driveVehicle(v, dt, mx, mz, opt) {
     const def = v.def, map = this.map;
+    const _vm = (v.driver && v.driver.mods && v.driver.mods.vehicleSpeed) || 1, _vt = (v.driver && v.driver.mods && v.driver.mods.vehicleTurn) || 1;   // 第 104 批：引擎调校 / 转向调校
     let sp = 0;
     if (opt && opt.heading) {
       /* 第 90 批：玩家载具改为车体朝向驾驶（坦克式）——
@@ -701,7 +709,7 @@ Object.assign(Game, {
       const thr = clamp(Number(mx) || 0, -1, 1);
       const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
       const cur = v.vel.x * fx + v.vel.z * fz;                 // 沿车头的有符号速度（负值 = 倒车）
-      const target = thr * def.speed;
+      const target = thr * def.speed * _vm;
       const acc = def.accel * (Math.abs(thr) > 0.05 ? 1 : 1.8);
       const nsp = cur + clamp(target - cur, -acc * dt, acc * dt);
       const latX = v.vel.x - fx * cur, latZ = v.vel.z - fz * cur;   // 转向残留的横向速度快速收敛，避免侧滑
@@ -710,12 +718,12 @@ Object.assign(Game, {
       sp = Math.hypot(v.vel.x, v.vel.z);
       if (sp < 0.05) { v.vel.x = 0; v.vel.z = 0; sp = 0; }
       // 直升机仅平滑机头到 p.yaw / faceYaw（转向与镜头同步），不做地面那套自动朝速度方向转身
-      if (def.fly && v.faceYaw != null) v.yaw += clamp(angDiff(v.yaw, v.faceYaw), -def.turn * dt, def.turn * dt);
+      if (def.fly && v.faceYaw != null) v.yaw += clamp(angDiff(v.yaw, v.faceYaw), -def.turn * _vt * dt, def.turn * _vt * dt);
     } else {
       // 人机 / 自动战斗 / 历史测试接口：mx,mz 仍是世界空间方向向量（行为不变）
       const len = Math.hypot(mx, mz);
       let tvx = 0, tvz = 0;
-      if (len > 0.06) { const k = Math.min(1, len) / len; tvx = mx * k * def.speed; tvz = mz * k * def.speed; }
+      if (len > 0.06) { const k = Math.min(1, len) / len; tvx = mx * k * def.speed * _vm; tvz = mz * k * def.speed * _vm; }
       const acc = def.accel * (len > 0.06 ? 1 : 1.8);
       v.vel.x += clamp(tvx - v.vel.x, -acc * dt, acc * dt);
       v.vel.z += clamp(tvz - v.vel.z, -acc * dt, acc * dt);
@@ -725,7 +733,7 @@ Object.assign(Game, {
       let wantYaw = v.yaw;
       if (def.fly) { if (v.faceYaw != null) wantYaw = v.faceYaw; }
       else if (sp > 1.1) wantYaw = Math.atan2(-v.vel.x, -v.vel.z);
-      v.yaw += clamp(angDiff(v.yaw, wantYaw), -def.turn * dt, def.turn * dt);
+      v.yaw += clamp(angDiff(v.yaw, wantYaw), -def.turn * _vt * dt, def.turn * _vt * dt);
     }
     const ox = v.pos.x, oz = v.pos.z;
     let nx = ox + v.vel.x * dt, nz = oz + v.vel.z * dt;
@@ -911,7 +919,7 @@ Object.assign(Game, {
       if (locked) { th = 0; st = 0; p.fireHeld = false; p.adsHeld = false; }
       // 转向只改变车头与追尾镜头/炮塔朝向；即使原地按左右也只转身不移动
       if (st) {
-        const dyaw = st * def.turn * dt;
+        const dyaw = st * def.turn * dt * ((p.mods && p.mods.vehicleTurn) || 1);
         v.yaw -= dyaw; p.yaw -= dyaw;
         if (def.fly) { v.faceYaw = p.yaw; }
       }

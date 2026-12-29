@@ -17,6 +17,12 @@
 - **测试必须双端**：新批次验收覆盖桌面 `1280×680` 与手机横屏 `844×390`；改 UI/触屏/布局必须看截图（输出 `tests/screenshots/`）。`tests/lib/cdp.mjs` 默认固定 `Math.random` 种子（`0x88C0FFEE`），消除偶发波动；需要非默认种子时 `launch({ seed })`，`seed:false` 可关闭。
 - **用户可见文案禁止暴露内部系统信息**：界面、聊天、排行榜、档案、结算、说明文字中一律不能出现“人机 / 随机档案 / 随机记录”等字样；排位公开界面也不能展示内部强度档位（新兵/老兵/精英/噩梦），内部 `diff/diffName` 可保留用于强度计算与存档，公开标签只使用「标准竞技 / 段位加成」等中性文案。
 - **保持既有玩家体验约束**：手机省电降温、可自定义触屏按键、一键开镜开火默认关、PC 端无游戏内奔跑/开镜提示文字、排位禁用海克斯/技能按既有模式规则、拾取/背心/打针/复活保护/骷髅提示等历史特性不可回退（详见 `docs/ARCHITECTURE.md` 与 `CHANGELOG.md`）。
+- **强化养成（第 104 批）**：`G.baseMods()` / `META_UPS` 共 **76 项**（原 26 + 新增 50：arDmg/smgDmg/shotgunDmg/lmgDmg/sniperDmg/pistolDmg/rocketDmg、closeDmg/longDmg/lowHpDmg、armorPen/critDmg、recoilCtl/adsSpread/hipSpread/shootMove/burstCtl、vehicleDmg、bulletArmor/meleeArmor/closeArmor/longArmor/lowHpArmor/vehicleResist/spawnShield、regenDelay/healPower/medSpeed/killHeal/killReload/ammoOnKill、sprintSpeed/adsMove/crouchSpeed/slideBoost/vaultSpeed/reloadMove/swapSpeed/strafeSpeed/lowHpSpeed/slideCd/vaultCd/vehicleSpeed/vehicleTurn、killRush/killGuard/flashResist/slowResist/medArmor/lowHpRegen）；价格 `G.metaCost = round((base + step*lvl) * 1.6)`；人机随机池 `G.BOT_META_POOL` = 72 项（排除 luck/drop/xp/credit）；全部满级时 `G.metaAllMaxed()` 为真，`addRandomMeta` 不再发强化，按 `G.META_META_CP_FALLBACK=60` CP/次折算，`doDraw`/`openCrate` 跳过强化奖、军需箱满级 CP 额外 +120 并标注；弹窗文案 76 项 / 72 项实战随机 / 满级停发。不要恢复「26 项」旧文案或旧价格。
+- **轮盘大乱斗（第 104 批，第 15 种模式）**：`MODES` 中 `{id:'roulette', name:'轮盘大乱斗', team:4, time:300, target:40, ranked:true}`，`NO_SKILL_MODES` 含 `roulette`；`G.ROULETTE_WHEEL` 8 类（ar/smg/shotgun/sniper/lmg/pistol/melee/rocket）、`G.ROULETTE_STEP=20`、24 阶段序列（前 8 阶段覆盖 8 类且相邻不重复，`initRoulette` 洗牌）；开局/每次复活血量 100、无海克斯/被动/技能/配件/被动加成、禁切配装、禁拾取换枪，三槽同当前轮盘武器；玩家与人机全员同阶段同款武器；计分与结算列表、`getHudScore`、`modeSub`、部署页静态文案「15 种模式」已接入。加模式时须同步 15 种模式文案与旧测试中的模式数量断言。
+- **高清主题贴图（第 104 批）**：`src/g2_world.js` `PIX_STYLE_MAP` 覆盖全部 44 张地图 → 10 套主题（brick/stone/concrete/industrial/metal/wood/plaster/sandstone/snow/modern）；`pixelSet`/`pixDrawAtlas` 用 512² 图集（4×256² `CanvasTexture`，Repeat/Linear/anisotropy=8，缓存 key `style|color`，`PIX_LRU` 96），`pixelGeo` 按 uv 平铺，`pixelGround` 512²（省电 256²）含铺装/裂缝/油渍/主题细节；`buildMap` 写 `map.group.userData.pixStyle/pixKeys`，`disposeMapGroup` 释放缓存。新增地图必须补 `PIX_STYLE_MAP` 映射，不要回退成纯色几何或 `NearestFilter` 像素块。
+- **二次元鞋子（第 104 批）**：仅 `OUTFITS[i].anime` 角色在 `buildOperator`/`buildOperatorRig` 中调用 `animeShoePick` + `addAnimeShoe`（6 款：运动鞋/短靴/玛丽珍/毛绒便鞋/轻甲战靴/凉鞋，seed 可复现），写 `group.userData.shoes`；非动漫角色保持原战术战靴且 `userData.shoes=null`，不要给其他角色加鞋。
+- **载具上车朝向（第 104 批）**：`enterVehicle` 必须先把玩家 `actor.yaw=v.yaw; actor.pitch=0; v.aimYaw=v.yaw; v.aimPitch=0; if(def.fly) v.faceYaw=v.yaw;` 并重置后视/镜头（玩家 `camSnap=true`）；全部 10 张装甲图与 8 类载具（tank/ifv/jeep/mlrs/heli/apc/spaa/jet）在 PC 与触屏摇杆下前进/倒车/镜头均正向，不要移除对齐逻辑。
+- **大厅暗训练场（第 104 批）**：`buildMenuScene` 为自建暗色室内战术训练场（背景 `0x06090d`、雾 `0x0a0f16`、混凝土地板/砖墙裙/警示带/钢柱桁架/4 靶纸/招牌/射击台/弹药箱/武器架/沙袋，顶部 4 盏吊灯带体积光锥、3 个暖色 SpotLight，`menuRange={style:'indoor-training-range',dark:true,lamps:4,spotlights:3,targets:4}`）；不要回退成街景城市或白天背景。
 - **大厅与背包入口（第 103 批）**：大厅右侧不再有独立 `btnGunsmith`；枪械改装统一从背包每把武器卡片的「🔧 改装」按钮（`.wSkinBtn[data-act="openGunsmith"]`）进入，关闭时必须回到原背包并保留滚动位置/分类；改装内选择配件或皮肤后，同视图的配件列表/皮肤网格滚动位置不可跳回顶部。大厅左下不再有 `modePanel`/`.qchip`，模式列表只在快速匹配部署页 `#modeChips`；不要恢复 `.qchip` 暖色特殊底。黑市入口 `#btnBM` 统一黑色幽灵按钮，不加橙色渐变。
 - **大厅模式格配色（第 97 批，已随第 103 批移入部署页）**：部署页模式格（原 `.qchip` 样式）近战/手枪/霰弹与其他未选中模式格一样统一黑色底和默认灰色左线，仅选中态保留橙色渐变。
 - **载具驾驶**：玩家手动驾驶采用车体朝向控制 —— `W/↑` 前进、`S/↓` 直接倒车（车头不掉头）、`A/D` 与 `←/→` 只旋转车头（同时带动镜头/炮塔朝向）且不产生平移；触屏摇杆上下油门、左右转向。人机 / 自动战斗继续用世界方向向量（`pManual=false` + `pMoveX/pMoveZ`），改动时勿破坏 `driveVehicle` 两条分支。
@@ -41,9 +47,9 @@
    bash scripts/build.sh
    ```
 5. **写/更新测试**：
-   - 新批次新增 `tests/regression/tNNN_batchXX.mjs`，编号从当前最大号递增：当前最后是 `t154_batch103.mjs`，下一批用 `t155_batchXX.mjs`。
+   - 新批次新增 `tests/regression/tNNN_batchXX.mjs`，编号从当前最大号递增：当前最后是 `t155_batch104.mjs`，下一批用 `t156_batchXX.mjs`。
    - 若改了地图数/模式数/静态文案/资源共享/存档版本等，同步更新既有断言（常见 `t107/t108/t137/t138/t139/t140`）。
-   - 用 `bash scripts/test_one.sh tNNN_batchXX.mjs` 双端跑通；再跑 `bash scripts/test_smoke.sh`（当前含 `t154/t153/t152/t151/t150/t149/t148/t147/t146/t143/t142/t141/t140/t139/t107` 共 15 项）。
+   - 用 `bash scripts/test_one.sh tNNN_batchXX.mjs` 双端跑通；再跑 `bash scripts/test_smoke.sh`（当前含 `t155/t154/t153/t152/t151/t150/t149/t148/t147/t146/t143/t142/t141/t140/t139/t107` 共 16 项）。
 6. **全量回归**：`bash scripts/test_full.sh`（约 40–60 分钟；偶发先读日志单跑复核，已知偶发见 `docs/TESTING.md`）。
 7. **发布（需要线上交付时）**：按 `docs/RELEASE.md`；如需启用持久化云存档，先部署 `server/cloud-sync.mjs` 并 `bash scripts/build.sh --cloud-api <url>`；确认 `+release-get` `status=finished`，记录 release_id/字节数/sha256；成功后仅用 `present_files` 交付 `online_url`，正文不贴链接、不再访问链接检查。
 8. **更新交接文档（强制）**：

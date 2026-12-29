@@ -256,17 +256,164 @@ const Game = G.Game = {
 
   /* ============================ 主菜单 3D 背景 ============================ */
   buildMenuScene() {
+    /* 第 104 批：大厅 3D 背景改为「较暗的室内战术训练场」——暗色混凝土地面与墙板、顶部钢梁桁架、
+     * 几盏从顶棚吊下的暖光吊灯（灯罩 + 发光灯泡 + 体积光锥 + 地面光斑 + 聚光灯），
+     * 背景是射击靶道 / 木质隔板 / 武器架 / 弹药箱 / 标识牌，整体低照度、有纵深与训练场氛围。 */
     const sc = this.menuScene = new THREE.Scene();
-    const mm = this.menuMap = buildMap('desert', false, { noDistrict: true });   // 第 22 批：大厅背景沿用精简版荒漠图（不生成自动街区，保持 ≤180 draw calls）
-    sc.add(mm.group); mm.group.visible = true;
-    const meta = mm.meta;
-    sc.background = new THREE.Color(meta.sky);
-    sc.fog = new THREE.Fog(meta.fog, 26, 130);
-    const spot = freeSpot({ size: mm.size, colliders: mm.colliders }, 0, 3, 4.5);
-    this.menuSpot = spot;
+    sc.background = new THREE.Color(0x06090d);
+    sc.fog = new THREE.Fog(0x0a0f16, 17, 52);
+    const add = (m, x, y, z, rx, ry, rz) => { m.position.set(x, y, z); if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz; sc.add(m); return m; };
+    const pbox = (w, h, d, color, kind, style) => {
+      const q = pixelQuad(kind || 'panel');
+      const m = new THREE.Mesh(pixelGeo(q, w, h, d), pixelSet(color, style || 'concrete').mats[q]);
+      m.scale.set(w, h, d); return m;
+    };
+    const solidBox = (w, h, d, color, opt) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial(Object.assign({ color }, opt || {}))); return m; };
+    const pcyl = (r, h, color, style, kind) => { const q = pixelQuad(kind || 'pillar'); const m = new THREE.Mesh(pixelShared().cyl[q], pixelSet(color, style || 'metal').mats[q]); m.scale.set(r * 2, h, r * 2); return m; };
+
+    // —— 地面：深色混凝土板 + 训练区标线 + 射击位黄黑警示条
+    add(pbox(34, 0.3, 27, 0x2a2f36, 'floor', 'concrete'), 0, -0.15, -2.0);
+    add(pbox(16, 0.02, 0.16, 0xc9a54a, 'floor', 'concrete'), 0, 0.012, -4.35);          // 射击线（暖黄）
+    add(pbox(0.16, 0.02, 12, 0x8a94a2, 'floor', 'concrete'), -8.6, 0.012, -0.6);
+    add(pbox(0.16, 0.02, 12, 0x8a94a2, 'floor', 'concrete'), 8.6, 0.012, -0.6);
+    add(pbox(5.0, 0.035, 16.5, 0x353c45, 'floor', 'concrete'), 0, 0.018, 0.2);         // 展示位深色地毯/垫台
+    add(pbox(16, 0.035, 0.55, 0xd0a22a, 'stripe', 'metal'), 0, 0.022, -3.75);          // 黄黑警示带
+
+    // —— 后墙（远）与侧墙（高 7.4m 暗色混凝土，下部红砖墙裙 + 工字钢立柱）
+    add(pbox(32, 7.4, 0.6, 0x353b43, 'wall', 'concrete'), 0, 3.7, -11.0);
+    add(pbox(32, 1.25, 0.16, 0x4a3832, 'wall', 'brick'), 0, 0.63, -10.62);
+    add(pbox(32, 0.22, 0.14, 0xd0a22a, 'stripe', 'metal'), 0, 1.38, -10.62);
+    const sideZ = -2.2, sideD = 22.2;
+    for (const sx of [-15.0, 15.0]) {
+      add(pbox(0.6, 7.4, sideD, 0x30363e, 'wall', 'concrete'), sx, 3.7, sideZ);
+      add(pbox(0.16, 1.25, sideD, 0x463630, 'wall', 'brick'), sx + (sx < 0 ? 0.36 : -0.36), 0.63, sideZ);
+    }
+    for (let i = -4; i <= 4; i++) {
+      const pz = -10.2 + (i + 4) * 2.75;
+      for (const sx of [-14.4, 14.4]) {
+        add(pbox(0.55, 7.4, 0.45, 0x1c2026, 'panel', 'metal'), sx, 3.7, pz);
+        add(pbox(0.9, 0.22, 0.9, 0x3a4048, 'panel', 'metal'), sx, 3.4, pz);
+      }
+    }
+    // 后墙大梁与柱帽
+    add(pbox(31, 0.5, 0.32, 0x1b1f25, 'panel', 'metal'), 0, 6.95, -10.55);
+    add(pbox(31, 0.3, 0.32, 0x1b1f25, 'panel', 'metal'), 0, 3.5, -10.55);
+
+    // —— 顶棚：暗色屋面板 + 工字钢桁架 + 纵向系梁
+    add(solidBox(32, 0.35, 23, 0x10141a), 0, 7.55, -2.0);
+    for (let i = 0; i < 8; i++) {
+      const z = -10.4 + i * 2.95;
+      add(pbox(30, 0.30, 0.26, 0x1a1f26, 'panel', 'metal'), 0, 6.72, z);
+      add(pbox(0.34, 0.8, 0.34, 0x222831, 'panel', 'metal'), 0, 7.02, z);
+    }
+    for (const lx of [-9.5, -3.2, 3.2, 9.5]) add(pbox(0.24, 0.26, 22.5, 0x1a1f26, 'panel', 'metal'), lx, 6.95, -2.0);
+
+    // —— 后墙靶纸 / 标识牌（Canvas 贴图）
+    const texCanvas = (w, h, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+    const targetTex = texCanvas(256, 256, (c, w) => {
+      c.fillStyle = '#d9d2c2'; c.fillRect(0, 0, w, w);
+      const rings = [[116, '#20242a'], [98, '#e6dfd0'], [80, '#20242a'], [62, '#e6dfd0'], [44, '#b23a2e'], [26, '#e6dfd0'], [12, '#b23a2e']];
+      rings.forEach(([r, col]) => { c.fillStyle = col; c.beginPath(); c.arc(w / 2, w / 2, r, 0, 6.3); c.fill(); });
+      c.strokeStyle = 'rgba(0,0,0,0.4)'; c.lineWidth = 3; c.strokeRect(3, 3, w - 6, w - 6);
+    });
+    const targetMat = new THREE.MeshLambertMaterial({ map: targetTex });
+    [-9.6, -5.1, 5.1, 9.6].forEach(tx => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.55), targetMat); m.name = 'menuTarget'; add(m, tx, 2.75, -10.64); });
+    const signTex = texCanvas(1024, 192, (c, w, h) => {
+      c.fillStyle = '#12161c'; c.fillRect(0, 0, w, h);
+      c.strokeStyle = '#c9a24a'; c.lineWidth = 8; c.strokeRect(10, 10, w - 20, h - 20);
+      c.fillStyle = '#e8c56a'; c.font = 'bold 92px "Microsoft YaHei", "PingFang SC", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('战 术 训 练 场', w / 2, h / 2 - 4);
+      c.fillStyle = 'rgba(232,197,106,0.55)'; c.font = 'bold 28px sans-serif'; c.fillText('TACTICAL  TRAINING  RANGE  ·  SECTOR  07', w / 2, h - 34);
+    });
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(7.4, 1.38), new THREE.MeshBasicMaterial({ map: signTex, fog: false }));
+    sign.name = 'menuRangeSign'; add(sign, 0, 5.35, -10.63);
+
+    // —— 射击靶道：木隔板 + 射击台 + 枪械剪影板
+    const wood = 0x4b3b2c, woodD = 0x2f251c, metal = 0x232930;
+    add(pbox(23, 0.14, 1.35, wood, 'floor', 'wood'), 0, 1.02, -4.35);            // 射击台台面
+    for (let i = -3; i <= 3; i++) {
+      const px = i * 3.4;
+      add(pbox(0.14, 1.0, 1.1, woodD, 'panel', 'wood'), px, 0.5, -4.35);
+      if (i < 3) add(pbox(0.12, 1.75, 4.2, wood, 'wall', 'wood'), px + 1.7, 0.88, -6.45);   // 靶道隔板
+    }
+    add(pbox(23, 1.05, 0.12, woodD, 'wall', 'wood'), 0, 0.53, -8.55);              // 靶道尽头挡板
+    for (let i = 0; i < 6; i++) {                                                  // 台面上的弹药箱 / 弹匣
+      const bx = -8 + i * 3.2;
+      add(pbox(0.62, 0.34, 0.42, 0x3d4a3a, 'panel', 'wood'), bx, 1.27, -4.25);
+      add(pbox(0.5, 0.18, 0.3, 0x8a6a32, 'crate', 'wood'), bx + 0.5, 1.2, -4.42);
+    }
+
+    // —— 两侧道具：左墙武器架、右墙弹药箱堆 / 油桶、角落沙袋
+    // 武器架（左）
+    add(pbox(0.35, 0.35, 5.2, metal, 'panel', 'metal'), -13.4, 2.5, 1.2);
+    add(pbox(0.35, 0.35, 5.2, metal, 'panel', 'metal'), -13.4, 1.35, 1.2);
+    for (let k = 0; k < 5; k++) {
+      const gz = -1.0 + k * 1.05;
+      add(pbox(0.16, 1.7, 0.15, 0x191d22, 'panel', 'metal'), -13.35, 1.95, gz);
+      add(pbox(0.2, 0.5, 0.3, 0x222831, 'panel', 'metal'), -13.32, 1.8, gz + 0.05);
+    }
+    // 弹药箱堆（右）
+    [[11.4, 2.2, 0], [11.4, 2.3, 1.25], [12.5, 2.1, 0.4], [11.5, 1.25, 0.65]].forEach((p, i) => {
+      add(pbox(1.15, 0.8, 0.92, i % 2 ? 0x4d5a3c : 0x5a4a32, 'panel', 'wood'), p[0], p[1], p[2]);
+    });
+    for (const bz of [3.6, 4.5]) { add(pcyl(0.34, 1.05, 0x3a4a52, 'metal', 'container'), 12.9, 0.525, bz); add(pcyl(0.35, 0.06, 0x22272c, 'metal', 'container'), 12.9, 1.08, bz); }
+    // 沙袋掩体（后墙两角）
+    for (const sx of [-12.3, 12.3]) for (let k = 0; k < 3; k++) add(pbox(2.1 - k * 0.25, 0.36, 0.72, 0x8a7a56, 'bag', 'concrete'), sx, 0.2 + k * 0.32, -9.4);
+    // 近景长桌与长凳（右侧稍后，丰富画面边缘）
+    add(pbox(2.8, 0.12, 0.9, wood, 'floor', 'wood'), 8.4, 0.92, 2.8);
+    add(pbox(0.2, 0.85, 0.8, woodD, 'panel', 'wood'), 7.25, 0.44, 2.8);
+    add(pbox(0.2, 0.85, 0.8, woodD, 'panel', 'wood'), 9.55, 0.44, 2.8);
+
+    // —— 顶部吊灯 ×4：吊杆 + 灯罩 + 暖色灯泡 + 体积光锥 + 地面光斑 + 聚光灯
+    const poolTex = texCanvas(128, 128, (c, w) => {
+      const g = c.createRadialGradient(w / 2, w / 2, 2, w / 2, w / 2, w / 2);
+      g.addColorStop(0, 'rgba(255,232,180,0.85)'); g.addColorStop(0.35, 'rgba(255,214,150,0.42)'); g.addColorStop(0.7, 'rgba(255,196,120,0.12)'); g.addColorStop(1, 'rgba(255,190,110,0)');
+      c.fillStyle = g; c.fillRect(0, 0, w, w);
+    });
+    const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const coneMat = new THREE.MeshBasicMaterial({ color: 0xffdf9e, transparent: true, opacity: 0.045, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const shadeMat = new THREE.MeshLambertMaterial({ color: 0x1c2422, side: THREE.DoubleSide });
+    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfff3cf, fog: false });
+    const cableMat = new THREE.MeshBasicMaterial({ color: 0x0e1114, fog: false });
+    const lampPos = [[-5.4, 0.9], [-1.8, 0.35], [1.8, 0.35], [5.4, 0.9]];
+    const lampTops = [];
+    lampPos.forEach(([lx, lz], idx) => {
+      const topY = 6.55, lampY = 3.12;
+      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, topY - lampY - 0.15, 6), cableMat);
+      cable.name = 'menuLampCable'; add(cable, lx, (topY + lampY) / 2 + 0.05, lz);
+      const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.68, 0.46, 14, 1, true), shadeMat);
+      shade.name = 'menuLampShade'; add(shade, lx, lampY, lz);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.12, 12), new THREE.MeshLambertMaterial({ color: 0x2c3634 }));
+      add(cap, lx, lampY + 0.28, lz);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), bulbMat);
+      bulb.name = 'menuLampBulb'; add(bulb, lx, lampY - 0.12, lz);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(2.35, lampY - 0.15, 22, 1, true), coneMat);
+      cone.name = 'menuLightCone'; add(cone, lx, (lampY - 0.15) / 2 + 0.05, lz);
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 5.4), poolMat);
+      pool.name = 'menuLightPool'; add(pool, lx, 0.035, lz, -Math.PI / 2, 0, 0);
+      lampTops.push({ x: lx, y: lampY, z: lz });
+      if (idx === 0 || idx === 1 || idx === 3) {
+        const sp = new THREE.SpotLight(0xffe0ae, idx === 1 ? 2.7 : 2.3, 16, 0.66, 0.82, 1.25);
+        sp.position.set(lx, lampY - 0.1, lz);
+        sp.target.position.set(lx * 0.55, 0, lz > 0.5 ? 0.2 : 0.7);
+        sc.add(sp); sc.add(sp.target);
+      }
+    });
+    // 低照度环境光：冷色天光 + 暖色主光 + 一点冷色轮廓补光
+    add(new THREE.HemisphereLight(0x33455e, 0x14161b, 0.55), 0, 8, 0);
+    const amb = new THREE.AmbientLight(0x51627a, 0.42); sc.add(amb);
+    const fill = new THREE.DirectionalLight(0x93b4d8, 0.38); fill.position.set(-4, 6, 8); sc.add(fill);
+    const warm = new THREE.PointLight(0xffd9a0, 1.1, 18, 1.4); warm.position.set(0, 4.4, 1.2); sc.add(warm);
+
+    this.menuSpot = { x: 0, z: 0.2 };
     this.menuOps = []; this.menuSquad = [];
     this.randomizeMenuSquad();
     this.menuT = 0;
+    // 供测试与后续系统识别：训练场场景（不再是户外地图）
+    const info = { style: 'indoor-training-range', dark: true, lamps: lampTops, spotlights: 3, targets: 4, ceiling: 7.55, floorY: 0 };
+    sc.userData.menuRange = info;
+    this.menuRange = info;
+    this.menuMap = { id: 'menu_range', baseId: 'menu_range', group: sc, colliders: [], meta: { id: 'menu_range', name: '战术训练场', kind: 'night', sky: 0x06090d, fog: 0x0a0f16, gnd: 0x2a2f36 }, size: 34 };
   },
 
   /* 第 38 批：大厅 3D 展示干员随机 —— 每次进入大厅重新随机 2 男 2 女角色 + 4 把不同枪械 + 随机枪皮，不再是写死的 4 套外观 */
@@ -309,7 +456,7 @@ const Game = G.Game = {
     const s = this.menuSpot;
     const a = Math.sin(this.menuT * 0.22) * 0.62 - 0.12;
     this.menuCamera.position.set(s.x + Math.sin(a) * 5.6, 1.72 + Math.sin(this.menuT * 0.3) * 0.12, s.z + Math.cos(a) * 5.6);
-    this.menuCamera.lookAt(s.x, 1.25, s.z - 0.1);
+    this.menuCamera.lookAt(s.x, 1.42, s.z - 0.1);
     for (const o of this.menuOps) {
       o.g.position.y = o.base.y + Math.sin(this.menuT * 1.6 + o.ph) * 0.012;
       o.g.rotation.y = o.baseYaw + Math.sin(this.menuT * 0.7 + o.ph) * 0.05;
@@ -1561,6 +1708,7 @@ const Game = G.Game = {
       kothIdx: 0, kothT: 30, kothOwner: 0, kothProg: [0, 0], kothTick: 0,
       warScores: [0, 0, 0], warSpawns: null
     };
+    if (mode === 'roulette') this.initRoulette(); else this.roulette = null;   // 第 104 批：轮盘大乱斗
     // 大战场：三方出生点（蓝=spawns.a / 红=spawns.b / 黄=围绕据点外围生成）
     if (mode === 'war' || mode === 'armor') {
       const wp = [];
@@ -1601,10 +1749,11 @@ const Game = G.Game = {
     else if (mode === 'melee') { primary = 'knife'; secondary = 'knife'; }   // 第 87 批：近战对决初始占位，下方统一换成随机近战
     else if (mode === 'pistol') { const _pist = (WMAP[secondary] && WMAP[secondary].cls === '手枪') ? secondary : 'glock'; primary = _pist; secondary = _pist; }   // 第 88 批：手枪对决 —— 主副同为自己背包里的手枪（默认格洛克）
     else if (mode === 'shotgun') { const _sg = (WMAP[primary] && WMAP[primary].cls === '霰弹枪') ? primary : choice(MODE_WEAPON.shotgun); primary = _sg; secondary = _sg; this._shotgunInitId = _sg; }   // 第 94 批：霰弹对决 —— 玩家优先背包霰弹枪，否则随机霰弹枪
+    else if (mode === 'roulette') { const _rw = this.rouletteStage(0).wid; primary = _rw; secondary = _rw; }   // 第 104 批：轮盘大乱斗首阶段武器
     player.setLoadout(primary, secondary, G.S.loadout.melee);
     // 第 25 批：军备竞赛「统一规则」—— 禁用随机武器 / 随机配件 / 随机瞄具 / 技能 / 海克斯；爆破模式禁用海克斯（技能已由 noSkills 禁用）
-    this.ggFair = (mode === 'gg' || mode === 'melee' || mode === 'shotgun');   // 第 87/94 批：近战/霰弹对决同样走统一规则（无养成/无被动/100 血/无配件）
-    this.noHex = (mode === 'gg' || mode === 'sd' || mode === 'melee' || mode === 'pistol' || mode === 'shotgun' || !!this.cfg.ranked);   // 第 88/94 批：手枪/霰弹对决禁海克斯
+    this.ggFair = (mode === 'gg' || mode === 'melee' || mode === 'shotgun' || mode === 'roulette');   // 第 87/94 批：近战/霰弹对决同样走统一规则（无养成/无被动/100 血/无配件）
+    this.noHex = (mode === 'gg' || mode === 'sd' || mode === 'melee' || mode === 'pistol' || mode === 'shotgun' || mode === 'roulette' || !!this.cfg.ranked);   // 第 88/94 批：手枪/霰弹对决禁海克斯
     if (this.ggFair) {
       player.setSlotAtts(0, []); player.setSlotAtts(1, []);
       player.setSlotOptic(0, this.ggOptic(primary));
@@ -1657,6 +1806,13 @@ const Game = G.Game = {
         player.equipSlot(0, _sg, [], 'iron'); player.equipSlot(1, _sg, [], 'iron'); player.equipSlot(2, _sg, [], 'iron');
         player.slot = 0; player.pendingSlot = -1; player.applySlot(0);
         _mainOptic = 'iron'; _mainName = '霰弹 · ' + ((WMAP[_sg] || {}).name || '霰弹枪');
+      } else if (mode === 'roulette') {
+        // 第 104 批：轮盘大乱斗首阶段 —— 三槽统一当前轮盘武器，无配件 / 无被动 / 100 生命
+        const _rs = this.rouletteStage(0), _rw = _rs.wid;
+        player.equipSlot(0, _rw, [], this.ggOptic(_rw)); player.equipSlot(1, _rw, [], this.ggOptic(_rw)); player.equipSlot(2, _rw, [], this.ggOptic(_rw));
+        player.slot = 0; player.pendingSlot = -1; player.applySlot(0);
+        _mainOptic = this.ggOptic(_rw); _mainName = _rs.catName + ' · ' + ((WMAP[_rw] || {}).name || _rw);
+        this.startRouletteInitId = _rw;
       }
       this.startAtts = { main: [], sub: [] };
       this.startOptics = { main: _mainOptic, sub: _mainOptic, mainName: _mainName, subName: _mainName };
@@ -1703,6 +1859,7 @@ const Game = G.Game = {
           b.hexStacks = {}; b.hexCharges = 0; b.hexPicks = 0; b.hexRevive = 0; b.hexAutoAt = 0;
         }
       }
+      if (this.mode === 'roulette') { const _rs0 = this.rouletteStage(0); b.perks = []; b.mods = G.baseMods(); b.metaLv = null; b.maxHp = 100; b.hp = 100; b.lootHp = 0; b.setWeapon(_rs0.wid, [], this.ggOptic(_rs0.wid)); }   // 第 104 批：轮盘大乱斗全员首阶段统一武器
       try { b.markOwnWeapon(); } catch (e) { }   // 第 43 批：记录人机自有武器（拾取武器阵亡后恢复）
       this.actors.push(b);
       // 第 19 批：LOD 距离阈值 —— 大兵团/装甲大战（≥16 人）20m 起切换单网格低模，常规 8 人局 28m
@@ -1785,7 +1942,7 @@ const Game = G.Game = {
       const w0 = player.slotW[0], w1 = player.slotW[1];
       const fmtGs = w => w ? ((w.attName ? w.attName : '原厂') + '（' + (w.opticName || '机瞄') + '）') : '—';
       if (this.ggFair) {
-        const _fairTip = this.mode === 'gg' ? '⚔ 军备竞赛统一规则 → 固定武器 · 固定瞄具 · 禁用一切配件与强化' : (this.mode === 'shotgun' ? '🔫 霰弹对决统一规则 → 仅霰弹枪 · 100 生命 · 禁用技能/海克斯/被动' : '🔪 近战对决统一规则 → 随机近战 · 无养成/被动/配件');
+        const _fairTip = this.mode === 'gg' ? '⚔ 军备竞赛统一规则 → 固定武器 · 固定瞄具 · 禁用一切配件与强化' : this.mode === 'roulette' ? '🎡 轮盘大乱斗 → 每 20 秒全员同步换同一把随机武器 · 100 生命 · 禁技能/海克斯/被动/配件' : (this.mode === 'shotgun' ? '🔫 霰弹对决统一规则 → 仅霰弹枪 · 100 生命 · 禁用技能/海克斯/被动' : '🔪 近战对决统一规则 → 随机近战 · 无养成/被动/配件');
         setTimeout(() => { try { G.UI.toast(_fairTip); } catch (e) {} }, 2900);
       } else {
         const gsTxt = '🔧 本局改装 → 主武器：' + (w0 && w0.name ? w0.name : '') + ' · ' + fmtGs(w0) + '　副武器：' + (w1 && w1.name ? w1.name : '') + ' · ' + fmtGs(w1);
@@ -2121,7 +2278,7 @@ const Game = G.Game = {
       this.updateWorldFx(dt);
       if (this.countdown <= 0) {
         this.subState = 'playing'; this.frozenAI = false; this.playerLocked = false;
-        if (G.UI && G.UI.showGroupTip && this.mode !== 'melee' && this.mode !== 'pistol' && this.mode !== 'shotgun') G.UI.showGroupTip(5);   // 第 76 批：开局提示 5 秒配装切换；第 87/88 批统一武器对决不显示
+        if (G.UI && G.UI.showGroupTip && this.mode !== 'melee' && this.mode !== 'pistol' && this.mode !== 'shotgun' && this.mode !== 'roulette') G.UI.showGroupTip(5);   // 第 76 批：开局提示 5 秒配装切换；第 87/88/104 批统一武器对决不显示
         G.UI.showCountdown(0);
         if (this.mode === 'sd') this.ms.roundTime = 95;
       }
@@ -2187,7 +2344,9 @@ const Game = G.Game = {
       }
     }
     ent.setStance('stand');
-    ent.slideT = 0.78; ent.slideT0 = 0.78; ent.slideCd = 1.55; ent.slideDX = dx; ent.slideDZ = dz;
+    /* 第 104 批：滑铲冷却强化缩短冷却，滑铲爆发提高初速与滑行时长 */
+    const _sbm = (ent.mods && ent.mods.slideBoost) || 1, _scd = (ent.mods && ent.mods.slideCd) || 1;
+    ent.slideT = 0.78 * clamp(0.9 + _sbm * 0.1, 0.9, 1.35); ent.slideT0 = ent.slideT; ent.slideCd = 1.55 * _scd; ent.slideDX = dx; ent.slideDZ = dz;
     if (ent.isPlayer) { ent.adsHeld = false; ent.smartADS = false; ent.stance = 'stand'; }
     const pl = this.player;
     const near = ent.isPlayer || !pl || dist2(ent.pos.x, ent.pos.z, pl.pos.x, pl.pos.z) < 16;
@@ -2340,11 +2499,20 @@ const Game = G.Game = {
       if (p.onGround && p.slideT <= 0 && p.slideCd <= 0 && p.switchT <= 0) this.startSlide(p, wx, wz);
     }
     let spd = 4.9 * (w.mob || 1) * (p.mods ? p.mods.speed : 1) * p.stanceSpeedMul();
+    const _pm = p.mods || {};   // 第 104 批：新增机动类强化
     if (p.perks.includes('sprint')) spd *= 1.13;
     if (p.perks.includes('runner') && p.adsK < 0.4) spd *= 1.15;
     if (p.perks.includes('killerTempo') && p.tempoT && this.time < p.tempoT) spd *= 1.08;   // 第 59 批：杀戮节奏击杀后 4 秒移速 +8%
-    if (p.adsK > 0.5) spd *= 0.62;
-    if (p.reloading) spd *= 0.93;
+    if (p.adsK > 0.5) spd *= lerp(0.62, 1, clamp(((_pm.adsMove || 1) - 1) / 0.4, 0, 1));
+    if (p.reloading) spd *= lerp(0.93, 1, clamp(((_pm.reloadMove || 1) - 1) / 0.4, 0, 1));
+    if (p.stance !== 'stand') spd *= (_pm.crouchSpeed || 1);
+    if (p.hp <= p.maxHp * 0.4) spd *= (_pm.lowHpSpeed || 1);
+    if (p._killRushT && this.time < p._killRushT) spd *= (_pm.killRush || 1);
+    if (wl > 0.03) {
+      const _fk = (wx * (-Math.sin(p.yaw)) + wz * (-Math.cos(p.yaw))) / wl;
+      const _rk = (wx * Math.cos(p.yaw) + wz * (-Math.sin(p.yaw))) / wl;
+      if (Math.abs(_rk) > 0.55 && Math.abs(_fk) < 0.45) spd *= (_pm.strafeSpeed || 1);
+    }
     if (p.blindT > 0) spd *= 0.65;
     if (p.slowT > 0) spd *= (p.slowMul || 0.6);          // 第 9 批：液氮 / 催泪 / 声波减速
     if (p.adrenalineT > 0) spd *= 1.18;                 // 第 9 批：肾上腺素击杀加速
@@ -2364,13 +2532,13 @@ const Game = G.Game = {
       // 第 91 批：按住左 Shift 固定「双手抱枪」(1)，按住左 Ctrl 固定「单手举枪」(0)；触屏 / 双击 W / 自动冲刺无固定键时仍两套交替
       p._sprintFixedStyle = (this.input.sprintStyle === 0 || this.input.sprintStyle === 1) ? this.input.sprintStyle : null;
       if (p.syncSprintStyle) p.syncSprintStyle();
-      if (canSprint) spd *= 1.34;
+      if (canSprint) spd *= 1.34 * (_pm.sprintSpeed || 1);
     }
     if (p.slideT > 0) {
       // 滑铲移动：方向锁定 + 4.4→8.8 m/s 爆发衰减；尘烟拖尾
       // 第 57 批：滑铲用沿朝向前后加长的胶囊（覆盖后仰的上身与拖后的腿），撞墙立即收身，不再继续顶进墙里
       const sk = clamp(p.slideT / (p.slideT0 || 0.78), 0, 1);
-      const ss = (4.4 + 4.4 * sk) * (p.mods ? clamp(p.mods.speed, 0.7, 1.18) : 1) * (p.slowT > 0 ? (p.slowMul || 0.6) : 1);
+      const ss = (4.4 + 4.4 * sk) * (p.mods ? clamp(p.mods.speed, 0.7, 1.18) : 1) * (p.slowT > 0 ? (p.slowMul || 0.6) : 1) * (_pm.slideBoost || 1);
       const vx = p.slideDX * ss, vz = p.slideDZ * ss;
       p.speedNow = ss; p.vel.x = vx; p.vel.z = vz;
       const steps = Math.max(1, Math.ceil(Math.hypot(vx, vz) * dt / 0.3));
@@ -2733,8 +2901,7 @@ const Game = G.Game = {
     if (!o || !o.alive) return;
     if (stacks.slow_round > 0) {
       const lv = stacks.slow_round;
-      o.slowT = Math.max(o.slowT || 0, 1.2 + 0.5 * (lv - 1));
-      o.slowMul = Math.min(o.slowMul || 1, Math.max(0.3, 0.62 - 0.08 * (lv - 1)));
+      o.applySlow(1.2 + 0.5 * (lv - 1), Math.max(0.3, 0.62 - 0.08 * (lv - 1)));
       FX.burst(o.pos.x, o.pos.y + 1.0, o.pos.z, 3, 0x8fe6ff, 1.4, 0.06, 0.35, { up: 0.8 });
     }
     if (stacks.flame_round > 0) {
@@ -2819,13 +2986,13 @@ const Game = G.Game = {
           const hx = origin.x + dir.x * best.t, hy = origin.y + dir.y * best.t, hz = origin.z + dir.z * best.t;
           if (best.veh) {
             const v = best.veh; if (!v.alive) continue;
-            const vd = w.dmg * falloff(w, best.t) * (p.mods ? p.mods.dmg : 1) * (w.rocket ? 1.6 : 0.5) * weaponTraitDmgMul(w, best.t);
+            const vd = w.dmg * falloff(w, best.t) * (p.mods ? p.mods.dmg : 1) * (w.rocket ? 1.6 : 0.5) * weaponTraitDmgMul(w, best.t) * G.metaWeaponMul(p.mods, w) * G.metaDistMul(p.mods, best.t) * G.metaLowHpMul(p, 'lowHpDmg');
             if (this.damageVehicle(v, vd, p, { weapon: p.weapon, bullet: !w.rocket })) { anyHit = true; anyDmg += vd; anyDist = best.t; FX.burst(hx, hy, hz, 3, 0xffe2a0, 2.4, 0.05, 0.3, { up: 0.7 }); }
             continue;
           }
           const o = best.actor; if (!o || !o.alive) continue;
           const _wasAlive = o.alive;
-          const dmg = w.dmg * falloff(w, best.t) * sniperRangeMul(w, best.t) * (p.mods ? p.mods.dmg : 1) * weaponTraitDmgMul(w, best.t) * (best.head ? 1.8 * weaponTraitHeadMul(w) * (p.mods ? p.mods.head : 1) : 1) * ((p.mods && p.mods.crit && Math.random() < p.mods.crit) ? 1.6 : 1);
+          const dmg = w.dmg * falloff(w, best.t) * sniperRangeMul(w, best.t) * (p.mods ? p.mods.dmg : 1) * weaponTraitDmgMul(w, best.t) * G.metaWeaponMul(p.mods, w) * G.metaDistMul(p.mods, best.t) * G.metaLowHpMul(p, 'lowHpDmg') * (best.head ? 1.8 * weaponTraitHeadMul(w) * (p.mods ? p.mods.head : 1) : 1) * ((p.mods && p.mods.crit && Math.random() < p.mods.crit) ? 1.6 * ((p.mods && p.mods.critDmg) || 1) : 1);
           const ok = o.takeDamage(dmg, p, { head: best.head, weapon: p.weapon, dist: best.t });
           if (ok) { anyHit = true; anyDmg += dmg; anyDist = Math.max(anyDist, best.t); if (best.head) anyHead = true; if (_wasAlive && !o.alive) anyKill = true; weaponTraitHit(p, w, o, dmg); FX.burst(hx, hy, hz, 5, 0xb3161b, 2.4 + Math.min(2.4, best.t * 0.03), 0.06, 0.34, { up: 0.65 }); this.hexOnHit(p, o, dmg, stacks); }
         }
@@ -2846,7 +3013,7 @@ const Game = G.Game = {
       const dot = (dx * fx + dz * fz) / (d || 1);
       if (dot < 0.35) continue;
       const _mw = p.wdef || WMAP[p.weapon] || WMAP.knife;
-      const _md = ((_mw && _mw.dmg) || 112) * ((p.mods && p.mods.melee) || 1) * weaponTraitDmgMul(_mw, d);
+      const _md = ((_mw && _mw.dmg) || 112) * ((p.mods && p.mods.melee) || 1) * weaponTraitDmgMul(_mw, d) * G.metaLowHpMul(p, 'lowHpDmg') * ((p.mods && p.mods.closeDmg) || 1);
       const _wAlive = o.alive;
       const ok = o.takeDamage(_md, p, { weapon: p.weapon || 'knife', melee: true, dist: d });
       if (ok) { weaponTraitHit(p, _mw, o, _md); G.UI.hitmarker(false, _wAlive && !o.alive, _md, d); FX.burst(o.pos.x, o.pos.y + 1.2, o.pos.z, 4, 0xb3161b, 2.2, 0.06, 0.35, { up: 0.6 }); }
@@ -3128,7 +3295,7 @@ const Game = G.Game = {
       if (!a.alive || a === owner || !this.isEnemy(owner, a)) continue;
       const dd = dist2(a.pos.x, a.pos.z, owner.pos.x, owner.pos.z);
       if (dd > rad) continue;
-      a.blindT = Math.max(a.blindT || 0, isP ? 1.9 : 1.1);
+      a.applyBlind(isP ? 1.9 : 1.1);
       const dm = (isP ? 26 : 14) * (owner.isBot ? clamp(owner.skill ? owner.skill.dmg : 1, 0.5, 1) : 1);
       a.takeDamage(dm, owner, { weapon: 'streak_emp', explosive: true });
       FX.burst(a.pos.x, a.pos.y + 1.3, a.pos.z, 5, 0x7fe8ff, 2.4, 0.07, 0.35, { up: 0.6 });
@@ -3299,6 +3466,7 @@ const Game = G.Game = {
   applyGunDrop(a, d, manual) {
     if (!a || !a.alive || !d || !d.wid) return false;
     if (this.mode === 'gg') { if (manual && a.isPlayer && G.UI && G.UI.toast) G.UI.toast('⛔ 军备竞赛统一武器规则，不能拾取更换'); return false; }
+    if (this.mode === 'roulette') { if (manual && a.isPlayer && G.UI && G.UI.toast) G.UI.toast('🎡 轮盘大乱斗统一武器规则，不能拾取更换'); return false; }   // 第 104 批
     if (this.mode === 'melee') { if (manual && a.isPlayer && G.UI && G.UI.toast) G.UI.toast('🔪 近战对决仅可使用近战武器'); return false; }   // 第 87 批
     const w = WMAP[d.wid]; if (!w || w.melee) return false;
     if (this.mode === 'sniper' && w.cls !== '狙击枪' && w.cls !== '射手步枪') {
@@ -3331,6 +3499,7 @@ const Game = G.Game = {
     const d = this.nearGunDrop;
     if (!d || !d.alive) return false;
     if (this.mode === 'gg') { if (G.UI && G.UI.toast) G.UI.toast('⛔ 军备竞赛统一武器规则，不能拾取更换'); return false; }
+    if (this.mode === 'roulette') { if (G.UI && G.UI.toast) G.UI.toast('🎡 轮盘大乱斗统一武器规则，不能拾取更换'); return false; }
     if (d.loot) {   // 第 43 批：大战场 / 装甲模式武器箱也可手动拾起更换
       const lt = d.loot;
       if (!lt.alive || dist2(p.pos.x, p.pos.z, lt.x, lt.z) > 3.2) return false;
@@ -3419,6 +3588,19 @@ const Game = G.Game = {
       // 第 10 批：记录击杀事件（回放中的弹道 / 击杀播报）
       { const _rp = this._rep; if (_rp && _rp.events && _rp.events.length < 120) { const ki = this.actors.indexOf(killer), vi = this.actors.indexOf(victim); if (ki >= 0 && vi >= 0) _rp.events.push({ t: Math.round(this.time * 10) / 10, ki, vi, kx: Math.round(killer.pos.x * 10) / 10, kz: Math.round(killer.pos.z * 10) / 10, vx: Math.round(victim.pos.x * 10) / 10, vz: Math.round(victim.pos.z * 10) / 10, h: opts.head ? 1 : 0, w: opts.weapon || killer.weapon || '' }); } }
       killer.kills++; killer.streak++; killer.score += 100 + (opts.head ? 25 : 0);
+      /* 第 104 批：击杀类强化（击杀回复 / 击杀换弹 / 击杀补弹 / 击杀冲刺 / 击杀护体）—— 玩家与人机通用 */
+      if (killer.mods) {
+        const _km = killer.mods;
+        if (_km.killHeal > 0) killer.hp = Math.min(killer.maxHp, killer.hp + _km.killHeal);
+        if (_km.killReload > 1) killer._killReloadT = this.time + 4;
+        if (_km.killRush > 1) killer._killRushT = this.time + 3;
+        if (_km.killGuard < 1) killer._killGuardT = this.time + 3;
+        if (_km.ammoOnKill > 0 && killer.wdef && !killer.wdef.melee) {
+          const _add = Math.max(1, Math.round((killer.wdef.mag || 1) * _km.ammoOnKill));
+          killer.res = Math.min(killer.wdef.res, (killer.res || 0) + _add);
+          if (killer.isPlayer && killer.slotStates && killer.slotStates[killer.slot]) killer.slotStates[killer.slot].res = killer.res;
+        }
+      }
       if (opts.head) killer.headshots++;
       if (killer.isPlayer) {
         const wname = opts.weapon || killer.weapon;
@@ -3542,7 +3724,7 @@ const Game = G.Game = {
     // 第 39/43 批：阵亡掉落当前武器；但拾取来的临时武器阵亡后直接消失，不进入掉落池，并恢复自有武器
     { const _pickedW = victim.isPlayer ? !!(victim.pickedSlots && victim.pickedSlots[victim.slot]) : !!victim._pickedWeapon;
       const _vw = victim.weapon ? WMAP[victim.weapon] : null;
-      if (!_pickedW && _vw && !_vw.melee && this.dropGun) {
+      if (!_pickedW && _vw && !_vw.melee && this.dropGun && this.mode !== 'roulette') {
         const _va = (victim.isPlayer && victim.slotAtts) ? victim.slotAtts[victim.slot] : victim.atts;
         const _vo = (victim.isPlayer && victim.slotOptics) ? victim.slotOptics[victim.slot] : victim.optic;
         this.dropGun(victim.pos.x, victim.pos.z, victim.weapon, _va, _vo, victim.isBot ? victim.skin : (G.equippedGunSkin ? G.equippedGunSkin(victim.weapon) : null));
@@ -3552,7 +3734,7 @@ const Game = G.Game = {
     }
     // 模式计分
     if (killer && killer !== victim) {
-      if (this.mode === 'tdm' || this.mode === 'sniper' || this.mode === 'melee' || this.mode === 'pistol' || this.mode === 'shotgun') {
+      if (this.mode === 'tdm' || this.mode === 'sniper' || this.mode === 'melee' || this.mode === 'pistol' || this.mode === 'shotgun' || this.mode === 'roulette') {
         if (killer.team === 0) this.ms.scoreA++; else this.ms.scoreB++;
       }
       if (this.mode === 'war' || this.mode === 'armor') {
@@ -3568,7 +3750,7 @@ const Game = G.Game = {
       this.startKillcam(killer, opts);
     }
     if (this.mode === 'sd' && this.ms.roundPhase !== 'ended' && this.subState !== 'killcam') this.sdCheckRoundEnd();
-    if (this.mode === 'tdm' || this.mode === 'sniper' || this.mode === 'melee' || this.mode === 'pistol' || this.mode === 'shotgun' || this.mode === 'ffa' || this.mode === 'gg' || this.mode === 'dom' || this.mode === 'koth' || this.mode === 'kc' || this.mode === 'war' || this.mode === 'armor') this.checkMatchEnd();
+    if (this.mode === 'tdm' || this.mode === 'sniper' || this.mode === 'melee' || this.mode === 'pistol' || this.mode === 'shotgun' || this.mode === 'roulette' || this.mode === 'ffa' || this.mode === 'gg' || this.mode === 'dom' || this.mode === 'koth' || this.mode === 'kc' || this.mode === 'war' || this.mode === 'armor') this.checkMatchEnd();
   },
   /* ============ 第 7 批：海克斯能量（每 4 杀 1 次三选一；每 8 杀自动随机强化） ============ */
   onPlayerHexKill(p) {
@@ -3628,7 +3810,7 @@ const Game = G.Game = {
         const r = G.moveActorBody(this.map, e, e.pos.x + dx / d * 2.4, e.pos.z + dz / d * 2.4, G.BODY_R || 0.45);
         e.pos.x = r.x; e.pos.z = r.z;
         if (e.isBot) {
-          e.slowT = Math.max(e.slowT || 0, 1.2); e.slowMul = Math.min(e.slowMul || 1, 0.45);
+          e.applySlow(1.2, 0.45);
           e.reactT = Math.max(e.reactT || 0, 0.9); e.fireCd = Math.max(e.fireCd || 0, 0.7);
           e.aimT = 0; e.target = null; e.thinkT = Math.min(e.thinkT || 0, 0.05);
         }
@@ -3912,6 +4094,7 @@ const Game = G.Game = {
     if (this.mode === 'melee') return '🔒 近战对决统一规则：本模式不能切换配装组';
     if (this.mode === 'pistol') return '🔒 手枪对决仅限手枪：本模式不能切换配装组';   // 第 88 批
     if (this.mode === 'shotgun') return '🔒 霰弹对决仅限霰弹枪：本模式不能切换配装组';   // 第 94 批
+    if (this.mode === 'roulette') return '🔒 轮盘大乱斗统一武器：本模式不能切换配装组';   // 第 104 批
     return '';
   },
   // 第 100 批：配装组选择界面直接指定某一组（自由选择；只改 pendingGroup，阵亡后下次复活由 applyPendingGroup 生效）
@@ -3944,6 +4127,7 @@ const Game = G.Game = {
     if (this.mode === 'melee') { if (G.UI && G.UI.toast) G.UI.toast('🔒 近战对决统一规则：本模式不能切换配装组'); return; }
     if (this.mode === 'pistol') { if (G.UI && G.UI.toast) G.UI.toast('🔒 手枪对决仅限手枪：本模式不能切换配装组'); return; }   // 第 88 批
     if (this.mode === 'shotgun') { if (G.UI && G.UI.toast) G.UI.toast('🔒 霰弹对决仅限霰弹枪：本模式不能切换配装组'); return; }   // 第 94 批
+    if (this.mode === 'roulette') { if (G.UI && G.UI.toast) G.UI.toast('🔒 轮盘大乱斗统一武器：本模式不能切换配装组'); return; }   // 第 104 批
     const arr = (G.S && Array.isArray(G.S.loadouts) && G.S.loadouts.length) ? G.S.loadouts : null;
     if (!arr) return;
     const cur = Math.max(0, Math.min(arr.length - 1, this.activeGroup != null ? this.activeGroup : (G.S.loadoutIdx | 0)));
@@ -3968,7 +4152,7 @@ const Game = G.Game = {
     const p = this.player; if (!p) return false;
     const idx = this.pendingGroup;
     if (idx == null || idx === this.activeGroup) { this.pendingGroup = null; return false; }
-    if (this.mode === 'gg' || this.mode === 'melee' || this.mode === 'pistol' || this.mode === 'shotgun') { this.pendingGroup = null; return false; }
+    if (this.mode === 'gg' || this.mode === 'melee' || this.mode === 'pistol' || this.mode === 'shotgun' || this.mode === 'roulette') { this.pendingGroup = null; return false; }
     const arr = (G.S && Array.isArray(G.S.loadouts)) ? G.S.loadouts : [];
     const lo = arr[idx]; if (!lo) { this.pendingGroup = null; return false; }
     // 先切换存档当前组，使 setLoadout 读取该组的 4 个被动，并让大厅背包记住最后使用的组
@@ -4008,6 +4192,7 @@ const Game = G.Game = {
     if (this.mode === 'gg') this.applyGGWeapon(p);
     else if (this.mode === 'melee') this.applyMeleeWeapon(p);   // 第 87 批：近战对决每次复活重新随机近战武器
     else if (this.mode === 'shotgun') this.applyShotgunWeapon(p);   // 第 94 批：霰弹对决复活统一霰弹枪（优先背包霰弹，否则本局随机霰弹）
+    else if (this.mode === 'roulette') this.rouletteEquip(p);   // 第 104 批：轮盘大乱斗复活拿到当前阶段轮盘武器
     this.subState = 'playing'; this.playerLocked = false; this.frozenAI = false;
     if (G.UI && G.UI.relockCursor) G.UI.relockCursor();   // 第 100 批：阵亡期间打开过配装组界面（释放过鼠标）→ 复活后重新锁定指针
     G.UI.showSpawnOv(null); G.UI.flashSpawn();
@@ -4017,7 +4202,7 @@ const Game = G.Game = {
     if (p.mesh) { p.mesh.visible = !!G.S.settings.thirdPerson && !!p.alive; if (p.mesh.visible) { p.mesh.position.set(p.pos.x, p.pos.y, p.pos.z); p.mesh.rotation.set(0, p.yaw, 0); } }
     sfx('respawn');
     if (G.UI && G.UI.medal) G.UI.medal('🛡 安全区复活 · ' + (G.SPAWN_PROTECT || 3) + ' 秒保护', 'cy');
-    if (G.UI && G.UI.showGroupTip && this.mode !== 'melee' && this.mode !== 'pistol' && this.mode !== 'shotgun') G.UI.showGroupTip(5);   // 第 76 批：重生后提示 5 秒配装切换；第 87/88 批对决不显示
+    if (G.UI && G.UI.showGroupTip && this.mode !== 'melee' && this.mode !== 'pistol' && this.mode !== 'shotgun' && this.mode !== 'roulette') G.UI.showGroupTip(5);   // 第 76 批：重生后提示 5 秒配装切换；第 87/88/104 批对决不显示
     if (_grpSw && G.UI && G.UI.toast) {
       const _gl = (G.S.loadouts && G.S.loadouts[this.activeGroup]) || G.S.loadout || {};
       G.UI.toast('🎒 新配装已生效：配装' + (this.activeGroup + 1) + '「' + (_gl.name || '') + '」· 主武器 ' + ((WMAP[p.weapon] || {}).name || '') + ' · 投掷物 ' + ((LETHALS.find(l => l.id === p.lethal) || {}).name || ''));
@@ -4159,7 +4344,7 @@ const Game = G.Game = {
               const half = (this.map.size || 120) / 2 - 4; sx = Math.max(-half, Math.min(half, sx)); sz = Math.max(-half, Math.min(half, sz));
               const res = G.collideStep ? G.collideStep(this.map, sx, sz, 0.46, sx, sz) : { x: sx, z: sz };
               a.respawnAt(res.x, res.z, dirToYaw((base.pos ? base.pos.x : base.x) - res.x, (base.pos ? base.pos.z : base.z) - res.z));
-              a.spawnProtect = 3; a.respawnT = 0;
+              a.spawnProtect = 3 + ((a.mods && a.mods.spawnShield) || 0); a.respawnT = 0;
               FX.burst(res.x, 1.0, res.z, 16, 0x4fe3ff, 4.2, 0.1, 0.5, { up: 1.4 }); sfx('respawn');
               if (G.UI && G.UI.toast) G.UI.toast('🤖 智能队友已重新部署（剩余复活 ' + ms.allyLives + ' / 5 次）');
               if (G.UI && G.UI.banner) G.UI.banner('队友已复活', '剩余复活次数 ' + ms.allyLives + ' / 5 · 继续并肩作战');
@@ -4184,10 +4369,78 @@ const Game = G.Game = {
               a.setWeapon(choice(MODE_WEAPON.melee), [], 'iron');   // 第 87 批：近战对决人机复活随机近战
             } else if (this.mode === 'shotgun') {
               a.setWeapon(choice(MODE_WEAPON.shotgun), [], 'iron');   // 第 94 批：霰弹对决人机复活随机霰弹枪
+            } else if (this.mode === 'roulette') {
+              const _rrs = this.rouletteStage(this.roulette ? this.roulette.phase : 0); a.setWeapon(_rrs.wid, [], this.ggOptic(_rrs.wid));   // 第 104 批：轮盘大乱斗人机复活拿当前阶段武器
             }
           }
         }
       }
+    }
+  },
+
+
+  /* ---------------- 第 104 批：轮盘大乱斗 ---------------- */
+  initRoulette() {
+    const wheel = G.ROULETTE_WHEEL || [];
+    const seq = []; let deck = [];
+    const shf = arr => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = arr[i]; arr[i] = arr[j]; arr[j] = t; } return arr; };
+    let guard = 0;
+    while (seq.length < 24 && wheel.length && guard++ < 200) {
+      if (!deck.length) {
+        deck = shf(wheel.slice());
+        if (seq.length && deck.length > 1 && deck[0].key === seq[seq.length - 1].key) { const t = deck[0]; deck[0] = deck[1]; deck[1] = t; }
+      }
+      const def = deck.shift();
+      const pool = G.rouletteWeaponPool ? G.rouletteWeaponPool(def) : [];
+      if (!pool.length) continue;
+      // 优先选择未在当前序列相邻重复的同类枪；同类池随机
+      const wid = pool[Math.floor(Math.random() * pool.length)].id;
+      seq.push({ idx: seq.length, key: def.key, icon: def.icon || '🎡', catName: def.name, wid, wname: (WMAP[wid] || {}).name || wid });
+    }
+    this.roulette = { seq, phase: 0, t: G.ROULETTE_STEP || 20, step: G.ROULETTE_STEP || 20, swaps: 0, history: [] };
+  },
+  rouletteStage(i) {
+    const r = this.roulette || (this.initRoulette(), this.roulette);
+    return r.seq[Math.max(0, Math.min(r.seq.length - 1, i | 0))] || { wid: 'm4a1', wname: 'M4A1', catName: '突击步枪', icon: '🔫', key: 'ar' };
+  },
+  rouletteEquip(a, rebuild) {
+    if (!a || !this.roulette) return null;
+    const st = this.rouletteStage(this.roulette.phase), id = st.wid, opt = this.ggOptic(id);
+    if (a.isPlayer) {
+      if (a.syncSlot) a.syncSlot();
+      for (let sl = 0; sl < 3; sl++) a.equipSlot(sl, id, [], opt);
+      a.slot = 0; a.pendingSlot = -1; a.applySlot(0);
+      if (a.snapshotOwnLoadout) a.snapshotOwnLoadout(true);
+      a.pickedSlots = [false, false, false];
+      if (rebuild !== false && this.buildViewmodel) this.buildViewmodel();
+    } else {
+      a.setWeapon(id, [], opt);
+      a.pickedSlots = [false, false, false];
+      a._pickedWeapon = false;
+    }
+    a.rouletteWeapon = id;
+    return id;
+  },
+  rouletteEquipAll() {
+    if (!this.roulette) return;
+    for (const a of this.actors) { try { this.rouletteEquip(a, a.isPlayer); } catch (e) { } }
+  },
+  updateRoulette(dt) {
+    const r = this.roulette; if (!r) return;
+    if (this.subState === 'ended') return;
+    r.t -= dt;
+    if (r.t <= 0) {
+      if (r.phase + 1 < r.seq.length) {
+        r.phase++; r.t = r.step; r.swaps++;
+        r.history.push(r.phase);
+        this.rouletteEquipAll();
+        const st = this.rouletteStage(r.phase);
+        // 换枪后重置开火 / 瞄准 / 换弹状态，避免旧枪状态卡住新枪
+        try { if (this.player) { this.player.adsHeld = false; this.player.adsK = 0; this.player.reloadT = 0; this.player.switchT = 0.35; this.input.fireLatch = false; this.input.semiLatch = false; } } catch (e) { }
+        try { if (G.UI && G.UI.banner) G.UI.banner((st.icon || '🎡') + ' 轮盘转动 · ' + st.catName + ' · ' + st.wname, '全员统一武器 · 下一轮 ' + r.step + ' 秒后转动'); } catch (e) { }
+        try { sfx('rank'); } catch (e) { }
+        if (G.UI && G.UI.toast) G.UI.toast('🎡 轮盘大乱斗：本阶段全员武器「' + st.wname + '」（' + st.catName + '）');
+      } else r.t = 0;
     }
   },
 
@@ -4429,7 +4682,7 @@ const Game = G.Game = {
       } else {
         a.setWeapon(a.weapon);
         a.respawnAt(sp.x + rnd(-1, 1), sp.z + rnd(-1, 1), dirToYaw(-sp.x, -sp.z));
-        a.spawnProtect = G.SPAWN_PROTECT || 3.0;   // 第 15/44 批：爆破回合出生统一 3 秒保护
+        a.spawnProtect = (G.SPAWN_PROTECT || 3.0) + ((a.mods && a.mods.spawnShield) || 0);   // 第 15/44/104 批：爆破回合出生 3 秒保护 + 快速部署强化
       }
     }
     // 爆破：指派一名进攻方人机为“下包手”（玩家是防守方时为敌方下包手，玩家阵亡后也能由 AI 完成安放）
@@ -4612,6 +4865,7 @@ const Game = G.Game = {
     if (!a || !a.alive || !d) return false;
     const isP = a.isPlayer;
     if (d.type === 'weapon' && d.wid && WMAP[d.wid]) {
+      if (this.mode === 'roulette') return false;   // 第 104 批：轮盘大乱斗不能从补给箱换枪
       const w = WMAP[d.wid], atts = (d.atts && d.atts.length) ? d.atts : (G.rollAtts ? G.rollAtts(d.wid, 1) : []);
       if (isP) {
         let idx = 0;
@@ -4667,6 +4921,7 @@ const Game = G.Game = {
   updateMode(dt) {
     const ms = this.ms, mode = this.mode, map = this.map, p = this.player;
     if (mode !== 'sd' && mode !== 'surv') this.updateAirdrop(dt);
+    if (mode === 'roulette') this.updateRoulette(dt);   // 第 104 批：轮盘大乱斗每 20 秒同步转盘
     if (mode === 'war' || mode === 'armor') this.updateWar(dt);
     if (mode === 'dom') {
       for (const z of map.zones) {
@@ -4842,7 +5097,7 @@ const Game = G.Game = {
     if (!ms || (this.subState === 'ended' && this.state === 'results')) return;
     if (this.subState === 'ended') return;
     const timeUp = (mode !== 'sd' && mode !== 'surv') && ms.timeLeft <= 0;
-    if (mode === 'tdm' || mode === 'sniper' || mode === 'melee' || mode === 'pistol' || mode === 'shotgun') {
+    if (mode === 'tdm' || mode === 'sniper' || mode === 'melee' || mode === 'pistol' || mode === 'shotgun' || mode === 'roulette') {
       if (ms.scoreA >= ms.target) return this.endMatch(true);
       if (ms.scoreB >= ms.target) return this.endMatch(false);
       if (timeUp) this.endMatch(ms.scoreA > ms.scoreB, { draw: ms.scoreA === ms.scoreB });
@@ -5041,7 +5296,7 @@ const Game = G.Game = {
         // 面向闪光更久
         const fx = -Math.sin(a.yaw), fz = -Math.cos(a.yaw);
         const dot = ((x - a.pos.x) * fx + (z - a.pos.z) * fz) / (d || 1);
-        a.blindT = Math.max(a.blindT, (pr.kind === 'stun' ? 1.3 : 2.6) * (0.55 + 0.45 * Math.max(0, dot)));
+        a.applyBlind((pr.kind === 'stun' ? 1.3 : 2.6) * (0.55 + 0.45 * Math.max(0, dot)));
         n++;
       }
       if (n > 0) G.UI.toast((pr.kind === 'stun' ? '震撼弹' : '闪光弹') + ' 命中 ' + n + ' 名敌人');
@@ -5085,7 +5340,11 @@ const Game = G.Game = {
     opts = opts || {};
     // 第 8 批：强化养成「爆破专精 / 冲击波」接入爆炸伤害与范围（玩家与人机通用）
     const _om = owner && owner.mods;
-    if (_om) { dmg *= (_om.nadeDmg || 1); radius *= (_om.nadeRadius || 1); }
+    if (_om) {
+      dmg *= (_om.nadeDmg || 1); radius *= (_om.nadeRadius || 1);
+      if (wId && WMAP[wId] && WMAP[wId].rocket) dmg *= (_om.rocketDmg || 1);   // 第 104 批：火箭伤害强化
+      dmg *= G.metaLowHpMul(owner, 'lowHpDmg');   // 第 104 批：背水增伤
+    }
     const _wt = (wId && WMAP[wId] && G.weaponTrait) ? G.weaponTrait(wId) : null;   // 第 43 批：火箭筒等武器的特性在爆炸中生效
     if (_wt && _wt.id === 'blast') radius *= 1.18;
     const f = opts.fx || 1;
@@ -5109,7 +5368,7 @@ const Game = G.Game = {
       if (owner && !this.isEnemy(owner, a)) continue;
       let dmgA = dmg * (1 - (d / radius) * 0.72) * (a.isBot && a.dmgScale ? a.dmgScale : 1) * oScale;
       if (_wt && _wt.id === 'far' && owner && dist2(owner.pos.x, owner.pos.z, a.pos.x, a.pos.z) >= 30) dmgA *= 1.15;
-      if (_wt && _wt.id === 'slow' && a.alive) { a.slowT = Math.max(a.slowT || 0, 2.0); a.slowMul = Math.min(a.slowMul || 1, 0.82); }
+      if (_wt && _wt.id === 'slow' && a.alive) a.applySlow(2.0, 0.82);
       a.takeDamage(dmgA, owner, { weapon: wId, explosive: !!opts.explosive, dist: d });
     }
     // 第 15 批：爆炸范围伤害载具（对无人/被毁载具也有效）并摧毁范围内可破坏建筑与树木
@@ -5163,7 +5422,7 @@ const Game = G.Game = {
       const d = dist2(a.pos.x, a.pos.z, x, z);
       if (d > R) continue;
       const k = 1 - (d / R) * 0.5;
-      a.blindT = Math.max(a.blindT || 0, 2.2 * (0.6 + 0.4 * k));
+      a.applyBlind(2.2 * (0.6 + 0.4 * k));
       a.takeDamage((a.isBot ? 34 : 26) * k, o, { weapon: 'empnade', explosive: true, dist: d });
     }
     // 瘫痪范围内敌方无人机 / 哨戒炮塔
@@ -5225,7 +5484,7 @@ const Game = G.Game = {
     FX.smoke(x, 0.9, z, 4.2, 5.2, 0xcfefff); sfx('cryo');
     this._fxZone({ x, z, r: 4.7, t: 5.0, tick0: 0.2, tick: 0.25, owner, kind: 'cryo', dmg: 9, color: 0x8fe6ff, wid: 'cryo', slowT: 1.35, slowMul: 0.55, height: 0.35, y: 0.18 });
     // 第 9 批：爆开瞬间立刻冻结范围内敌人（减速 45%），随后区域持续冻伤
-    { for (const a of this.actors) { if (!a.alive || a === owner || !this.isEnemy(owner, a)) continue; if (dist2(a.pos.x, a.pos.z, x, z) <= 4.7) { a.slowT = Math.max(a.slowT || 0, 1.4); a.slowMul = Math.min(a.slowMul || 1, 0.55); } } }
+    { for (const a of this.actors) { if (!a.alive || a === owner || !this.isEnemy(owner, a)) continue; if (dist2(a.pos.x, a.pos.z, x, z) <= 4.7) a.applySlow(1.4, 0.55); } }
     if (owner === this.player) G.UI.toast('❄ 液氮冷冻弹：范围内敌人被减速 45% 并持续冻伤');
   },
   acidAt(x, z, owner) {
@@ -5243,8 +5502,8 @@ const Game = G.Game = {
       if (!a.alive || a === o || !this.isEnemy(o, a)) continue;
       const d = dist2(a.pos.x, a.pos.z, x, z);
       if (d > R) continue;
-      a.slowT = Math.max(a.slowT || 0, 2.8); a.slowMul = 0.5;
-      a.blindT = Math.max(a.blindT || 0, 1.5);
+      a.applySlow(2.8, 0.5);
+      a.applyBlind(1.5);
       a.takeDamage((a.isBot ? 16 : 24) * (1 - d / R * 0.5), o, { weapon: 'sonic', explosive: true, dist: d });
     }
     sfx('sonic');
@@ -5289,8 +5548,8 @@ const Game = G.Game = {
     for (const a of this.actors.slice()) {
       if (!a.alive || a === o || !this.isEnemy(o, a)) continue;
       const d = dist2(a.pos.x, a.pos.z, x, z); if (d > R) continue;
-      a.slowT = Math.max(a.slowT || 0, 2.4); a.slowMul = Math.min(a.slowMul || 1, 0.55);
-      a.blindT = Math.max(a.blindT || 0, 1.7);
+      a.applySlow(2.4, 0.55);
+      a.applyBlind(1.7);
       a.takeDamage((a.isBot ? 34 : 44) * (1 - d / R * 0.45), o, { weapon: 'thunder', explosive: true });
     }
     if (o === this.player) G.UI.toast('⚡ 惊雷震撼弹：大范围震慑、减速并致盲敌人');
@@ -5307,7 +5566,7 @@ const Game = G.Game = {
     FX.flash(x, 0.9, z, 6.8, 0.4, 0xb6f4ff); FX.burst(x, 0.6, z, 32, 0xdff8ff, 5.6, 0.14, 1.1, { up: 1.7, g: 0.5 });
     FX.smoke(x, 0.9, z, 4.6, 5.8, 0xcfefff); sfx('cryo');
     this._fxZone({ x, z, r: 5.4, t: 5.2, tick0: 0.2, tick: 0.24, owner: o, kind: 'frost', dmg: 12, color: 0xb6f4ff, wid: 'frost', slowT: 1.5, slowMul: 0.45, height: 0.4, y: 0.2 });
-    { for (const a of this.actors) { if (!a.alive || a === o || !this.isEnemy(o, a)) continue; if (dist2(a.pos.x, a.pos.z, x, z) <= 5.4) { a.slowT = Math.max(a.slowT || 0, 1.8); a.slowMul = Math.min(a.slowMul || 1, 0.45); } } }
+    { for (const a of this.actors) { if (!a.alive || a === o || !this.isEnemy(o, a)) continue; if (dist2(a.pos.x, a.pos.z, x, z) <= 5.4) a.applySlow(1.8, 0.45); } }
     if (owner === this.player) G.UI.toast('❄ 极寒冰封弹：范围内敌人被冻结减速并持续冻伤');
   },
   oxalicAt(x, z, owner) {
@@ -5332,7 +5591,7 @@ const Game = G.Game = {
     for (const a of this.actors.slice()) {
       if (!a.alive || a === o || !this.isEnemy(o, a)) continue;
       const d = dist2(a.pos.x, a.pos.z, x, z); if (d > 6.2) continue;
-      a.slowT = Math.max(a.slowT || 0, 2.2); a.slowMul = Math.min(a.slowMul || 1, 0.42);
+      a.applySlow(2.2, 0.42);
       a.takeDamage(28 * (1 - d / 6.2 * 0.4), o, { weapon: 'gravity', explosive: true });
     }
     if (o === this.player) G.UI.toast('🌀 重力坍缩弹：重力场大幅牵制范围内敌人');
@@ -5353,8 +5612,8 @@ const Game = G.Game = {
     for (const a of this.actors.slice()) {
       if (!a.alive || a === o || !this.isEnemy(o, a)) continue;
       const d = dist2(a.pos.x, a.pos.z, x, z); if (d > R) continue;
-      a.slowT = Math.max(a.slowT || 0, 2.2); a.slowMul = Math.min(a.slowMul || 1, 0.5);
-      a.blindT = Math.max(a.blindT || 0, 1.0);
+      a.applySlow(2.2, 0.5);
+      a.applyBlind(1.0);
       a.takeDamage((a.isBot ? 36 : 46) * (1 - d / R * 0.45), o, { weapon: 'tremor', explosive: true });
     }
     if (o === this.player) G.UI.toast('💥 震荡冲击雷：十米震荡波震慑并减速敌人');
@@ -5398,7 +5657,7 @@ const Game = G.Game = {
     FX.smoke(x, 1.3, z, 4.2, 7.2, 0xd8e6c8); FX.burst(x, 0.7, z, 18, 0xd8e6c8, 3.4, 0.13, 0.9, { up: 0.8, g: -0.2 }); sfx('gas');
     this._fxZone({ x, z, r: 4.7, t: 7.2, tick0: 0.3, tick: 0.4, owner, kind: 'tear', dmg: 0, color: 0xd8e6c8, slowT: 1.2, slowMul: 0.62, blindT: 1.0, height: 0.9, y: 0.45, radiusRatio: 0.9 });
     // 第 9 批：催泪烟团瞬间刺激范围内敌人的眼睛并减速
-    { for (const a of this.actors) { if (!a.alive || a === o || !this.isEnemy(o, a)) continue; if (dist2(a.pos.x, a.pos.z, x, z) <= 4.7) { a.slowT = Math.max(a.slowT || 0, 1.2); a.slowMul = Math.min(a.slowMul || 1, 0.62); a.blindT = Math.max(a.blindT || 0, 1.0); } } }
+    { for (const a of this.actors) { if (!a.alive || a === o || !this.isEnemy(o, a)) continue; if (dist2(a.pos.x, a.pos.z, x, z) <= 4.7) { a.applySlow(1.2, 0.62); a.applyBlind(1.0); } } }
     if (owner === this.player) G.UI.toast('😭 催泪瓦斯弹：干扰并减速范围内的敌人');
   },
   flareAt(x, z, owner) {
@@ -5561,7 +5820,7 @@ const Game = G.Game = {
           if (dist2(a.pos.x, a.pos.z, f.x, f.z) <= f.r) { trig = a; break; }
         }
         if (trig) {
-          trig.slowT = Math.max(trig.slowT || 0, 2.6); trig.slowMul = 0.08; trig.blindT = Math.max(trig.blindT || 0, 1.0);
+          trig.applySlow(2.6, 0.08); trig.applyBlind(1.0);
           for (let k = 0; k < 3; k++) FX.tracer(f.x, 0.5, f.z, trig.pos.x + rnd(-0.2, 0.2), trig.pos.y + 1.1 + rnd(-0.3, 0.3), trig.pos.z + rnd(-0.2, 0.2), 0x9fe8ff, 0.07);
           FX.flash(trig.pos.x, 1.0, trig.pos.z, 2.2, 0.25, 0xffe066); sfx('tesla'); sfx('zap');
           trig.takeDamage(trig.isBot ? 38 : 46, f.owner, { weapon: 'taser', explosive: true });
@@ -5589,7 +5848,7 @@ const Game = G.Game = {
           cands.slice(0, f.chain || 3).forEach((c, ci) => {
             FX.tracer(px, py, pz, c.a.pos.x, c.a.pos.y + 1.1, c.a.pos.z, 0x9fe8ff, 0.07);
             px = c.a.pos.x; py = c.a.pos.y + 1.1; pz = c.a.pos.z;
-            c.a.slowT = Math.max(c.a.slowT || 0, 0.5); c.a.slowMul = 0.78;
+            c.a.applySlow(0.5, 0.78);
             c.a.takeDamage(f.dmg || 16, f.owner, { weapon: 'tesla', explosive: true });
           });
           if (cands.length) { FX.burst(f.x, 0.8, f.z, 5, 0x9fe8ff, 4.2, 0.1, 0.3, { up: 1 }); sfx('zap'); }
@@ -5601,8 +5860,8 @@ const Game = G.Game = {
               if (!a.alive) continue;
               if (a !== f.owner && f.owner && !this.isEnemy(f.owner, a)) continue;
               if (dist2(a.pos.x, a.pos.z, f.x, f.z) >= f.r) continue;
-              if (f.slowT > 0) { a.slowT = Math.max(a.slowT || 0, f.slowT); a.slowMul = Math.min(a.slowMul || 1, f.slowMul); }
-              if (f.blindT > 0) a.blindT = Math.max(a.blindT || 0, f.blindT);
+              if (f.slowT > 0) a.applySlow(f.slowT, f.slowMul);
+              if (f.blindT > 0) a.applyBlind(f.blindT);
               if (f.dmg > 0) a.takeDamage(f.dmg, f.owner, { weapon: f.wid || 'incend', explosive: true });
             }
           }
@@ -6032,6 +6291,7 @@ const Game = G.Game = {
       if (k === 'weapon') {
         if (!w) return false;
         if (this.mode === 'gg') { if (manual && G.UI && G.UI.toast) G.UI.toast('⛔ 军备竞赛统一武器规则，不能拾取更换'); return false; }
+        if (this.mode === 'roulette') { if (manual && G.UI && G.UI.toast) G.UI.toast('🎡 轮盘大乱斗统一武器规则，不能拾取更换'); return false; }
         if (this.mode === 'sniper' && w.cls !== '狙击枪' && w.cls !== '射手步枪') { if (manual && G.UI && G.UI.toast) G.UI.toast('⛔ 狙击对决仅可拾取狙击枪 / 射手步枪'); return false; }
         if (this.mode === 'pistol' && w.cls !== '手枪') { if (manual && G.UI && G.UI.toast) G.UI.toast('🔫 手枪对决仅可拾取手枪'); return false; }   // 第 88 批
         if (this.mode === 'shotgun' && w.cls !== '霰弹枪') { if (manual && G.UI && G.UI.toast) G.UI.toast('🔫 霰弹对决仅可拾取霰弹枪'); return false; }   // 第 94 批
@@ -6638,9 +6898,14 @@ const Game = G.Game = {
   getHudScore() {
     const ms = this.ms, mode = this.mode, p = this.player;
     let a = 0, b = 0, time = '', obj = '';
-    if (mode === 'tdm' || mode === 'sniper' || mode === 'melee' || mode === 'pistol' || mode === 'shotgun') {
+    if (mode === 'tdm' || mode === 'sniper' || mode === 'melee' || mode === 'pistol' || mode === 'shotgun' || mode === 'roulette') {
       a = ms.scoreA; b = ms.scoreB; time = fmtTime(ms.timeLeft);
-      obj = (mode === 'sniper' ? '狙击对决' : mode === 'melee' ? '🔪 近战对决 · 随机近战武器' : mode === 'pistol' ? '🔫 手枪对决 · 仅手枪' : mode === 'shotgun' ? '🔫 霰弹对决 · 仅霰弹枪' : '团队死斗') + ' · 目标 ' + ms.target + ' 击杀';
+      if (mode === 'roulette') {
+        const st = this.rouletteStage(this.roulette ? this.roulette.phase : 0), left = Math.max(0, Math.ceil(this.roulette ? this.roulette.t : 0));
+        obj = '🎡 轮盘 ' + (st.icon || '') + ' ' + st.catName + ' · ' + st.wname + ' · ' + left + 's 后转动 · 第 ' + ((this.roulette ? this.roulette.phase : 0) + 1) + ' 轮 · 目标 ' + ms.target + ' 击杀';
+      } else {
+        obj = (mode === 'sniper' ? '狙击对决' : mode === 'melee' ? '🔪 近战对决 · 随机近战武器' : mode === 'pistol' ? '🔫 手枪对决 · 仅手枪' : mode === 'shotgun' ? '🔫 霰弹对决 · 仅霰弹枪' : '团队死斗') + ' · 目标 ' + ms.target + ' 击杀';
+      }
     } else if (mode === 'dom') {
       a = Math.floor(ms.scoreA); b = Math.floor(ms.scoreB); time = fmtTime(ms.timeLeft);
       const own = this.map.zones.filter(z => z.owner === 1).length, foe = this.map.zones.filter(z => z.owner === 2).length;
@@ -6838,7 +7103,7 @@ const Game = G.Game = {
     }));
     rows.sort((x, y) => (y.score - x.score) || (y.kills - x.kills));
     let scoreText = '';
-    if (mode === 'tdm' || mode === 'sniper' || mode === 'melee' || mode === 'pistol' || mode === 'shotgun' || mode === 'dom' || mode === 'koth' || mode === 'kc') scoreText = Math.floor(ms.scoreA) + ' : ' + Math.floor(ms.scoreB);
+    if (mode === 'tdm' || mode === 'sniper' || mode === 'melee' || mode === 'pistol' || mode === 'shotgun' || mode === 'roulette' || mode === 'dom' || mode === 'koth' || mode === 'kc') scoreText = Math.floor(ms.scoreA) + ' : ' + Math.floor(ms.scoreB);
     else if (mode === 'sd') scoreText = ms.winsA + ' : ' + ms.winsB;
     else if (mode === 'ffa') { let top = 0; this.actors.forEach(a => { if (a.kills > top) top = a.kills; }); scoreText = pm.kills + ' 杀 · 全场最高 ' + top; }
     else if (mode === 'gg') scoreText = '武器等级 ' + Math.min(p.ggLevel + 1, MODE_WEAPON.gg.length) + ' / ' + MODE_WEAPON.gg.length;

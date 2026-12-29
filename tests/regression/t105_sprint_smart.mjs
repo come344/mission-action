@@ -25,6 +25,9 @@ try {
   // ---------- 1. 第一人称两套冲刺动作交替 ----------
   await p.ev(`G.S.settings.thirdPerson=false; G.S.settings.smart=true; G.S.settings.smartADS=false; G.S.settings.smartFire=false; G.S.settings.autoPath=false; G.S.settings.autoBattle=false; G.Game.startBattle({mode:'tdm',mapId:'desert',diff:1,ranked:false});`);
   for (let i = 0; i < 150; i++) { if (await p.ev("G.Game.subState==='playing'")) break; await p.wait(100); }
+  // 第 104 批：软件渲染/低帧率环境下 2.6s 倒计时可能超过 15s 轮询窗口；若仍在倒计时则直接切入 playing，
+  // 本用例只验证冲刺姿态与智能辅助逻辑，不依赖倒计时真实帧数（与 t155 等用例一致）。
+  if (await p.ev("G.Game.subState!=='playing'")) await p.ev(`G.Game.subState='playing'; G.Game.countdown=0; G.Game.playerLocked=false; G.Game.frozenAI=false;`);
   await p.wait(200);
   const setPaused = (v) => p.ev(`G.Game.paused=${v};`);
   await setPaused(true);

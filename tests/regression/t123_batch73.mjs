@@ -67,6 +67,8 @@ try {
     for(const A of ptsL) for(const C of ptsL){ if(C.x<=A.x) continue; const dd=Math.hypot(C.x-A.x,C.z-A.z); if(dd<128||(bestL&&dd<=bestL.d)) continue; const dx=(C.x-A.x)/dd,dz=(C.z-A.z)/dd; const w0=G.rayWorld(g.map.colliders,{x:A.x,y:1.62,z:A.z},{x:dx,y:(1.15-1.62)/dd,z:dz},dd); if(w0&&w0.t<dd-2) continue; bestL={a:A,c:C,d:dd}; }
     const a=bestL?bestL.a:{x:-42.5,z:-47.5}, c=bestL?bestL.c:{x:52.5,z:37.5}; const len=Math.hypot(c.x-a.x,c.z-a.z), ux=(c.x-a.x)/len, uz=(c.z-a.z)/len;
     const foe=g.actors.find(o=>o.alive&&g.isEnemy(p,o));
+    // 第 104 批：固定弹道测试前移走/移除其余人机，避免其他敌人（尤其开局无敌保护中的）横穿射线吃掉子弹导致 120m 偶发 0 命中
+    for(const o of g.actors){ if(o!==p&&o!==foe) o.alive=false; }
     p.setWeapon('m4a1',p.atts,p.optic,true); p.mag=999; p.res=999; p.reloading=false; p.spawnProtect=0; p.adsK=1; p.adsHeld=true; p.hexStacks={};
     const hmLog=[]; const oldHM=G.UI.hitmarker.bind(G.UI); G.UI.hitmarker=(h,k,d,di)=>{ hmLog.push([!!h,!!k,Math.round(d||0),Math.round(di||0)]); oldHM(h,k,d,di); };
     const res=[];

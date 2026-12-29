@@ -394,6 +394,7 @@ const UI = G.UI = {
       case 'melee': return '4v4 · 近战 ' + n + ' 杀';
       case 'pistol': return '4v4 · 手枪 ' + n + ' 杀';
       case 'shotgun': return '4v4 · 霰弹 ' + n + ' 杀';
+      case 'roulette': return '4v4 · 每 20 秒轮盘换枪';
       case 'surv': return '单人 · 无尽波次';
       case 'war': return '24 人 · 三方混战';
       case 'armor': return '16 人 · 装甲载具';
@@ -2359,15 +2360,15 @@ const UI = G.UI = {
     const bonus = `伤害 +${Math.round((raw.dmg - 1) * 100)}% · 生命 +${Math.round(raw.hp)} · 换弹 ${Math.round((raw.reload - 1) * 100)}% · 移速 +${((raw.speed - 1) * 100).toFixed(1)}% · 爆头 +${Math.round((raw.head - 1) * 100)}% · 海克斯积攒 +${Math.round(raw.luck)}% · 射速 +${Math.round((raw.rpm - 1) * 100)}% · 弹匣 +${Math.round((raw.mag - 1) * 100)}% · 备弹 +${Math.round((raw.ammo - 1) * 100)}% · 回血 +${raw.regen.toFixed(1)}/s · 击杀回血 +${raw.lifesteal.toFixed(1)} · 开镜 +${Math.round((raw.ads - 1) * 100)}% · 爆炸伤害 +${Math.round((raw.nadeDmg - 1) * 100)}% · 爆炸范围 +${Math.round((raw.nadeRadius - 1) * 100)}% · 近战 +${Math.round((raw.melee - 1) * 100)}% · 暴击 ${Math.round(raw.crit * 100)}% · 全减伤 ${Math.round((1 - raw.tough) * 100)}% · 爆炸减伤 ${Math.round((1 - raw.armor) * 100)}% · 爆头减伤 ${Math.round((1 - raw.headProtect) * 100)}% · 吸弹 ${Math.round((raw.drop - 1) * 100)}% · 致命冷却 ${Math.round((raw.lethalCd - 1) * 100)}% · 战术冷却 ${Math.round((raw.tacticalCd - 1) * 100)}% · 开局护甲 +${Math.round(raw.startArmor)} · 经验 +${Math.round((raw.xp - 1) * 100)}% · 晶体 +${Math.round((raw.credit - 1) * 100)}%`;
     const body = `<div class="miniNote">强化晶体 ◈ <b style="color:#ffd24a">${S.credits || 0}</b> · 每场战斗结算按击杀 / 得分 / 胜负自动获得，永久生效。局内「海克斯强化」已改为纯机制玩法（双发、贯穿、电弧、不屈等），不再堆数值。</div>
       <div class="miniNote" style="color:#ffb98a">当前永久加成：${bonus}</div>
-      <div class="miniNote" style="color:#9fe4ff">对局中的其他角色每局随机获得 8~14 项战斗类强化养成（从 22 项实战强化中随机抽取，数量与等级随难度 / 等级 / 段位浮动）；对局中每累计 3 次击杀或约 35~48 秒还会再随机成长 1 次，每局最多成长 4 次（随机补新强化或升级已有强化）—— 同样会暴击、回血、减伤、开局护甲、扩容弹匣与常规换弹提速。军备竞赛保持统一规则，不叠加随机强化。</div>
+      <div class="miniNote" style="color:#9fe4ff">对局中的其他角色每局随机获得 8~14 项战斗类强化养成（从 72 项实战强化中随机抽取，数量与等级随难度 / 等级 / 段位浮动）；对局中每累计 3 次击杀或约 35~48 秒还会再随机成长 1 次，每局最多成长 4 次（随机补新强化或升级已有强化）—— 同样会暴击、回血、减伤、开局护甲、扩容弹匣与常规换弹提速。军备竞赛等统一规则模式保持不叠加随机强化。全部 76 项满级后将不再获得强化，对应奖励自动折算为 CP。</div>
       <div class="metaGrid">${rows}</div>`;
-    this.openModal('强化养成', '局外永久成长 · 26 项强化 · 玩家升级 / 其他角色每局随机养成', body, [{ label: '关闭', fn: () => this.closeModal() }]);
+    this.openModal('强化养成', '局外永久成长 · 76 项强化（满级停发）· 玩家升级 / 其他角色每局随机养成', body, [{ label: '关闭', fn: () => this.closeModal() }]);
   },
 
   /* ============================ 海克斯强化 · 三选一（第 12 批：统一配色 / 纯机制 / Alt 呼出 + 1-2-3 快捷选择） ============================ */
   openHexChoice() {
     const g = Game, p = g && g.player;
-    if (g.noHex) { this.toast('⛔ ' + (g.cfg && g.cfg.ranked ? '排位赛' : (g.mode === 'melee' ? '近战对决' : g.mode === 'pistol' ? '手枪对决' : '爆破 / 军备竞赛模式')) + '已禁用海克斯强化'); return; }   // 第 25/40 批：排位 + 爆破 / 军备竞赛禁用海克斯
+    if (g.noHex) { this.toast('⛔ ' + (g.cfg && g.cfg.ranked ? '排位赛' : (g.mode === 'melee' ? '近战对决' : g.mode === 'pistol' ? '手枪对决' : g.mode === 'roulette' ? '轮盘大乱斗' : '爆破 / 军备竞赛模式')) + '已禁用海克斯强化'); return; }   // 第 25/40 批：排位 + 爆破 / 军备竞赛禁用海克斯
     if (g.state !== 'battle' || !p || !p.alive || g.subState === 'ended') { this.toast('进入战斗并存活时才能选择海克斯强化'); return; }
     const _KP = G.HEX_MAX_PICKS || 8;
     if ((p.hexPicks || 0) >= _KP) { this.toast('本局海克斯强化已达上限（' + _KP + ' 次）：本局不再获得新的海克斯，专注枪法决胜！'); return; }
@@ -4374,7 +4375,7 @@ const UI = G.UI = {
     }
     if (hh) {
       const ids = Object.keys(p.hexStacks || {});
-      const txt = G_.noHex ? '海克斯：⛔ 本模式已禁用（' + (G_.cfg && G_.cfg.ranked ? '排位赛' : (G_.mode === 'melee' ? '近战对决' : G_.mode === 'pistol' ? '手枪对决' : '爆破 / 军备竞赛')) + '统一规则）' : (ids.length ? '海克斯：' + ids.slice(0, 6).map(id => { const h = G.WHEX[id]; return h ? h.icon + (p.hexStacks[id] > 1 ? '×' + p.hexStacks[id] : '') : ''; }).join(' ') + (ids.length > 6 ? ' +' + (ids.length - 6) : '') : '海克斯：本局随机强化待触发');
+      const txt = G_.noHex ? '海克斯：⛔ 本模式已禁用（' + (G_.cfg && G_.cfg.ranked ? '排位赛' : (G_.mode === 'melee' ? '近战对决' : G_.mode === 'pistol' ? '手枪对决' : G_.mode === 'roulette' ? '轮盘大乱斗' : '爆破 / 军备竞赛')) + '统一规则）' : (ids.length ? '海克斯：' + ids.slice(0, 6).map(id => { const h = G.WHEX[id]; return h ? h.icon + (p.hexStacks[id] > 1 ? '×' + p.hexStacks[id] : '') : ''; }).join(' ') + (ids.length > 6 ? ' +' + (ids.length - 6) : '') : '海克斯：本局随机强化待触发');
       if (hh._t !== txt) { hh._t = txt; hh.textContent = txt; }
     }
     this.syncStanceBtns();
@@ -4403,6 +4404,7 @@ const UI = G.UI = {
     const pend = (G_.pendingGroup != null && G_.pendingGroup !== cur) ? G_.pendingGroup : -1;
     let txt, cls = '';
     if (G_.mode === 'gg') { txt = '🎒 军备竞赛 · 统一武器（配装切换已禁用）'; }
+    else if (G_.mode === 'roulette') { txt = '🎡 轮盘大乱斗 · 每 20 秒全员同步换枪（配装切换已禁用）'; }
     else if (pend >= 0) {
       const gl = arr[pend] || {}; const w = WMAP[gl.primary] || {};
       txt = '🎒 已选 配装' + (pend + 1) + '「' + (gl.name || '') + '」' + (w.name ? ' · ' + w.name : '') + ' · 下次复活生效' + (G_.isTouch ? '（再点打开选择）' : '');

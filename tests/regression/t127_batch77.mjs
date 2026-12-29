@@ -106,7 +106,8 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
 
     // 只保留玩家保护：人机光圈应全部消失，仅剩玩家 1 个
     await ev(`(()=>{const g=G.Game; for(const a of g.actors){ if(a!==g.player) a.spawnProtect=0; } g.player.spawnProtect=2.5; return 1;})()`);
-    await wait(350);
+    // 第 104 批：低帧率软件渲染下固定等待可能还没跑到下一帧，轮询等待光圈数收敛（最多 2 秒）
+    for(let i=0;i<20;i++){ const v=await ev(`G.Game._protRings?G.Game._protRings.rings.filter(r=>r.visible).length:-1`); if(v===1) break; await wait(100); }
     const onlyP = J(await ev(`JSON.stringify((()=>{const R=G.Game._protRings; const vis=R.rings.filter(r=>r.visible).length;
       const r0=R.rings.find(r=>r.visible); const p=G.Game.player;
       return {vis, atPlayer:r0?Math.hypot(r0.position.x-p.pos.x,r0.position.z-p.pos.z)<0.7:false};})())`));
@@ -114,13 +115,13 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
 
     // 玩家保护结束 → 0 个光圈
     await ev(`G.Game.player.spawnProtect=0;`);
-    await wait(350);
+    for(let i=0;i<20;i++){ const v=await ev(`G.Game._protRings?G.Game._protRings.rings.filter(r=>r.visible).length:-1`); if(v===0) break; await wait(100); }
     const none = J(await ev(`JSON.stringify({vis:G.Game._protRings.rings.filter(r=>r.visible).length})`));
     chk(tag + ' 玩家无敌结束后光圈消失', none.vis === 0, none);
 
     // 阵亡即使残留保护时间也不显示
     await ev(`(()=>{const p=G.Game.player; p.alive=false; p.spawnProtect=2; return 1;})()`);
-    await wait(300);
+    for(let i=0;i<20;i++){ const v=await ev(`G.Game._protRings?G.Game._protRings.rings.filter(r=>r.visible).length:-1`); if(v===0) break; await wait(100); }
     const dead = J(await ev(`JSON.stringify({vis:G.Game._protRings.rings.filter(r=>r.visible).length})`));
     chk(tag + ' 玩家阵亡后不显示光圈', dead.vis === 0, dead);
     await ev(`(()=>{const p=G.Game.player; p.alive=true; p.hp=100; p.spawnProtect=3; return 1;})()`);

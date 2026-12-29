@@ -51,11 +51,12 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
       const gearKinds = { vest: new Set(), pack: new Set() };
       g.actors.forEach(a => { const mm = a.mesh, q = mm && mm.userData && mm.userData.gear; if (!q) return; gearKinds.vest.add(q.vest); gearKinds.pack.add(q.pack); });
       // 实测：每类载具连挨 3 发 120mm 主炮（210 伤害，爆炸倍率）仍存活，再挨 1 发后摧毁
-      const foe = g.actors.find(a => a.team !== p.team) || p;
+      // 第 104 批：攻击方用无强化中立假人，避免第 104 批新增的「载具猎手」随机强化污染基础装甲耐久断言
+      const foe = { team: -1, mods: {}, alive: false };
       const hits = {};
       for (const id of ['tank','ifv','jeep','mlrs','heli']) {
         const v = (g.vehicles||[]).find(x => x.def.id === id); if (!v) continue;
-        v.alive = true; v.hp = v.maxHp;
+        v.alive = true; v.hp = v.maxHp; v.driver = null;
         g.damageVehicle(v, 210, foe, { explosive: true }); g.damageVehicle(v, 210, foe, { explosive: true }); g.damageVehicle(v, 210, foe, { explosive: true });
         const survived3 = v.alive; const hpAfter3 = Math.round(v.hp);
         // 第 92 批：tank/ifv/mlrs 装甲 ×3 后需 30+ 发，循环上限放宽到 80 发（仍验证 ≥3 发存活）

@@ -61,6 +61,8 @@ try {
   // ================= ⑥ 云层不规则（第 83 批：改 2D 云片 Sprite，云贴图轮廓不规则） =================
   const cl = J(await ev(`JSON.stringify((()=>{
     // 云贴图轮廓不规则：把云贴图 alpha 逐列统计高度，确认轮廓有多种高度、不是矩形
+    // 第 104 批：大厅背景改为室内训练场后不再预生成晴/阴云贴图；测试显式触发两张云贴图，避免依赖旧大厅背景
+    G.skyCloudTexture(false); G.skyCloudTexture(true);
     const texProf = (key) => {
       const t = G._cloudTexCache && G._cloudTexCache[key]; if (!t) return null;
       const c = t.image.getContext('2d'), W = t.image.width, H = t.image.height, d = c.getImageData(0, 0, W, H).data;

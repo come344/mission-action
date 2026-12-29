@@ -62,7 +62,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
 
     // ---------- ⑤ 内存释放：disposeMapGroup ----------
     const dm = J(await ev(`JSON.stringify((()=>{ const m=G.buildMap('armorfield'); let g1=null, sharedMat=null, ownMat=null, tex=null;
-      m.group.traverse(o=>{ if(!o.isMesh) return; if(!g1 && o.geometry && !o.geometry.__shared) g1=o.geometry; const mm=o.material; if(mm && !Array.isArray(mm)){ if(!sharedMat && mm.__shared) sharedMat=mm; if(!ownMat && !mm.__shared) ownMat=mm; if(!tex && mm.map && mm.map.__owned) tex=mm.map; } });
+      m.group.traverse(o=>{ if(!o.isMesh) return; if(!g1 && o.geometry && !o.geometry.__shared) g1=o.geometry; const mm=o.material; if(mm && !Array.isArray(mm)){ if(!sharedMat && mm.__shared && !mm.map) sharedMat=mm; if(!ownMat && !mm.__shared) ownMat=mm; if(!tex && mm.map && mm.map.__owned) tex=mm.map; } });
       let gd=0, od=0, sd=0, td=0; let og=g1&&g1.dispose, om=ownMat&&ownMat.dispose, sm=sharedMat&&sharedMat.dispose, ot=tex&&tex.dispose;
       if(g1) g1.dispose=function(){ gd++; };
       if(ownMat) ownMat.dispose=function(){ od++; };

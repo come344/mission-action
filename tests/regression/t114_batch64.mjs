@@ -1,5 +1,5 @@
 // 第 64 批验收：人机随机强化养成 v2
-// ① 22 项战斗类随机池，每局随机 8~14 项且数量/等级随机浮动，强度随难度/等级/段位提升
+// ① 72 项战斗类随机池（第104批 76 项强化 - 4 项玩家专属），每局随机 8~14 项且数量/等级随机浮动，强度随难度/等级/段位提升
 // ② 对局中每 3 杀或约 35~48 秒再随机成长 1 次，每局最多 4 次（补新强化 / 满 14 项后升级）
 // ③ 成长保留当前血量 / 弹匣 / 换弹状态与被动弹匣倍率；排位始终 100 血；军备竞赛仍禁止随机强化
 // ④ 开局护甲 / 快速瞄准 / 幸运等强化对人机同样有实际效果；强化养成说明同步更新
@@ -58,11 +58,11 @@ try {
     G.UI.closeModal();
     return out;
   })())`));
-  chk('随机池为 22 项实战强化（排除经验/晶体/海克斯积攒/弹药补给）', s1.poolN === 22 && s1.excludeOk, { n: s1.poolN, ex: s1.excluded });
-  chk('随机 8~14 项、数量与等级均有随机变化、均来自随机池', s1.mid.minN >= 8 && s1.mid.maxN <= 14 && s1.mid.countVariants >= 3 && s1.mid.distinct > 350 && s1.mid.kinds === 22 && s1.mid.badKey === 0 && s1.mid.badLv === 0, s1.mid);
+  chk('随机池为 72 项实战强化（排除经验/晶体/海克斯积攒/弹药补给）', s1.poolN === 72 && s1.excludeOk, { n: s1.poolN, ex: s1.excluded });
+  chk('随机 8~14 项、数量与等级均有随机变化、均来自随机池', s1.mid.minN >= 8 && s1.mid.maxN <= 14 && s1.mid.countVariants >= 3 && s1.mid.distinct > 350 && s1.mid.kinds === 72 && s1.mid.badKey === 0 && s1.mid.badLv === 0, s1.mid);
   chk('强度随 power 提升：数量区间与平均等级总和都提高', s1.range0.min >= 8 && s1.range0.max <= 10 && s1.range1.min >= 12 && s1.range1.max <= 14 && s1.range1.avgSum > s1.range0.avgSum * 1.35, { r0: s1.range0, r1: s1.range1 });
   chk('关键实现已接入：定时成长 / 3杀成长 / 成长上限 / 被动弹匣倍率 / 快速瞄准生效 / 排位100血', Object.values(s1.src).every(Boolean), s1.src);
-  chk('强化养成弹窗说明已同步（含随机成长、无「人机」、无过时的玩家专属海克斯）', s1.metaText.includes('随机成长') && s1.metaText.includes('8~14') && s1.metaText.includes('22 项') && s1.metaText.indexOf('人机') < 0 && s1.metaText.indexOf('玩家专属') < 0, { txt: s1.metaText.slice(0, 300), sub: s1.metaSub });
+  chk('强化养成弹窗说明已同步（含随机成长、无「人机」、无过时的玩家专属海克斯）', s1.metaText.includes('随机成长') && s1.metaText.includes('8~14') && s1.metaText.includes('72 项') && s1.metaText.includes('76 项') && s1.metaText.indexOf('人机') < 0 && s1.metaText.indexOf('玩家专属') < 0, { txt: s1.metaText.slice(0, 300), sub: s1.metaSub });
 
   console.log('==== S2 全模式随机强化覆盖 ====');
   const s2 = J(await ev(`JSON.stringify((()=>{

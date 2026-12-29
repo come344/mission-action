@@ -2,7 +2,7 @@
 
 > 基于 Three.js 的程序化 3D 射击游戏，最终产物是**单个自包含 HTML 文件** `使命行动.html`，支持电脑端与手机横屏游玩。
 >
-> 当前基线：**v94.9（第 103 批：枪械改装并入背包武器卡片、关闭返回原背包并保持滚动位置；删除大厅左下模式面板，模式统一从快速匹配部署页选择；黑市入口统一黑色）** · 44 张地图 · 14 种模式 · 线上应用 `app_17mdm67kryn`
+> 当前基线：**v94.10（第 104 批：强化养成新增 50 项至 76 项并涨价/满级折算 CP；全部 44 张地图墙壁建筑地面高清主题贴图；二次元角色专属随机鞋子；新轮盘大乱斗模式；装甲载具正向驾驶修复；大厅改为暗色室内训练场 + 吊灯）** · 44 张地图 · 15 种模式 · 线上应用 `app_17mdm67kryn`
 
 ## 🤖 给下一次接手的 AI
 
@@ -30,9 +30,9 @@ npm install                              # 安装 ESLint 开发依赖（唯一�
 bash scripts/check.sh                    # 静态检查：JS/Python/测试语法 + ESLint + 跨文件声明冲突 + 无硬编码路径
 bash scripts/build.sh                    # 构建单文件 HTML → 仓库根 使命行动.html
 
-bash scripts/test_one.sh t154_batch103.mjs           # 单跑新批次专项（双端）
-bash scripts/test_smoke.sh               # 冒烟：check+build+ t154/t153/t152/t151/t150/t149/t148/t147/t146/t143/t142/t141/t140/t139/t107（约 16–20 分钟）
-bash scripts/test_full.sh                # 全量回归 t102–t154（约 45–65 分钟，顺序执行）
+bash scripts/test_one.sh t155_batch104.mjs           # 单跑新批次专项（双端）
+bash scripts/test_smoke.sh               # 冒烟：check+build+ t155/t154/t153/t152/t151/t150/t149/t148/t147/t146/t143/t142/t141/t140/t139/t107（16 项，约 18–22 分钟）
+bash scripts/test_full.sh                # 全量回归 t102–t155（53 项，约 60–80 分钟，顺序执行）
 bash scripts/preflight.sh                # AI 交接门禁：改 src/ 时必须同步交接文档/版本/测试
 
 node --test server/cloud-sync.test.mjs   # 云存档后端单元/接口自测
@@ -84,7 +84,7 @@ docker build -t mission-action-cloud . && docker run -d -p 8787:8787 -v mission_
 ├── server/                    # 持久化云存档后端 + 测试 + 部署说明
 ├── tests/
 │   ├── lib/cdp.mjs            # 零依赖 CDP 驱动（固定随机种子、截图目录自动创建）
-│   ├── regression/            # 活跃回归测试 t102–t154（52 个文件）
+│   ├── regression/            # 活跃回归测试 t102–t155（53 个文件）
 │   ├── screenshots/           # 测试截图输出（Git 忽略）
 │   └── logs/                  # 测试/平衡报告输出（Git 忽略）
 ├── scripts/                   # check / preflight / build / test_one / test_smoke / test_full / deploy / balance_report / release_github
