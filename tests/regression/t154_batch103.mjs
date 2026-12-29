@@ -69,9 +69,9 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
       return { on:document.getElementById('modal').classList.contains('on'), title:document.getElementById('modalTitle').innerText, sub:document.getElementById('modalSub').innerText, foot:document.getElementById('modalFoot').innerText,
         wid:G.UI.gsWid, active:G.UI.gsSlot, tabs, opts:mb.querySelectorAll('[data-act="gsPick"]').length, ol:!!ol, noGunSel:mb.innerText.indexOf('选择枪械')<0 && mb.querySelectorAll('[data-act="gsGun"]').length===0,
         pv:!!(pv&&pv.raf&&pv.gun), wide:document.querySelector('#modal .modalBox').classList.contains('wideGs'), ret:!!G.UI._gsReturnToLoadout }; })())`));
-    chk(tag + ' 点开武器「🔧 改装」打开该枪改装界面（默认配件分类、7 分类、预览与属性正常、关闭回背包）',
+    chk(tag + ' 点开武器「🔧 改装」打开该枪改装界面（默认配件分类、10 分类（第111批新增三色技能）、预览与属性正常、关闭回背包）',
       gs.on && /枪械改装/.test(gs.title) && /关闭后返回背包/.test(gs.sub) && /返回背包/.test(gs.foot) && gs.wid === 'm4a1' && gs.active === 'optic'
-      && gs.tabs.join(',') === 'optic,muzzle,barrel,grip,mag,stock,skins' && gs.opts >= 10 && gs.ol && gs.noGunSel && gs.pv && gs.wide && gs.ret, gs);
+      && gs.tabs.join(',') === 'optic,muzzle,barrel,grip,mag,stock,skillB,skillG,skillR,skins' && gs.opts >= 10 && gs.ol && gs.noGunSel && gs.pv && gs.wide && gs.ret, gs);
 
     // 选择配件后：配件列表 / 弹窗滚动位置保持，配置写入
     const pick = J(await ev(`JSON.stringify((()=>{ const mb=document.getElementById('modalBody'); const ol=mb.querySelector('.gsOptList'); const mmax=Math.max(0,mb.scrollHeight-mb.clientHeight); mb.scrollTop=Math.min(88,mmax);

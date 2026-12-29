@@ -2,6 +2,20 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.17 / 第 111 批（冲刺 + 改装三色技能 + 连杀 UAV/反侦察/哨戒/直升机 + 改装全框滚轮）— 2026-12-29
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.17 / 第 111 批（v94 战斗与改装修订）/ package 94.17.0**（基于 v94.16 `3d08c4e`；工作树 `/tmp/mission-action-v94`） |
+| 冲刺规则 | `g4_game.js` updatePlayer 冲刺块：Shift/普通冲刺 ×1.30；Ctrl 且 `p._tacCd<=0` 时 `_tacT+=dt`、`_tacSprinting=true`、×1.50；`_tacT>=5s` → `_tacT=0,_tacCd=3,_tacSprinting=false` 并当帧普通冲刺（`ctrlHold && _tacCd>0` 时 `_sprintFixedStyle=1`）；`g3_actors.js Player.updateTimers` 递减 `_tacCd` 到 0 清 `_tacT`，Ctrl 仍按住下一帧恢复战术冲刺；提前松开/中断且 `_tacT>0` 也进 3s 冷却；构造与 `respawnFull` 重置 `_tacT/_tacCd/_tacSprinting/uavT/counterUavT`。 |
+| 强化养成入口 | 仅删除大厅 `src/02_ui.html` 的 `btnMeta` 及 `g5_ui.js` 的 `on('btnMeta')`/`metaBadge` 更新，侧栏 12 入口；`G.UI.openMeta()`、`META_UPS` 与人机随机养成保留以兼容 `t114/t155`/旧存档，奖励文案未改。 |
+| 改装技能 | `g1_data.js` 新增 `GS_SKILL_GROUPS`(skillB/skillG/skillR) 与 `GS_SKILLS`：light 轻装上阵移速+10%、quickhands 快手换弹×0.70、armor 护甲非爆炸非近战子弹伤害×0.70、quickaim 快速瞄准开镜×1.25/切枪×0.75、steadyshot 固定射击腰射底值×0.65、lethal 致命一击 30% 概率×2；`normGunsmith`/`gunsmithFor` 增三字段（空串未装备、校验组别）、`G.playerSkillOn(p,id)` 查当前 `p.weapon` 的 `S.gunsmith[wid]`；`openGunsmith` 10 分类（六类配件+蓝绿红技能+皮肤），`gsPick` 同色互斥，`gsRandom` 保留技能、`gsReset` 清空。 |
+| 连杀重做 | `STREAKS` 4 项：uav kills3 key F1、counteruav kills3 key F1、sentry kills5 key F2、heli kills7 key F3；`checkPlayerStreaks` 3 杀同时压入 uav+counteruav；`bindInput` F1/F2/F3 preventDefault 调 `useStreak(false,e.code)`（要求未暂停/未锁定/非载具/存活）；`useStreak(silent,key)` F1 依次取 uav→counteruav，F2 取 sentry、F3 取 heli，E/触屏/自动取队列首个，无库存提示，0.35s 节流无旧 18s/8s 冷却；uav `p.uavT=15`；counteruav `p.counterUavT=15` 清敌方 bot `scanT` 且 bot 扫描条件新增 `!(g.player.counterUavT>0 && isEnemy)`；`g5_ui` 小地图敌人显示改 `p.scanT>0 || p.uavT>0`。 |
+| 滚轮 | `g5_ui.js` modalBody wheel 对 `#modal .modalBox.wideGs` 内 `.gsOptList`/`.gsSkGrid` preventDefault 即时滚动；document 级 wheel 对 wideGs 且 target 不在 `#modalBody`（标题/副标等）同样滚内部列表；旧 `.gsChips` 横向逻辑保留。 |
+| 验证 | 新增 `t162_batch111.mjs` 双端 **27/0**：源码断言、12 入口无 btnMeta、10 分类六技能互斥/跨枪独立/卸下、三处滚轮滚动、Shift 1.30×、Ctrl 1.50→5s→1.30 style1 cd≈3→恢复 1.50 style0、六技能效果、3/5/7 杀 F1/F2/F3 与 UAV 15s/反侦察阻断/哨戒/直升机/无库存提示；旧断言改 10 分类/12 入口后回归 t149/t142/t105/t128/t154/t146/t150/t121/t114/t155/t115/t113/t124 全过；`check.sh` 通过。 |
+| 构建 / 发布 | 产物 **3,061,498 字节**，sha256 `5c0464fae1a4330136db7f456d98a3578a11ddfe72495a7045f0d34a2e79d3cc`；package `94.17.0`；tag `v94.17`（`FEATURE_PLACEHOLDER`）；GitHub Release `GH_RELEASE_PLACEHOLDER`；线上 app `app_17mdm67kryn` release `ONLINE_RELEASE_PLACEHOLDER` finished。 |
+| 交接注意 | 冲刺字段 `_tacT/_tacCd/_tacSprinting` 与 `_sprintFixedStyle` 需保留；改技能须同步 `GS_SKILL_GROUPS/GS_SKILLS`、`normGunsmith` 三字段与 `playerSkillOn`；新增技能说明文案别改 `t162` 断言的 id/名称；F1 同持 uav+counteruav 连续两次释放，若给敌方加 UAV 需让 `counterUavT` 拦截；`t113/t124/t142/t146/t149/t150/t154` 已改为 10 分类/12 入口，若后续调整需同步；UI 测试弹窗宽为例外。 |
+
 ## 0. v94.16 / 第 110 批（大战场长时间对局无声修复：AudioContext 自动恢复 + 音频负载闸门）— 2026-12-29
 
 | 项目 | 值 |

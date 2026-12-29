@@ -1052,7 +1052,7 @@ class Actor {
     this.reloading = true;
     const _trR = (G.weaponTrait ? G.weaponTrait(this.wdef) : null);
     const _flR = (G.weaponFeel ? G.weaponFeel(this.wdef) : null);
-    this.reloadT = this.wdef.reload * (_flR ? _flR.reload : 1) * ((this.perks && this.perks.indexOf('fast') >= 0) ? 0.72 : 1) * ((this.perks && this.perks.indexOf('killerTempo') >= 0 && this.tempoT && this.game.time < this.tempoT) ? 0.75 : 1) * (this.mods ? this.mods.reload : 1) * ((this._killReloadT && this.game.time < this._killReloadT && this.mods && this.mods.killReload > 1) ? (1 / this.mods.killReload) : 1) * (this.isPlayer ? 1 : rnd(0.95, 1.2)) * ((_trR && _trR.id === 'quick') ? 0.75 : 1);   // 第 43/59/104 批：速换 + 杀戮节奏 + 击杀换弹强化
+    this.reloadT = this.wdef.reload * (_flR ? _flR.reload : 1) * ((this.perks && this.perks.indexOf('fast') >= 0) ? 0.72 : 1) * ((this.perks && this.perks.indexOf('killerTempo') >= 0 && this.tempoT && this.game.time < this.tempoT) ? 0.75 : 1) * (this.mods ? this.mods.reload : 1) * ((this._killReloadT && this.game.time < this._killReloadT && this.mods && this.mods.killReload > 1) ? (1 / this.mods.killReload) : 1) * (this.isPlayer ? 1 : rnd(0.95, 1.2)) * ((_trR && _trR.id === 'quick') ? 0.75 : 1) * ((this.isPlayer && G.playerSkillOn && G.playerSkillOn(this, 'quickhands')) ? 0.70 : 1);   // 第 43/59/104/111 批：速换 + 杀戮节奏 + 击杀换弹强化 + 技能「快手」
     this.reloadT0 = this.reloadT;
     if (this.isPlayer) sfx(this.wdef.rocket ? 'rocketLoad' : 'reload', { dur: this.reloadT, rocket: !!this.wdef.rocket });
     else {
@@ -1208,7 +1208,8 @@ class Actor {
     const d = dist2(this.pos.x, this.pos.z, t.pos.x, t.pos.z);
     const eye = { x: this.pos.x, y: this.pos.y + (this.eyeH || 1.46) + 0.04, z: this.pos.z };
     // 第 55 批：人机脉冲扫描（与玩家 X 键同样 40 秒冷却、7 秒持续；友方队友扫描还会短暂共享标记）
-    if (this.scanCd <= 0 && this.scanT <= 0 && d > 8 && d < 48 && Math.random() < dt * 0.30) {
+    // 第 111 批：玩家开启「反侦察机」期间干扰敌方无人机侦察（敌方无法发动侦察扫描）
+    if (this.scanCd <= 0 && this.scanT <= 0 && d > 8 && d < 48 && Math.random() < dt * 0.30 && !(g.player && g.player.counterUavT > 0 && g.isEnemy(g.player, this))) {
       this.scanCd = 40; this.scanT = 7;
       FX.burst(this.pos.x, 0.6, this.pos.z, 18, 0x4fd8ff, 9, 0.05, 0.65, { up: 0.12 });
       const pl = g.player;
@@ -1259,6 +1260,8 @@ class Actor {
     if (opts.head && _mm.headProtect < 1) dmg *= _mm.headProtect;
     /* 第 104 批：新增防护类强化（子弹 / 近战 / 距离 / 残血 / 打针 / 击杀后减伤）与攻击方破甲穿透 */
     if (!opts.explosive) dmg *= (opts.melee ? (_mm.meleeArmor || 1) : (_mm.bulletArmor || 1));
+    // 第 111 批：枪械改装绿色技能「护甲」—— 玩家抵消每一发子弹 30% 伤害（爆炸 / 近战不触发）
+    if (this.isPlayer && !opts.explosive && !opts.melee && G.playerSkillOn && G.playerSkillOn(this, 'armor')) dmg *= 0.70;
     if (opts.dist != null) dmg *= G.metaDistArmorMul(_mm, opts.dist);
     if (this.hp <= this.maxHp * 0.4) dmg *= (_mm.lowHpArmor || 1);
     if (this.medT > 0) dmg *= (_mm.medArmor || 1);
@@ -2093,6 +2096,8 @@ class Player extends Actor {
     this.lethal = G.S.loadout.lethal; this.tactical = G.S.loadout.tactical;
     this.lethalCd = 0; this.tacCd = 0; this.perks = [];
     this.jumpReq = false; this.bobT = 0; this.bobAmt = 0;
+    // 第 111 批：左 Ctrl 单手战术冲刺（5 秒持续 / 3 秒冷却）与连杀无人机计时
+    this._tacT = 0; this._tacCd = 0; this._tacSprinting = false; this.uavT = 0; this.counterUavT = 0;
     this.stepT = 0; this.fovNow = G.S.settings.fov || 76; this.adsK = 0;
     this.autoPath = !!G.S.settings.autoPath; this.autoBattle = !!G.S.settings.autoBattle; this.smart = !!G.S.settings.smart;
     // 第 6 批：智能开镜 / 自动射击独立使能（关闭后即使智能战斗/自动战斗开着也不会自动开镜或开火，可纯手动）
@@ -2215,7 +2220,7 @@ class Player extends Actor {
     if (target === this.slot || this.pendingSlot === target) return;
     this.syncSlot();
     const _trSw = (G.weaponTrait ? G.weaponTrait(this.defForSlot(target)) : null);
-    this.pendingSlot = target; this.switchT = 0.34 * ((_trSw && _trSw.id === 'quick') ? 0.75 : 1) * ((this.perks && this.perks.indexOf('sleight') >= 0) ? 0.65 : 1) / clamp((this.mods && this.mods.swapSpeed) || 1, 0.5, 2.5);   // 第 43/59/104 批：速换特性 / 战术速拔 / 快速切枪强化
+    this.pendingSlot = target; this.switchT = 0.34 * ((_trSw && _trSw.id === 'quick') ? 0.75 : 1) * ((this.perks && this.perks.indexOf('sleight') >= 0) ? 0.65 : 1) * ((this.isPlayer && G.playerSkillOn && G.playerSkillOn(this, 'quickaim')) ? 0.75 : 1) / clamp((this.mods && this.mods.swapSpeed) || 1, 0.5, 2.5);   // 第 43/59/104/111 批：速换特性 / 战术速拔 / 快速切枪强化 / 技能「快速瞄准」
     this.reloading = false; this.reloadT = 0;
     sfx('ui');
   }
@@ -2225,6 +2230,7 @@ class Player extends Actor {
     this.pendingSlot = -1; this.switchT = 0; this.applySlot(0);
     this.respawnAt(x, z, yaw);
     this.lethalCd = 0; this.tacCd = 0; this.kick = 0; this.recoilAccum = 0; this.shotsHeat = 0; this.scanCd = 0; this.scanT = 0;
+    this._tacT = 0; this._tacCd = 0; this._tacSprinting = false; this.uavT = 0; this.counterUavT = 0;
     this.path = null; this.repathT = 0; this.smartTarget = null;
   }
   /* ============ 第 7 批：属性修正（局外养成 + 海克斯强化 + 击杀永久叠加 → 数值膨胀） ============ */
@@ -2303,7 +2309,8 @@ class Player extends Actor {
     let moveK = this.speedNow > 1 ? (autoK ? 1.2 : 1 + (this.perks.includes('marksman') ? 0.32 : 0.55) * (1 - ads * 0.62)) : 1;
     if (this.speedNow > 1) moveK *= 1 - (1 - (_mm.shootMove || 1)) * clamp((this.speedNow - 1) / 3.5, 0, 1);   // 第 104 批：移动射击散布削减
     let base = w.spread * moveK * (this.onGround ? 1 : 1.5) * (1 + Math.min(autoK ? 0.62 : 1.4, this.shotsHeat * 0.16 * (_mm.burstCtl || 1) * (1 - ads * 0.6)));
-    let k = lerp(_mm.hipSpread || 1, w.ads * (_mm.adsSpread || 1) * (this.perks.includes('deadeye') ? 0.8 : 1), ads);
+    const _hipBase = (_mm.hipSpread || 1) * ((this.isPlayer && G.playerSkillOn && G.playerSkillOn(this, 'steadyshot')) ? 0.65 : 1);   // 第 111 批：技能「固定射击」腰射散布 -35%
+    let k = lerp(_hipBase, w.ads * (_mm.adsSpread || 1) * (this.perks.includes('deadeye') ? 0.8 : 1), ads);
     if (this.perks && this.perks.includes('stabilizer')) k *= 0.92;   // 第 59 批：稳定器 —— 开镜散布 -8%
     // 第 25 批修复：狙击对决（sniper）不开镜时也保持竞技级精度 —— 准星对准胸口即可命中（开镜保持更稳），
     // 原腰射散布 1.2°~1.4° 在 20m 外半径 0.5m，瞄准胸口也会随机打空，被反馈为「开镜/不开镜都打不中」。
@@ -2400,6 +2407,9 @@ class Player extends Actor {
     if (this.tacCd > 0) this.tacCd = Math.max(0, this.tacCd - dt);
     if (this.scanCd > 0) this.scanCd = Math.max(0, this.scanCd - dt);
     if (this.scanT > 0) this.scanT = Math.max(0, this.scanT - dt);
+    if (this._tacCd > 0) { this._tacCd = Math.max(0, this._tacCd - dt); if (this._tacCd === 0) this._tacT = 0; }
+    if (this.uavT > 0) this.uavT = Math.max(0, this.uavT - dt);
+    if (this.counterUavT > 0) this.counterUavT = Math.max(0, this.counterUavT - dt);
     if (this.heatT > 0) { this.heatT -= dt; if (this.heatT <= 0) this.shotsHeat = Math.max(0, this.shotsHeat - 2); }
     if (this.swingT > 0) this.swingT -= dt;
     // 后坐恢复（第 20 批：只衰减视觉后坐，不再反向扣减 p.pitch —— 原逻辑会在停火瞬间把准星向下猛拽一截）

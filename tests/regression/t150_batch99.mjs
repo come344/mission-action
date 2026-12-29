@@ -55,7 +55,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
       return { n:bs.length, bad, ids:bs.map(e=>e.id), bmText:bm.innerText.replace(/\\n/g,' '), bmBadge:document.getElementById('bmBadge').textContent, bmTitle:bm.title||'', guideTitle:gg.title||'',
         guideText:gg.innerText.replace(/\\n/g,' '), side:document.querySelector('.mSide').getBoundingClientRect().height };
     })())`));
-    chk(tag + ' 侧栏 13 个按钮全部在视口内、单行不换行不裁切（第103批移除独立枪械改装；黑市/新手指引/月签到等）', side.n === 13 && !side.ids.includes('btnGunsmith') && side.bad.length === 0, side);
+    chk(tag + ' 侧栏 12 个按钮全部在视口内、单行不换行不裁切（第111批移除强化养成；黑市/新手指引/月签到等）', side.n === 12 && !side.ids.includes('btnGunsmith') && !side.ids.includes('btnMeta') && side.bad.length === 0, side);
     chk(tag + ' 黑市徽标为短文本「N天」+ title 完整说明；新手指引副标题为「›」+ title 说明', /^🏪 黑市 \d+天$/.test(side.bmText) && /^\d+天$/.test(side.bmBadge) && /每周一 00:00 自动刷新/.test(side.bmTitle) && /新手指引 ›/.test(side.guideText) && /3 步快速上手/.test(side.guideTitle), side);
     await b.shot(DIR + `t150_${cfg.m ? 'mb' : 'pc'}_lobby.png`);
 

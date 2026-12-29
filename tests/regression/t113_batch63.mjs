@@ -35,13 +35,13 @@ async function run(tag, opts) {
         tabsN:tabs.length, tabIds:tabs.map(x=>x.dataset.val), active:mb.querySelector('.gsSlotTab.on')?.dataset.val,
         gunBtns:mb.querySelectorAll('[data-act="gsGun"],.gsGunBtn,[data-act="gsCat"]').length, oldStrips:mb.querySelectorAll('.gsChips,.gsArrow').length,
         noSelectText:mb.innerText.indexOf('选择枪械')<0, optList:!!(L&&L.querySelector('.gsOptList')), optsN:mb.querySelectorAll('[data-act="gsPick"]').length,
-        optsInL:!!(L&&L.querySelector('.gsOptList')&&L.querySelectorAll('[data-act="gsPick"]').length>=20), tabsInL:!!(L&&L.querySelectorAll('[data-act="gsSlot"]').length===7),
+        optsInL:!!(L&&L.querySelector('.gsOptList')&&L.querySelectorAll('[data-act="gsPick"]').length>=20), tabsInL:!!(L&&L.querySelectorAll('[data-act="gsSlot"]').length===10),
         statsInL:!!(L&&L.querySelector('.gsStats')), listInR:!!(R&&R.querySelector('.gsOptList,.gsChips')), tabsInR:!!(R&&R.querySelector('.gsSlotTabs')),
         previewInR:!!(R&&pv&&R.contains(pv)), pv:{w:Math.round(pvR?pvR.width:0),h:Math.round(pvR?pvR.height:0), cw:cv?Math.round(cvR.width):0, ch:cv?Math.round(cvR.height):0, attrW:cv?cv.width:0, attrH:cv?cv.height:0, ops:pv?pv.querySelectorAll('.gsPvOps button').length:0, has3d:!!(G.UI._gsPv&&G.UI._gsPv.renderer&&G.UI._gsPv.gun&&G.UI._gsPv.raf)},
         tip:mb.querySelector('.gsAttTip')?mb.querySelector('.gsAttTip').innerText:'', headText:mb.querySelector('.gsHead')?mb.querySelector('.gsHead').innerText:'' };
     })())`));
     chk(tag + ' 枪械改装弹窗正常打开（真实入口按钮）', top.on && top.title.indexOf('枪械改装') >= 0, { on: top.on, title: top.title });
-    chk(tag + ' 已删除选择枪械板块：无枪械分类/枪械按钮/旧横向配件条，左栏为六类配件标签+枪械皮肤分类、选项列表+属性对比', top.tabsN === 7 && top.tabIds.join(',') === 'optic,muzzle,barrel,grip,mag,stock,skins' && top.active === 'optic' && top.gunBtns === 0 && top.oldStrips === 0 && top.noSelectText && top.tabsInL && top.optsInL && top.statsInL, top);
+    chk(tag + ' 已删除选择枪械板块：无枪械分类/枪械按钮/旧横向配件条，左栏为六类配件+三色技能+枪械皮肤分类（第111批）、选项列表+属性对比', top.tabsN === 10 && top.tabIds.join(',') === 'optic,muzzle,barrel,grip,mag,stock,skillB,skillG,skillR,skins' && top.active === 'optic' && top.gunBtns === 0 && top.oldStrips === 0 && top.noSelectText && top.tabsInL && top.optsInL && top.statsInL, top);
     chk(tag + ' 配件板块位于原选择枪械的左栏；右栏仅保留模型预览与枪械信息（无配件列表）', top.optList && top.optsInL && !top.listInR && !top.tabsInR && top.previewInR, top);
     chk(tag + ' 模型预览板块保持原样：右栏 640×340 画布、CSS 高 236、四个旋转控件、3D 持续渲染', top.previewInR && top.pv.attrW === 640 && top.pv.attrH === 340 && top.pv.ch === 236 && top.pv.ops === 4 && top.pv.has3d && top.pv.w > 260, top.pv);
     chk(tag + ' 弹窗无横向溢出且不超出视口（宽体面板 ≤ 视口）', top.mbSw <= top.mbCw + 4 && top.mw <= top.vw + 1 && top.boxW <= top.vw + 1, { sw: top.mbSw, cw: top.mbCw, mw: top.mw, vw: top.vw, boxW: top.boxW });

@@ -856,6 +856,27 @@ const GS_ATTS = {
   s59_ultra:   { id: 's59_ultra',   slot: 'stock',  name: '极限平衡托', short: '平衡托', vis: 'stock_carbon', fx: { spread: 0.84, ads: 0.86, recoil: 0.95 }, desc: '极限平衡设计 · 散布 -16% · 开镜 +14%' }
 };
 G.GS_SLOTS = GS_SLOTS; G.GS_ATTS = GS_ATTS;
+/* 第 111 批：枪械改装新增 3 个技能分类（蓝 / 绿 / 红），每种颜色技能每把枪只能装备 1 个 */
+const GS_SKILL_GROUPS = [
+  { id: 'skillB', name: '蓝色技能', icon: '🔵', cls: 'skB', color: '#4da3ff' },
+  { id: 'skillG', name: '绿色技能', icon: '🟢', cls: 'skG', color: '#4fd67a' },
+  { id: 'skillR', name: '红色技能', icon: '🔴', cls: 'skR', color: '#ff5a5a' }
+];
+const GS_SKILLS = {
+  skillB: [
+    { id: 'light',      slot: 'skillB', name: '轻装上阵', icon: '⚡', desc: '移动速度增加 10%' },
+    { id: 'quickhands', slot: 'skillB', name: '快手',     icon: '✋', desc: '加快换弹匣速度（换弹时间 -30%）' }
+  ],
+  skillG: [
+    { id: 'armor',    slot: 'skillG', name: '护甲',     icon: '🛡', desc: '抵消每一发子弹 30% 的伤害' },
+    { id: 'quickaim', slot: 'skillG', name: '快速瞄准', icon: '🎯', desc: '加快开镜、切枪速度（+25%）' }
+  ],
+  skillR: [
+    { id: 'steadyshot', slot: 'skillR', name: '固定射击', icon: '◎', desc: '提升腰射精度（腰射散布 -35%）' },
+    { id: 'lethal',     slot: 'skillR', name: '致命一击', icon: '☠', desc: '有 30% 概率使子弹伤害翻倍' }
+  ]
+};
+G.GS_SKILL_GROUPS = GS_SKILL_GROUPS; G.GS_SKILLS = GS_SKILLS;
 function gsOpticOptions(w) {
   if (!w || w.melee) return ['iron'];
   if (w.cls === '手枪' || w.cls === '火箭筒') return ['iron', 'reddot', 'holo', 'micro', 'reflex', 'rv', 'o59_canted', 'o59_dotx', 'o59_wide', 'o59_ironx', 'o59_quad'];
@@ -870,10 +891,14 @@ function gsOptions(w, slot) {
 }
 function normGunsmith(cfg) {
   const src = (cfg && typeof cfg === 'object') ? cfg : {};
-  const out = { optic: OPTICS[src.optic] ? src.optic : '', muzzle: 'muzzle_none', barrel: 'barrel_none', grip: 'grip_none', mag: 'mag_none', stock: 'stock_none' };
+  const out = { optic: OPTICS[src.optic] ? src.optic : '', muzzle: 'muzzle_none', barrel: 'barrel_none', grip: 'grip_none', mag: 'mag_none', stock: 'stock_none', skillB: '', skillG: '', skillR: '' };
   for (const sl of ['muzzle', 'barrel', 'grip', 'mag', 'stock']) {
     const id = src[sl];
     if (id && GS_ATTS[id] && GS_ATTS[id].slot === sl) out[sl] = id;
+  }
+  for (const sl of ['skillB', 'skillG', 'skillR']) {
+    const id = src[sl];
+    if (id && GS_SKILLS[sl] && GS_SKILLS[sl].some(x => x.id === id)) out[sl] = id;
   }
   return out;
 }
@@ -898,6 +923,13 @@ function gunsmithOptic(wid) {
 }
 G.gsOptions = gsOptions; G.normGunsmith = normGunsmith;
 G.gunsmithFor = gunsmithFor; G.gunsmithAtts = gunsmithAtts; G.gunsmithOptic = gunsmithOptic;
+/* 第 111 批：玩家当前武器是否装备指定改装技能（每色一个，按枪械配置生效） */
+function playerSkillOn(p, id) {
+  if (!p || p.isBot || !p.weapon || !WMAP[p.weapon] || WMAP[p.weapon].melee) return false;
+  const c = (G.S && G.S.gunsmith && G.S.gunsmith[p.weapon]) ? normGunsmith(G.S.gunsmith[p.weapon]) : null;
+  return !!(c && (c.skillB === id || c.skillG === id || c.skillR === id));
+}
+G.playerSkillOn = playerSkillOn;
 
 function rollAtts(wid, n) {
   const w = WMAP[wid];
@@ -1769,15 +1801,10 @@ G.genBotName = genBotName;
 /* ------------------------------ 人机聊天台词（中文 / 拼音 / 多语言） ------------------------------ */
 /* ------------------------------ 连杀技能表（第五批新增 5 个技能：无人机 / 炮塔 / EMP / 迫击炮 / 空袭） ------------------------------ */
 const STREAKS = [
-  { id: 'supply',   name: '医疗补给',    icon: '✚', kills: 4,  desc: '回满生命与弹药，并重置投掷物冷却' },
-  { id: 'drones',   name: '蜂群无人机',  icon: '✦', kills: 6,  desc: '释放 6 架追踪无人机，自动电击附近敌人 8 秒' },
-  { id: 'arty',     name: '炮火支援',    icon: '✹', kills: 8,  desc: '对多名敌人所在位置进行 6 发炮火覆盖' },
-  { id: 'turret',   name: '哨戒炮塔',    icon: '♜', kills: 10, desc: '部署自动哨戒炮塔，自动扫射敌人 18 秒' },
-  { id: 'emp',      name: '电磁脉冲',    icon: '◉', kills: 12, desc: '释放 EMP：致盲并伤害范围内敌人，同时标记全场敌人 10 秒' },
-  { id: 'heli',     name: '武装直升机',  icon: '⚙', kills: 14, desc: '武装直升机巡猎 15 秒' },
-  { id: 'mortar',   name: '迫击炮齐射',  icon: '▲', kills: 16, desc: '对敌人聚集处进行 10 发迫击炮齐射' },
-  { id: 'airstrike',name: '战机空袭',    icon: '✈', kills: 18, desc: '三架战机编队掠场，投下 12 枚航弹' },
-  { id: 'nuke',     name: '战略核弹',    icon: '☢', kills: 22, desc: '毁灭性核打击：消灭全部敌人' }
+  { id: 'uav',        name: '无人侦察机',      icon: '📡', kills: 3, key: 'F1', desc: '开启后持续 15 秒扫描小地图，全部敌人位置显示在小地图' },
+  { id: 'counteruav', name: '反侦察机',        icon: '🛰', kills: 3, key: 'F1', desc: '开启后干扰敌方无人机侦察 15 秒，期间敌人无人侦察失效' },
+  { id: 'sentry',     name: '哨戒机枪',        icon: '🔫', kills: 5, key: 'F2', desc: '部署自动哨戒机枪，自动扫射敌人 18 秒' },
+  { id: 'heli',       name: '空中直升机支援',  icon: '🚁', kills: 7, key: 'F3', desc: '空中直升机支援抵达战区，自动巡猎敌人 15 秒' }
 ];
 G.STREAKS = STREAKS;
 /* 爆破 / 军备 / 狙击 三类竞技模式禁用全部主动技能（连杀奖励 / 脉冲扫描 / 投掷物） */

@@ -244,7 +244,6 @@ const UI = G.UI = {
     on('btnChar', () => this.openChar());
     on('btnCard', () => this.openCards());
     on('btnGuide', () => this.openGuide(true));   // 第 89 批：新手指引（可随时在侧栏重看）
-    on('btnMeta', () => this.openMeta());
     // 第 71 批：btnHex 改为触屏 tapBtn（pointerdown），见 bindTouch
     on('btnAch', () => this.openAch());
     on('btnDaily', () => this.openDaily());
@@ -285,6 +284,16 @@ const UI = G.UI = {
       if (gsStrip && gsStrip.scrollWidth > gsStrip.clientWidth + 2) {
         const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : (e.shiftKey ? e.deltaY : 0);
         if (dx) { e.preventDefault(); gsStrip.scrollLeft += dx * 1.1; return; }
+      }
+      // 第 111 批：枪械改装弹窗内，鼠标在整個改装框任意位置滚轮都滚动改装选项 / 皮肤列表，不再要求指针对准滚动条
+      const gsBoxW = e.target && e.target.closest ? e.target.closest('#modal .modalBox.wideGs') : null;
+      if (gsBoxW) {
+        const scW = gsBoxW.querySelector('.gsOptList') || gsBoxW.querySelector('.gsSkGrid');
+        if (scW && scW.scrollHeight > scW.clientHeight + 2) {
+          e.preventDefault();
+          scW.scrollTop = clamp(scW.scrollTop + e.deltaY * 1.05, 0, scW.scrollHeight - scW.clientHeight);
+          return;
+        }
       }
       e.preventDefault();
       const maxS = Math.max(0, mb.scrollHeight - mb.clientHeight);
@@ -463,7 +472,6 @@ const UI = G.UI = {
     const bd = this.$('mBadge'); if (bd) { bd.style.borderColor = ico.color; bd.title = '军衔：' + r.name; }
     this.setText('mBoxes', String(S.boxes || 0));
     this.setText('mDrawLeft', String(S.draw ? S.draw.left : 5) + '/5');
-    this.setText('metaBadge', '◈' + (S.credits || 0));
     this.setText('boostLabel', S.boostNext ? '双倍：开✓' : '双倍：关');
     this.setText('boostCount', S.boostNext ? '×2' : '卡×' + (S.tokens || 0));
     const bb = this.$('btnBoost'); if (bb) { bb.classList.toggle('boostOn', !!S.boostNext); bb.style.color = S.boostNext ? 'var(--or2)' : ''; }
@@ -1224,6 +1232,15 @@ const UI = G.UI = {
       if (!activeNow()) return;
       const t = e.target;
       if (this.modalOpen && t && t.closest && t.closest('#modalBody')) return;   // 弹窗内滚轮已由上方 mb 缓动逻辑处理
+      const gsBoxW = this.modalOpen && t && t.closest ? t.closest('#modal .modalBox.wideGs') : null;
+      if (gsBoxW) {
+        const scW = gsBoxW.querySelector('.gsOptList') || gsBoxW.querySelector('.gsSkGrid');
+        if (scW && scW.scrollHeight > scW.clientHeight + 2) {
+          e.preventDefault();
+          scW.scrollTop = clamp(scW.scrollTop + e.deltaY * 1.05, 0, scW.scrollHeight - scW.clientHeight);
+          return;
+        }
+      }
       const sc = findScroller(t); if (!sc) return;
       // 第 28 批：旋转成横屏时滚轮方向也跟随逻辑横屏（物理竖向滚轮 → 逻辑横向滚动）
       const wr = Game.rotDelta(e.deltaX, e.deltaY);
@@ -1346,6 +1363,11 @@ const UI = G.UI = {
       if (slot === 'optic') {
         if (!OPTICS[val]) return;
         cfg.optic = val;
+      } else if (slot === 'skillB' || slot === 'skillG' || slot === 'skillR') {
+        // 第 111 批：每种颜色技能每把枪只能装备 1 个；传空值即卸下
+        if (val === '') cfg[slot] = '';
+        else if (!((G.GS_SKILLS && G.GS_SKILLS[slot]) || []).some(sk => sk.id === val)) return;
+        else cfg[slot] = val;
       } else {
         const ga = G.GS_ATTS && G.GS_ATTS[val];
         if (!ga || ga.slot !== slot) return;
@@ -1356,7 +1378,8 @@ const UI = G.UI = {
     }
     else if (act === 'gsRandom') {
       const wid = this.gsWid; if (!WMAP[wid] || WMAP[wid].melee) return;
-      const w = WMAP[wid], cfg = G.normGunsmith(null);
+      const w = WMAP[wid], _prevCfg = G.gunsmithFor(wid) || G.normGunsmith(null), cfg = G.normGunsmith(null);
+      cfg.skillB = _prevCfg.skillB || ''; cfg.skillG = _prevCfg.skillG || ''; cfg.skillR = _prevCfg.skillR || '';   // 第 111 批：随机改装只随机配件，保留已装备技能
       const pick = arr => arr.length ? arr[Math.floor(Math.random() * arr.length)] : null;
       cfg.optic = pick(G.gsOptions(w, 'optic')) || 'iron';
       for (const sl of ['muzzle', 'barrel', 'grip', 'mag', 'stock']) {
@@ -1958,7 +1981,7 @@ const UI = G.UI = {
     const atts = G.gunsmithAtts(wid) || [];
     const before = w;
     const after = (!w.melee && G.attWdef(wid, atts, cfg.optic)) || before;
-    const slotName = (sl, id) => sl === 'optic' ? ((OPTICS[id] && OPTICS[id].name) || '机瞄') : ((G.GS_ATTS[id] && G.GS_ATTS[id].name) || '原厂');
+    const slotName = (sl, id) => sl === 'optic' ? ((OPTICS[id] && OPTICS[id].name) || '机瞄') : ((sl === 'skillB' || sl === 'skillG' || sl === 'skillR') ? (((G.GS_SKILLS[sl] || []).find(x => x.id === id) || {}).name || '未装备') : ((G.GS_ATTS[id] && G.GS_ATTS[id].name) || '原厂'));
     // 属性对比（保持原样）
     const statCell = (label, a, b, betterLow, unit, digits) => {
       const fmt = v => (digits != null ? Number(v).toFixed(digits) : Math.round(v)) + (unit || '');
@@ -1982,22 +2005,28 @@ const UI = G.UI = {
     </div>`;
     // 第 91 批 + 皮肤合并：左栏沿用「上方分类标签 → 下方列表选择」交互：
     //   分类 = 六大配件类型（瞄准镜/枪口/枪管/握把/弹夹/枪托）+ 第 7 类「🎨 枪械皮肤」（皮肤板块并入枪械改装，不再提供选枪板块）
-    const slots = G.GS_SLOTS;
-    if (w.melee) this.gsSlot = 'skins';   // 近战武器只保留皮肤分类，不显示配件属性对比
-    if (!this.gsSlot || (this.gsSlot !== 'skins' && !slots.some(sl => sl.id === this.gsSlot))) this.gsSlot = slots[0].id;
+    const slots = G.GS_SLOTS, skillGroups = G.GS_SKILL_GROUPS || [];
+    const isSkillSlotId = id => skillGroups.some(g => g.id === id);
+    if (w.melee) this.gsSlot = 'skins';   // 近战武器只保留皮肤分类，不显示配件 / 技能属性对比
+    if (!this.gsSlot || (this.gsSlot !== 'skins' && !isSkillSlotId(this.gsSlot) && !slots.some(sl => sl.id === this.gsSlot))) this.gsSlot = slots[0].id;
     const _newGsKey = wid + '|' + this.gsSlot + '|' + (this.gsSlot === 'skins' ? (this.skinTag || '全部') : '');
     const _sameGsView = _prevGsKey === _newGsKey;
     const isSkinTab = this.gsSlot === 'skins';
-    const curSlot = isSkinTab ? null : (slots.find(sl => sl.id === this.gsSlot) || slots[0]);
-    const curVal = curSlot ? (curSlot.id === 'optic' ? cfg.optic : cfg[curSlot.id]) : '';
+    const isSkillTab = !isSkinTab && isSkillSlotId(this.gsSlot);
+    const curSlot = isSkinTab ? null : (isSkillTab ? (skillGroups.find(g => g.id === this.gsSlot) || skillGroups[0]) : (slots.find(sl => sl.id === this.gsSlot) || slots[0]));
+    const curVal = curSlot ? (isSkillTab ? (cfg[curSlot.id] || '') : (curSlot.id === 'optic' ? cfg.optic : cfg[curSlot.id])) : '';
     const eq = (S.skins && S.skins[wid]) || null;
     const eqSk = (eq && G.GUN_SKIN_MAP[eq]) ? G.GUN_SKIN_MAP[eq] : null;
     const skinStateTxt = eqSk ? (eqSk.name + '（' + eqSk.tag + ' · ' + eqSk.rarity + (eqSk.anime ? ' · ✦ 二次元' : '') + (eqSk.dyn ? ' · ⚡ 动态' : '') + '）') : '原厂涂装（未装备）';
     const slotTabs = `<div class="catTabs gsSlotTabs">${slots.map(sl => {
       const sel = sl.id === 'optic' ? cfg.optic : cfg[sl.id];
       return `<button class="catTab gsSlotTab${curSlot && curSlot.id === sl.id ? ' on' : ''}" data-act="gsSlot" data-val="${sl.id}" title="${sl.icon} ${sl.name} · 当前：${escapeHtml(slotName(sl.id, sel))}">${sl.icon} ${sl.name}<i>${escapeHtml(slotName(sl.id, sel))}</i></button>`;
+    }).join('')}${skillGroups.map(sg => {
+      const sel = cfg[sg.id] || '';
+      return `<button class="catTab gsSlotTab gsSkillTab ${sg.cls}${this.gsSlot === sg.id ? ' on' : ''}" data-act="gsSlot" data-val="${sg.id}" title="${sg.icon} ${sg.name} · 当前：${escapeHtml(slotName(sg.id, sel))}">${sg.icon} ${sg.name}<i>${escapeHtml(slotName(sg.id, sel))}</i></button>`;
     }).join('')}<button class="catTab gsSlotTab gsSkinTab${isSkinTab ? ' on' : ''}" data-act="gsSlot" data-val="skins" title="🎨 枪械皮肤 · 当前：${escapeHtml(eqSk ? eqSk.name : '原厂')}">🎨 枪械皮肤<i>${escapeHtml(eqSk ? eqSk.name : '原厂')}</i></button></div>`;
     const summary = atts.length ? atts.map(id => (G.GS_ATTS[id] || {}).short).filter(Boolean).join(' · ') : '原厂无配件';
+    const skillSummary = skillGroups.map(g => { const nm = slotName(g.id, cfg[g.id]); return nm === '未装备' ? null : nm; }).filter(Boolean).join(' · ');
     let leftHtml = '';
     if (isSkinTab) {
       const tags = G.SKIN_TAGS || ['全部'];
@@ -2017,6 +2046,20 @@ const UI = G.UI = {
             ${sk.dyn ? '<i class="skDynTag">⚡ 动态</i>' : (sk.anime ? '<i class="skAnTag">✦ 二次元</i>' : '')}
             <b>${sk.name}${eq === sk.id ? ' ✓' : ''}</b><span>${sk.tag} · ${sk.rarity}${sk.dyn ? ' · 动态' : ''}</span></div>`; }).join('')}</div>
           <div class="miniNote" style="margin-top:6px">共 ${G.GUN_SKINS.length} 款像素皮肤（已解锁 <b style="color:#ffd24a">${_unlockedSk} / ${G.GUN_SKINS.length}</b>）：初始开放 4 款基础迷彩，其余随军衔晋升解锁，也可通过军需箱 / 抽奖 / 赛季通行证获得；设置隐藏「一键解锁」可全部开放（含二次元动漫 ${G.GUN_SKINS.filter(x => x.anime).length} 款）。装备后第一人称、第三人称角色持枪、战场掉落武器同步生效；对局中的其他角色每局随机使用皮肤。</div>`;
+    } else if (isSkillTab) {
+      // 第 111 批：三种颜色技能分类（蓝 / 绿 / 红），每种颜色每把枪只能装备 1 个
+      const sg = curSlot, list = (G.GS_SKILLS[this.gsSlot] || []);
+      const onSk = list.find(sk => sk.id === curVal);
+      const optList = `<div class="gsGuns gsOptList" data-gsslot="${sg.id}">
+        <button class="catTab gsOptBtn gsSkillNone${!curVal ? ' on' : ''}" data-act="gsPick" data-slot="${sg.id}" data-val=""><b>不装备（卸下）${!curVal ? ' ✓' : ''}</b><i>不启用该颜色技能</i></button>
+        ${list.map(sk => { const on = curVal === sk.id; return `<button class="catTab gsOptBtn gsSkillOpt ${sg.cls}${on ? ' on' : ''}" data-act="gsPick" data-slot="${sg.id}" data-val="${sk.id}"><b>${sk.icon || ''} ${escapeHtml(sk.name)}${on ? ' ✓' : ''}</b><i>${escapeHtml(sk.desc || '')}</i></button>`; }).join('')}
+      </div>`;
+      leftHtml = `
+          <div class="gsColT">${sg.icon} ${sg.name} <i>当前枪械：${escapeHtml(w.name)} · 每种颜色技能只能装备 1 个（蓝 / 绿 / 红各 1 个，共 3 个）</i></div>
+          ${slotTabs}
+          <div class="secTitle gsSecTitle" style="margin-top:8px">${sg.icon} ${sg.name} · 当前：${escapeHtml(onSk ? onSk.name : '未装备')}<span class="gsHint">点下面选择技能</span></div>
+          ${optList}
+          ${statsHtml}`;
     } else {
       const opts = G.gsOptions(w, curSlot.id);
       const optList = `<div class="gsGuns gsOptList" data-gsslot="${curSlot.id}">${opts.map(id => {
@@ -2034,11 +2077,13 @@ const UI = G.UI = {
     }
     const rightHeadSpan = isSkinTab
       ? `<span>当前皮肤：${escapeHtml(skinStateTxt)} · 左栏点选皮肤卡片立即生效（右侧 360° 预览仅展示枪械模型与配件）</span>`
-      : `<span>当前方案：${escapeHtml(summary)} · 瞄具：${escapeHtml(OPTICS[cfg.optic] ? OPTICS[cfg.optic].name : '机瞄')}</span>`;
+      : `<span>当前方案：${escapeHtml(summary)} · 瞄具：${escapeHtml(OPTICS[cfg.optic] ? OPTICS[cfg.optic].name : '机瞄')} · 技能：${escapeHtml(skillSummary || '未装备')}</span>`;
     const headOps = isSkinTab ? '' : `<div class="gsHeadOps"><button class="btn ghost" data-act="gsRandom">🎲 随机改装</button><button class="btn ghost" data-act="gsReset">↺ 恢复原厂</button></div>`;
     const rightTip = isSkinTab
       ? `🎨 <b>枪械皮肤</b>：在左侧筛选标签并点选皮肤卡片即可立即装备 / 更换，配置写入存档，进入战斗后第一人称、第三人称持枪与掉落武器同步生效；未解锁皮肤可通过军衔晋升 / 军需箱 / 抽奖 / 赛季通行证获得。`
-      : `🔧 <b>配件选择</b>：左栏点选配件类型（瞄准镜 / 枪口 / 枪管 / 握把 / 弹夹 / 枪托），下方列表点选具体配件立即生效，右侧 360° 模型预览同步更新；左栏顶部还有「🎨 枪械皮肤」分类，配件与皮肤已合并在同一板块。`;
+      : (isSkillTab
+        ? `✨ <b>技能改装</b>：左栏蓝色 / 绿色 / 红色三个技能分类，每个分类可以装备对应颜色技能 1 个（每把枪独立保存）；点选技能卡片立即生效并写入存档，进入战斗 / 切枪 / 复活后自动生效。`
+        : `🔧 <b>配件选择</b>：左栏点选配件类型（瞄准镜 / 枪口 / 枪管 / 握把 / 弹夹 / 枪托），下方列表点选具体配件立即生效，右侧 360° 模型预览同步更新；左栏顶部还有「🎨 枪械皮肤」和蓝 / 绿 / 红三个技能分类，配件、皮肤、技能已合并在同一板块。`);
     // 横向长条弹窗：左栏 = 配件 / 皮肤分类（标签 + 列表 + 属性对比）；右栏 = 模型预览保持不动 + 枪械信息/随机/恢复原厂
     const body = `
       <div class="gsWrapH">
@@ -2060,7 +2105,7 @@ const UI = G.UI = {
           <div class="gsAttTip">${rightTip}</div>
         </div>
       </div>
-      <div class="miniNote" style="margin-top:10px">🔧 <b style="color:var(--or2)">枪械改装（已并入背包 · 配件 + 皮肤合并）</b> —— 当前枪械六大槽位自由搭配：<b>瞄准镜 / 枪口 / 枪管 / 握把 / 弹夹 / 枪托</b>，并在同一界面的第 7 个分类「<b style="color:var(--or2)">🎨 枪械皮肤</b>」为每把枪单独选择皮肤；配件与皮肤加成立即写入存档、<b>下次进入战斗 / 复活换组时生效</b>。军备竞赛统一规则下自动停用全部改装，其他角色每局仍随机配枪、配件与瞄具。背包每把武器下方的「🔧 改装」按钮都会直接打开本界面；关闭改装界面会自动回到原背包界面和原浏览位置。<br>提示：高倍瞄准镜（3x / 5x / 6x / 高倍狙击镜 / ACOG）采用真实镜筒、物镜喇叭口、目镜、调节塔与双镜环支架模型；安装消音器 / 补偿器 / 长枪管 / 扩容弹夹 / 战术枪托后，枪械模型外观同步变化。切枪、掉落武器与阵亡后恢复自有武器时都保留这里的配件与皮肤配置。</div>`;
+      <div class="miniNote" style="margin-top:10px">🔧 <b style="color:var(--or2)">枪械改装（已并入背包 · 配件 + 皮肤合并）</b> —— 当前枪械六大槽位自由搭配：<b>瞄准镜 / 枪口 / 枪管 / 握把 / 弹夹 / 枪托</b>，并在同一界面的第 7 个分类「<b style="color:var(--or2)">🎨 枪械皮肤</b>」为每把枪单独选择皮肤，另有 <b style="color:#4da3ff">蓝</b> / <b style="color:#4fd67a">绿</b> / <b style="color:#ff5a5a">红</b> 三个技能分类（每色可装备 1 个技能）；配件与皮肤加成立即写入存档、<b>下次进入战斗 / 复活换组时生效</b>。军备竞赛统一规则下自动停用全部改装，其他角色每局仍随机配枪、配件与瞄具。背包每把武器下方的「🔧 改装」按钮都会直接打开本界面；关闭改装界面会自动回到原背包界面和原浏览位置。<br>提示：高倍瞄准镜（3x / 5x / 6x / 高倍狙击镜 / ACOG）采用真实镜筒、物镜喇叭口、目镜、调节塔与双镜环支架模型；安装消音器 / 补偿器 / 长枪管 / 扩容弹夹 / 战术枪托后，枪械模型外观同步变化。切枪、掉落武器与阵亡后恢复自有武器时都保留这里的配件与皮肤配置。</div>`;
     const _fromBag = !!this._gsReturnToLoadout;
     const _gsSub = `${w.name} · 配件改装 + 枪械皮肤合并 · 360° 模型预览 · 配置永久保存${_fromBag ? ' · 关闭后返回背包' : ''}`;
     this.openModal('枪械改装 · 军械工坊', _gsSub, body, [{ label: _fromBag ? '← 返回背包' : '完成', fn: () => this.closeModal() }]);
@@ -4135,7 +4180,7 @@ const UI = G.UI = {
         tip = '⛔ 本模式禁用技能 · 连杀 ' + p.streak + '/' + STREAKS[0].kills;
       } else if (ready) {
         const sk = STREAKS.find(s => s.id === p.streaksReady[0]);
-        tip = (sk ? sk.icon + ' ' + sk.name : '技能') + ' 就绪' + (p.streaksReady.length > 1 ? '（共 ' + p.streaksReady.length + ' 个）' : '');
+        tip = (sk ? sk.icon + ' ' + sk.name : '技能') + ' 就绪 · 按' + ((sk && sk.key) || 'E') + ' 使用' + (p.streaksReady.length > 1 ? '（共 ' + p.streaksReady.length + ' 个）' : '');
       } else {
         const nextSk = STREAKS.find(s => s.kills > p.streak);
         tip = nextSk ? '还差 ' + (nextSk.kills - p.streak) + ' 杀解锁「' + nextSk.name + '」' : '全部已解锁';
@@ -4505,7 +4550,7 @@ const UI = G.UI = {
         if (d < 24) show = true;
         if (G_.time - a.lastFireT < 2.6) show = true;
         if (scout && G_.time - a.lastFireT < 5) show = true;
-        if (p.scanT > 0) show = true;
+        if (p.scanT > 0 || p.uavT > 0) show = true;   // 第 111 批：无人侦察机 15 秒扫描小地图，全部敌人显示
         if (!show) for (const rz of _reveals) { if (rz.team !== a.team && dist2(a.pos.x, a.pos.z, rz.x, rz.z) <= rz.r) { show = true; break; } }
         if (!show && G_.fxZones) for (const fz of G_.fxZones) { if (fz.kind === 'motion' && fz.team !== a.team && a.speedNow > 0.4 && dist2(a.pos.x, a.pos.z, fz.x, fz.z) <= fz.r) { show = true; break; } }
       }
@@ -4515,7 +4560,7 @@ const UI = G.UI = {
       ctx.fillStyle = enemy ? ((G_.mode === 'war' || G_.mode === 'armor') ? G.teamColor(a.team) : '#ff5560') : '#3ad7ff';
       ctx.beginPath(); ctx.moveTo(0, -6.5); ctx.lineTo(4.6, 4.6); ctx.lineTo(0, 2); ctx.lineTo(-4.6, 4.6); ctx.closePath(); ctx.fill();
       ctx.restore();
-      if (enemy && p.scanT > 0) {
+      if (enemy && (p.scanT > 0 || p.uavT > 0)) {
         const rr = 7.5 + (Math.sin(G_.time * 8 + a.id) + 1) * 1.6;
         ctx.strokeStyle = 'rgba(95,214,255,' + (0.55 + 0.35 * Math.sin(G_.time * 8 + a.id)) + ')'; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.arc(ex, ey, rr, 0, TAU); ctx.stroke();

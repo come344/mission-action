@@ -84,7 +84,7 @@ docker build -t mission-action-cloud . && docker run -d -p 8787:8787 -v mission_
 ├── server/                    # 持久化云存档后端 + 测试 + 部署说明
 ├── tests/
 │   ├── lib/cdp.mjs            # 零依赖 CDP 驱动（固定随机种子、截图目录自动创建）
-│   ├── regression/            # 活跃回归测试 t102–t161（59 个文件）
+│   ├── regression/            # 活跃回归测试 t102–t162（60 个文件）
 │   ├── screenshots/           # 测试截图输出（Git 忽略）
 │   └── logs/                  # 测试/平衡报告输出（Git 忽略）
 ├── scripts/                   # check / preflight / build / test_one / test_smoke / test_full / deploy / balance_report / release_github

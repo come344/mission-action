@@ -2062,6 +2062,12 @@ const Game = G.Game = {
         return;
       }
       if (e.repeat) return;
+      // 第 111 批：F1 无人侦察机/反侦察机、F2 哨戒机枪、F3 空中直升机支援（需对应 3 / 5 / 7 连杀解锁）
+      if (e.code === 'F1' || e.code === 'F2' || e.code === 'F3') {
+        e.preventDefault();
+        if (!p || this.paused || this.playerLocked || p.vehicle || !p.alive) return;
+        this.useStreak(false, e.code); return;
+      }
       // 第 100 批：按 ~（Backquote）打开「配装组选择」界面（只显示配装组，不显示所有武器）；再次按 ~ 或 Esc 关闭
       // 旧版直接循环切换的 cycleLoadoutGroup 保留作为底层逻辑，实际由选择界面直接指定某一组（自由选择，无需循环）
       if (e.code === 'Backquote' || e.key === '~' || e.key === '`') {
@@ -2478,6 +2484,7 @@ const Game = G.Game = {
       if (p.onGround && p.slideT <= 0 && p.slideCd <= 0 && p.switchT <= 0) this.startSlide(p, wx, wz);
     }
     let spd = 4.9 * (w.mob || 1) * (p.mods ? p.mods.speed : 1) * p.stanceSpeedMul();
+    if (p.isPlayer && G.playerSkillOn && G.playerSkillOn(p, 'light')) spd *= 1.10;   // 第 111 批：蓝色技能「轻装上阵」移速 +10%
     const _pm = p.mods || {};   // 第 104 批：新增机动类强化
     if (p.perks.includes('sprint')) spd *= 1.13;
     if (p.perks.includes('runner') && p.adsK < 0.4) spd *= 1.15;
@@ -2496,7 +2503,7 @@ const Game = G.Game = {
     if (p.slowT > 0) spd *= (p.slowMul || 0.6);          // 第 9 批：液氮 / 催泪 / 声波减速
     if (p.adrenalineT > 0) spd *= 1.18;                 // 第 9 批：肾上腺素击杀加速
     if (p.medT > 0) spd *= 0.38;                        // 第 29 批：打针注射中移动减速（可缓慢挪动，但不能开枪 / 奔跑 / 滑铲）
-    // 第 23/91 批：奔跑（PC 左 Shift = 双手抱枪 / 左 Ctrl = 单手举枪 / 触屏「奔跑」键）—— 站立、向前移动、非开镜 / 换弹 / 开火 / 滑铲 / 载具时生效，速度 ×1.34
+    // 第 111 批：左 Shift 普通冲刺移速 +30%；左 Ctrl 单手战术冲刺移速 +50%，持续 5 秒后自动切换为普通冲刺并进入 3 秒冷却，冷却结束恢复
     {
       const fwdDot = wl > 0.03 ? (wx * (-Math.sin(p.yaw)) + wz * (-Math.cos(p.yaw))) / wl : 0;
       // 第 24/55 批：奔跑触发 = 左 Shift 按住 / 触屏奔跑键 / 双击 W（sprintLatch）/ 智能战斗·自动战斗·自动寻路自动冲刺（赶路或远距接敌）
@@ -2508,10 +2515,20 @@ const Game = G.Game = {
       // 双击 W 奔跑的自动解除：停步 / 后退 / 开火 / 开镜 / 换弹 / 蹲趴 / 滑铲 / 上载具 / 死亡
       if (this.input.sprintLatch && !canSprint) this.input.sprintLatch = false;
       p.sprinting = !!canSprint;
-      // 第 91 批：按住左 Shift 固定「双手抱枪」(1)，按住左 Ctrl 固定「单手举枪」(0)；触屏 / 双击 W / 自动冲刺无固定键时仍两套交替
-      p._sprintFixedStyle = (this.input.sprintStyle === 0 || this.input.sprintStyle === 1) ? this.input.sprintStyle : null;
+      const ctrlHold = !!(this.input.sprintCtrl || (this.input.sprintStyle === 0 && this.input.sprintHeld));
+      if (canSprint && ctrlHold && p._tacCd <= 0) {
+        p._tacT = (p._tacT || 0) + dt;
+        p._tacSprinting = true;
+        if (p._tacT >= 5.0) { p._tacT = 0; p._tacCd = 3.0; p._tacSprinting = false; }   // 5 秒耗尽 → 3 秒冷却，期间自动普通冲刺
+      } else {
+        p._tacSprinting = false;
+        if (!canSprint || !ctrlHold) { if ((p._tacT || 0) > 0) { p._tacT = 0; p._tacCd = 3.0; } }   // 提前松开 / 中断同样进入冷却
+      }
+      const _tacOn = !!p._tacSprinting && canSprint;
+      // 左 Ctrl 战术冲刺耗尽后仍按住 Ctrl：自动切换回「双手抱枪」普通冲刺；其余保持原键位动作
+      p._sprintFixedStyle = (ctrlHold && p._tacCd > 0) ? 1 : ((this.input.sprintStyle === 0 || this.input.sprintStyle === 1) ? this.input.sprintStyle : null);
       if (p.syncSprintStyle) p.syncSprintStyle();
-      if (canSprint) spd *= 1.34 * (_pm.sprintSpeed || 1);
+      if (canSprint) spd *= (_tacOn ? 1.50 : 1.30) * (_pm.sprintSpeed || 1);
     }
     if (p.slideT > 0) {
       // 滑铲移动：方向锁定 + 4.4→8.8 m/s 爆发衰减；尘烟拖尾
@@ -2593,7 +2610,7 @@ const Game = G.Game = {
     const fireAutoOn = p.autoBattle || !!p.smartFireEn;
     const wantAds = (p.adsHeld || (p.smartADS && adsAutoOn)) && !p.reloading && p.switchT <= 0 && !w.melee && p.medT <= 0;
     const adsBefore = p.adsK;
-    p.adsK = lerp(p.adsK, wantAds ? 1 : 0, Math.min(1, dt * 11 * ((p.mods && p.mods.ads) || 1) * (p.perks && p.perks.includes('sleight') ? 1.10 : 1) * (G.weaponFeel ? G.weaponFeel(w).ads : 1)));   // 第 59/60 批：战术速拔开镜 +10% + 每把枪独立开镜手感
+    p.adsK = lerp(p.adsK, wantAds ? 1 : 0, Math.min(1, dt * 11 * ((p.mods && p.mods.ads) || 1) * (p.perks && p.perks.includes('sleight') ? 1.10 : 1) * (G.weaponFeel ? G.weaponFeel(w).ads : 1) * ((p.isPlayer && G.playerSkillOn && G.playerSkillOn(p, 'quickaim')) ? 1.25 : 1)));   // 第 59/60/111 批：战术速拔 + 技能「快速瞄准」开镜 +25%
     if (adsBefore < 0.5 && p.adsK >= 0.5 && !w.melee) sfx('scope');   // 开镜音效
     // 开火（第 6 批：自动射击受独立开关 smartFireEn 控制）
     const wantFire = (p.fireHeld || (smartOn && fireAutoOn && p.smartTarget && p.smartFire && p.smartTarget.alive)) && p.medT <= 0;
@@ -2963,15 +2980,17 @@ const Game = G.Game = {
       if (hits.length) {
         for (const best of hits) {
           const hx = origin.x + dir.x * best.t, hy = origin.y + dir.y * best.t, hz = origin.z + dir.z * best.t;
+          // 第 111 批：红色技能「致命一击」—— 玩家子弹 30% 概率伤害翻倍
+          const _lethalMul = (!w.melee && !w.rocket && p.isPlayer && G.playerSkillOn && G.playerSkillOn(p, 'lethal') && Math.random() < 0.30) ? 2 : 1;
           if (best.veh) {
             const v = best.veh; if (!v.alive) continue;
-            const vd = w.dmg * falloff(w, best.t) * (p.mods ? p.mods.dmg : 1) * (w.rocket ? 1.6 : 0.5) * weaponTraitDmgMul(w, best.t) * G.metaWeaponMul(p.mods, w) * G.metaDistMul(p.mods, best.t) * G.metaLowHpMul(p, 'lowHpDmg');
+            const vd = w.dmg * falloff(w, best.t) * (p.mods ? p.mods.dmg : 1) * (w.rocket ? 1.6 : 0.5) * weaponTraitDmgMul(w, best.t) * G.metaWeaponMul(p.mods, w) * G.metaDistMul(p.mods, best.t) * G.metaLowHpMul(p, 'lowHpDmg') * _lethalMul;
             if (this.damageVehicle(v, vd, p, { weapon: p.weapon, bullet: !w.rocket })) { anyHit = true; anyDmg += vd; anyDist = best.t; FX.burst(hx, hy, hz, 3, 0xffe2a0, 2.4, 0.05, 0.3, { up: 0.7 }); }
             continue;
           }
           const o = best.actor; if (!o || !o.alive) continue;
           const _wasAlive = o.alive;
-          const dmg = w.dmg * falloff(w, best.t) * sniperRangeMul(w, best.t) * (p.mods ? p.mods.dmg : 1) * weaponTraitDmgMul(w, best.t) * G.metaWeaponMul(p.mods, w) * G.metaDistMul(p.mods, best.t) * G.metaLowHpMul(p, 'lowHpDmg') * (best.head ? 1.8 * weaponTraitHeadMul(w) * (p.mods ? p.mods.head : 1) : 1) * ((p.mods && p.mods.crit && Math.random() < p.mods.crit) ? 1.6 * ((p.mods && p.mods.critDmg) || 1) : 1);
+          const dmg = w.dmg * falloff(w, best.t) * sniperRangeMul(w, best.t) * (p.mods ? p.mods.dmg : 1) * weaponTraitDmgMul(w, best.t) * G.metaWeaponMul(p.mods, w) * G.metaDistMul(p.mods, best.t) * G.metaLowHpMul(p, 'lowHpDmg') * (best.head ? 1.8 * weaponTraitHeadMul(w) * (p.mods ? p.mods.head : 1) : 1) * ((p.mods && p.mods.crit && Math.random() < p.mods.crit) ? 1.6 * ((p.mods && p.mods.critDmg) || 1) : 1) * _lethalMul;
           const ok = o.takeDamage(dmg, p, { head: best.head, weapon: p.weapon, dist: best.t });
           if (ok) { anyHit = true; anyDmg += dmg; anyDist = Math.max(anyDist, best.t); if (best.head) anyHead = true; if (_wasAlive && !o.alive) anyKill = true; weaponTraitHit(p, w, o, dmg); FX.burst(hx, hy, hz, 5, 0xb3161b, 2.4 + Math.min(2.4, best.t * 0.03), 0.06, 0.34, { up: 0.65 }); this.hexOnHit(p, o, dmg, stacks); }
         }
@@ -3255,7 +3274,7 @@ const Game = G.Game = {
       if (u.t >= u.life) {
         FX.burst(u.x, 0.7, u.z, 10, 0xffb050, 4, 0.1, 0.4, { up: 0.9 });
         this.fxGroup.remove(u.grp); tu.splice(i, 1);
-        if (o && o.isPlayer) G.UI.toast('哨戒炮塔时间结束');
+        if (o && o.isPlayer) G.UI.toast('哨戒机枪时间结束');
       }
     }
   },
@@ -3818,60 +3837,49 @@ const Game = G.Game = {
       if (_need !== s) continue;
       if (p.streaksReady.includes(sk.id)) continue;
       p.streaksReady.push(sk.id);
-      G.UI.toast('连杀奖励就绪：' + sk.name + ' — ' + sk.desc + (this.isTouch ? '（点右侧按钮使用）' : ''));
+      G.UI.toast('连杀奖励就绪：' + sk.name + ' — ' + sk.desc + (this.isTouch ? '（点右侧按钮使用）' : '（按 ' + (sk.key || 'E') + ' 使用）'));
       sfx('rank');
     }
   },
-  useStreak(silent) {
+  useStreak(silent, key) {
     const p = this.player; if (!p || !p.alive || this.playerLocked) return;
     if (p.medT > 0) { if (!silent && G.UI) G.UI.toast('💉 正在注射治疗，完成后才能使用技能'); return; }
     if (this.noSkills) { if (!silent) G.UI.toast('⛔ 本模式已禁用全部技能'); return; }
-    // 第 26 批：连杀技能限频 —— 玩家个人冷却 18 秒 + 全场公共节奏锁 8 秒（人机共用），不能连续狂按刷屏
-    if (this.time < (this.skillLockUntil || 0)) {
-      if (!silent) G.UI.toast('⏳ 连杀技能冷却中：还需 ' + Math.ceil(this.skillLockUntil - this.time) + ' 秒（每 ' + (G.SKILL_CD || 18) + ' 秒可释放 1 次）');
-      return;
+    if (this.time < (this.skillLockUntil || 0)) { if (!silent) G.UI.toast('⏳ 技能释放过快，请稍候'); return; }
+    const KMAP = { F1: ['uav', 'counteruav'], F2: ['sentry'], F3: ['heli'] };
+    const NEED = { F1: 3, F2: 5, F3: 7 };
+    const KEYNAME = { F1: '无人侦察机 / 反侦察机', F2: '哨戒机枪', F3: '空中直升机支援' };
+    let id = null;
+    if (key && KMAP[key]) {
+      id = KMAP[key].find(x => p.streaksReady.includes(x)) || null;
+      if (!id) {
+        if (!silent) G.UI.toast('⛔ ' + KEYNAME[key] + ' 需 ' + NEED[key] + ' 连杀解锁（当前 ' + (p.streak || 0) + ' 连杀，按 ' + key + ' 使用）');
+        return;
+      }
+    } else {
+      if (!p.streaksReady.length) { if (!silent) G.UI.toast('暂无可用连杀奖励（连续击杀 ' + STREAKS[0].kills + ' 人解锁无人侦察机 / 反侦察机，按 F1 使用；5 杀哨戒机枪 F2；7 杀空中直升机支援 F3）'); return; }
+      id = p.streaksReady[0];
     }
-    if (this.time < (this.globalSkillUntil || 0)) {
-      if (!silent) G.UI.toast('⏳ 战场技能节奏限制：' + Math.ceil(this.globalSkillUntil - this.time) + ' 秒后可再次释放（防止连续刷技能）');
-      return;
-    }
-    if (!p.streaksReady.length) { if (!silent) G.UI.toast('暂无可用连杀奖励（连续击杀 ' + STREAKS[0].kills + ' 人解锁首个技能，本模式最高 ' + STREAKS[STREAKS.length - 1].kills + ' 杀）'); return; }
-    const id = p.streaksReady.shift();
-    const _prevL = this.skillLockUntil || 0, _prevG = this.globalSkillUntil || 0;
-    this.skillLockUntil = this.time + (G.SKILL_CD || 18);
-    this.globalSkillUntil = this.time + (G.SKILL_GLOBAL_CD || 8);
+    if (!p.streaksReady.includes(id)) return;
+    p.streaksReady.splice(p.streaksReady.indexOf(id), 1);
+    // 第 111 批：新连杀技能不再套用旧 18 秒个人冷却，仅 0.35 秒节流；3 杀的两个技能可连续按 F1 分别释放
+    this.skillLockUntil = this.time + 0.35;
+    this.globalSkillUntil = this.time + 0.35;
     if (G.voiceSay) G.voiceSay(6, 'streak');
     sfx('skill');
     const _sk = STREAKS.find(q => q.id === id);
     const _ac = () => { if (G.UI && G.UI.actionCard) G.UI.actionCard(p, '连杀奖励', (_sk && _sk.name) || id); };
-    if (id === 'supply') {
-      p.hp = p.maxHp; p.slotStates.forEach((st, i) => { const d = p.defForSlot(i); st.mag = d.mag; st.res = d.res; }); p.applySlot(p.slot);
-      p.lethalCd = 0; p.tacCd = 0; G.UI.toast('医疗补给：生命与弹药已补满（已重置手雷/战术装备冷却）'); sfx('supply'); _ac();
-    } else if (id === 'arty') {
-      const targets = this.actors.filter(a => a.alive && this.isEnemy(p, a)).sort((a, b) => dist2(a.pos.x, a.pos.z, p.pos.x, p.pos.z) - dist2(b.pos.x, b.pos.z, p.pos.x, p.pos.z)).slice(0, 4);
-      if (!targets.length) { p.streaksReady.unshift(id); this.skillLockUntil = _prevL; this.globalSkillUntil = _prevG; G.UI.toast('炮火支援待命：等待敌人出现（未消耗冷却）'); return; }
-      let k = 0;
-      targets.forEach(t => { for (let i = 0; i < 2; i++) { this.artillery.push({ x: t.pos.x + rnd(-2.5, 2.5), z: t.pos.z + rnd(-2.5, 2.5), t: 0.5 + k * 0.38 }); k++; } });
-      G.UI.toast('炮火支援已呼叫！'); sfx('arty'); _ac();
+    if (id === 'uav') {
+      p.uavT = 15;
+      G.UI.toast('📡 无人侦察机已上线：持续 15 秒扫描小地图，全部敌人位置显示在小地图'); sfx('sonar'); _ac();
+    } else if (id === 'counteruav') {
+      p.counterUavT = 15;
+      for (const a of this.actors) { if (a === p || !a.isBot || !this.isEnemy(p, a)) continue; a.scanT = 0; }
+      G.UI.toast('🛰 反侦察机已上线：干扰敌方无人机侦察 15 秒'); sfx('beep'); _ac();
+    } else if (id === 'sentry') {
+      this.spawnTurret(p); G.UI.toast('🔫 哨戒机枪已部署！自动扫射 18 秒'); sfx('turret'); _ac();
     } else if (id === 'heli') {
-      this.spawnHeli(); G.UI.toast('武装直升机已进入战区！'); sfx('heli'); _ac();
-    } else if (id === 'nuke') {
-      G.UI.flashWhite(); sfx('boom'); this.shake = 1.6;
-      const fx = p.pos.x, fz = p.pos.z - 18;
-      FX.flash(fx, 6, fz, 30, 0.9); FX.burst(fx, 2, fz, 60, 0xffc46b, 16, 0.3, 0.9, { up: 1.5 });
-      for (const a of this.actors.slice()) { if (a.alive && this.isEnemy(p, a)) a.takeDamage(99999, p, { weapon: 'streak_nuke', explosive: false }); }
-      G.UI.toast('战略核弹打击！'); _ac();
-    } else if (id === 'drones') {
-      this.spawnDrones(p); G.UI.toast('蜂群无人机已释放！6 架无人机自动追踪电击附近敌人'); sfx('drones'); _ac();
-    } else if (id === 'turret') {
-      this.spawnTurret(p); G.UI.toast('哨戒炮塔已部署！自动扫射 18 秒'); sfx('turret'); _ac();
-    } else if (id === 'emp') {
-      this.doEmp(p); sfx('emp'); _ac();
-    } else if (id === 'mortar') {
-      if (!this.callMortar(p)) { p.streaksReady.unshift(id); this.skillLockUntil = _prevL; this.globalSkillUntil = _prevG; G.UI.toast('迫击炮齐射待命：等待敌人出现（未消耗冷却）'); return; }
-      G.UI.toast('迫击炮齐射已呼叫！10 发炮弹覆盖目标区域'); sfx('mortar'); _ac();
-    } else if (id === 'airstrike') {
-      this.callAirstrike(p); G.UI.toast('战机空袭已呼叫！三机编队投下 12 枚航弹'); sfx('jet'); _ac();
+      this.spawnHeli(); G.UI.toast('🚁 空中直升机支援已抵达！自动巡猎 15 秒'); sfx('heli'); _ac();
     }
   },
   /* ---------------- 第 44 批：COD 风格第三人称倒地镜头（取消旧死亡回放面板） ---------------- */
@@ -5697,7 +5705,7 @@ const Game = G.Game = {
       this.spawnDrones(actor); G.UI.toast('⚠ ' + actor.name + ' 释放了蜂群无人机！'); sfx('drones');
       if (this.botEvent) this.botEvent(actor, 'streak'); _ac();
     } else if (id === 'turret') {
-      this.spawnTurret(actor); G.UI.toast('⚠ ' + actor.name + ' 部署了哨戒炮塔！'); sfx('turret');
+      this.spawnTurret(actor); G.UI.toast('⚠ ' + actor.name + ' 部署了哨戒机枪！'); sfx('turret');
       if (this.botEvent) this.botEvent(actor, 'streak'); _ac();
     } else if (id === 'emp') {
       this.doEmp(actor); sfx('emp'); _ac();
