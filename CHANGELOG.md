@@ -12,7 +12,7 @@
 - **大厅背景改为暗色室内训练场**：暗色雾效 + 砖墙/钢柱桁架 + 4 靶纸/射击台/武器箱 + 4 吊灯与光锥 + 3 SpotLight。
 - **性能与稳定性**：`opPixelTex` 写入 `tex.__avg` 平均色缓存，避免逐张贴图 `getImageData` 同步读回，开局恢复 ~1–2s；修复测试暴露的时序与云贴图假设。
 - **测试**：新增 `tests/regression/t155_batch104.mjs` 双端 28/0；旧回归模式 14→15、强化池 22→72 适配；修复 t103/t105/t123/t124/t127 测试时序、t129 性能恢复 40/0、t106 37/0；全量 53 项首轮 51/53，t133/t137 两处测试侧断言修正后单跑 40/0、49/0，最终 53/53 全部通过。
-- **构建与发布**：产物 3,032,977 字节，sha256 `8df4051bb433fa9e816c45093fe6a3130a2be0382e8d49a70c73c11cd9419908`；package `94.10.0`；tag `v94.10`；GitHub Release `v94.10`；线上 app `app_17mdm67kryn` release TBD finished。
+- **构建与发布**：产物 3,032,977 字节，sha256 `8df4051bb433fa9e816c45093fe6a3130a2be0382e8d49a70c73c11cd9419908`；package `94.10.0`；tag `v94.10`；GitHub Release `v94.10`（REST id `501945937`）；线上 app `app_17mdm67kryn` release `7724603926032862469` finished。
 
 ## v94.9 — 第 103 批（2026-12-29，枪械改装并入背包 + 滚动位置保持 + 删除大厅模式面板 + 黑市统一黑色）
 - **枪械改装并入背包**：`src/02_ui.html` 删除右侧 `btnGunsmith` 独立入口，侧栏从 14 项变为 13 项（角色→背包居顶）；`src/g5_ui.js` 删除 `on('btnGunsmith')` 绑定；`openLoadout()` 每把武器卡片下方按钮由「🎨 皮肤」改为「🔧 改装」（`.wSkinBtn[data-act="openGunsmith"][data-val=wid]`，显示原厂 / N 项配件 / 近战涂装），点击直达该枪改装界面（近战直通第 7 类皮肤）；`openGunsmith` 标注「关闭后返回背包」；`closeModal()` 通过 `_gsReturnToLoadout{scroll,cat}` 恢复原背包分类、滚动位置并重开 `openLoadout()`（右上角 ✕、Esc、底部「← 返回背包」均生效）。背包与新手指引说明同步更新；`openSkins()` 仅保留兼容旧调用。
