@@ -570,6 +570,11 @@ Object.assign(Game, {
     if (v.driver === attacker || (attacker && attacker.vehicle === v)) return false;
     const def = v.def;
     if (v.driver && attacker && attacker !== v.driver && attacker.team === v.driver.team) return false;   // 队友不误伤己方载具
+    // 第 105 批：步兵轻武器（步枪/手枪/冲锋枪/霰弹枪/狙击等非火箭筒）不能伤害装甲类载具（坦克/步战/导弹车/武直等）
+    if (opts.bullet && G.isArmoredVehicle(def) && !(opts.weapon && String(opts.weapon).indexOf('veh_') === 0)) {
+      const _wd = opts.weapon && G.WMAP ? G.WMAP[opts.weapon] : null;
+      if (!(_wd && _wd.rocket)) return false;
+    }
     let mul = 1;
     if (opts.bullet) mul = ({ tank: 0.14, heli: 0.5, ifv: 0.24, jeep: 1.0, mlrs: 0.3 }[def.id] || 0.5);
     else if (opts.explosive || opts.direct) mul = ({ tank: 0.72, heli: 1.0, ifv: 0.9, jeep: 1.15, mlrs: 1.0 }[def.id] || 1);
@@ -1184,6 +1189,30 @@ Object.assign(Game, {
     return this._vehFireSlot(v, actor, slot | 0, !!isBot);
   },
 
+  /* 第 105 批：玩家载具准星落点 —— 沿追尾镜头中心射线找首个世界/角色/载具命中点，再从炮口指向该点，保证指哪打哪 */
+  vehicleAimPoint(v) {
+    const p = this.player, def = v && v.def;
+    if (!p || !p.alive || v.driver !== p || !def) return null;
+    const pitch = clamp(Number.isFinite(v.aimPitch) ? v.aimPitch : p.pitch, -0.62, 0.8);
+    const f = dirFromAngles(v.aimYaw, pitch);
+    const k = 1 - ((v.zoomK || 0) * 0.05);
+    const anchor = { x: v.pos.x, y: v.pos.y + def.camH * k + (def.fly ? 0.4 : 0.6), z: v.pos.z };
+    let bestT = 280;
+    const wh = (G.rayWorld && this.map && this.map.colliders) ? G.rayWorld(this.map.colliders, anchor, f, bestT) : null;
+    if (wh && wh.t < bestT) bestT = wh.t;
+    if (G.rayActor) for (const a of this.actors || []) {
+      if (!a || a === p || !a.alive || a.vehicle) continue;
+      const h = G.rayActor(anchor, f, a, bestT);
+      if (h && h.t < bestT) bestT = h.t;
+    }
+    if (G.rayVehicle) for (const vv of this.vehicles || []) {
+      if (!vv || vv === v || !vv.alive) continue;
+      const h = G.rayVehicle(anchor, f, vv, bestT);
+      if (h && h.t < bestT) bestT = h.t;
+    }
+    return { x: anchor.x + f.x * bestT, y: anchor.y + f.y * bestT, z: anchor.z + f.z * bestT };
+  },
+
   _vehFireSlot(v, actor, slot, isBot, fireOpts) {
     const def = v.def;
     const w = this.vehicleWeapons(v).find(x => x.slot === slot);
@@ -1202,6 +1231,12 @@ Object.assign(Game, {
     v.group.updateMatrixWorld(true);
     const org = new THREE.Vector3(); v.parts.muzzle.getWorldPosition(org);
     const dir = dirFromAngles(aimY, aimP);
+    const aimPoint = (!isBot && actor.isPlayer) ? this.vehicleAimPoint(v) : null;
+    const aimAt = (o, fb) => {
+      if (!aimPoint) return fb;
+      const dx = aimPoint.x - o.x, dy = aimPoint.y - o.y, dz = aimPoint.z - o.z, L = Math.hypot(dx, dy, dz) || 1e-4;
+      return { x: dx / L, y: dy / L, z: dz / L };
+    };
     const p = this.player;
     const pd = p ? Math.sqrt(dist2(p.pos.x, p.pos.z, v.pos.x, v.pos.z)) : 0;
     const audible = actor.isPlayer || pd < 60;
@@ -1210,14 +1245,14 @@ Object.assign(Game, {
     let fired = false, big = false;
     if (def.id === 'tank') {
       if (slot === 1) {
-        this.spawnVehShot(v, 'shell', org, dir, def.dmg, def.splash, actor);
+        this.spawnVehShot(v, 'shell', org, aimAt(org, dir), def.dmg, def.splash, actor);
         v.fireCd = def.fireCd * (isBot ? rnd(1.25, 1.7) : 1);
         if (audible) sfx(vfx ? vfx.fire : 'tankShot', actor.isPlayer ? undefined : spOpt);
         if (actor.isPlayer) { this.shake = Math.max(this.shake, 0.42); actor.kick = Math.min(0.05, (actor.kick || 0) + 0.03); }
         fired = true; big = true;
       } else if (slot === 2) {
         const o2 = org.clone(); o2.y += 0.45;
-        this.spawnVehShot(v, 'racer', o2, dir, def.mgDmg || 18, 0, actor, { speed: def.mgSpeed || 150 });
+        this.spawnVehShot(v, 'racer', o2, aimAt(o2, dir), def.mgDmg || 18, 0, actor, { speed: def.mgSpeed || 150 });
         v.mgCd = (def.mgCd || 0.085) * (isBot ? rnd(1.3, 1.9) : 1);
         if (audible) sfx(vfx && vfx.mg ? vfx.mg : 'vehTankMg', actor.isPlayer ? undefined : spOpt);
         if (actor.isPlayer) this.shake = Math.max(this.shake, 0.03);
@@ -1225,21 +1260,21 @@ Object.assign(Game, {
       }
     } else if (def.id === 'ifv') {
       if (slot === 1) {
-        this.spawnVehShot(v, 'shell', org, dir, def.dmg, def.splash, actor);
+        this.spawnVehShot(v, 'shell', org, aimAt(org, dir), def.dmg, def.splash, actor);
         v.fireCd = def.fireCd * (isBot ? rnd(1.3, 1.9) : 1);
         if (audible) sfx(vfx ? vfx.fire : 'autocannon', actor.isPlayer ? undefined : spOpt);
         if (actor.isPlayer) this.shake = Math.max(this.shake, 0.08);
         fired = true; big = true;
       } else if (slot === 2) {
         const o2 = org.clone(); o2.y += 0.4;
-        this.spawnVehShot(v, 'racer', o2, dir, def.mgDmg || 15, 0, actor, { speed: def.mgSpeed || 160 });
+        this.spawnVehShot(v, 'racer', o2, aimAt(o2, dir), def.mgDmg || 15, 0, actor, { speed: def.mgSpeed || 160 });
         v.mgCd = (def.mgCd || 0.075) * (isBot ? rnd(1.3, 1.9) : 1);
         if (audible) sfx(vfx && vfx.mg ? vfx.mg : 'vehIfvMg', actor.isPlayer ? undefined : spOpt);
         if (actor.isPlayer) this.shake = Math.max(this.shake, 0.025);
         fired = true;
       }
     } else if (def.id === 'jeep') {
-      this.spawnVehShot(v, 'racer', org, dir, def.dmg, 0, actor);
+      this.spawnVehShot(v, 'racer', org, aimAt(org, dir), def.dmg, 0, actor);
       v.fireCd = def.fireCd * (isBot ? rnd(1.3, 1.8) : 1);
       if (audible) sfx(vfx ? vfx.fire : 'autocannon', actor.isPlayer ? undefined : spOpt);
       if (actor.isPlayer) this.shake = Math.max(this.shake, 0.025);
@@ -1247,7 +1282,7 @@ Object.assign(Game, {
     } else if (def.id === 'heli') {
       if (slot === 1) {
         // 1 号：30mm 机炮（racer 弹道，独立冷却 fireCd）
-        this.spawnVehShot(v, 'racer', org, dir, def.dmg, def.splash || 0.9, actor);
+        this.spawnVehShot(v, 'racer', org, aimAt(org, dir), def.dmg, def.splash || 0.9, actor);
         v.fireCd = def.fireCd * (isBot ? rnd(1.3, 1.9) : 1);
         if (audible) sfx(vfx ? vfx.fire : 'autocannon', actor.isPlayer ? undefined : spOpt);
         if (actor.isPlayer) this.shake = Math.max(this.shake, 0.04);
@@ -1257,7 +1292,7 @@ Object.assign(Game, {
         const side = (v._rocketSide = -(v._rocketSide || 1));
         const o2 = org.clone(); o2.x += Math.cos(aimY) * 0.62 * side; o2.y -= 0.25; o2.z -= Math.sin(aimY) * 0.62 * side;
         const d2 = dirFromAngles(aimY + rnd(-0.02, 0.02), aimP - 0.035);
-        this.spawnVehShot(v, 'rocket', o2, d2, def.rocketDmg || 95, def.rocketSplash || 4.6, actor, { speed: def.projSpeed, life: 5.2 });
+        this.spawnVehShot(v, 'rocket', o2, aimAt(o2, d2), def.rocketDmg || 95, def.rocketSplash || 4.6, actor, { speed: def.projSpeed, life: 5.2 });
         v.mainCd = (def.rocketCd || 2.7) * (isBot ? rnd(1.2, 1.7) : 1);
         if (audible) sfx(vfx && vfx.rocket ? vfx.rocket : 'vehRocket', actor.isPlayer ? undefined : spOpt);
         if (actor.isPlayer) this.shake = Math.max(this.shake, 0.16);
@@ -1271,7 +1306,7 @@ Object.assign(Game, {
           if (still) { homing = v.lockTarget; homingKind = v.lockType; }
         }
         const o2 = org.clone(); o2.y -= 0.38;
-        this.spawnVehShot(v, 'hellfire', o2, dir, def.hellfireDmg || 340, def.hellfireSplash || 5.4, actor, {
+        this.spawnVehShot(v, 'hellfire', o2, aimAt(o2, dir), def.hellfireDmg || 340, def.hellfireSplash || 5.4, actor, {
           speed: 24, maxSpeed: def.hellfireSpeed || 48, accel: 36, life: 8.0, turnRate: 2.9,
           homing, homingKind, vehMul: 1.5, wid: 'hellfire'
         });
@@ -1286,14 +1321,14 @@ Object.assign(Game, {
     } else if (def.id === 'apc') {
       // 第 98 批：ZBL-08 轮式步战车 —— 1 号 30mm 机关炮 / 2 号 7.62mm 并列机枪（按槽位独立冷却）
       if (slot === 1) {
-        this.spawnVehShot(v, 'shell', org, dir, def.dmg, def.splash, actor);
+        this.spawnVehShot(v, 'shell', org, aimAt(org, dir), def.dmg, def.splash, actor);
         v.fireCd = def.fireCd * (isBot ? rnd(1.25, 1.8) : 1);
         if (audible) sfx(vfx ? vfx.fire : 'autocannon', actor.isPlayer ? undefined : spOpt);
         if (actor.isPlayer) this.shake = Math.max(this.shake, 0.12);
         fired = true; big = true;
       } else if (slot === 2) {
         const o2 = org.clone(); o2.y += 0.4;
-        this.spawnVehShot(v, 'racer', o2, dir, def.mgDmg || 17, 0, actor, { speed: def.mgSpeed || 165 });
+        this.spawnVehShot(v, 'racer', o2, aimAt(o2, dir), def.mgDmg || 17, 0, actor, { speed: def.mgSpeed || 165 });
         v.mgCd = (def.mgCd || 0.075) * (isBot ? rnd(1.3, 1.9) : 1);
         if (audible) sfx(vfx && vfx.mg ? vfx.mg : 'vehApcMg', actor.isPlayer ? undefined : spOpt);
         if (actor.isPlayer) this.shake = Math.max(this.shake, 0.03);
@@ -1304,14 +1339,14 @@ Object.assign(Game, {
       if (slot === 1) {
         const side = (v._rocketSide = -(v._rocketSide || 1));
         const o2 = org.clone(); o2.x += Math.cos(aimY) * 0.28 * side; o2.z -= Math.sin(aimY) * 0.28 * side;
-        this.spawnVehShot(v, 'racer', o2, dir, def.dmg, def.splash || 0, actor, { speed: def.projSpeed || 170 });
+        this.spawnVehShot(v, 'racer', o2, aimAt(o2, dir), def.dmg, def.splash || 0, actor, { speed: def.projSpeed || 170 });
         v.fireCd = def.fireCd * (isBot ? rnd(1.25, 1.8) : 1);
         if (audible) sfx(vfx ? vfx.fire : 'vehSpaaFire', actor.isPlayer ? undefined : spOpt);
         if (actor.isPlayer) this.shake = Math.max(this.shake, 0.025);
         fired = true;
       } else if (slot === 2) {
         const o2 = org.clone(); o2.y += 0.35;
-        this.spawnVehShot(v, 'rocket', o2, dir, def.rocketDmg || 175, def.rocketSplash || 7.2, actor, { speed: def.projSpeed || 102, life: 4.6 });
+        this.spawnVehShot(v, 'rocket', o2, aimAt(o2, dir), def.rocketDmg || 175, def.rocketSplash || 7.2, actor, { speed: def.projSpeed || 102, life: 4.6 });
         v.mainCd = (def.rocketCd || 2.4) * (isBot ? rnd(1.2, 1.7) : 1);
         if (audible) sfx(vfx && vfx.rocket ? vfx.rocket : 'vehSpaaMissile', actor.isPlayer ? undefined : spOpt);
         if (actor.isPlayer) this.shake = Math.max(this.shake, 0.15);
@@ -1322,7 +1357,7 @@ Object.assign(Game, {
       if (slot === 1) {
         const side = (v._gunSide = -(v._gunSide || 1));
         const o2 = org.clone(); o2.x += Math.cos(aimY) * 0.08 * side; o2.z -= Math.sin(aimY) * 0.08 * side;
-        this.spawnVehShot(v, 'racer', o2, dir, def.dmg, def.splash || 0, actor, { speed: def.projSpeed || 210, life: 0.62 });
+        this.spawnVehShot(v, 'racer', o2, aimAt(o2, dir), def.dmg, def.splash || 0, actor, { speed: def.projSpeed || 210, life: 0.62 });
         v.fireCd = def.fireCd * (isBot ? rnd(1.25, 1.8) : 1);
         if (audible) sfx(vfx ? vfx.fire : 'vehJetCannon', actor.isPlayer ? undefined : spOpt);
         if (actor.isPlayer) this.shake = Math.max(this.shake, 0.025);
@@ -1331,7 +1366,7 @@ Object.assign(Game, {
         const side = (v._rocketSide = -(v._rocketSide || 1));
         const o2 = org.clone(); o2.x += Math.cos(aimY) * 1.94 * side; o2.y -= 0.2; o2.z -= Math.sin(aimY) * 1.94 * side;
         const d2 = dirFromAngles(aimY + rnd(-0.015, 0.015), aimP - 0.025);
-        this.spawnVehShot(v, 'rocket', o2, d2, def.rocketDmg || 150, def.rocketSplash || 5.6, actor, { speed: def.rocketSpeed || 150, life: 4.8 });
+        this.spawnVehShot(v, 'rocket', o2, aimAt(o2, d2), def.rocketDmg || 150, def.rocketSplash || 5.6, actor, { speed: def.rocketSpeed || 150, life: 4.8 });
         v.mainCd = (def.rocketCd || 1.2) * (isBot ? rnd(1.2, 1.7) : 1);
         if (audible) sfx(vfx && vfx.rocket ? vfx.rocket : 'vehJetRocket', actor.isPlayer ? undefined : spOpt);
         if (actor.isPlayer) this.shake = Math.max(this.shake, 0.11);
@@ -1345,7 +1380,7 @@ Object.assign(Game, {
         }
         const side = (v._sidewinderSide = -(v._sidewinderSide || 1));
         const o2 = org.clone(); o2.x += Math.cos(aimY) * 1.94 * side; o2.y -= 0.45; o2.z -= Math.sin(aimY) * 1.94 * side;
-        this.spawnVehShot(v, 'hellfire', o2, dir, def.hellfireDmg || 340, def.hellfireSplash || 5.4, actor, {
+        this.spawnVehShot(v, 'hellfire', o2, aimAt(o2, dir), def.hellfireDmg || 340, def.hellfireSplash || 5.4, actor, {
           speed: 46, maxSpeed: def.hellfireSpeed || 62, accel: 36, life: 8.5, turnRate: 2.75,
           homing, homingKind, vehMul: 1.5, wid: 'hellfire'
         });
@@ -1649,7 +1684,12 @@ Object.assign(Game, {
           v.burstT = 0.16; v.burstLeft--;
           v.group.updateMatrixWorld(true);
           const org = new THREE.Vector3(); v.parts.muzzle.getWorldPosition(org);
-          const dir = dirFromAngles(v.aimYaw + rnd(-0.075, 0.075), v.aimPitch + 0.12 + rnd(-0.03, 0.035));
+          let dir;
+          if (drv && drv.isPlayer) {
+            const ap = this.vehicleAimPoint(v), fb = dirFromAngles(v.aimYaw, v.aimPitch);
+            if (ap) { const dx = ap.x - org.x, dy = ap.y - org.y, dz = ap.z - org.z, L = Math.hypot(dx, dy, dz) || 1e-4; dir = { x: dx / L, y: dy / L, z: dz / L }; }
+            else dir = fb;
+          } else dir = dirFromAngles(v.aimYaw + rnd(-0.075, 0.075), v.aimPitch + 0.12 + rnd(-0.03, 0.035));
           this.spawnVehShot(v, 'rocket', org, dir, def.dmg, def.splash, drv || null);
           const pdn = p ? Math.sqrt(dist2(p.pos.x, p.pos.z, v.pos.x, v.pos.z)) : 0;
           const isP = drv && drv.isPlayer;

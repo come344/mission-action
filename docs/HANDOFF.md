@@ -2,6 +2,16 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.11 / 第 105 批（载具弹道与准星一致 + AI 不攻击无人/不可伤害载具 + 轻武器禁伤装甲载具）— 2026-12-29
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.11 / 第 105 批（v94 生产线战斗规则修订）/ package 94.11.0**（基于 v94.10 `f96ebae` 文档提交；工作树 `/tmp/mission-action-v94`） |
+| 改动 | ① 载具指哪打哪：`src/g4_vehicles.js` 新增 `vehicleAimPoint(v)`，以追尾相机锚点、`def.camH*(1-zoomK*0.05)`、飞行偏移 `(fly?0.4:0.6)` 与 `aimYaw/aimPitch` 方向做 `rayWorld/rayActor/rayVehicle` 命中（最远 280m）取准星落点；`_vehFireSlot` 新增 `aimAt(o,fb)`，玩家坦克/步战/突击车/武直/APC/SPAA/战机各炮口与挂架弹道均从发射点精确指向该落点，MLRS 玩家齐射同步指向准星；人机保留原误差与散布。② AI 不打无人载具：`src/g3_actors.js` `fireAt` 车辆命中循环 `!v.driver` 跳过。③ 轻武器禁伤装甲：`src/g1_data.js` 新增 `G.ARMORED_VEHICLES={tank,ifv,apc,spaa,mlrs,heli,jet}`、`G.isArmoredVehicle`、`G.weaponCanDamageArmor`（仅 `rocket`/火箭筒）；`damageVehicle` 中步兵子弹打装甲直接 `return false`（火箭筒、爆炸、`veh_*` 载具武器不受限）；`fireAt` 对装甲载具跳过非反装甲武器命中，`think()` 不把装甲载具乘员选作轻武器目标、`fireAt` 对乘员提前阻断；jeep 不属装甲仍可被步枪伤害。 |
+| 测试 | 新增 `tests/regression/t156_batch105.mjs` 双端 **10/0**（弹道方向 dot=1；步枪/轻狙/重狙坦克 0 伤害、火箭筒可伤；冲锋枪武直 0 伤害、步枪可伤突击车、apc/spaa/jet 免疫；AI 步枪 fireAt 阻断）；受影响回归单跑：`t155` **28/0**、`t143` **69/0**、`t133` **40/0**；`check.sh` 通过。本轮按用户“速度快”要求未重跑 54 项全量。 |
+| 构建 / 发布 | 产物 **3,036,647 字节**，sha256 `36300f0e757d450e0c4d72a7bb58aef6e8ae24b3f38d8bd63c32d86e4fe317d2`；package `94.11.0`；tag `v94.11`。 |
+| 交接注意 | 步兵武器仅 `rocket:true`（含 `cls:'火箭筒'`）可对装甲载具生效；`opts.bullet:false` 的爆炸/火箭弹道不受禁伤判定影响；人机持反装甲武器仍可攻击有乘员装甲载具，无乘员载具一律跳过；`vehicleAimPoint` 的相机锚点公式需与 `updatePlayerVehicle` 追尾相机保持一致，改镜头参数时同步。 |
+
 ## 0. v94.10 / 第 104 批（强化养成 76 项 + 全场地图高清主题贴图 + 动漫角色鞋 + 轮盘大乱斗 + 载具朝向修复 + 暗色训练场大厅）— 2026-12-29
 
 | 项目 | 值 |

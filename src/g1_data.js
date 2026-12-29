@@ -3692,6 +3692,10 @@ const VEHICLES = [
 ];
 const VMAP = {}; VEHICLES.forEach(v => VMAP[v.id] = v);
 G.VEHICLES = VEHICLES; G.VMAP = VMAP;
+/* 第 105 批：装甲类载具与步兵武器穿甲规则 */
+G.ARMORED_VEHICLES = { tank: 1, ifv: 1, apc: 1, spaa: 1, mlrs: 1, heli: 1, jet: 1 };
+G.isArmoredVehicle = function (vd) { return !!(vd && G.ARMORED_VEHICLES[vd.id || vd]); };
+G.weaponCanDamageArmor = function (w) { return !!(w && (w.rocket || w.cls === '火箭筒')); };
 /* 第 92 批：载具武器槽位（玩家按 1/2/3 切换，左键发射；触屏点 HUD 武器键） */
 G.VEH_WEAPONS = {
   tank: [{ slot: 1, name: '120mm 主炮', short: '主炮' }, { slot: 2, name: '12.7mm 同轴机枪', short: '机枪' }],

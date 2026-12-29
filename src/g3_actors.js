@@ -1009,6 +1009,8 @@ class Actor {
     const vision = this.skill.vision * (g.hasPerk && g.hasPerk('ghost') ? 0.88 : 1);
     for (const o of g.actors) {
       if (o === this || !o.alive || !g.isEnemy(this, o)) continue;
+      // 第 105 批：持步枪/手枪/冲锋枪/霰弹枪/狙击等人机不把装甲载具里的乘员当目标
+      if (o.vehicle && G.isArmoredVehicle(o.vehicle.def) && !(G.weaponCanDamageArmor && G.weaponCanDamageArmor(this.wdef))) continue;
       const d = dist2(this.pos.x, this.pos.z, o.pos.x, o.pos.z);
       // 第 9 批：被动「潜行者」—— 被敌人发现的视距 -25%
       const _vis = vision * (o.perks && o.perks.indexOf('stealth') >= 0 ? 0.75 : 1) * (o.adrenalineT > 0 ? 1.05 : 1);
@@ -1033,6 +1035,7 @@ class Actor {
         let nr = null, nd = 1e9;
         for (const o of g.actors) {
           if (o === this || !o.alive || !g.isEnemy(this, o)) continue;
+          if (o.vehicle && G.isArmoredVehicle(o.vehicle.def) && !(G.weaponCanDamageArmor && G.weaponCanDamageArmor(this.wdef))) continue;
           const d = dist2(this.pos.x, this.pos.z, o.pos.x, o.pos.z);
           if (d < nd) { nd = d; nr = o; }
         }
@@ -1071,6 +1074,8 @@ class Actor {
   }
   fireAt(t, dist) {
     const w = this.wdef, g = this.game, skill = this.skill;
+    // 第 105 批：持非反装甲武器的人机不再对装甲载具乘员开火（不浪费子弹打装甲）
+    if (t && t.vehicle && G.isArmoredVehicle(t.vehicle.def) && !(G.weaponCanDamageArmor && G.weaponCanDamageArmor(w))) return;
     const _tr = G.weaponTrait(w), _rapid = (_tr.id === 'rapid') ? (1 / 1.12) : 1;   // 第 43 批：武器特性（疾射/稳控等）人机同样生效
     if (w.melee) { this.doMelee(t); return; }
     if (w.rocket) {
@@ -1140,10 +1145,11 @@ class Actor {
         const hit = rayActor(eye, dir, o, bestT);
         if (hit && hit.t < bestT) { bestT = hit.t; best = hit; best.actor = o; }
       }
-      // 第 15 批：子弹也会打在敌方 / 无人载具上（人机自动扫射载具）
+      // 第 105 批：人机不再攻击无人载具；持步枪/手枪/冲锋枪/霰弹枪/狙击等非反装甲武器时不攻击装甲载具
       if (g.vehicles && g.vehicles.length) {
         for (const v of g.vehicles) {
-          if (!v.alive || (this.vehicle === v) || (v.driver && v.driver.team === this.team && v.driver !== this)) continue;
+          if (!v.alive || !v.driver || (this.vehicle === v) || (v.driver && v.driver.team === this.team && v.driver !== this)) continue;
+          if (G.isArmoredVehicle && G.isArmoredVehicle(v.def) && !(G.weaponCanDamageArmor && G.weaponCanDamageArmor(w))) continue;
           const hv = G.rayVehicle(eye, dir, v, bestT);
           if (hv && hv.t < bestT) { bestT = hv.t; best = null; bestVeh = v; }
         }
