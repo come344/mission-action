@@ -47,8 +47,8 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
       const mr = G.Game.menuRange || (G.Game.menuScene && G.Game.menuScene.userData && G.Game.menuScene.userData.menuRange) || null;
       return { mr, quick: document.getElementById('btnQuick').innerText, bg: G.Game.menuScene ? G.Game.menuScene.background.getHexString() : '' };
     })())`));
-    chk(tag + ' 大厅背景：暗色室内训练场（吊灯 4 盏 / 体积光锥 4 / 聚光 3 / 靶位 4），快速匹配文案已同步 15 种模式',
-      !!lobby.mr && lobby.mr.style === 'indoor-training-range' && lobby.mr.dark === true && lobby.mr.lamps.length === 4 && lobby.mr.spotlights === 3 && lobby.mr.targets === 4 && lobby.bg === '06090d'
+    chk(tag + ' 大厅背景：明亮室内训练场（无吊灯/聚光灯；嵌顶方灯 3；靶位 4；灰墙/军绿地板/深灰顶），快速匹配文案已同步 15 种模式',
+      !!lobby.mr && lobby.mr.style === 'indoor-training-range' && lobby.mr.dark === false && lobby.mr.lamps.length === 0 && lobby.mr.spotlights === 0 && lobby.mr.ceilingPanels === 3 && lobby.mr.panels.length === 3 && lobby.mr.targets === 4 && lobby.bg === '15181d'
       && /15 种模式 · 44 张地图/.test(lobby.quick), lobby);
     await b.shot(SHOT + 't155_menu_' + (cfg.m ? 'touch' : 'pc') + '.png');
 

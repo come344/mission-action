@@ -2,6 +2,16 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.13 / 第 107 批（大厅背景改版：去掉吊灯灯光 + 提亮 + 灰墙/军绿地板/深灰顶 + 3 盏嵌顶方形白灯）— 2026-12-29
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.13 / 第 107 批（v94 大厅视觉修订）/ package 94.13.0**（基于 v94.12 `d8f39f1`；工作树 `/tmp/mission-action-v94`） |
+| 改动 | 仅改 `src/g4_game.js` 的 `buildMenuScene`：① 删除全部吊灯/吊杆/灯罩/灯泡/体积光锥/地面光斑/暖光与 3 盏 SpotLight（不再有 `menuLamp*` / `menuLight*` / `SpotLight`）；② 场景调亮：背景 `0x15181d`、雾 `0x1c2026`（原 `06090d/0a0f16`），半球光 `0xa4afbf/0x434a3c @1.0`、环境光 `0x9aa3b2 @0.48`、主光 `0xe2e8f2 @0.62`、后补光 `0xc7d0de @0.28`，保持无暖色吊灯光；③ 配色：后墙/侧墙中灰 `0x70747a`/`0x696d73`（墙裙深灰 `0x55595e`/`0x52565b`）、地板军绿 `0x4c5b3a`（展示垫 `0x3f4d31`）、顶棚深灰 `0x24282d`（桁架 `0x34383e`）；④ 天花板后侧左/中/右 3 盏方形白色嵌顶板灯：`menuCeilingPanel`（3.46×0.05×3.46 方形白板 `0xf4f7ff` `fog:false`，位置 x=-8/0/8、y=7.31、z=-9，外圈 3.86 深灰框齐平嵌入顶棚），每盏配一盏冷白 PointLight（`0xf5f7ff` 0.62/20/1.25，y=6.85）；`menuRange={style:'indoor-training-range', dark:false, lamps:[], spotlights:0, ceilingPanels:3, panels:[...], targets:4, wallColor:0x70747a, floorColor:0x4c5b3a, ceilingColor:0x24282d}`，`menuMap.meta` 同步 `sky:0x15181d, fog:0x1c2026, gnd:0x4c5b3a, kind:'indoor'`；保留靶纸 4、标识牌、射击台、武器架、弹药箱、沙袋、长桌等陈设，大厅 UI 未改。 |
+| 测试 | 新增 `tests/regression/t158_batch107.mjs` 双端 **12/0**（源码无吊灯/光锥/光斑/SpotLight 断言；背景提亮；双端运行无 `menuLamp*`/`menuLight*`/SpotLight，点光 3；3 盏方形白板 3.46m、颜色 `f4f7ff`、x=-8/0/8、z=-9、y=7.31 嵌顶；配色字段与 4 靶位/标识牌保留；双端无 JS 错误+截图）；同步更新 `t155_batch104.mjs` 大厅断言并单跑 **28/0**；`check.sh` 通过。 |
+| 构建 / 发布 | 产物 **3,044,538 字节**，sha256 `d582d7e1a26224b458a7c3d0b9b3124183e86169171411f6166b49560cfcc4ce`；package `94.13.0`；tag `v94.13`；GitHub Release `v94.13`（REST id `__RELID__`）；线上 app `app_17mdm67kryn` release `__ONLINE__` finished。 |
+| 交接注意 | 吊灯/光锥/光斑/SpotLight 不再回加；3 盏嵌顶板灯必须保持方形（宽=深）、白色 `f4f7ff`、位于天花板后侧左/中/右可见位置（z=-9、x=-8/0/8、y=7.31），改 z 太靠前会被大厅固定相机裁掉；`dark:false` 与 `menuRange` 配色字段被 `t158` 与 `t155` 同时断言，改大厅背景需同步两测试。 |
+
 ## 0. v94.12 / 第 106 批（角色防闪烁 + 移动端高清贴图性能优化 + 载具专属高清贴图）— 2026-12-29
 
 | 项目 | 值 |
@@ -9,7 +19,7 @@
 | 批次 / 版本 | **v94.12 / 第 106 批（v94 生产线渲染质量与性能修订）/ package 94.12.0**（基于 v94.11 `ba42774` 文档提交；工作树 `/tmp/mission-action-v94`） |
 | 改动 | ① 角色防闪烁：`src/g2_world.js` 修正角色不同材质盒件共面/近共面——重型突击背心胸板改为 `0.42×0.34×0.04 @z=-0.193`（嵌入背心面并退到基础弹匣袋/标识条后方 7mm/29mm，避免压住口袋与共面）、重背心护肩进深 0.28 对竖带 0.30、大型行军包底部睡袋卷 `0.44×0.12×0.24 @z=.285`、二次元基础头顶缩至 `0.33×0.12×0.33` 并由 `wings`/`wolf`/`bob`/`ahoge` 顶发外罩包住、`bunny` 后发 `0.335×0.32×0.10 @z=-.155`、兜帽 `0.37×0.35×0.35 @z=-.04`（前缘后移 5mm 避免与脸共面）。② 高清贴图性能优化：`src/g2_world.js` 新增 `_PIX_TOUCH`（触摸屏+coarse）；`PIX_Q_SIZE_EFF = _PIX_TOUCH ? 128 : 256`、`PIX_ANISO_EFF = _PIX_TOUCH ? 4 : 8`、`PIX_CACHE_MAX` 保持 96；`pixelSet` 图集分区按端生成 128²/256² 并设各向异性；`pixelGround` 省电或 `_PIX_TOUCH` 时 256²（桌面 512²）、各向异性随端；`opPixelTex`、`noiseTexture`、`skinTexture`、`G.anisoDeep` 统一改用 `PIX_ANISO_EFF`（桌面仍 8x 保 t116，手机 4x 不再被硬编码 8 拉回）；未改 DPR/画质档/SMAA/动态分辨率。③ 载具专属高清贴图：`pixDrawAtlas` 新增 `style==='vehicle'` 四分区专属分支（Q0 履带/轮胎防滑纹+泥渍、Q1 顶面/机翼蒙皮装甲板+铆钉+散热格栅+蓝灰/军绿迷彩、Q2 侧甲/炮塔迷彩+铆接板+检修盖+焊缝+掉漆+泥浆/弹痕、Q3 阵营识别条/警示条+金属包边+铆钉+锈迹；深色金属/橡胶另走细密纹理）；`pixelBox/Cyl/Cone/Sphere` 增加可选 `style` 实参；`src/g4_vehicles.js` `buildVehicleMesh` 统一 `VS='vehicle'`，`P`/`vCyl`/`vSphere` 包裹并把 `vCyl/vSphere` 传入 `addVehicleDetails`，全部载具部件不再引用建筑贴图。 |
 | 测试 | 新增 `tests/regression/t157_batch106.mjs` 双端 **11/0**（桌面 256²/8x、手机 128²/4x、地面 256²/4x、角色材质随端自适应；坦克全部使用 vehicle 材质且与 industrial/brick 不同、像素内容不同；无 JS 报错；源码断言角色修正与 vehicle 分支齐全）。受影响回归单跑：`t116` **21/0**、`t155` **28/0**、`t134` **36/0**、`t133` **40/0**、`t143` **69/0**、`t156` **10/0**。全量：55 项（t102–t157，排除 t100/t101）全部通过；首轮并行 40/48，其余 8 项受并行负载/环境超时影响单跑通过（`t106` 37/0、`t117` 18/0、`t121` 30/0、`t129` 40/0、`t137` 49/0、`t139` 43/0、`t149` 43/0、`t140` 21/0；`t140` 的 balance 脚本超时适配 120s→300s）；最终产物（缓存恢复 96）复跑 `t157` 11/0、`t140` 21/0。 |
-| 构建 / 发布 | 产物 **3,046,231 字节**，sha256 `fb40eee82529dee7686eff7b3a00b312c2208201a71882734bf927ad63ec7a7f`；package `94.12.0`；tag `v94.12`；GitHub Release `v94.12`（REST id `__RELID__`）；线上 app `app_17mdm67kryn` release `__ONLINE__` finished。 |
+| 构建 / 发布 | 产物 **3,046,231 字节**，sha256 `fb40eee82529dee7686eff7b3a00b312c2208201a71882734bf927ad63ec7a7f`；package `94.12.0`；tag `v94.12`；GitHub Release `v94.12`（REST id `502090281`）；线上 app `app_17mdm67kryn` release `7724642016898485507` finished。 |
 | 交接注意 | `PIX_Q_SIZE_EFF/PIX_ANISO_EFF/_PIX_TOUCH/PIX_CACHE_MAX=96` 与 `G.anisoDeep` 的自适应逻辑不要回退硬编码 8；桌面仍须 256²/512²/8x 以满足 `t116`；载具新部件必须继续用 `P`/`vCyl`/`vSphere`（vehicle style），不要绕过；角色胸板不可前移压住弹匣袋/标识条，新增角色盒件避免不同材质共面。 |
 
 ## 0. v94.11 / 第 105 批（载具弹道与准星一致 + AI 不攻击无人/不可伤害载具 + 轻武器禁伤装甲载具）— 2026-12-29

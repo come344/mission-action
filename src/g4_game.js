@@ -256,12 +256,12 @@ const Game = G.Game = {
 
   /* ============================ 主菜单 3D 背景 ============================ */
   buildMenuScene() {
-    /* 第 104 批：大厅 3D 背景改为「较暗的室内战术训练场」——暗色混凝土地面与墙板、顶部钢梁桁架、
-     * 几盏从顶棚吊下的暖光吊灯（灯罩 + 发光灯泡 + 体积光锥 + 地面光斑 + 聚光灯），
-     * 背景是射击靶道 / 木质隔板 / 武器架 / 弹药箱 / 标识牌，整体低照度、有纵深与训练场氛围。 */
+    /* 第 107 批：大厅背景改为更明亮的室内训练场——灰色墙面、军绿色地板、深灰色天花板，
+     * 取消全部吊灯/光锥/光斑/聚光灯，改为左/中/右 3 盏嵌顶方形白色平板灯 + 柔和白色补光；
+     * 保留射击靶道 / 木质隔板 / 武器架 / 弹药箱 / 标识牌等战术训练场陈设。 */
     const sc = this.menuScene = new THREE.Scene();
-    sc.background = new THREE.Color(0x06090d);
-    sc.fog = new THREE.Fog(0x0a0f16, 17, 52);
+    sc.background = new THREE.Color(0x15181d);
+    sc.fog = new THREE.Fog(0x1c2026, 22, 60);
     const add = (m, x, y, z, rx, ry, rz) => { m.position.set(x, y, z); if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz; sc.add(m); return m; };
     const pbox = (w, h, d, color, kind, style) => {
       const q = pixelQuad(kind || 'panel');
@@ -271,42 +271,42 @@ const Game = G.Game = {
     const solidBox = (w, h, d, color, opt) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial(Object.assign({ color }, opt || {}))); return m; };
     const pcyl = (r, h, color, style, kind) => { const q = pixelQuad(kind || 'pillar'); const m = new THREE.Mesh(pixelShared().cyl[q], pixelSet(color, style || 'metal').mats[q]); m.scale.set(r * 2, h, r * 2); return m; };
 
-    // —— 地面：深色混凝土板 + 训练区标线 + 射击位黄黑警示条
-    add(pbox(34, 0.3, 27, 0x2a2f36, 'floor', 'concrete'), 0, -0.15, -2.0);
-    add(pbox(16, 0.02, 0.16, 0xc9a54a, 'floor', 'concrete'), 0, 0.012, -4.35);          // 射击线（暖黄）
-    add(pbox(0.16, 0.02, 12, 0x8a94a2, 'floor', 'concrete'), -8.6, 0.012, -0.6);
-    add(pbox(0.16, 0.02, 12, 0x8a94a2, 'floor', 'concrete'), 8.6, 0.012, -0.6);
-    add(pbox(5.0, 0.035, 16.5, 0x353c45, 'floor', 'concrete'), 0, 0.018, 0.2);         // 展示位深色地毯/垫台
+    // —— 地面：军绿色整铺地板 + 训练区标线 + 射击位黄黑警示条
+    add(pbox(34, 0.3, 27, 0x4c5b3a, 'floor', 'concrete'), 0, -0.15, -2.0);
+    add(pbox(16, 0.02, 0.16, 0xd2b35a, 'floor', 'concrete'), 0, 0.012, -4.35);          // 射击线（暖黄）
+    add(pbox(0.16, 0.02, 12, 0xb8c0c8, 'floor', 'concrete'), -8.6, 0.012, -0.6);
+    add(pbox(0.16, 0.02, 12, 0xb8c0c8, 'floor', 'concrete'), 8.6, 0.012, -0.6);
+    add(pbox(5.0, 0.035, 16.5, 0x3f4d31, 'floor', 'concrete'), 0, 0.018, 0.2);         // 展示位深军绿垫台
     add(pbox(16, 0.035, 0.55, 0xd0a22a, 'stripe', 'metal'), 0, 0.022, -3.75);          // 黄黑警示带
 
-    // —— 后墙（远）与侧墙（高 7.4m 暗色混凝土，下部红砖墙裙 + 工字钢立柱）
-    add(pbox(32, 7.4, 0.6, 0x353b43, 'wall', 'concrete'), 0, 3.7, -11.0);
-    add(pbox(32, 1.25, 0.16, 0x4a3832, 'wall', 'brick'), 0, 0.63, -10.62);
+    // —— 后墙（远）与侧墙（高 7.4m 中灰色墙面，下部深灰墙裙 + 工字钢立柱）
+    add(pbox(32, 7.4, 0.6, 0x70747a, 'wall', 'concrete'), 0, 3.7, -11.0);
+    add(pbox(32, 1.25, 0.16, 0x55595e, 'wall', 'brick'), 0, 0.63, -10.62);
     add(pbox(32, 0.22, 0.14, 0xd0a22a, 'stripe', 'metal'), 0, 1.38, -10.62);
     const sideZ = -2.2, sideD = 22.2;
     for (const sx of [-15.0, 15.0]) {
-      add(pbox(0.6, 7.4, sideD, 0x30363e, 'wall', 'concrete'), sx, 3.7, sideZ);
-      add(pbox(0.16, 1.25, sideD, 0x463630, 'wall', 'brick'), sx + (sx < 0 ? 0.36 : -0.36), 0.63, sideZ);
+      add(pbox(0.6, 7.4, sideD, 0x696d73, 'wall', 'concrete'), sx, 3.7, sideZ);
+      add(pbox(0.16, 1.25, sideD, 0x52565b, 'wall', 'brick'), sx + (sx < 0 ? 0.36 : -0.36), 0.63, sideZ);
     }
     for (let i = -4; i <= 4; i++) {
       const pz = -10.2 + (i + 4) * 2.75;
       for (const sx of [-14.4, 14.4]) {
-        add(pbox(0.55, 7.4, 0.45, 0x1c2026, 'panel', 'metal'), sx, 3.7, pz);
-        add(pbox(0.9, 0.22, 0.9, 0x3a4048, 'panel', 'metal'), sx, 3.4, pz);
+        add(pbox(0.55, 7.4, 0.45, 0x3a3f45, 'panel', 'metal'), sx, 3.7, pz);
+        add(pbox(0.9, 0.22, 0.9, 0x555b61, 'panel', 'metal'), sx, 3.4, pz);
       }
     }
     // 后墙大梁与柱帽
-    add(pbox(31, 0.5, 0.32, 0x1b1f25, 'panel', 'metal'), 0, 6.95, -10.55);
-    add(pbox(31, 0.3, 0.32, 0x1b1f25, 'panel', 'metal'), 0, 3.5, -10.55);
+    add(pbox(31, 0.5, 0.32, 0x3d4248, 'panel', 'metal'), 0, 6.95, -10.55);
+    add(pbox(31, 0.3, 0.32, 0x3d4248, 'panel', 'metal'), 0, 3.5, -10.55);
 
-    // —— 顶棚：暗色屋面板 + 工字钢桁架 + 纵向系梁
-    add(solidBox(32, 0.35, 23, 0x10141a), 0, 7.55, -2.0);
+    // —— 顶棚：深灰色屋面板 + 工字钢桁架 + 纵向系梁
+    add(solidBox(32, 0.35, 23, 0x24282d), 0, 7.55, -2.0);
     for (let i = 0; i < 8; i++) {
       const z = -10.4 + i * 2.95;
-      add(pbox(30, 0.30, 0.26, 0x1a1f26, 'panel', 'metal'), 0, 6.72, z);
-      add(pbox(0.34, 0.8, 0.34, 0x222831, 'panel', 'metal'), 0, 7.02, z);
+      add(pbox(30, 0.30, 0.26, 0x34383e, 'panel', 'metal'), 0, 6.72, z);
+      add(pbox(0.34, 0.8, 0.34, 0x3e4349, 'panel', 'metal'), 0, 7.02, z);
     }
-    for (const lx of [-9.5, -3.2, 3.2, 9.5]) add(pbox(0.24, 0.26, 22.5, 0x1a1f26, 'panel', 'metal'), lx, 6.95, -2.0);
+    for (const lx of [-9.5, -3.2, 3.2, 9.5]) add(pbox(0.24, 0.26, 22.5, 0x34383e, 'panel', 'metal'), lx, 6.95, -2.0);
 
     // —— 后墙靶纸 / 标识牌（Canvas 贴图）
     const texCanvas = (w, h, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
@@ -364,56 +364,33 @@ const Game = G.Game = {
     add(pbox(0.2, 0.85, 0.8, woodD, 'panel', 'wood'), 7.25, 0.44, 2.8);
     add(pbox(0.2, 0.85, 0.8, woodD, 'panel', 'wood'), 9.55, 0.44, 2.8);
 
-    // —— 顶部吊灯 ×4：吊杆 + 灯罩 + 暖色灯泡 + 体积光锥 + 地面光斑 + 聚光灯
-    const poolTex = texCanvas(128, 128, (c, w) => {
-      const g = c.createRadialGradient(w / 2, w / 2, 2, w / 2, w / 2, w / 2);
-      g.addColorStop(0, 'rgba(255,232,180,0.85)'); g.addColorStop(0.35, 'rgba(255,214,150,0.42)'); g.addColorStop(0.7, 'rgba(255,196,120,0.12)'); g.addColorStop(1, 'rgba(255,190,110,0)');
-      c.fillStyle = g; c.fillRect(0, 0, w, w);
-    });
-    const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-    const coneMat = new THREE.MeshBasicMaterial({ color: 0xffdf9e, transparent: true, opacity: 0.045, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
-    const shadeMat = new THREE.MeshLambertMaterial({ color: 0x1c2422, side: THREE.DoubleSide });
-    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfff3cf, fog: false });
-    const cableMat = new THREE.MeshBasicMaterial({ color: 0x0e1114, fog: false });
-    const lampPos = [[-5.4, 0.9], [-1.8, 0.35], [1.8, 0.35], [5.4, 0.9]];
-    const lampTops = [];
-    lampPos.forEach(([lx, lz], idx) => {
-      const topY = 6.55, lampY = 3.12;
-      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, topY - lampY - 0.15, 6), cableMat);
-      cable.name = 'menuLampCable'; add(cable, lx, (topY + lampY) / 2 + 0.05, lz);
-      const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.68, 0.46, 14, 1, true), shadeMat);
-      shade.name = 'menuLampShade'; add(shade, lx, lampY, lz);
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.12, 12), new THREE.MeshLambertMaterial({ color: 0x2c3634 }));
-      add(cap, lx, lampY + 0.28, lz);
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), bulbMat);
-      bulb.name = 'menuLampBulb'; add(bulb, lx, lampY - 0.12, lz);
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(2.35, lampY - 0.15, 22, 1, true), coneMat);
-      cone.name = 'menuLightCone'; add(cone, lx, (lampY - 0.15) / 2 + 0.05, lz);
-      const pool = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 5.4), poolMat);
-      pool.name = 'menuLightPool'; add(pool, lx, 0.035, lz, -Math.PI / 2, 0, 0);
-      lampTops.push({ x: lx, y: lampY, z: lz });
-      if (idx === 0 || idx === 1 || idx === 3) {
-        const sp = new THREE.SpotLight(0xffe0ae, idx === 1 ? 2.7 : 2.3, 16, 0.66, 0.82, 1.25);
-        sp.position.set(lx, lampY - 0.1, lz);
-        sp.target.position.set(lx * 0.55, 0, lz > 0.5 ? 0.2 : 0.7);
-        sc.add(sp); sc.add(sp.target);
-      }
-    });
-    // 低照度环境光：冷色天光 + 暖色主光 + 一点冷色轮廓补光
-    add(new THREE.HemisphereLight(0x33455e, 0x14161b, 0.55), 0, 8, 0);
-    const amb = new THREE.AmbientLight(0x51627a, 0.42); sc.add(amb);
-    const fill = new THREE.DirectionalLight(0x93b4d8, 0.38); fill.position.set(-4, 6, 8); sc.add(fill);
-    const warm = new THREE.PointLight(0xffd9a0, 1.1, 18, 1.4); warm.position.set(0, 4.4, 1.2); sc.add(warm);
+    // —— 天花板嵌入式方形白色平板灯 ×3（左 / 中 / 右，齐平嵌入顶棚），不再有吊灯/光锥/光斑/聚光灯
+    const panelFrameMat = new THREE.MeshLambertMaterial({ color: 0x3b4046 });
+    const panelMat = new THREE.MeshBasicMaterial({ color: 0xf4f7ff, fog: false });
+    const ceilingPanels = [];
+    for (const [lx, lz] of [[-8.0, -9.0], [0, -9.0], [8.0, -9.0]]) {
+      add(new THREE.Mesh(new THREE.BoxGeometry(3.86, 0.07, 3.86), panelFrameMat), lx, 7.355, lz);
+      const plate = add(new THREE.Mesh(new THREE.BoxGeometry(3.46, 0.05, 3.46), panelMat), lx, 7.31, lz);
+      plate.name = 'menuCeilingPanel';
+      ceilingPanels.push({ x: lx, y: 7.31, z: lz });
+      const pl = new THREE.PointLight(0xf5f7ff, 0.62, 20, 1.25);
+      pl.position.set(lx, 6.85, lz + 3.2); sc.add(pl);
+    }
+    // 均匀明亮的室内冷白基础照明（取消原暗色暖光吊灯体系）
+    add(new THREE.HemisphereLight(0xa4afbf, 0x434a3c, 1.0), 0, 8, 0);
+    const amb = new THREE.AmbientLight(0x9aa3b2, 0.48); sc.add(amb);
+    const fill = new THREE.DirectionalLight(0xe2e8f2, 0.62); fill.position.set(-4, 7, 8); sc.add(fill);
+    const rearFill = new THREE.DirectionalLight(0xc7d0de, 0.28); rearFill.position.set(3, 6, -8); sc.add(rearFill);
 
     this.menuSpot = { x: 0, z: 0.2 };
     this.menuOps = []; this.menuSquad = [];
     this.randomizeMenuSquad();
     this.menuT = 0;
-    // 供测试与后续系统识别：训练场场景（不再是户外地图）
-    const info = { style: 'indoor-training-range', dark: true, lamps: lampTops, spotlights: 3, targets: 4, ceiling: 7.55, floorY: 0 };
+    // 供测试与后续系统识别：明亮的室内训练场（灰墙 / 军绿地板 / 深灰天花板 / 3 盏嵌顶方灯）
+    const info = { style: 'indoor-training-range', dark: false, lamps: [], spotlights: 0, ceilingPanels: ceilingPanels.length, panels: ceilingPanels, targets: 4, ceiling: 7.55, floorY: 0, wallColor: 0x70747a, floorColor: 0x4c5b3a, ceilingColor: 0x24282d };
     sc.userData.menuRange = info;
     this.menuRange = info;
-    this.menuMap = { id: 'menu_range', baseId: 'menu_range', group: sc, colliders: [], meta: { id: 'menu_range', name: '战术训练场', kind: 'night', sky: 0x06090d, fog: 0x0a0f16, gnd: 0x2a2f36 }, size: 34 };
+    this.menuMap = { id: 'menu_range', baseId: 'menu_range', group: sc, colliders: [], meta: { id: 'menu_range', name: '战术训练场', kind: 'indoor', sky: 0x15181d, fog: 0x1c2026, gnd: 0x4c5b3a }, size: 34 };
   },
 
   /* 第 38 批：大厅 3D 展示干员随机 —— 每次进入大厅重新随机 2 男 2 女角色 + 4 把不同枪械 + 随机枪皮，不再是写死的 4 套外观 */
