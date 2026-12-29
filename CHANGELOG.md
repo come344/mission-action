@@ -9,7 +9,7 @@
 - **修复 1 — 音频自动恢复**：新增 `audioResume(force)`（处理 suspended/interrupted 节流 `resume()`、closed 清空重建 `audioInit()`，统计 `AUD.stats.resumes/recreated`）与 `bindAudioRecovery()`（`visibilitychange` 回前台、`focus`、`pageshow`、`pointerdown`/`touchstart`/`keydown` 捕获阶段触发恢复，仅绑定一次）；`audioInit` 兼容 closed 重建并接入恢复监听；`sfx` / `voiceSay` 入口检查并自动恢复；`Music.ensure/start/pump` 改走 `audioResume`。
 - **修复 2 — 大战场音频负载闸门**：`sfx` 每秒窗口限额——空间音效 大战场 14 / 装甲 18 / 其他 24，总音效 40，超限丢弃（玩家自身无 spatial 音效优先）；`step` 55ms、`engine/vehEngine*/heliRotor/vehHeliRotor` 110ms、`*Mg` 42ms、空间 `hit` 60ms 节流；大战场空间枪声/火箭/爆炸间隔 32→52ms；一次性音效 `noiseBurst`/`tone`/`nz` 播完 `onended` 断开节点，避免长局节点堆积；保留 `AUD.stats`（played/dropped/resumes/recreated）便于诊断。
 - **验证**：新增 `tests/regression/t161_batch110.mjs` 双端 **23/0**（源码断言 + 手机/PC 实测：大战场 24 人开局、挂起后音效自动恢复且首音丢弃、`visibilitychange`/`focus` 返回恢复、空间音效 120 次仅 14 次通过且玩家音效继续可播、脚步 10 次仅 1 次、AI 交火 180 帧无异常且单秒额度生效、`ctx.close()` 后自动重建、全程无脚本错误）；定向回归 `t116` 21/0、`t136` 38/0、`t129` 40/0、`t160` 12/0；`check.sh` 通过。
-- **构建与发布**：产物 **3,053,451 字节**，sha256 `1f655ce71a05d6bf97f8d930aec62774f43cf06f1615f183f7a2bf15860f0674`；package `94.16.0`；tag `v94.16`。
+- **构建与发布**：产物 **3,053,451 字节**，sha256 `1f655ce71a05d6bf97f8d930aec62774f43cf06f1615f183f7a2bf15860f0674`；package `94.16.0`；tag `v94.16`（`82503b1`）；线上 app `app_17mdm67kryn` release `7724683070579035090` finished；GitHub Release `502273607`。
 
 ## v94.15 — 第 109 批（2026-12-29，手机端性能/资源释放专项修复 + 全量回归体检）
 
