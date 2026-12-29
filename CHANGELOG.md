@@ -10,7 +10,7 @@
 - **雪地地图压暗**：snow / ski / arcticport / armorsnow 的 `sky/fog/gnd` 改为灰蓝低亮度色阶；`pixelGround` 雪地高光 0xc6d4df、白色斑块透明度降至 0.06~0.15 并加入深蓝斑块；`perimCol` 0x94a6b5、`litMap.snow=[0.78,0.24]`、雪地云层改灰且降低不透明度、雪顶亮度降低。
 - **人机随机技能**：`Actor` 每局生成 `botSkills`（`G.rollBotSkills()`：蓝/绿/红各最多 1 个、随机 1~3 个且不重复）；`G.playerSkillOn(p,id)` 兼容人机；轻装上阵/快手/护甲/快速瞄准/固定射击/致命一击对玩家与人机均生效（人机走 `fireAt/updateBot/startReload/takeDamage` 实测）；统一规则模式清空人机技能。
 - **测试同步**：新增 `tests/regression/t164_batch113.mjs` 双端 **27/0**；同步更新 `t105/t109/t114/t125/t155/t163` 中旧海克斯/旧生命/旧火箭筒断言后全部通过（t105 29/0、t109 36/0、t114 27/0、t125 48/0、t155 28/0、t163 24/0）；`check.sh` 通过。
-- **构建与发布**：产物 **3,037,751 字节**，sha256 `1d4cb90368e78360bcdb3a3f1aac946d86d0e03fdf870738805c09d7e37f0d5a`；package `94.19.0`；tag `v94.19`。
+- **构建与发布**：产物 **3,037,751 字节**，sha256 `1d4cb90368e78360bcdb3a3f1aac946d86d0e03fdf870738805c09d7e37f0d5a`；package `94.19.0`；tag `v94.19`（`fedaec4`）。
 
 ## v94.18 — 第 112 批（2026-12-29，载具回血 / 连杀顶部提示 / 删除强化晶体 / 配装武器分类）
 
