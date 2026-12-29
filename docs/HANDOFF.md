@@ -2,6 +2,19 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.19 / 第 113 批（爆破组 1+5 双槽 + 彻底删除海克斯 + 雪地压暗 + 人机随机技能）— 2026-12-29
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.19 / 第 113 批（v94 战斗/经济/画质修订）/ package 94.19.0**（基于 v94.18 `a502a99`；工作树 `/tmp/mission-action-v94`） |
+| 爆破组双槽 | `g1_data.js normalizeLoadouts` 每组增加 `rocket` 字段：爆破组默认 `primary:'w31_smg01', rocket:'panzerfaust'`，其余组空；`_normLo` 校验火箭筒类别，旧档 primary 为火箭筒时迁移到 `rocket`；`g3_actors.js Player.setLoadout(primary,secondary,melee,rocket)` 构建 3/4 槽，`slotStates/slotAtts/slotOptics/slotW/pickedSlots` 长度 4，`switchWeapon()` 默认按 `slots.length` 循环，`respawnFull`/`snapshotOwnLoadout`/`restoreOwnLoadout`/`applyModsToSlots` 全链路支持第 4 槽。`g4_game.js` 开局/局内换组读取 `loadout.rocket` 并配枪改；gg/melee/shotgun/roulette/pistol/sniper 强制无火箭筒；`bindInput` Digit1/2/3/5（5 只切 slot3 火箭筒）、滚轮按 `slots.length`、HUD toast 增加 5 号火箭筒。`g5_ui.js` 爆破组分类保留「火箭筒」但渲染 5 号独立槽、按钮 `pickRocket`、卡片汇总/标题显示火箭筒；`pickPrimary` 拒绝火箭筒。 |
+| 删除海克斯 & 100 血 | 删除 `02_ui.html` 的 `#btnHex/#hexHud`；`g5_ui.js` 删除 `openHexChoice/chooseHex/pickHex`、`hexOpen/_hexIds`、统计行、设置行、触屏绑定、HUD更新、文案；`g4_game.js` `noHex=true`，删除 Alt/1-2-3 选卡、自动三选一、`hexOnHit`/`onPlayerHexKill*`、相位跳跃、机器人 hex 能量、开局/机器人 `grantHex`，`startHex=null`；`g3_actors.js` 删除 hex 字段/不屈/燃焰/`grantHex`/`calcRawMods` hex 循环与 `hexOnHit` 命中；`g1_data.js` 删除 `HEX_THEME/HEXES/WHEX/HEX_*` 定义、`rollHexOptions/rollRandomHex`、`hexTotal`、`n_hex5`（替换为伏击专家），`luck` 改战利品运气文案；`Player.recalcMods` 固定 `baseHp=100`，所有模式/角色统一 100 血，防弹插板只回 25 血不再加最大生命。 |
+| 雪地压暗 | `g1_data.js` 4 图配色：snow `sky 0x8499ad / fog 0x98adbd / gnd 0xa8b8c6`；ski `0x8fa5b8 / 0xa6bac8 / 0xb2c2cf`；arcticport `0x8398ac / 0x97abbc / 0xa7b8c6`；armorsnow `0x8599ab / 0x99adbd / 0xa7b7c4`。`g2_world.js pixelGround` 雪地 accent `0xc6d4df`、白斑 alpha 0.06~0.15 + 深蓝斑 0.10~0.18；`perimCol` 雪/滑雪场 `0x94a6b5`；`litMap.snow=[0.78,0.24]`；雪地云 `0xaebbc7`、opacity 0.52~0.66；雪顶 `mixColor(sil,0xdce8f2,0.30)`。 |
+| 人机随机技能 | `g1_data.js G.rollBotSkills()` 每色 62% 概率随机取 1 个（全空时保底 1 个），`G.playerSkillOn` 对人机读 `p.botSkills`（先排除空手/近战）；`Actor` 构造生成 `botSkills`（ggFair 在 `mk` 清空）。效果全接入人机：`g3 updateBot` 轻装上阵 ×1.10、`startReload` 快手 ×0.70、`fireAt` 固定射击 ±35% / 快速瞄准 ×0.80 / 致命一击 30%×2、`takeDamage` 护甲 ×0.70；`g4` 玩家侧原有逻辑取消 `isPlayer` 限制。 |
+| 测试适配 | 新增 `t164_batch113.mjs` 双端 **27/0**；更新 `t105`（海克斯→无海克斯+botSkills）、`t109`（生存队友随机技能/无海克斯、生命 100）、`t114`（全模式 baseHp=100 源码断言）、`t125`（顶部无海克斯按钮/HUD）、`t155`（伤害测试清空 `botSkills`）、`t163`（4 槽 Digit5→slot3/Digit1→slot0）。回归 t105 29/0、t109 36/0、t114 27/0、t115 26/0、t125 48/0、t128 50/0、t138 34/0、t139 43/0、t142 36/0、t145 28/0、t146 36/0、t151 37/37、t154 28/0、t155 28/0、t163 24/0、t164 27/0；`check.sh` 通过。 |
+| 构建 / 发布 | 产物 **3,037,751 字节**，sha256 `1d4cb90368e78360bcdb3a3f1aac946d86d0e03fdf870738805c09d7e37f0d5a`；package `94.19.0`；tag `v94.19`（待回填特性 commit）；GitHub Release `待回填`；线上 app `app_17mdm67kryn` release `待回填`。 |
+| 交接注意 | 爆破组必须是 4 槽 `slots[3]` 为火箭筒，非爆破组/限制模式 3 槽；`setLoadout` 第 4 参数别丢，新增槽位逻辑按 `slots.length` 不要写死 3（自动切枪/扫描循环仍限 0–2 避免自动切火箭筒）；不要恢复 `#btnHex/#hexHud` 或任何 hex 函数/数据，`recalcMods` 固定 100 血；雪地过白回归看 `pixelGround` 贴图平均亮度（<200）；人机技能必须继续走 `G.playerSkillOn`，公平模式清空 `botSkills`；`t164` 已覆盖双端，改这些须跑 `t164` 并同步上述旧测试。 |
+
 ## 0. v94.18 / 第 112 批（载具回血 + 连杀顶部提示 + 删除强化晶体 + 配装分组武器分类/火箭筒 5 键）— 2026-12-29
 
 | 项目 | 值 |

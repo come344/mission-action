@@ -100,8 +100,8 @@ for (const cfg of CASES) {
       const p=g.player; for(const a of g.actors) if(a.isBot) a.alive=false;
       const K=(type,code)=>window.dispatchEvent(new KeyboardEvent(type,{code,key:code,bubbles:true,cancelable:true}));
       const reset=()=>{ for(const a of (g.actors||[])) if(a.isBot) a.alive=false; p.alive=true; p.paused=false; p.vehicle=null; p.streaksReady=[]; p.uavT=0; p.counterUavT=0; p._streakReady=0; g.paused=false; };
-      // 火箭筒：主武器为火箭筒，1 号键不再选择，5 号键切换
-      reset(); p.slot=1; p.pendingSlot=-1; p.switchT=0; p.slots[0]='rpg7'; p.slots[1]='glock'; p.slots[2]='knife'; p.applySlot(1);
+      // 第 113 批：爆破组 1 号主武器 + 5 号独立火箭筒槽，局内 1 / 5 自由切换
+      reset(); p.setLoadout('w31_smg01','glock','knife','rpg7'); p.slot=1; p.pendingSlot=-1; p.switchT=0; p.applySlot(1);
       K('keydown','Digit5'); out.rocket5={pending:p.pendingSlot, from:p.slot};
       p.pendingSlot=-1; p.switchT=0; p.slot=1; p.applySlot(1);
       K('keydown','Digit1'); out.rocket1={pending:p.pendingSlot, from:p.slot};
@@ -128,7 +128,7 @@ for (const cfg of CASES) {
       out.streakOk = p.uavT>=0 && p.counterUavT>=0;
       return out;
     })())`));
-    chk(cfg.tag + ' 火箭筒键位：5 号键切换火箭筒，1 号键不再选择火箭筒槽位', rt.rocket5 && rt.rocket5.pending === 0 && rt.rocket1 && rt.rocket1.pending !== 0, { rocket5: rt.rocket5, rocket1: rt.rocket1 });
+    chk(cfg.tag + ' 火箭筒键位：5 号键切换独立火箭筒槽（槽3），1 号键返回主武器槽（槽0）', rt.rocket5 && rt.rocket5.pending === 3 && rt.rocket1 && rt.rocket1.pending === 0, { rocket5: rt.rocket5, rocket1: rt.rocket1 });
     chk(cfg.tag + ' 载具回血：受损 10 秒内不回血，满 10 秒后每秒恢复 5% 最大生命且不超过上限',
       rt.maxHp > 0 && Math.abs(rt.v0 - rt.maxHp * 0.5) < 0.01 && Math.abs(rt.v95 - rt.maxHp * 0.5) < 0.01
       && Math.abs(rt.vDelta - rt.maxHp * 0.05) < 0.02 && Math.abs(rt.vDelta2 - rt.maxHp * 0.10) < 0.02 && rt.vCap === 0,

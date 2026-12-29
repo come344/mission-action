@@ -3,6 +3,15 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.19 — 第 113 批（2026-12-29，爆破组双主武器 / 删除海克斯 / 雪地压暗 / 人机随机技能）
+
+- **爆破组 1 号 + 5 号独立装备**：`S.loadouts[1]` 新增 `rocket`（默认 `panzerfaust`，主武器默认 `w31_smg01`）；`Player.setLoadout(primary,secondary,melee,rocket)` 构建 4 槽 `[主武器, 副武器, 近战, 火箭筒]`，四项槽位数组与拾取占用扩展到 4；`Digit1/2/3/5` 与滚轮按 `slots.length` 自由切换；背包爆破组「火箭筒」分类独立为 5 号槽（`pickRocket`），不再挤占 1 号键；非爆破组与 gg/melee/shotgun/roulette/pistol/sniper 保持 3 槽且不携带火箭筒；旧档 primary=火箭筒自动迁移到 `rocket`。
+- **删除海克斯（双端）**：移除 `#btnHex`、`#hexHud`、`openHexChoice/chooseHex/pickHex`、`HEXES/WHEX/rollRandomHex/rollHexOptions`、`hexStacks/hexCharges/hexPicks/hexRevive/grantHex/hexOnHit`、Alt 三选一、相位跳跃/燃焰/连锁/不屈/双发/贯穿等全部机制与统计/成就/文案；`noHex` 恒真。所有角色所有模式生命固定 **100**（`recalcMods` 不再叠加局外生命/护甲/旧强化），防弹插板改为回复 25 生命不再提高上限。
+- **雪地地图压暗**：snow / ski / arcticport / armorsnow 的 `sky/fog/gnd` 改为灰蓝低亮度色阶；`pixelGround` 雪地高光 0xc6d4df、白色斑块透明度降至 0.06~0.15 并加入深蓝斑块；`perimCol` 0x94a6b5、`litMap.snow=[0.78,0.24]`、雪地云层改灰且降低不透明度、雪顶亮度降低。
+- **人机随机技能**：`Actor` 每局生成 `botSkills`（`G.rollBotSkills()`：蓝/绿/红各最多 1 个、随机 1~3 个且不重复）；`G.playerSkillOn(p,id)` 兼容人机；轻装上阵/快手/护甲/快速瞄准/固定射击/致命一击对玩家与人机均生效（人机走 `fireAt/updateBot/startReload/takeDamage` 实测）；统一规则模式清空人机技能。
+- **测试同步**：新增 `tests/regression/t164_batch113.mjs` 双端 **27/0**；同步更新 `t105/t109/t114/t125/t155/t163` 中旧海克斯/旧生命/旧火箭筒断言后全部通过（t105 29/0、t109 36/0、t114 27/0、t125 48/0、t155 28/0、t163 24/0）；`check.sh` 通过。
+- **构建与发布**：产物 **3,037,751 字节**，sha256 `1d4cb90368e78360bcdb3a3f1aac946d86d0e03fdf870738805c09d7e37f0d5a`；package `94.19.0`；tag `v94.19`。
+
 ## v94.18 — 第 112 批（2026-12-29，载具回血 / 连杀顶部提示 / 删除强化晶体 / 配装武器分类）
 
 - **载具回血**：`g4_vehicles.js` updateVehicles 对存活载具每秒判定：距 `lastHitT` 满 10 秒且 `hp<maxHp` 时每秒恢复 `maxHp*5%`，封顶 maxHp；复活/重生重置 `lastHitT=-99`。

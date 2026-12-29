@@ -50,7 +50,7 @@ try {
       kill3: G.Game.onKill.toString().includes('metaKills % 3 === 0') && G.Game.onKill.toString().includes('growBotMeta(1)'),
       perkMul: Actor.prototype.setWeapon.toString().includes('_perkMagMul') && Actor.prototype.applyPerkInit.toString().includes('_perkMagMul'),
       ads: Actor.prototype.fireAt.toString().includes('mods.ads'),
-      rankedHp: Actor.prototype.recalcMods.toString().includes('_rankedHP = !!(this.game && this.game.cfg && this.game.cfg.ranked)')
+      rankedHp: Player.prototype.recalcMods.toString().includes('const baseHp = 100;')
     };
     G.UI.openMeta();
     out.metaText = document.getElementById('modalBody').innerText;
@@ -61,7 +61,7 @@ try {
   chk('随机池为 72 项实战强化（排除经验/晶体/海克斯积攒/弹药补给）', s1.poolN === 72 && s1.excludeOk, { n: s1.poolN, ex: s1.excluded });
   chk('随机 8~14 项、数量与等级均有随机变化、均来自随机池', s1.mid.minN >= 8 && s1.mid.maxN <= 14 && s1.mid.countVariants >= 3 && s1.mid.distinct > 350 && s1.mid.kinds === 72 && s1.mid.badKey === 0 && s1.mid.badLv === 0, s1.mid);
   chk('强度随 power 提升：数量区间与平均等级总和都提高', s1.range0.min >= 8 && s1.range0.max <= 10 && s1.range1.min >= 12 && s1.range1.max <= 14 && s1.range1.avgSum > s1.range0.avgSum * 1.35, { r0: s1.range0, r1: s1.range1 });
-  chk('关键实现已接入：定时成长 / 3杀成长 / 成长上限 / 被动弹匣倍率 / 快速瞄准生效 / 排位100血', Object.values(s1.src).every(Boolean), s1.src);
+  chk('关键实现已接入：定时成长 / 3杀成长 / 成长上限 / 被动弹匣倍率 / 快速瞄准生效 / 全模式100血', Object.values(s1.src).every(Boolean), s1.src);
   chk('强化养成弹窗说明已同步（含随机成长、无「人机」、无过时的玩家专属海克斯）', s1.metaText.includes('随机成长') && s1.metaText.includes('8~14') && s1.metaText.includes('72 项') && s1.metaText.includes('76 项') && s1.metaText.indexOf('人机') < 0 && s1.metaText.indexOf('玩家专属') < 0, { txt: s1.metaText.slice(0, 300), sub: s1.metaSub });
 
   console.log('==== S2 全模式随机强化覆盖 ====');

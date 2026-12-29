@@ -28,7 +28,7 @@ bash scripts/preflight.sh                    # AI 交接门禁（改 src/ 必须
 bash scripts/build.sh                        # 构建仓库根 使命行动.html（可加 --out / --cloud-api）
 bash scripts/test_one.sh t140_batch89.mjs    # 单跑（双端；日志写入 tests/logs/）
 bash scripts/test_smoke.sh                   # check+build+t155+t154+t153+t152+t151+t150+t149+t148+t147+t146+t143+t142+t141+t140+t139+t107（16 项，约 18–22 分钟）
-bash scripts/test_full.sh                    # 全量 t102–t163（61 项顺序，约 60–80 分钟）
+bash scripts/test_full.sh                    # 全量 t102–t164（62 项顺序，约 60–80 分钟）
 bash scripts/test_full.sh t143_batch92.mjs t142_batch91.mjs
 node --test server/cloud-sync.test.mjs       # 云后端自测
 node scripts/balance_report.mjs              # 平衡/地图体检（--no-match 跳过 30s 自动对局；--json）
@@ -98,6 +98,7 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 | `t159_batch108.mjs` | 第 108 批（v94.14）验收：霓虹夜城 8 块灯牌按 signGap=0.08m 外移避免共面闪烁；桌面实拍；双端 8/0 |
 | `t160_batch109.mjs` | 第 109 批（v94.15）验收：手机端 844×390 性能巡检——角色阴影/瞄具/第一人称枪模资源释放，大厅换人/切枪 GPU 几何体稳定，Perf 主场景真实 Draw/Tri（夜城/大都会/装甲曜日/大战场海岛）；12/0 |
 | `t161_batch110.mjs` | 第 110 批（v94.16）验收：大战场长时间对局/切后台无声修复——AudioContext suspended→自动 resume、visibilitychange/focus 回前台恢复、closed 重建；大战场 24 人空间音效每秒封顶 14（装甲 18/其他 24）、总量 40、脚步/引擎/机枪节流；双端 23/0 |
+| `t164_batch113.mjs` | 第 113 批（v94.19）验收：爆破组 4 槽（1 号冲锋枪/霰弹 + 5 号独立火箭筒、键位 1/2/3/5 与滚轮循环、非爆破组/手枪模式 3 槽、背包 pickRocket）；海克斯全链路删除（无 DOM/数据/函数/Alt 弹窗，所有角色 100 血）；4 张雪地地图天空/雾/地面/贴图亮度全部 <200；人机 3 局随机技能多组合/合法/三色互斥/公平模式禁用，护甲实测 30% 减伤；双端 27/0 |
 | `t163_batch112.mjs` | 第 112 批（v94.18）验收：载具受损 10 秒后每秒回血 5%；连杀启动屏幕中上方提示 4 种文案；强化晶体从存档/签到/抽奖/军需箱/通行证/结算/可见 UI 全链路删除；配装 4 组各自武器分类（无「全部」）、第 3 组更名狙击组、火箭筒 5 号键；双端 24/0 |
 | `t162_batch111.mjs` | 第 111 批（v94.17）验收：Shift 普通冲刺 +30% / Ctrl 战术冲刺 +50% 5 秒后降速并 3 秒冷却恢复；大厅移除强化养成入口（12 入口）；背包改装 10 分类（六类配件+蓝绿红三色技能+皮肤）且每色每枪仅 1 个、6 技能实测生效；3/5/7 杀 F1/F2/F3 无人机/反侦察/哨戒机枪/直升机；wideGs 全框任意位置滚轮滚动；双端 27/0 |
 | `t154_batch103.mjs` | 第 103 批（v94.9）验收：枪械改装并入背包每把武器卡片（「🔧 改装」替代「🎨 皮肤」，关闭返回原背包并恢复滚动/分类，近战直通皮肤分类）；改装内选配件/皮肤保持 `.gsOptList`/`.gsSkGrid` 滚动位置不回顶；大厅删除左下模式面板，快速匹配部署页可选 14 种模式；黑市入口与其它侧栏按钮统一黑色；双端 28 项。 |
@@ -122,7 +123,7 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 
 ## 5. 如何为新批次写验收测试
 
-1. 命名：当前最后是 `t163_batch112.mjs`，下一批用 `tests/regression/t164_batchXX.mjs`，依次递增。
+1. 命名：当前最后是 `t164_batch113.mjs`，下一批用 `tests/regression/t165_batchXX.mjs`，依次递增。
 2. 文件头统一路径头（复制即可，禁止写绝对路径）：
 
 ```js

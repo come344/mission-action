@@ -116,10 +116,10 @@ try {
   const sv = J(await p.ev(`JSON.stringify((()=>{
     const g = G.Game, ms = g.ms, a = g.survAlly, p = g.player;
     return { actors: g.actors.length, hasAlly: !!a, allyTeam: a ? a.team : -1, allyFlag: !!(a && a.isSurvAlly), allyAlive: a ? a.alive : false,
-      allyOutfit: a ? a.outfit : -1, allySkin: a ? a.skin : 'x', allyPerks: a ? a.perks.length : 0, allyHex: a ? Object.keys(a.hexStacks || {}).length : 0,
+      allyOutfit: a ? a.outfit : -1, allySkin: a ? a.skin : 'x', allyPerks: a ? a.perks.length : 0, allyHex: a ? (a.hexStacks ? Object.keys(a.hexStacks).length : -1) : -2, allySkill: !!(a && a.botSkills && (a.botSkills.skillB || a.botSkills.skillG || a.botSkills.skillR)),
       allyNear: a ? Math.hypot(a.pos.x - p.pos.x, a.pos.z - p.pos.z) : 999, lives: ms.survLives, allyLives: ms.allyLives, sub: g.subState, obj: g.getHudScore ? g.getHudScore().obj : '' };
   })())`));
-  chk('生存模式开局：玩家 + 1 名智能队友（随机角色 / 随机枪皮肤 / 4 被动 / 海克斯）', sv.actors >= 2 && sv.hasAlly && sv.allyTeam === 0 && sv.allyFlag && sv.allyAlive && sv.allySkin && sv.allyPerks === 4 && sv.allyHex >= 1, sv);
+  chk('生存模式开局：玩家 + 1 名智能队友（随机角色 / 随机枪皮肤 / 4 被动 / 随机技能、无海克斯）', sv.actors >= 2 && sv.hasAlly && sv.allyTeam === 0 && sv.allyFlag && sv.allyAlive && sv.allySkin && sv.allyPerks === 4 && sv.allyHex === -1 && sv.allySkill, sv);
   chk('玩家与智能队友各 5 次复活机会 + 战况栏提示', sv.lives === 5 && sv.allyLives === 5 && sv.obj.indexOf('复活 5/5') >= 0 && sv.obj.indexOf('队友 5/5') >= 0, sv);
 
   const wv = J(await p.ev(`JSON.stringify((()=>{
@@ -184,13 +184,13 @@ try {
     const tgt = new Actor(g, { name: 'T', team: 1, weapon: 'm4a1', skin: null, outfit: 0 }); tgt.alive = true; tgt.hp = 100; tgt.maxHp = 100; tgt.spawnProtect = 0; tgt.pos.set(p.pos.x + 8, 0, p.pos.z); g.actors.push(tgt);
     const art0 = g.artillery.length;
     a.updateBotSkills(0.1, true, p); const ally = { streaks: a.botStreaks.length, artGrew: g.artillery.length > art0, cdMoved: a.lethalCd < 10 };
-    a.hexAutoAt = 0; a.hexCharges = 1; const h0 = Object.keys(a.hexStacks || {}).length; a.updateBotSkills(0.1, true, p); const hexGrew = Object.keys(a.hexStacks || {}).length > h0;
+    const hexBefore = Object.keys(a.hexStacks || {}).length; a.updateBotSkills(0.1, true, p); const hexGrew = a.hexStacks ? Object.keys(a.hexStacks).length > hexBefore : false;
     let e = tgt;
     e.alive = true; e.botStreaks = ['arty']; e.lethalCd = 10; e.blindT = 0; const art1 = g.artillery.length; e.updateBotSkills(0.1, true, p);
     const foe = { streaks: e.botStreaks.length, artSame: g.artillery.length === art1, cdSame: e.lethalCd === 10 };
-    return { ally, hexGrew, foe };
+    return { ally, hexGrew, foe, hasSkill: !!(a.botSkills && (a.botSkills.skillB || a.botSkills.skillG || a.botSkills.skillR)) };
   })())`));
-  chk('智能队友可用连杀 / 投掷物 / 海克斯，敌人被禁用', sk.ally.streaks === 0 && sk.ally.artGrew && sk.ally.cdMoved && sk.hexGrew && sk.foe.streaks === 0 && sk.foe.artSame && sk.foe.cdSame, sk);
+  chk('智能队友可用连杀 / 投掷物，敌人被禁用；海克斯已删除（队友保留随机枪械技能）', sk.ally.streaks === 0 && sk.ally.artGrew && sk.ally.cdMoved && !sk.hexGrew && sk.hasSkill && sk.foe.streaks === 0 && sk.foe.artSame && sk.foe.cdSame, sk);
 
   // 玩家 5 次复活 + 第 6 次结算
   const rev = J(await p.ev(`JSON.stringify((()=>{
@@ -229,7 +229,7 @@ try {
     p.perks = ['vitality']; p.lastDamageT = g.time; p.hp = 40; p.regen(0.1); const blocked = p.hp - 40;
     return { a, vit, blocked };
   })())`));
-  chk('新被动玩家生效：壁垒生命 120 / 补给弹匣 +10% / 活力脱战回血', pk.a.maxHp === 120 && pk.a.mag === Math.round(pk.a.baseMag * 1.1) && pk.a.res === Math.round(pk.a.baseRes * 1.3) && pk.vit > 0.9 && pk.blocked === 0, pk);
+  chk('新被动玩家生效：生命固定 100（壁垒不再加血）/ 补给弹匣 +10% / 活力脱战回血', pk.a.maxHp === 100 && pk.a.mag === Math.round(pk.a.baseMag * 1.1) && pk.a.res === Math.round(pk.a.baseRes * 1.3) && pk.vit > 0.9 && pk.blocked === 0, pk);
 
   chk('全程无 JS 脚本错误', p.errors.length === 0, p.errors.slice(0, 5));
   console.log(`\nSUMMARY pass=${pass} fail=${fail} fails=${JSON.stringify(fails)}`);

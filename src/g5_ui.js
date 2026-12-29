@@ -244,7 +244,6 @@ const UI = G.UI = {
     on('btnChar', () => this.openChar());
     on('btnCard', () => this.openCards());
     on('btnGuide', () => this.openGuide(true));   // 第 89 批：新手指引（可随时在侧栏重看）
-    // 第 71 批：btnHex 改为触屏 tapBtn（pointerdown），见 bindTouch
     on('btnAch', () => this.openAch());
     on('btnDaily', () => this.openDaily());
     on('btnBM', () => { audioInit(); sfx('ui'); this.openBlackMarket(); });
@@ -325,7 +324,7 @@ const UI = G.UI = {
     // 结算
     on('btnHome', () => { Game.quitBattle(); });
     on('btnAgain', () => this.againBattle());
-    // HUD 按钮（第 71 批：暂停/视角/聊天/配装/海克斯等改为触屏 pointerdown 即时触发，见 bindTouch 的 tapBtn）
+    // HUD 按钮（第 71 批：暂停/视角/聊天/配装/等改为触屏 pointerdown 即时触发，见 bindTouch 的 tapBtn）
     // 第 12 批：战况按钮改为「按住显示、松开关闭」，不暂停、不弹鼠标
     { const bb = this.$('btnBoard'); if (bb) {
       const dn = (e) => { e.preventDefault(); audioInit(); this.boardDown(); };
@@ -878,7 +877,7 @@ const UI = G.UI = {
     const d = this.deploy, map = Game.getMap(d.mapId, d.mode === 'war'), meta = map.meta, mdef = MMAP[d.mode], diff = DIFFS[d.diff];
     this.setText('deployTitle', d.training ? '训练场' : d.ranked ? '排位赛' : mdef.name);
     const _rule = d.ranked ? G.rankedRule(G.S.rp) : null, _sea = G.seasonOf ? G.seasonOf() : null;
-    this.setText('deploySub', d.training ? '新兵训练 · 熟悉地图与枪械（经验减半）' : d.ranked ? (_rule.label + ' · 胜利获得 RP · 统一生命 100 / 禁海克斯 · 赛季 ' + _sea.id + '/' + (_sea.total || 6) + ' ' + (_sea.name || '') + ' 剩 ' + _sea.daysLeft + ' 天') : mdef.desc);
+    this.setText('deploySub', d.training ? '新兵训练 · 熟悉地图与枪械（经验减半）' : d.ranked ? (_rule.label + ' · 胜利获得 RP · 统一生命 100 · 赛季 ' + _sea.id + '/' + (_sea.total || 6) + ' ' + (_sea.name || '') + ' 剩 ' + _sea.daysLeft + ' 天') : mdef.desc);
     this.setText('dpModeTag', mdef.short + ' · ' + mdef.name);
     this.setText('dpDiffTag', d.ranked ? '标准竞技' : (diff.name + '难度'));
     this.setText('dpMapName', meta.name);
@@ -1003,7 +1002,6 @@ const UI = G.UI = {
       const _ret = this._gsReturnToLoadout; this._gsReturnToLoadout = null; this._gsRenderedKey = '';
       this.disposeGsPreview();
       this._rp = null;
-      this.hexOpen = false; this._hexIds = null;
       this.loadoutCat = (_ret && _ret.cat) || 'all';
       this._modalKeepScroll = (_ret && _ret.scroll) || 0;
       this.openLoadout();
@@ -1021,7 +1019,6 @@ const UI = G.UI = {
     this.$('modal').classList.remove('on');
     document.querySelectorAll('.mSideBtn.sideOn').forEach(x => x.classList.remove('sideOn'));
     this.modalOpen = false;
-    this.hexOpen = false; this._hexIds = null;
     this._modalKeepScroll = null;
     if (Game.state === 'battle') { Game.paused = false; this.relockCursor(); }
     // 第 98 批：关闭弹窗后继续播下一条大厅提示（成就 / 通行证 / 周榜），并刷新侧栏红点
@@ -1072,7 +1069,7 @@ const UI = G.UI = {
     if (!this.groupPickerOpen) return;
     if (!Number.isNaN(i)) this.chooseBattleGroup(i);
   },
-  /* 第 12 批：释放 / 重新获取鼠标指针（海克斯弹窗显示鼠标；选择后自动回到射击视角） */
+  /* 第 12 批：释放 / 重新获取鼠标指针（弹窗显示鼠标；关闭后自动回到射击视角） */
   releaseCursor() {
     if (document.pointerLockElement && document.exitPointerLock) { try { document.exitPointerLock(); } catch (e) {} }
     if (Game.player) { Game.player.fireHeld = false; Game.player.adsHeld = false; }
@@ -1305,8 +1302,15 @@ const UI = G.UI = {
       this.keepScroll(() => this.openLoadout()); return;
     }
     if (act === 'pickPrimary') {
-      const w = WMAP[val]; if (!G.weaponUnlocked(w)) { this.toast('需要军衔「' + G.rankNameOf(w.unlock) + '」解锁（或赛季通行证 Lv.100 奖励提前解锁）'); return; }
+      const w = WMAP[val]; if (!w || w.cls === '火箭筒' || w.melee) return;
+      if (!G.weaponUnlocked(w)) { this.toast('需要军衔「' + G.rankNameOf(w.unlock) + '」解锁（或赛季通行证 Lv.100 奖励提前解锁）'); return; }
       S.loadout.primary = val; G.persist(); this.keepScroll(() => this.openLoadout());
+    } else if (act === 'pickRocket') {
+      const w = WMAP[val]; if (!w || w.cls !== '火箭筒') return;
+      if (!G.weaponUnlocked(w)) { this.toast('需要军衔「' + G.rankNameOf(w.unlock) + '」解锁（或赛季通行证 Lv.100 奖励提前解锁）'); return; }
+      S.loadout.rocket = val; G.persist(); sfx('ui');
+      this.toast('5 号键火箭筒已装备：' + w.name + '（与 1 号主武器同时携带，局内按 5 切换）');
+      this.keepScroll(() => this.openLoadout());
     } else if (act === 'pickSecondary') {
       const w = WMAP[val]; if (!G.weaponUnlocked(w)) { this.toast('需要军衔「' + G.rankNameOf(w.unlock) + '」解锁（或赛季通行证 Lv.100 奖励提前解锁）'); return; }
       S.loadout.secondary = val; G.persist(); this.keepScroll(() => this.openLoadout());
@@ -1330,7 +1334,6 @@ const UI = G.UI = {
       if (Game.state === 'battle' && Game.player) Game.player.recalcMods();
       this.keepScroll(() => this.openMeta());
     }
-    else if (act === 'pickHex') { this.chooseHex(val); }
     else if (act === 'gsSlot') { this.gsSlot = val || 'optic'; this.keepScroll(() => this.openGunsmith(this.gsWid)); }
     else if (act === 'gsMore') { this.gsLimit = (this.gsLimit || 90) + 120; this.keepScroll(() => this.openGunsmith(this.gsWid)); }
     else if (act === 'gsScroll') {
@@ -1669,7 +1672,7 @@ const UI = G.UI = {
         ${cell('最高连杀', p.bestStreak)}${cell('最高连胜', p.bestWinStreak)}${cell('排位场次 / 胜率', p.rankedMatches + ' 场 · ' + p.rankedWinRate.toFixed(1) + '%')}${cell('排位胜场', p.rankedWins)}
         ${cell('累计得分', p.totalScore)}${cell('据点占领', p.domCaptures)}${cell('安包 / 拆包', p.bombPlants + ' / ' + p.bombDefuses)}${cell('确认击杀', p.confirms)}
         ${cell('每日任务完成', p.tasksDone)}${cell('游玩时长', timeStr)}${cell('生存最高波', p.bestWave)}${cell('双倍经验场次', p.doubleXpMatches)}
-        ${cell('海克斯强化累计', p.hexTotal)}${cell('姿态击杀', p.stanceKills)}${cell('已解锁名片', cardsUn + ' / ' + CARDS.length)}${cell('成就达成', achsDone + ' / ' + ACHS.length)}
+        ${cell('姿态击杀', p.stanceKills)}${cell('已解锁名片', cardsUn + ' / ' + CARDS.length)}${cell('成就达成', achsDone + ' / ' + ACHS.length)}
         ${cell('近' + recent.length + '场战绩', rw + ' 胜 · ' + rl + ' 负' + (rd ? ' · ' + rd + ' 平' : ''))}${cell('CP 点数', p.cp)}${cell('军需箱 / 累计开箱', p.boxes + ' / ' + p.cratesTotal)}${cell('抽奖次数', p.drawsTotal)}${cell('军衔无上限', '当前第 ' + p.level + ' 级 · ' + escapeHtml(p.rankName))}
         ${cell('本赛季', escapeHtml(p.seasonText))}${cell('本周榜单', escapeHtml(boardName) + ' 第 ' + p.boardRank + ' 名 · ' + escapeHtml(boardValTxt))}${cell('本周击杀', p.weeklyKills)}${cell('本周场次', p.weeklyMatches ? (p.weeklyMatches + ' 场') : '—')}
         ${cell('常用武器 TOP3', wtop, true)}${cell('常用模式 TOP3', mtop, true)}
@@ -1729,7 +1732,7 @@ const UI = G.UI = {
         ${cell('最高连杀', S.bestStreak || 0)}${cell('最高连胜', S.bestWinStreak || 0)}${cell('排位场次 / 胜率', (S.rankedMatches || 0) + ' 场 · ' + rankedRate.toFixed(1) + '%')}${cell('排位胜场', S.rankedWins || 0)}
         ${cell('累计得分', Math.round(st.totalScore || 0))}${cell('据点占领', st.domCaptures || 0)}${cell('安包 / 拆包', (st.bombPlants || 0) + ' / ' + (st.bombDefuses || 0))}${cell('确认击杀', st.confirms || 0)}
         ${cell('每日任务完成', st.tasksDone || 0)}${cell('游玩时长', timeStr)}${cell('生存最高波', S.bestWave || 0)}${cell('双倍经验场次', st.doubleXpMatches || 0)}
-        ${cell('海克斯强化累计', st.hexTotal || 0)}${cell('姿态击杀', st.stanceKills || 0)}${cell('已解锁名片', cardsUn + ' / ' + CARDS.length)}${cell('成就达成', achsDone + ' / ' + ACHS.length)}
+        ${cell('姿态击杀', st.stanceKills || 0)}${cell('已解锁名片', cardsUn + ' / ' + CARDS.length)}${cell('成就达成', achsDone + ' / ' + ACHS.length)}
         ${cell('近8场战绩', recent.length ? (rw + ' 胜 · ' + rl + ' 负' + (rd ? ' · ' + rd + ' 平' : '')) : '暂无记录')}
         ${cell('CP 点数', Math.floor(S.cp || 0))}${cell('军需箱 / 累计开箱', (S.boxes || 0) + ' / ' + (S.cratesTotal || 0))}${cell('抽奖次数', (st.draws || 0))}${cell('军衔无上限', '当前第 ' + r.rank + ' 级 · ' + r.name)}
         ${cell('本赛季', sea ? (sea.id + '/' + (sea.total || G.SEASON_COUNT || 6) + ' · ' + (sea.name || '') + ' · 剩 ' + sea.daysLeft + ' 天 · 最高 ' + tierOf(ss.peakRp || 0).label) : '-')}${cell('周榜排名', wb ? ('第 ' + wb.meRank + ' / 101 名 · 本周击杀 ' + (S.weekKills || 0)) : '-')}${cell('赛季软重置', (ss.resets && ss.resets.length) ? (ss.resets.length + ' 次 · 上次 ' + ss.resets[ss.resets.length - 1].peakTier + ' → ' + ss.resets[ss.resets.length - 1].newTier) : '尚未重置')}
@@ -2252,10 +2255,13 @@ const UI = G.UI = {
       primHtml = `<div class="catHead"><b>近战武器</b><span>${mel.length} 把 · 第三槽近战武器（按 3 切换）· 已装备 ${WMAP[curMelee].name}</span></div><div class="mGrid">${mel.map(w => wcard(w, 'pickMelee', curMelee === w.id)).join('')}</div>`;
     } else if (cat === '手枪') {
       primHtml = `<div class="catHead"><b>副武器 · 手枪</b><span>${sec.length} 把 · 已装备 ${WMAP[lo.secondary].name}</span></div><div class="mGrid">${sec.map(w => wcard(w, 'pickSecondary', lo.secondary === w.id)).join('')}</div>`;
+    } else if (cat === '火箭筒') {
+      const list = prim.filter(w => w.cls === '火箭筒');
+      const curR = (lo.rocket && WMAP[lo.rocket] && WMAP[lo.rocket].cls === '火箭筒') ? lo.rocket : '';
+      primHtml = `<div class="catHead"><b>5 号键 · 火箭筒（独立槽位）</b><span>${list.length} 把 · 与 1 号键主武器同时装备，局内按 5 自由切换 · 已装备 ${curR ? '✓ ' + WMAP[curR].name : '—'}</span></div><div class="mGrid">${list.map(w => wcard(w, 'pickRocket', curR === w.id)).join('')}</div>`;
     } else {
-      const list = prim.filter(w => w.cls === cat);
-      const _slotTip = cat === '火箭筒' ? ' · 战斗中使用 5 号键切换' : '';
-      primHtml = `<div class="catHead"><b>${(CAT_DEFS[cat] && CAT_DEFS[cat].name) || cat}</b><span>${list.length} 把${_slotTip} · 已装备 ${WMAP[lo.primary].cls === cat ? '✓ ' + WMAP[lo.primary].name : '—'}</span></div><div class="mGrid">${list.map(w => wcard(w, 'pickPrimary', lo.primary === w.id)).join('')}</div>`;
+      const list = prim.filter(w => w.cls === cat && w.cls !== '火箭筒');
+      primHtml = `<div class="catHead"><b>${(CAT_DEFS[cat] && CAT_DEFS[cat].name) || cat}</b><span>${list.length} 把 · 1 号键主武器 · 已装备 ${WMAP[lo.primary].cls === cat ? '✓ ' + WMAP[lo.primary].name : '—'}</span></div><div class="mGrid">${list.map(w => wcard(w, 'pickPrimary', lo.primary === w.id)).join('')}</div>`;
     }
     const _pkKeys = ['perk1', 'perk2', 'perk3', 'perk4'], _pkIdx = ['①', '②', '③', '④'];
     const _pkList = _pkKeys.map(k => lo[k]).filter(Boolean);
@@ -2265,17 +2271,17 @@ const UI = G.UI = {
     };
     // 第 46 批：四组自定义配装 —— 顶部切换要编辑的组，下面全部内容只写入当前选中的组
     const groupTabs = `<div class="loGroups">${_groups.map((g, i) => {
-      const gw = WMAP[g.primary] || {}, gs = WMAP[g.secondary] || {}, gm = WMAP[g.melee] || {};
+      const gw = WMAP[g.primary] || {}, gs = WMAP[g.secondary] || {}, gm = WMAP[g.melee] || {}, gr = WMAP[g.rocket] || {};
       return `<button class="loGroup${i === _gIdx ? ' on' : ''}" data-act="pickGroup" data-val="${i}">
         <b>${i + 1} · ${g.name || _gNames[i] || ('配装' + (i + 1))}</b>
-        <span>${gw.name || '—'} / ${gs.name || '—'} / ${gm.name || '—'}</span>
+        <span>${gw.name || '—'} / ${gs.name || '—'} / ${gm.name || '—'}${g.rocket && gr.name ? ' / 火箭 ' + gr.name : ''}</span>
         <em>${i === _gIdx ? '✎ 当前编辑中' : '点击编辑这一组'}</em>
       </button>`;
     }).join('')}</div>
     <div class="miniNote" style="margin-top:6px">🎒 <b style="color:var(--or2)">四组自定义配装</b> —— 先点上面选择要编辑的组，下面所有 主武器 / 副武器 / 近战 / 致命投掷物 / 战术投掷物 / 被动技能 都会保存到该组。游戏中按 <b>~</b> 键（手机点屏幕下方「🎒 配装」条）循环选择，<b>阵亡后下一次复活生效</b>；军备竞赛统一规则下禁用切换。枪械配件、瞄具与枪械皮肤已并入每把武器下方的 <b style="color:var(--or2)">🔧 改装</b> 按钮：点开即进入枪械改装界面（皮肤为第 7 分类），关闭改装界面自动回到原背包位置；配置按每把枪单独保存。</div>`;
     const body = `
       ${groupTabs}
-      <div class="secTitle">配装${_gIdx + 1}「${lo.name || _gNames[_gIdx] || ''}」· 主武器 ${WMAP[lo.primary].name} / 副武器 ${WMAP[lo.secondary].name} / 近战 ${WMAP[curMelee].name}</div>
+      <div class="secTitle">配装${_gIdx + 1}「${lo.name || _gNames[_gIdx] || ''}」· 主武器 ${WMAP[lo.primary].name} / 副武器 ${WMAP[lo.secondary].name} / 近战 ${WMAP[curMelee].name}${lo.rocket && WMAP[lo.rocket] ? ' / 5号火箭筒 ' + WMAP[lo.rocket].name : ''}</div>
       <div class="miniNote">武器分类已按当前配装组限定：${_allowed.map(id => (CAT_DEFS[id] && CAT_DEFS[id].name) || id).join(' / ')}；切换配装组会自动切换对应分类。军衔晋升自动解锁更多枪械（当前军衔：${G.rankNameOf(rank)}）。<b style="color:var(--or2)">每把枪下方「🔧 改装」按钮可打开枪械改装界面，修改配件与枪械皮肤，关闭后自动返回背包；共 ${G.GUN_SKINS.length} 款像素皮肤（含动态 ${G.GUN_SKINS.filter(x => x.dyn).length} 款 · 二次元 ${G.GUN_SKINS.filter(x => x.anime).length} 款）可自由装备，第一人称 / 第三人称 / 掉落物通用；对局中的其他角色每局也会随机使用皮肤。</div>
       ${catTabs}
       ${primHtml}
@@ -2388,87 +2394,14 @@ const UI = G.UI = {
       </div>`;
     }).join('');
     const raw = G.applyMetaToRaw(G.baseMods(), mt);
-    const bonus = `伤害 +${Math.round((raw.dmg - 1) * 100)}% · 生命 +${Math.round(raw.hp)} · 换弹 ${Math.round((raw.reload - 1) * 100)}% · 移速 +${((raw.speed - 1) * 100).toFixed(1)}% · 爆头 +${Math.round((raw.head - 1) * 100)}% · 海克斯积攒 +${Math.round(raw.luck)}% · 射速 +${Math.round((raw.rpm - 1) * 100)}% · 弹匣 +${Math.round((raw.mag - 1) * 100)}% · 备弹 +${Math.round((raw.ammo - 1) * 100)}% · 回血 +${raw.regen.toFixed(1)}/s · 击杀回血 +${raw.lifesteal.toFixed(1)} · 开镜 +${Math.round((raw.ads - 1) * 100)}% · 爆炸伤害 +${Math.round((raw.nadeDmg - 1) * 100)}% · 爆炸范围 +${Math.round((raw.nadeRadius - 1) * 100)}% · 近战 +${Math.round((raw.melee - 1) * 100)}% · 暴击 ${Math.round(raw.crit * 100)}% · 全减伤 ${Math.round((1 - raw.tough) * 100)}% · 爆炸减伤 ${Math.round((1 - raw.armor) * 100)}% · 爆头减伤 ${Math.round((1 - raw.headProtect) * 100)}% · 吸弹 ${Math.round((raw.drop - 1) * 100)}% · 致命冷却 ${Math.round((raw.lethalCd - 1) * 100)}% · 战术冷却 ${Math.round((raw.tacticalCd - 1) * 100)}% · 开局护甲 +${Math.round(raw.startArmor)} · 经验 +${Math.round((raw.xp - 1) * 100)}% · 晶体 +${Math.round((raw.credit - 1) * 100)}%`;
-    const body = `<div class="miniNote">强化晶体 ◈ <b style="color:#ffd24a">${S.credits || 0}</b> · 每场战斗结算按击杀 / 得分 / 胜负自动获得，永久生效。局内「海克斯强化」已改为纯机制玩法（双发、贯穿、电弧、不屈等），不再堆数值。</div>
+    const bonus = `伤害 +${Math.round((raw.dmg - 1) * 100)}% · 生命 +${Math.round(raw.hp)} · 换弹 ${Math.round((raw.reload - 1) * 100)}% · 移速 +${((raw.speed - 1) * 100).toFixed(1)}% · 爆头 +${Math.round((raw.head - 1) * 100)}% · 掉落幸运 +${Math.round(raw.luck)}% · 射速 +${Math.round((raw.rpm - 1) * 100)}% · 弹匣 +${Math.round((raw.mag - 1) * 100)}% · 备弹 +${Math.round((raw.ammo - 1) * 100)}% · 回血 +${raw.regen.toFixed(1)}/s · 击杀回血 +${raw.lifesteal.toFixed(1)} · 开镜 +${Math.round((raw.ads - 1) * 100)}% · 爆炸伤害 +${Math.round((raw.nadeDmg - 1) * 100)}% · 爆炸范围 +${Math.round((raw.nadeRadius - 1) * 100)}% · 近战 +${Math.round((raw.melee - 1) * 100)}% · 暴击 ${Math.round(raw.crit * 100)}% · 全减伤 ${Math.round((1 - raw.tough) * 100)}% · 爆炸减伤 ${Math.round((1 - raw.armor) * 100)}% · 爆头减伤 ${Math.round((1 - raw.headProtect) * 100)}% · 吸弹 ${Math.round((raw.drop - 1) * 100)}% · 致命冷却 ${Math.round((raw.lethalCd - 1) * 100)}% · 战术冷却 ${Math.round((raw.tacticalCd - 1) * 100)}% · 开局护甲 +${Math.round(raw.startArmor)} · 经验 +${Math.round((raw.xp - 1) * 100)}% · 晶体 +${Math.round((raw.credit - 1) * 100)}%`;
+    const body = `<div class="miniNote">强化晶体 ◈ <b style="color:#ffd24a">${S.credits || 0}</b> · 每场战斗结算按击杀 / 得分 / 胜负自动获得，永久生效。局内不再提供随机强化机制。</div>
       <div class="miniNote" style="color:#ffb98a">当前永久加成：${bonus}</div>
-      <div class="miniNote" style="color:#9fe4ff">对局中的其他角色每局随机获得 8~14 项战斗类强化养成（从 72 项实战强化中随机抽取，数量与等级随难度 / 等级 / 段位浮动）；对局中每累计 3 次击杀或约 35~48 秒还会再随机成长 1 次，每局最多成长 4 次（随机补新强化或升级已有强化）—— 同样会暴击、回血、减伤、开局护甲、扩容弹匣与常规换弹提速。军备竞赛等统一规则模式保持不叠加随机强化。全部 76 项满级后将不再获得强化，对应奖励自动折算为 CP。</div>
+      <div class="miniNote" style="color:#9fe4ff">对局中的其他角色每局随机获得 8~14 项战斗类强化养成（从 72 项实战强化中随机抽取，数量与等级随难度 / 等级 / 段位浮动）；对局中每累计 3 次击杀还会再随机成长 1 次，每局最多成长 4 次（随机补新强化或升级已有强化）—— 同样会暴击、回血、减伤、开局护甲、扩容弹匣与常规换弹提速。军备竞赛等统一规则模式保持不叠加随机强化。全部 76 项满级后将不再获得强化，对应奖励自动折算为 CP。</div>
       <div class="metaGrid">${rows}</div>`;
     this.openModal('强化养成', '局外永久成长 · 76 项强化（满级停发）· 玩家升级 / 其他角色每局随机养成', body, [{ label: '关闭', fn: () => this.closeModal() }]);
   },
 
-  /* ============================ 海克斯强化 · 三选一（第 12 批：统一配色 / 纯机制 / Alt 呼出 + 1-2-3 快捷选择） ============================ */
-  openHexChoice() {
-    const g = Game, p = g && g.player;
-    if (g.noHex) { this.toast('⛔ ' + (g.cfg && g.cfg.ranked ? '排位赛' : (g.mode === 'melee' ? '近战对决' : g.mode === 'pistol' ? '手枪对决' : g.mode === 'roulette' ? '轮盘大乱斗' : '爆破 / 军备竞赛模式')) + '已禁用海克斯强化'); return; }   // 第 25/40 批：排位 + 爆破 / 军备竞赛禁用海克斯
-    if (g.state !== 'battle' || !p || !p.alive || g.subState === 'ended') { this.toast('进入战斗并存活时才能选择海克斯强化'); return; }
-    const _KP = G.HEX_MAX_PICKS || 8;
-    if ((p.hexPicks || 0) >= _KP) { this.toast('本局海克斯强化已达上限（' + _KP + ' 次）：本局不再获得新的海克斯，专注枪法决胜！'); return; }
-    if ((p.hexCharges || 0) <= 0) {
-      this.toast('海克斯能量不足：每击杀 ' + (G.HEX_KILL_STEP || 6) + ' 人 +1 次三选一（' + (G.HEX_CHARGE_CD || 12) + ' 秒冷却 · 最多存 ' + (G.HEX_MAX_CHARGES || 2) + ' 次），每 ' + (G.HEX_AUTO_STEP || 14) + ' 杀自动获得随机强化（本局已选 ' + (p.hexPicks || 0) + '/' + _KP + ' 次）');
-      return;
-    }
-    // 第 12 批：呼出海克斯界面时主动释放鼠标指针（同时支持 1 / 2 / 3 快捷键选择）
-    this.releaseCursor();
-    const ids = G.rollHexOptions(3, (p.mods && p.mods.luck) || 0);
-    this._hexIds = ids.slice();
-    // 第 26 批：👍 智能推荐 —— 结合当前武器 / 已有海克斯机制协同 / 未持有 / 生存能力打分，给最优卡加「👍 推荐」标记（保持统一配色边框）
-    const _owned = p.hexStacks || {};
-    const _syn = {
-      twin_shot: ['pierce', 'flame_round', 'chain_lightning'], pierce: ['twin_shot', 'chain_lightning'],
-      blast_head: ['kill_mag', 'radar_kill'], kill_mag: ['tac_refresh', 'blast_head', 'knock_wave'],
-      tac_refresh: ['kill_mag', 'knock_wave'], revive: ['kill_mag', 'tac_refresh'],
-      flame_round: ['twin_shot', 'pierce'], chain_lightning: ['twin_shot', 'pierce'],
-      slow_round: ['flame_round', 'chain_lightning'], radar_kill: ['blast_head', 'kill_mag'],
-      knock_wave: ['blast_head', 'kill_mag'], double_jump: ['radar_kill', 'knock_wave']
-    };
-    const _wcls = (p.wdef && p.wdef.cls) || '';
-    const _wrec = {
-      '狙击枪': ['blast_head', 'radar_kill', 'slow_round', 'pierce'], '射手步枪': ['blast_head', 'radar_kill', 'slow_round', 'pierce'],
-      '霰弹枪': ['twin_shot', 'flame_round', 'knock_wave', 'kill_mag'], '冲锋枪': ['twin_shot', 'flame_round', 'knock_wave', 'kill_mag'],
-      '手枪': ['twin_shot', 'flame_round', 'knock_wave', 'tac_refresh'], '突击步枪': ['pierce', 'kill_mag', 'twin_shot', 'tac_refresh'],
-      '轻机枪': ['pierce', 'kill_mag', 'twin_shot', 'revive'], '火箭筒': ['knock_wave', 'radar_kill', 'revive', 'blast_head'],
-      '近战': ['double_jump', 'knock_wave', 'revive', 'radar_kill']
-    };
-    const _wList = _wrec[_wcls] || [];
-    const _recScores = ids.map((id) => {
-      let sc = 0;
-      if (!_owned[id]) sc += 2.2; else sc -= 1.0;
-      for (const k of Object.keys(_owned)) { if ((_syn[k] || []).indexOf(id) >= 0) sc += 2.0; }
-      const wi = _wList.indexOf(id); if (wi >= 0) sc += 2.4 - wi * 0.45;
-      if (id === 'revive' && !_owned.revive) sc += 0.5;
-      return sc;
-    });
-    let _recIdx = 0; for (let i = 1; i < _recScores.length; i++) if (_recScores[i] > _recScores[_recIdx] + 1e-9) _recIdx = i;
-    this._hexRecIdx = _recIdx;
-    const _recTag = _recIdx === 0 ? '推荐 · 高协同' : _recIdx === 1 ? '推荐 · 次选' : '推荐 · 备选';
-    const cards = ids.map((id, idx) => {
-      const h = G.WHEX[id]; const owned = (p.hexStacks && p.hexStacks[id]) || 0;
-      const rec = idx === _recIdx;
-      return `<div class="hexOpt"${rec ? ' data-rec="1"' : ''} data-act="pickHex" data-val="${h.id}">
-        <div class="hoTop"><i>${h.icon}</i><em>机制</em>${rec ? '<span class="hexRec">👍 推荐</span>' : ''}<kbd>${idx + 1}</kbd>${owned ? `<u>已持有 ×${owned}</u>` : ''}</div>
-        <b>${h.name}</b>${rec ? `<span class="hexWhy">${_recTag} · ${_wList.indexOf(h.id) >= 0 ? '适配' + _wcls : '补强机制'}</span>` : ''}<p>${h.desc}</p>
-        <span>按 ${idx + 1} 或点击选择 · 可叠加</span>
-      </div>`;
-    }).join('');
-    const body = `<div class="miniNote">剩余海克斯能量：<b style="color:#63e2ff">${p.hexCharges}</b> 次 · 本局已选 <b>${p.hexPicks || 0}/${_KP}</b> 次 · 全部为<b>机制强化</b>（只改变打法、不堆数值），同一机制可叠加生效。<br>👍 为结合当前武器（${escapeHtml(_wcls || '通用')}）与已有机制的推荐；按 <b>1 / 2 / 3</b> 或直接点击卡片选择，鼠标已释放可自由点击。</div><div class="hexGrid">${cards}</div>`;
-    if (this.modalOpen) { this.$('modal').classList.remove('on'); this.modalOpen = false; }
-    this.hexOpen = true;
-    this.openModal('海克斯强化 · 三选一', '击杀敌人积攒能量 · 机制强化改变打法', body, [{ label: '稍后再选', cls: 'ghost', fn: () => { this.hexOpen = false; this._hexIds = null; this.closeModal(); } }]);
-  },
-  pickHexByIndex(i) {
-    if (!this.hexOpen || !this._hexIds) return;
-    const id = this._hexIds[i]; if (!id) return;
-    this.chooseHex(id);
-  },
-  chooseHex(id) {
-    const p = Game.player;
-    if (!p || !p.alive || (p.hexCharges || 0) <= 0) { this.toast('海克斯能量不足'); this.hexOpen = false; this._hexIds = null; this.closeModal(); return; }
-    if ((p.hexPicks || 0) >= (G.HEX_MAX_PICKS || 8)) { this.toast('本局海克斯强化已达上限（' + (G.HEX_MAX_PICKS || 8) + ' 次）'); this.hexOpen = false; this._hexIds = null; this.closeModal(); return; }
-    p.hexCharges--; const h = p.grantHex(id); sfx('rank');
-    this.hexOpen = false; this._hexIds = null;
-    this.closeModal();   // closeModal 内已恢复战斗并重新锁定鼠标指针
-    if (h) this.banner('海克斯强化 · ' + h.name, h.desc + ((p.hexStacks[h.id] || 1) > 1 ? '（已叠加 ×' + p.hexStacks[h.id] + '）' : ''));
-  },
   syncStanceBtns() {
     const p = Game.player; if (!p) return;
     const c = this.$('btnCrouch'), pr = this.$('btnProne');
@@ -2710,7 +2643,7 @@ const UI = G.UI = {
       <div class="setRow"><span>🎞 帧数上限（30 / 60 / 90 / 无限帧）</span><div class="mini">${[['30', '30帧'], ['60', '60帧'], ['90', '90帧'], ['unlimited', '无限帧']].map(([v, l]) => `<button class="miniB${(st.fpsCap || 'unlimited') === v ? ' on' : ''}" data-act="setFpsCap" data-val="${v}">${l}</button>`).join('')}</div></div>
       <div class="setRow"><span>🖥 分辨率（自动 = 动态分辨率保帧率）</span><div class="mini">${[['auto', '自动'], ['low', '流畅'], ['mid', '均衡'], ['high', '高清'], ['ultra', '超清']].map(([v, l]) => `<button class="miniB${(st.res || 'auto') === v ? ' on' : ''}" data-act="setResolution" data-val="${v}">${l}</button>`).join('')}</div></div>
       <div class="setRow"><span>🪟 窗口化设置（浏览器全屏 / 窗口）</span><div class="mini">${[['window', '窗口化'], ['fullscreen', '全屏']].map(([v, l]) => `<button class="miniB${(st.windowMode || 'window') === v ? ' on' : ''}" data-act="setWindowMode" data-val="${v}">${l}</button>`).join('')}</div></div>
-      <div class="setRow"><span>操作说明</span><span style="font-size:10px;color:var(--dim);text-align:right;max-width:62%">${Game.isTouch ? '左摇杆移动 · 右半屏滑动瞄准 · 右侧开火/开镜/换弹/跳跃/翻越/切枪/手雷按钮 ·「💉」按钮打针回血（每次复活 3 次）·「滑铲」键快速滑铲 · 方向键向前推到底自动冲刺（无需奔跑键，松手自动解除） · 自动辅助只在上方本设置中开启（默认全关） · 左侧「一人称/三人称」切换视角 · 靠近任意掉落武器点「拾起更换」提示即可替换当前槽位（阵亡后恢复自有武器；设置可开自动拾取） · 左侧「（团队）/（全部）」按钮聊天（PC 也可按 J / K）' : 'WASD 移动 · 按住左 Shift 奔跑 · 鼠标瞄准 · 左键开火 · 右键开镜 · R 换弹 · 4 打针回血（每次复活 3 次）· 空格跳跃 / 面对矮障碍自动翻越 · 左 Shift 双手抱枪冲刺 / 左 Ctrl 单手举枪冲刺 · 按住任一冲刺键 + C 滑铲（滑铲中按空格可滑铲跳）· 单独 C 蹲下 · Z 趴下 · 1/2/3 或鼠标滚轮切枪 · F 拾起更换武器 / 上下车 · G 手雷 · Q 战术弹 · E 连杀奖励 · X 扫描 · V 切换第一/第三人称 · 长按 Tab 战况（松开即关）· J 团队聊天 / K 全部聊天 · Alt 海克斯三选一（1/2/3 选择，排位/爆破/军备禁用）· Esc 暂停 · 自动辅助只在本设置中开启（默认全关）'}</span></div>
+      <div class="setRow"><span>操作说明</span><span style="font-size:10px;color:var(--dim);text-align:right;max-width:62%">${Game.isTouch ? '左摇杆移动 · 右半屏滑动瞄准 · 右侧开火/开镜/换弹/跳跃/翻越/切枪/手雷按钮 ·「💉」按钮打针回血（每次复活 3 次）·「滑铲」键快速滑铲 · 方向键向前推到底自动冲刺（无需奔跑键，松手自动解除） · 自动辅助只在上方本设置中开启（默认全关） · 左侧「一人称/三人称」切换视角 · 靠近任意掉落武器点「拾起更换」提示即可替换当前槽位（阵亡后恢复自有武器；设置可开自动拾取） · 左侧「（团队）/（全部）」按钮聊天（PC 也可按 J / K）' : 'WASD 移动 · 按住左 Shift 奔跑 · 鼠标瞄准 · 左键开火 · 右键开镜 · R 换弹 · 4 打针回血（每次复活 3 次）· 空格跳跃 / 面对矮障碍自动翻越 · 左 Shift 双手抱枪冲刺 / 左 Ctrl 单手举枪冲刺 · 按住任一冲刺键 + C 滑铲（滑铲中按空格可滑铲跳）· 单独 C 蹲下 · Z 趴下 · 1/2/3 或鼠标滚轮切枪 · F 拾起更换武器 / 上下车 · G 手雷 · Q 战术弹 · E 连杀奖励 · X 扫描 · V 切换第一/第三人称 · 长按 Tab 战况（松开即关）· J 团队聊天 / K 全部聊天 · Alt 三选一（1/2/3 选择，排位/爆破/军备禁用）· Esc 暂停 · 自动辅助只在本设置中开启（默认全关）'}</span></div>
       <div class="setRow" style="opacity:.6;border-top:1px dashed rgba(255,255,255,.12);padding-top:7px;margin-top:2px"><span>🔓 隐藏功能 · 一键解锁 <span style="font-size:9px;color:var(--dim)">（武器 / 名片 / 角色 / 枪皮肤）</span></span><div class="mini"><button class="miniB" data-act="hiddenUnlockAll" style="font-size:9px;padding:4px 8px;border-color:rgba(255,210,74,.45);color:#ffd24a">${G.S.unlockAll ? '✓ 已全部解锁' : '一键解锁全部'}</button></div></div>
       <div class="setRow"><span>重置存档（不可恢复）</span><div class="mini"><button class="miniB" data-act="${this.resetArmed ? 'resetSave2' : 'resetSave1'}" style="${this.resetArmed ? 'background:#c9333a;color:#fff;border-color:#c9333a' : ''}">${this.resetArmed ? '再次点击确认重置' : '重置存档'}</button></div></div>`;
     const accOn = G.Acc && G.Acc.session;
@@ -2979,7 +2912,7 @@ const UI = G.UI = {
     if (this.modalOpen && name !== 'hud' && name !== 'results') { this.$('modal').classList.remove('on'); this.modalOpen = false; this.groupPickerOpen = false; this.$('modal').classList.remove('battleGroupPick'); }
   },
   onBattleStart() {
-    this.hideBoard(); this.hexOpen = false; this._hexIds = null;
+    this.hideBoard();
     if (this.hideMatchEnd) this.hideMatchEnd();
     this.$('killfeed').innerHTML = '';
     const bc = this.$('botChat'); if (bc) bc.innerHTML = '';
@@ -3706,12 +3639,11 @@ const UI = G.UI = {
     });
     // 第 71 批：补齐「扫描」触屏按钮（旧版只有 HUD 文案，未绑定任何事件，点按无效）
     tapBtn('btnSkill', () => { G_.useScan(); });
-    // 第 71 批：载具上/下车、连杀奖励、暂停、视角、海克斯、聊天频道、配装条统一 tapBtn，多指移动中可点
+    // 第 71 批：载具上/下车、连杀奖励、暂停、视角、聊天频道、配装条统一 tapBtn，多指移动中可点
     tapBtn('btnVeh', () => { if (G_.state === 'battle' && G_.subState === 'playing') G_.tryToggleVehicle(); }, { uiSfx: true });
     tapBtn('streakBtn', () => { if (G_.useStreak) G_.useStreak(); }, { uiSfx: true });
     tapBtn('btnPause', () => { if (G_.state === 'battle') this.pauseGame(); }, { uiSfx: true, phase: 'up' });
     tapBtn('btnView', () => { if (G_.state === 'battle') G_.toggleView(); }, { uiSfx: true });
-    tapBtn('btnHex', () => { if (G_.state === 'battle') this.openHexChoice(); }, { uiSfx: true, phase: 'up' });
     tapBtn('groupTip', () => { if (G_.state === 'battle' && this.openLoadoutGroupPicker) this.openLoadoutGroupPicker(); }, { uiSfx: true });
     tapBtn('spawnNow', () => { if (G_.state === 'battle' && G_.subState === 'respawning' && G_.doRespawn) G_.doRespawn(); }, { uiSfx: true, phase: 'up' });
     tapBtn('btnChatTeam', () => this.openChatInput('team'), { uiSfx: true, phase: 'up' });
@@ -3955,9 +3887,8 @@ const UI = G.UI = {
       <div class="setRow"><span>玩家等级 / 军衔</span><b>Lv.${p.level} · ${escapeHtml(p.rankName || G.rankNameOf(p.rankIdx || 1))}</b></div>
       ${Game.cfg && Game.cfg.ranked ? `<div class="setRow"><span>排位段位</span><b style="color:${p.tierColor || '#ffd24a'}">${escapeHtml(p.tierLabel || '')} · RP ${Math.round(G.S.rp || 0)}</b></div>` : ''}
       <div class="setRow"><span>姿态（PC：左 Shift 双手抱枪冲刺 / 左 Ctrl 单手举枪冲刺 / 按住任一冲刺键 + C 滑铲 / 单独 C 蹲下 / Z 趴下；触屏：方向键前推冲刺 / 半蹲 / 趴下 / 滑铲）</span><b>${p.slideT > 0 ? '滑铲中' : p.sprinting ? '奔跑中' : p.stance === 'prone' ? '匍匐趴下' : p.stance === 'crouch' ? '半蹲' : '站立'} · 蹲/趴更准，滑铲快速位移且压低身形</b></div>
-      <div class="setRow"><span>海克斯强化</span><b>${Game.noHex ? '⛔ 本模式已禁用' + (Game.cfg && Game.cfg.ranked ? '（排位赛）' : '') : (Object.keys(p.hexStacks || {}).length + ' 种 · 三选一能量 ' + (p.hexCharges || 0) + ' 次' + (Game.isTouch ? '（点「海克斯」）' : '（按 Alt，或 1/2/3 直接选）'))}</b></div>
       <div class="setRow"><span>战斗视角（${Game.isTouch ? '左上角按钮' : 'V'}）</span><div class="mini"><button class="miniB${!G.S.settings.thirdPerson ? ' on' : ''}" data-act="setView" data-val="0">第一人称</button><button class="miniB${G.S.settings.thirdPerson ? ' on' : ''}" data-act="setView" data-val="1">第三人称</button></div></div>
-      <div class="miniNote" style="margin-top:8px">🔒 自动寻路 / 自动战斗 / 智能战斗 / 智能开镜 / 自动射击 / 自动拾取掉落武器默认全部关闭，且<b>只能在大厅「设置」中手动开启或关闭</b>，游戏内不提供自动开关。${Game.isTouch ? '左摇杆移动，右半屏滑动瞄准；左侧按钮切换第一/第三人称，右侧「半蹲 / 趴下 / 滑铲」按钮切换姿态与滑铲（其他角色也会滑铲），右侧「💉」按钮打针回血（每次复活 3 次，其他角色脱战残血也会自己打针）。' : 'WASD 移动 · 鼠标瞄准 · 左键开火 · 右键开镜 · R 换弹 · 4 打针回血（每次复活 3 次，所有角色都会用）· 空格跳跃 / 面对矮障碍自动翻越 · 左 Shift 双手抱枪冲刺 / 左 Ctrl 单手举枪冲刺 · 按住任一冲刺键 + C 滑铲（滑铲中按空格可滑铲跳）· 单独 C 蹲下 · Z 趴下 · 1/2/3 或鼠标滚轮切枪 · F 拾起更换武器 / 上下车 · G 手雷 · Q 战术弹 · E 连杀奖励 · X 扫描 · V 切换第一/第三人称 · 长按 Tab 战况（松开即关）· J 团队聊天 / K 全部聊天（回车发送 / Esc 取消）· 按 Alt 海克斯三选一（1/2/3 选择）。触屏 / 双击 W 冲刺仍自动交替「单手举枪 / 双手抱枪」两套动作；PC 左 Shift 固定双手抱枪、左 Ctrl 固定单手举枪。'}</div>`;
+      <div class="miniNote" style="margin-top:8px">🔒 自动寻路 / 自动战斗 / 智能战斗 / 智能开镜 / 自动射击 / 自动拾取掉落武器默认全部关闭，且<b>只能在大厅「设置」中手动开启或关闭</b>，游戏内不提供自动开关。${Game.isTouch ? '左摇杆移动，右半屏滑动瞄准；左侧按钮切换第一/第三人称，右侧「半蹲 / 趴下 / 滑铲」按钮切换姿态与滑铲（其他角色也会滑铲），右侧「💉」按钮打针回血（每次复活 3 次，其他角色脱战残血也会自己打针）。' : 'WASD 移动 · 鼠标瞄准 · 左键开火 · 右键开镜 · R 换弹 · 4 打针回血（每次复活 3 次，所有角色都会用）· 空格跳跃 / 面对矮障碍自动翻越 · 左 Shift 双手抱枪冲刺 / 左 Ctrl 单手举枪冲刺 · 按住任一冲刺键 + C 滑铲（滑铲中按空格可滑铲跳）· 单独 C 蹲下 · Z 趴下 · 1/2/3 或鼠标滚轮切枪 · F 拾起更换武器 / 上下车 · G 手雷 · Q 战术弹 · E 连杀奖励 · X 扫描 · V 切换第一/第三人称 · 长按 Tab 战况（松开即关）· J 团队聊天 / K 全部聊天（回车发送 / Esc 取消）。触屏 / 双击 W 冲刺仍自动交替「单手举枪 / 双手抱枪」两套动作；PC 左 Shift 固定双手抱枪、左 Ctrl 固定单手举枪。'}</div>`;
     this.openModal('暂停', '战斗已暂停', body, [
       { label: '继续战斗', fn: () => this.closeModal() },
       { label: '玩家资料', cls: 'ghost', fn: () => this.openProfile() },
@@ -4389,25 +4320,6 @@ const UI = G.UI = {
     // 小地图
     this.mmT -= dt;
     if (this.mmT <= 0) { this.mmT = 0.07; this.drawMinimap(); this.setText('mmMode', G_.mdef.short); this.setText('mmCoord', Math.round(p.pos.x) + ',' + Math.round(p.pos.z)); }
-    // 第 7 批：海克斯强化 HUD（持有图标 / 三选一能量 / 按钮高亮）
-    const hb = this.$('btnHex'), hh = this.$('hexHud');
-    if (hb) {
-      if (G_.noHex) {   // 第 25 批：爆破 / 军备竞赛隐藏海克斯按钮
-        if (hb.style.display !== 'none') hb.style.display = 'none';
-        hb.classList.remove('ready'); hb._hot = false;
-      } else {
-        if (hb.style.display === 'none') hb.style.display = '';
-        const hot = (p.hexCharges || 0) > 0;
-        const info = hot ? '◈ 海克斯三选一 ×' + p.hexCharges : '◈ 海克斯';
-        if (hb._t !== info) { hb._t = info; hb.textContent = info; }
-        if (hb._hot !== hot) { hb._hot = hot; hb.classList.toggle('ready', hot); }
-      }
-    }
-    if (hh) {
-      const ids = Object.keys(p.hexStacks || {});
-      const txt = G_.noHex ? '海克斯：⛔ 本模式已禁用（' + (G_.cfg && G_.cfg.ranked ? '排位赛' : (G_.mode === 'melee' ? '近战对决' : G_.mode === 'pistol' ? '手枪对决' : G_.mode === 'roulette' ? '轮盘大乱斗' : '爆破 / 军备竞赛')) + '统一规则）' : (ids.length ? '海克斯：' + ids.slice(0, 6).map(id => { const h = G.WHEX[id]; return h ? h.icon + (p.hexStacks[id] > 1 ? '×' + p.hexStacks[id] : '') : ''; }).join(' ') + (ids.length > 6 ? ' +' + (ids.length - 6) : '') : '海克斯：本局随机强化待触发');
-      if (hh._t !== txt) { hh._t = txt; hh.textContent = txt; }
-    }
     this.syncStanceBtns();
     // 自动按钮状态
     this.syncAutoButtons();

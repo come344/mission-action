@@ -62,8 +62,8 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
       chk(tag + ' ' + s.name + '：顶部改成分三组（蓝隼 / 赤焰 / 沙暴，三块等宽可见）', g3.length === 3 && /蓝隼/.test(g3[0].txt) && /赤焰/.test(g3[1].txt) && /沙暴/.test(g3[2].txt) && g3.every(g => g.w >= 60), t.groups);
       chk(tag + ' ' + s.name + '：不再只显示两组比分（旧 A/B 比分区隐藏）', t.a.disp === 'none' && t.b.disp === 'none', { a: t.a, b: t.b, cls: t.cls });
       chk(tag + ' ' + s.name + '：三组比分条完整在屏内不越界', g3.length === 3 && g3[0].l >= 0 && g3[2].rt <= t.vw - 4, t.groups);
-      chk(tag + ' ' + s.name + '：顶部三组比分条与海克斯按钮不再重叠', !!t.war && !!t.btn && t.btn.t >= t.war.b - 1, { war: t.war, btn: t.btn });
-      chk(tag + ' ' + s.name + '：海克斯按钮与海克斯状态条不重叠', !!t.btn && !!t.hex && t.hex.t >= t.btn.b - 1, { btn: t.btn, hex: t.hex });
+      chk(tag + ' ' + s.name + '：顶部三组比分条与海克斯按钮不再重叠（第113批按钮已删除）', !!t.war && t.btn === null, { war: t.war, btn: t.btn });
+      chk(tag + ' ' + s.name + '：海克斯状态条已删除（无残留 HUD）', t.hex === null, { hex: t.hex });
       chk(tag + ' ' + s.name + '：目标文字不再重复三队比分（比分只出现在三组条上）', !/蓝隼\s*\d+\s*:/.test(t.obj) && /目标\s*\d+\s*杀/.test(t.obj), t.obj);
       await b.shot(DIR + 't125b_' + (s.mode === 'war' ? 'war' : 'armor') + '_' + (cfg.m ? 'mb' : 'pc') + '.png');
     }

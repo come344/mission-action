@@ -78,9 +78,9 @@ try {
     // 1) 自动扫描
     p.scanCd=0; p.scanT=0; g.playerAutoAssist(0.016,0,0);
     const rScan={cd:+p.scanCd.toFixed(1),t:+p.scanT.toFixed(1)};
-    // 2) 自动海克斯
-    p.hexStacks={}; p.hexPicks=0; p.hexCharges=1; p.hexAutoAt=0; g.playerAutoAssist(0.016,0,0);
-    const rHex={picks:p.hexPicks,charges:p.hexCharges,keys:Object.keys(p.hexStacks).length};
+    // 2) 第 113 批：海克斯系统已删除（智能战斗不再产生任何海克斯）
+    g.playerAutoAssist(0.016,0,0);
+    const rHex={picks:p.hexPicks||0,charges:p.hexCharges||0,keys:p.hexStacks?Object.keys(p.hexStacks).length:-1};
     // 3) 自动打针
     p.medUses=3; p.medT=0; p.hp=20; g.playerAutoAssist(0.016,0,0);
     const rMed={medUses:p.medUses,medT:+p.medT.toFixed(2)}; p.medT=0; p.hp=p.maxHp;
@@ -109,7 +109,7 @@ try {
     return {rScan,rHex,rMed,rReload,rSwitch,rMelee,rNade,rSlide,rCrouch,rStand};
   })())`));
   chk('玩家智能战斗：自动脉冲扫描（40s 冷却 / 标记 7s）', smart.rScan.cd >= 39 && smart.rScan.cd <= 40 && smart.rScan.t >= 6.5 && smart.rScan.t <= 7, smart.rScan);
-  chk('玩家智能战斗：自动海克斯三选一（消耗充能并提升已选次数）', smart.rHex.picks === 1 && smart.rHex.charges === 0 && smart.rHex.keys >= 1, smart.rHex);
+  chk('玩家智能战斗：海克斯系统已删除（不再自动三选一 / 不持有强化）', smart.rHex.picks === 0 && smart.rHex.charges === 0 && smart.rHex.keys === -1, smart.rHex);
   chk('玩家智能战斗：残血自动打针（消耗次数并进入注射动作）', smart.rMed.medUses === 2 && smart.rMed.medT > 0.5, smart.rMed);
   chk('玩家智能战斗：低弹匣且无目标时自动换弹', smart.rReload.reloading === true && smart.rReload.mag < smart.rReload.wmag, smart.rReload);
   chk('玩家智能战斗：主武器空弹自动切到有弹药槽位', smart.rSwitch.pending === 1 || smart.rSwitch.slot === 1, smart.rSwitch);
@@ -146,8 +146,8 @@ try {
 
   await setPaused(false);
   // ---------- 5. 人机：海克斯 / 扫描 / 投掷 / 近战 / 两套冲刺动作 ----------
-  const botInit = J(await p.ev(`JSON.stringify((()=>{ const g=G.Game; const bs=g.actors.filter(a=>a.isBot); return {n:bs.length, hexed:bs.filter(b=>b.hexStacks&&Object.keys(b.hexStacks).length>=1&&b.hexPicks>=1).length, nade:bs.every(b=>b.nadeSkill===true), tac:bs.every(b=>b.tacSkill===true)}; })())`));
-  chk('人机开局：每名敌人随机 1 个海克斯强化（非禁用模式），且全部具备致命雷 / 战术弹能力', botInit.n > 0 && botInit.hexed >= botInit.n - 1 && botInit.nade && botInit.tac, botInit);
+  const botInit = J(await p.ev(`JSON.stringify((()=>{ const g=G.Game; const bs=g.actors.filter(a=>a.isBot); return {n:bs.length, hexed:bs.filter(b=>b.hexStacks&&Object.keys(b.hexStacks).length>=1).length, skilled:bs.filter(b=>b.botSkills&&(b.botSkills.skillB||b.botSkills.skillG||b.botSkills.skillR)).length, nade:bs.every(b=>b.nadeSkill===true), tac:bs.every(b=>b.tacSkill===true)}; })())`));
+  chk('人机开局：每名敌人随机获得枪械技能（非禁用模式）、无海克斯，且全部具备致命雷 / 战术弹能力', botInit.n > 0 && botInit.hexed === 0 && botInit.skilled >= Math.max(1, botInit.n - 2) && botInit.nade && botInit.tac, botInit);
   const botSmart = J(await p.ev(`JSON.stringify((()=>{
     const g=G.Game,p=g.player,b=window._tb; const R=Math.random; const origLos=G.losClear; G.losClear=()=>true;
     const _savedPerks=b.perks; b.perks=[];
@@ -155,9 +155,9 @@ try {
     // 扫描：12m 有敌人
     b.team=1; b.pos.set(p.pos.x+12,0,p.pos.z); b.scanCd=0; b.scanT=0; b.lethalCd=99; b.tacCd=99; b.streakCd=99; b.botStreaks=[]; Math.random=()=>0; b.updateBotSkills(0.5,true,p); Math.random=R;
     const rScan={scanCd:+b.scanCd.toFixed(1), scanT:+b.scanT.toFixed(1)};
-    // 海克斯自动选取（有充能）
-    b.hexCharges=1; b.hexPicks=1; b.hexAutoAt=0; b.scanCd=99; Math.random=()=>0; b.updateBotSkills(0.2,true,p); Math.random=R;
-    const rHex={picks:b.hexPicks, charges:b.hexCharges, stacks:Object.keys(b.hexStacks).length};
+    // 第 113 批：海克斯自动选取已删除
+    b.scanCd=99; Math.random=()=>0; b.updateBotSkills(0.2,true,p); Math.random=R;
+    const rHex={picks:b.hexPicks||0, charges:b.hexCharges||0, stacks:b.hexStacks?Object.keys(b.hexStacks).length:-1, skill:!!b.botSkills};
     // 致命雷 + 战术弹
     b._pendThrow=null; b.lethalCd=0; b.tacCd=99; Math.random=()=>0; b.updateBotSkills(0.2,true,p); Math.random=R;
     const rLethal={has:!!b._pendThrow, lethal:!!(b._pendThrow&&b._pendThrow.lethal), cd:+b.lethalCd.toFixed(0)};
@@ -182,7 +182,7 @@ try {
     return {rScan,rHex,rLethal,rTac,rMelee,styleSeq:[st0,stay0,st1],p0,p1};
   })())`));
   chk('人机智能战斗：12m 敌人触发脉冲扫描（40s 冷却）', botSmart.rScan.scanCd === 40 && botSmart.rScan.scanT === 7, botSmart.rScan);
-  chk('人机智能战斗：有海克斯充能后自动选取随机强化', botSmart.rHex.picks >= 2 && botSmart.rHex.charges === 0, botSmart.rHex);
+  chk('人机智能战斗：不获得海克斯强化，仅保留随机枪械技能', botSmart.rHex.picks === 0 && botSmart.rHex.charges === 0 && botSmart.rHex.stacks === -1 && botSmart.rHex.skill, botSmart.rHex);
   chk('人机智能战斗：中距离自动投致命雷 + 战术弹（蓄力投掷）', botSmart.rLethal.has && botSmart.rLethal.lethal === true && botSmart.rLethal.cd >= 20 && botSmart.rTac.has && botSmart.rTac.lethal === false && botSmart.rTac.cd >= 30, { l: botSmart.rLethal, t: botSmart.rTac });
   chk('人机智能战斗：贴脸且换弹时自动近战补刀', botSmart.rMelee.meleeT > 0.1 && botSmart.rMelee.fireCd >= 0.7, botSmart.rMelee);
   chk('人机冲刺两套动作：每次起跑交替（0 单手举枪 / 1 双手拿枪），持续冲刺时不会每帧乱切', botSmart.styleSeq[0] === 0 && botSmart.styleSeq[1] === 0 && botSmart.styleSeq[2] === 1, botSmart.styleSeq);

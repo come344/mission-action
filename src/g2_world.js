@@ -851,7 +851,7 @@ function pixelGround(base, kind) {
   const snow = kind === 'snow', desert = kind === 'desert', jungle = kind === 'jungle', island = kind === 'island';
   const urban = kind === 'urban' || kind === 'metro' || kind === 'factory' || kind === 'harbor' || kind === 'train';
   const night = kind === 'night';
-  const accent = snow ? 0xf4fbff : desert ? 0xe6cfa0 : jungle ? 0x9fc46a : island ? 0xf2e0b0 : urban ? 0x9aa6b2 : mixColor(base, 0xffffff, 0.25);
+  const accent = snow ? 0xc6d4df : desert ? 0xe6cfa0 : jungle ? 0x9fc46a : island ? 0xf2e0b0 : urban ? 0x9aa6b2 : mixColor(base, 0xffffff, 0.25);
   const aCss = (col, a) => { const v = rgbOf(col); return 'rgba(' + v[0] + ',' + v[1] + ',' + v[2] + ',' + a + ')'; };
   // 底色 + 16×16 铺装格
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -888,8 +888,8 @@ function pixelGround(base, kind) {
   }
   // 主题大块变化
   if (snow) {
-    for (let i = 0; i < 28; i++) { c.fillStyle = cssA(0xffffff, 0.16 + R() * 0.2); c.beginPath(); c.ellipse(R() * W, R() * W, rnd(14, 48) * px, rnd(5, 16) * px, R() * 3, 0, 6.3); c.fill(); }
-    for (let i = 0; i < 14; i++) { c.fillStyle = cssA(0x8fb4d6, 0.14); c.beginPath(); c.ellipse(R() * W, R() * W, rnd(10, 34) * px, rnd(4, 10) * px, R() * 3, 0, 6.3); c.fill(); }
+    for (let i = 0; i < 24; i++) { c.fillStyle = cssA(0xe8f1f7, 0.06 + R() * 0.09); c.beginPath(); c.ellipse(R() * W, R() * W, rnd(14, 48) * px, rnd(5, 16) * px, R() * 3, 0, 6.3); c.fill(); }
+    for (let i = 0; i < 18; i++) { c.fillStyle = cssA(0x4f687c, 0.10 + R() * 0.08); c.beginPath(); c.ellipse(R() * W, R() * W, rnd(10, 34) * px, rnd(4, 10) * px, R() * 3, 0, 6.3); c.fill(); }
   } else if (desert) {
     for (let i = 0; i < 20; i++) {
       const y = R() * W; c.strokeStyle = cssA(0x8a6a3a, 0.12); c.lineWidth = rnd(1.5, 4) * px;
@@ -1028,7 +1028,7 @@ function pixelSky(meta) {
       c.beginPath();
       c.moveTo(bx, HOR); c.lineTo(bx + bw * 0.5, HOR - bh); c.lineTo(bx + bw, HOR); c.closePath(); c.fill();
       if (snow) {
-        c.fillStyle = cssHex(mixColor(sil, 0xffffff, 0.55));
+        c.fillStyle = cssHex(mixColor(sil, 0xdce8f2, 0.30));
         c.beginPath();
         c.moveTo(bx + bw * 0.5, HOR - bh);
         c.lineTo(bx + bw * 0.38, HOR - bh * 0.62);
@@ -1131,8 +1131,8 @@ function skyClouds2D(meta, S) {
   // 每片云独立材质（颜色/透明度/倾角不同），贴图共享一张 → 显存只有一张 96×48
   for (let i = 0; i < n; i++) {
     const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: true });
-    mat.color.setHex(overcast ? 0xd9dfe4 : mixColor(meta.sky, 0xffffff, 0.78));
-    mat.opacity = overcast ? (0.70 + R() * 0.16) : (0.68 + R() * 0.18);
+    mat.color.setHex(kind === 'snow' ? 0xaebbc7 : (overcast ? 0xd9dfe4 : mixColor(meta.sky, 0xffffff, 0.78)));
+    mat.opacity = kind === 'snow' ? (0.52 + R() * 0.14) : (overcast ? (0.70 + R() * 0.16) : (0.68 + R() * 0.18));
     const sp = new THREE.Sprite(mat);
     const a = (i / n) * Math.PI * 2 + (R() - 0.5) * 0.55;
     const rad = baseR * (0.82 + R() * 0.32);
@@ -1681,7 +1681,7 @@ function _buildMapInner(mapId, big, opt) {
   // 第 75 批：外围围墙原来是 0x3b4147 的深色混凝土，在大地图（大战场 / 装甲 200×200）上离得远，
   // 整条墙在地平线糊成一条纯黑「虚空带」，看着像没渲染出来。改成随天色提亮的浅色围墙 + 一点环境自发光，
   // 远处读成「雾里的混凝土外墙」，与地面 / 天空自然过渡。
-  const perimCol = meta.kind === 'snow' || meta.kind === 'ski' ? 0xd8e2ea
+  const perimCol = meta.kind === 'snow' || meta.kind === 'ski' ? 0x94a6b5
     : meta.kind === 'night' || meta.kind === 'metro' ? 0x6e7a90
       : mixColor(meta.fog, 0xc9d2d9, 0.62);
   const perimWalls = [
@@ -1724,7 +1724,7 @@ function _buildMapInner(mapId, big, opt) {
   // 灯光
   const hemi = new THREE.HemisphereLight(meta.sky, meta.gnd, 1.05);
   g.add(hemi);
-  const litMap = { metro: [0.55, 0.55], night: [0.56, 0.62], factory: [0.86, 0.36], island: [0.92, 0.3] };
+  const litMap = { metro: [0.55, 0.55], night: [0.56, 0.62], factory: [0.86, 0.36], island: [0.92, 0.3], snow: [0.78, 0.24] };
   const lit = litMap[meta.kind] || [1.0, 0.32];
   const dir = new THREE.DirectionalLight(meta.kind === 'island' ? 0xffd7a8 : 0xffffff, lit[0]);
   dir.position.set(S * 0.5, S * 0.9, S * 0.25);

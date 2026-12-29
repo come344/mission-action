@@ -1729,10 +1729,13 @@ const Game = G.Game = {
     else if (mode === 'pistol') { const _pist = (WMAP[secondary] && WMAP[secondary].cls === '手枪') ? secondary : 'glock'; primary = _pist; secondary = _pist; }   // 第 88 批：手枪对决 —— 主副同为自己背包里的手枪（默认格洛克）
     else if (mode === 'shotgun') { const _sg = (WMAP[primary] && WMAP[primary].cls === '霰弹枪') ? primary : choice(MODE_WEAPON.shotgun); primary = _sg; secondary = _sg; this._shotgunInitId = _sg; }   // 第 94 批：霰弹对决 —— 玩家优先背包霰弹枪，否则随机霰弹枪
     else if (mode === 'roulette') { const _rw = this.rouletteStage(0).wid; primary = _rw; secondary = _rw; }   // 第 104 批：轮盘大乱斗首阶段武器
-    player.setLoadout(primary, secondary, G.S.loadout.melee);
-    // 第 25 批：军备竞赛「统一规则」—— 禁用随机武器 / 随机配件 / 随机瞄具 / 技能 / 海克斯；爆破模式禁用海克斯（技能已由 noSkills 禁用）
-    this.ggFair = (mode === 'gg' || mode === 'melee' || mode === 'shotgun' || mode === 'roulette');   // 第 87/94 批：近战/霰弹对决同样走统一规则（无养成/无被动/100 血/无配件）
-    this.noHex = (mode === 'gg' || mode === 'sd' || mode === 'melee' || mode === 'pistol' || mode === 'shotgun' || mode === 'roulette' || !!this.cfg.ranked);   // 第 88/94 批：手枪/霰弹对决禁海克斯
+    // 第 113 批：爆破组独立 5 号火箭筒槽（狙击/手枪/军备/近战/霰弹/轮盘等限制模式不带）
+    this.ggFair = (mode === 'gg' || mode === 'melee' || mode === 'shotgun' || mode === 'roulette');
+    let _rocket = (G.S.loadout.rocket && WMAP[G.S.loadout.rocket] && WMAP[G.S.loadout.rocket].cls === '火箭筒') ? G.S.loadout.rocket : '';
+    if (!_rocket || _rocket === primary || ['gg','melee','shotgun','roulette','pistol','sniper'].indexOf(mode) >= 0) _rocket = '';
+    if (_rocket && !G.weaponUnlocked(WMAP[_rocket])) _rocket = 'panzerfaust';
+    player.setLoadout(primary, secondary, G.S.loadout.melee, _rocket);
+    this.noHex = true;   // 第 113 批：全部模式永久禁用（旧机制系统已删除）
     if (this.ggFair) {
       player.setSlotAtts(0, []); player.setSlotAtts(1, []);
       player.setSlotOptic(0, this.ggOptic(primary));
@@ -1743,6 +1746,10 @@ const Game = G.Game = {
       player.setSlotAtts(1, G.gunsmithAtts(secondary));
       player.setSlotOptic(0, G.gunsmithOptic(primary));
       player.setSlotOptic(1, G.gunsmithOptic(secondary));
+      if (_rocket) {
+        player.setSlotAtts(3, G.gunsmithAtts(_rocket));
+        player.setSlotOptic(3, G.gunsmithOptic(_rocket));
+      }
     }
     this.startAtts = { main: player.slotAtts[0].slice(), sub: player.slotAtts[1].slice() };
     this.startOptics = { main: player.slotOptics[0], sub: player.slotOptics[1], mainName: (player.slotW[0] && player.slotW[0].opticName) || '机瞄', subName: (player.slotW[1] && player.slotW[1].opticName) || '机瞄' };
@@ -1752,23 +1759,16 @@ const Game = G.Game = {
     player.lethalKind = player.lethal;
     player.streaksReady = []; player.kills = 0; player.deaths = 0; player.assists = 0; player.score = 0; player.headshots = 0; player.streak = 0; player.ggLevel = 0;
     player.vehicle = null;
-    // 第 7 批：技能禁用模式标记 + 海克斯强化 / 局外养成初始化
+    // 第 7/113 批：技能禁用模式标记 + 局外养成初始化（旧机制已删除）
     this.noSkills = G.skillsOff(mode);
-    player.hexStacks = {}; player.hexCharges = 0; player.hexPicks = 0; player.hexAutoNext = G.HEX_AUTO_STEP || 14; player.hexKillNext = G.HEX_KILL_STEP || 6; player.hexNextAt = 0; player.hexAutoAt = 0; player.lootHp = 0; player.hexRevive = 0; player._airJumps = 0; player.burnT = 0;
+    player.lootHp = 0; player._airJumps = 0;
     player.slideT = 0; player.slideCd = 0; player._slideVis = 0; player.slideDX = 0; player.slideDZ = -1; player._slideFxT = 0;
     player.mods = G.baseMods(); player.recalcMods();
-    if (this.cfg.ranked) {
-      // 第 40 批：排位统一 100 生命（不吃开局护甲 / 军需官 / 局外生命加成）
-      player.lootHp = 0; player.hexRevive = 0; player.maxHp = 100; player.hp = 100;
-    } else {
-      // 第 8 批：战备护甲强化 → 开局自带护甲生命（可再叠加防弹插板）
-      if (player.mods.startArmor > 0) { player.lootHp = Math.round(player.mods.startArmor); player.recalcMods(); }
-      // 第 9 批：被动「军需官」→ 开局额外 +25 护甲；弹匣 +15% 在 Player.calcRawMods 中处理
-      if (player.perks && player.perks.indexOf('armorer') >= 0) { player.lootHp = Math.round(player.lootHp + 25); player.recalcMods(); }
-    }
+    // 第 113 批：所有模式统一 100 生命（删除旧机制 / 护甲加血后恢复标准生命值）
+    player.lootHp = 0; player.maxHp = 100; player.hp = 100;
     if (this.ggFair) {
       // 第 25 批：军备竞赛统一规则 —— 玩家同样不带局外养成 / 被动 / 护甲加成，双方纯拼 20 级固定武器阶梯
-      player.perks = []; player.mods = G.baseMods(); player.maxHp = 100; player.hp = 100; player.lootHp = 0; player.hexRevive = 0;
+      player.perks = []; player.mods = G.baseMods(); player.maxHp = 100; player.hp = 100; player.lootHp = 0;
       player.equipSlot(0, primary, [], this.ggOptic(primary)); player.equipSlot(1, secondary, [], this.ggOptic(secondary));
       if (player.slot !== 0) player.equipSlot(player.slot, player.slots[player.slot], [], this.ggOptic(player.slots[player.slot]));
       let _mainOptic = this.ggOptic(primary), _mainName = (OPTICS[_mainOptic] || {}).name || '机瞄';
@@ -1796,9 +1796,8 @@ const Game = G.Game = {
       this.startAtts = { main: [], sub: [] };
       this.startOptics = { main: _mainOptic, sub: _mainOptic, mainName: _mainName, subName: _mainName };
     }
-    player.snapshotOwnLoadout(true);   // 第 43 批：记录玩家自有主/副/近战配装（含随机配件与瞄具），拾取武器阵亡后恢复它
-    if (!this.noHex) player.grantHex(G.rollRandomHex(player.mods.luck), true);
-    this.startHex = this.noHex ? null : (Object.keys(player.hexStacks)[0] || null);
+    player.snapshotOwnLoadout(true);   // 第 43/113 批：记录玩家自有主/副/近战/火箭筒配装（含配件与瞄具），拾取武器阵亡后恢复它
+    this.startHex = null;
     this.lastStreakUse = -99; this.lastAutoStreak = -99;
     // 第 26 批：技能节奏锁（玩家个人冷却 + 全场公共锁），每局重置
     this.skillLockUntil = 0; this.globalSkillUntil = 0;
@@ -1816,8 +1815,8 @@ const Game = G.Game = {
       if (this.mode === 'surv') _bcfg.skin = (team === 0) ? undefined : null;
       const b = new Actor(this, _bcfg);
       if (this.ggFair) {
-        // 第 25 批：军备竞赛统一规则 —— 人机不随机强化养成 / 不随机被动 / 不随机配件 / 不随机瞄具，所有人同一起点走 20 级固定武器阶梯
-        b.perks = []; b.mods = G.baseMods(); b.metaLv = null; b.maxHp = 100; b.hp = 100;
+        // 第 25/113 批：统一规则模式人机不带随机强化 / 被动 / 配件 / 技能
+        b.perks = []; b.mods = G.baseMods(); b.metaLv = null; b.maxHp = 100; b.hp = 100; b.botSkills = null;
         b.atts = []; b.optic = this.ggOptic(prof.weapon); b.setWeapon(prof.weapon, [], this.ggOptic(prof.weapon));
       } else {
         // 第 8 / 64 批：其他角色每局随机获得 8~14 项战斗类强化养成，数量与等级随难度 / 角色等级 / 排位段位动态浮动
@@ -1830,13 +1829,8 @@ const Game = G.Game = {
         } catch (e) { }
         // 第 9 批：人机被动 4 件套的开局加成（军需官 +25 生命 / 弹匣 +15%）
         try { b.applyPerkInit(); } catch (e) { }
-        // 第 55 批：智能战斗补全 —— 人机同样拥有海克斯强化（非禁用模式每局随机 1 个开局强化，后续随击杀充能自动选取）
-        if (!this.noHex && (this.mode !== 'surv' || team === 0)) { try { b.grantHex(G.rollRandomHex(0.5), true); b.hexCharges = 0; b.hexAutoAt = 0; } catch (e) { } }   // 第 59 批：生存模式智能队友拥有海克斯
-        if (this.cfg.ranked) {
-          // 第 40 批：排位人机同样固定 100 生命、禁用并清空海克斯
-          b.lootHp = 0; b.maxHp = 100; b.hp = 100;
-          b.hexStacks = {}; b.hexCharges = 0; b.hexPicks = 0; b.hexRevive = 0; b.hexAutoAt = 0;
-        }
+        // 第 113 批：人机每局随机枪械技能（botSkills 已在 Actor 构造时生成），所有模式统一 100 生命
+        b.lootHp = 0; b.maxHp = 100; b.hp = 100;
       }
       if (this.mode === 'roulette') { const _rs0 = this.rouletteStage(0); b.perks = []; b.mods = G.baseMods(); b.metaLv = null; b.maxHp = 100; b.hp = 100; b.lootHp = 0; b.setWeapon(_rs0.wid, [], this.ggOptic(_rs0.wid)); }   // 第 104 批：轮盘大乱斗全员首阶段统一武器
       try { b.markOwnWeapon(); } catch (e) { }   // 第 43 批：记录人机自有武器（拾取武器阵亡后恢复）
@@ -1847,7 +1841,7 @@ const Game = G.Game = {
       return b;
     };
     if (mode === 'surv') {
-      // 第 59 批：生存模式 —— 1 名智能 AI 队友（随机角色 / 随机枪皮肤，可用技能、连杀、投掷物与海克斯）
+      // 第 59 批：生存模式 —— 1 名智能 AI 队友（随机角色 / 随机枪皮肤，可用技能、连杀与投掷物）
       roster.allies.forEach((prof) => { const b = mk(prof, 0, DIFFS[clamp(diffIdx + 1, 0, 3)]); b.isSurvAlly = true; this.survAlly = b; });
     }
     else if (this.ffa) {
@@ -1921,10 +1915,11 @@ const Game = G.Game = {
       const w0 = player.slotW[0], w1 = player.slotW[1];
       const fmtGs = w => w ? ((w.attName ? w.attName : '原厂') + '（' + (w.opticName || '机瞄') + '）') : '—';
       if (this.ggFair) {
-        const _fairTip = this.mode === 'gg' ? '⚔ 军备竞赛统一规则 → 固定武器 · 固定瞄具 · 禁用一切配件与强化' : this.mode === 'roulette' ? '🎡 轮盘大乱斗 → 每 20 秒全员同步换同一把随机武器 · 100 生命 · 禁技能/海克斯/被动/配件' : (this.mode === 'shotgun' ? '🔫 霰弹对决统一规则 → 仅霰弹枪 · 100 生命 · 禁用技能/海克斯/被动' : '🔪 近战对决统一规则 → 随机近战 · 无养成/被动/配件');
+        const _fairTip = this.mode === 'gg' ? '⚔ 军备竞赛统一规则 → 固定武器 · 固定瞄具 · 禁用一切配件与强化' : this.mode === 'roulette' ? '🎡 轮盘大乱斗 → 每 20 秒全员同步换同一把随机武器 · 100 生命 · 禁技能/被动/配件' : (this.mode === 'shotgun' ? '🔫 霰弹对决统一规则 → 仅霰弹枪 · 100 生命 · 禁用技能/被动' : '🔪 近战对决统一规则 → 随机近战 · 无养成/被动/配件');
         setTimeout(() => { try { G.UI.toast(_fairTip); } catch (e) {} }, 2900);
       } else {
-        const gsTxt = '🔧 本局改装 → 主武器：' + (w0 && w0.name ? w0.name : '') + ' · ' + fmtGs(w0) + '　副武器：' + (w1 && w1.name ? w1.name : '') + ' · ' + fmtGs(w1);
+        const w3 = player.slotW[3];
+        const gsTxt = '🔧 本局改装 → 主武器：' + (w0 && w0.name ? w0.name : '') + ' · ' + fmtGs(w0) + '　副武器：' + (w1 && w1.name ? w1.name : '') + ' · ' + fmtGs(w1) + (w3 ? '　5号火箭筒：' + w3.name + ' · ' + fmtGs(w3) : '');
         setTimeout(() => { try { G.UI.toast(gsTxt); } catch (e) {} }, 2900);
       }
     }
@@ -2042,14 +2037,8 @@ const Game = G.Game = {
       this.keys[e.code] = true;
       const p = this.player;
       const ui = G.UI;
-      const isAlt = (e.code === 'AltLeft' || e.code === 'AltRight' || e.key === 'Alt');
       if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
-      if (isAlt) e.preventDefault();
-      // 第 12 批：海克斯三选一快捷键 1 / 2 / 3（弹窗打开时生效）
-      if (ui && ui.modalOpen && ui.hexOpen && /^(Digit|Numpad)[123]$/.test(e.code)) {
-        e.preventDefault(); if (!e.repeat) ui.pickHexByIndex(parseInt(e.code.slice(-1), 10) - 1); return;
-      }
-      // 第 100 批：~ 配装组选择界面打开时，1–4 数字键直接选择对应配装组
+      // // 第 100 批：~ 配装组选择界面打开时，1–4 数字键直接选择对应配装组
       if (ui && ui.modalOpen && ui.groupPickerOpen && /^(Digit|Numpad)[1-4]$/.test(e.code)) {
         e.preventDefault(); if (!e.repeat && ui.chooseBattleGroupByIndex) ui.chooseBattleGroupByIndex(parseInt(e.code.slice(-1), 10) - 1); return;
       }
@@ -2073,7 +2062,7 @@ const Game = G.Game = {
       if (e.code === 'Backquote' || e.key === '~' || e.key === '`') {
         e.preventDefault();
         if (ui && ui.modalOpen) {
-          if (ui.groupPickerOpen) ui.closeModal();   // 再按 ~ 关闭配装组界面（不误关暂停/海克斯等其他弹窗）
+          if (ui.groupPickerOpen) ui.closeModal();   // 再按 ~ 关闭配装组界面（不误关暂停等其他弹窗）
           return;
         }
         if (ui && ui.openLoadoutGroupPicker) ui.openLoadoutGroupPicker();
@@ -2089,12 +2078,12 @@ const Game = G.Game = {
         const vslot = /^(?:Digit|Numpad)([123])$/.exec(e.code);
         if (vslot) { e.preventDefault(); this.selectVehicleWeapon(p.vehicle, parseInt(vslot[1], 10)); return; }
       } else {
-        // 第 112 批：火箭筒改为 5 号键；1 号键不再选择火箭筒槽位
+        // 第 113 批：1 号主武器 / 2 号副武器 / 3 号近战 / 5 号独立火箭筒槽（仅爆破组）
         if (e.code === 'Digit5' || e.code === 'Numpad5') {
-          const _ri = (p.slots || []).findIndex(w => G.WMAP[w] && G.WMAP[w].cls === '火箭筒');
-          if (_ri >= 0) { e.preventDefault(); p.switchWeapon(_ri); return; }
+          const _w3 = G.WMAP[p.slots && p.slots[3]];
+          if (_w3 && _w3.cls === '火箭筒') { e.preventDefault(); p.switchWeapon(3); return; }
         }
-        if (e.code === 'Digit1') { const _w0 = G.WMAP[p.slots && p.slots[0]]; if (!(_w0 && _w0.cls === '火箭筒')) p.switchWeapon(0); }
+        if (e.code === 'Digit1') p.switchWeapon(0);
         if (e.code === 'Digit2') p.switchWeapon(1);
         if (e.code === 'Digit3') p.switchWeapon(2);
       }
@@ -2132,8 +2121,6 @@ const Game = G.Game = {
       // 第 91 批：左 Shift = 双手抱枪冲刺（sprintStyle=1），左 Ctrl = 单手举枪冲刺（sprintStyle=0）；滑铲改由冲刺键 + C 触发
       if (e.code === 'ShiftLeft' && !this.playerLocked && p.alive && !p.vehicle) { this.input.sprintShift = true; this.input.sprintHeld = true; this.input.sprintStyle = 1; return; }
       if (e.code === 'ControlLeft' && !this.playerLocked && p.alive && !p.vehicle) { e.preventDefault(); this.input.sprintCtrl = true; this.input.sprintHeld = true; this.input.sprintStyle = 0; return; }
-      // 第 12 批：海克斯三选一改为 Alt 键呼出（原 H 键位偏远）；呼出时主动释放鼠标指针
-      if (isAlt) { if (!ui.modalOpen && !this.playerLocked) { if (this.noHex) G.UI.toast('⛔ ' + (this.cfg.ranked ? '排位赛' : (this.mode === 'melee' ? '近战对决' : this.mode === 'pistol' ? '手枪对决' : this.mode === 'shotgun' ? '霰弹对决' : '爆破 / 军备竞赛模式')) + '已禁用海克斯强化'); else ui.openHexChoice(); } return; }
       if (e.code === 'KeyV') this.toggleView();
       if (e.code === 'KeyF') {
         // 第 100 批：阵亡等待复活（3 秒）期间按 F 立即复活；不影响观战切人 / 正常拾取 / 上下车
@@ -2186,8 +2173,9 @@ const Game = G.Game = {
       if (G.UI && G.UI.modalOpen) return;
       e.preventDefault();
       if (p.medT > 0 || e.deltaY === 0) return;
-      const dir = e.deltaY > 0 ? 1 : 2;
-      p.switchWeapon((p.slot + dir) % 3);
+      const _sn = Math.max(1, (p.slots && p.slots.length) || 3);
+      const dir = e.deltaY > 0 ? 1 : _sn - 1;
+      p.switchWeapon((p.slot + dir) % _sn);
     }, { passive: false });
     cv.addEventListener('mousedown', e => {
       if (this.state !== 'battle' || this.paused) return;
@@ -2220,7 +2208,7 @@ const Game = G.Game = {
       const p = this.player; if (!p || !p.alive || this.playerLocked) return;
       const locked = document.pointerLockElement === cv;
       if (!locked && !this.mouseDown && !this.mouseRight) return;
-      // 刚锁定/解锁（如海克斯、设置关闭后重新锁定）浏览器可能合成一帧巨大 movementX/Y，直接丢弃避免镜头瞬间甩飞
+      // 刚锁定/解锁（如设置关闭后重新锁定）浏览器可能合成一帧巨大 movementX/Y，直接丢弃避免镜头瞬间甩飞
       if (locked && this._plChangeT && performance.now() - this._plChangeT < 140) return;
       let mx = e.movementX || 0, my = e.movementY || 0;
       if (!Number.isFinite(mx) || !Number.isFinite(my)) return;
@@ -2450,7 +2438,7 @@ const Game = G.Game = {
           else { wx = dx / d; wz = dz / d; }
         }
       }
-      // 第 39/55 批：智能战斗 / 自动战斗全部自动行为（自动切枪 / 投雷 / 连杀 / 海克斯 / 自动打针 / 滑铲 / 战术弹 / 换弹 / 近战 / 蹲姿 / 扫描）
+      // 第 39/55/113 批：智能战斗 / 自动战斗全部自动行为（自动切枪 / 投雷 / 连杀 / 自动打针 / 滑铲 / 战术弹 / 换弹 / 近战 / 蹲姿 / 扫描）
       if (p.smart || p.autoBattle) this.playerAutoAssist(dt, wx, wz);
     }
     if (!autoMove && (p.smart || p.autoBattle) && p.alive && !this.frozenAI && !p.vehicle) this.playerAutoAssist(dt, 0, 0);
@@ -2489,7 +2477,7 @@ const Game = G.Game = {
       if (p.onGround && p.slideT <= 0 && p.slideCd <= 0 && p.switchT <= 0) this.startSlide(p, wx, wz);
     }
     let spd = 4.9 * (w.mob || 1) * (p.mods ? p.mods.speed : 1) * p.stanceSpeedMul();
-    if (p.isPlayer && G.playerSkillOn && G.playerSkillOn(p, 'light')) spd *= 1.10;   // 第 111 批：蓝色技能「轻装上阵」移速 +10%
+    if (G.playerSkillOn && G.playerSkillOn(p, 'light')) spd *= 1.10;   // 第 111 批：蓝色技能「轻装上阵」移速 +10%
     const _pm = p.mods || {};   // 第 104 批：新增机动类强化
     if (p.perks.includes('sprint')) spd *= 1.13;
     if (p.perks.includes('runner') && p.adsK < 0.4) spd *= 1.15;
@@ -2576,8 +2564,7 @@ const Game = G.Game = {
       const rp = G.capsuleResolve(this.map, p.pos.x, p.pos.z, p.yaw, G.PRONE_HALF, G.PRONE_R);
       p.pos.x = rp.x; p.pos.z = rp.z;
     }
-    // 跳跃 & 重力（第 12 批：海克斯机制「相位跳跃」提供空中跳，每层 +1 段）
-    const _hsp = p.hexStacks || {};
+    // 跳跃 & 重力
     const _wantJump = this.input.jump || this.keys['Space'];
     // 第 42 批：障碍前按空格自动翻越（优先于普通跳跃 / 滑铲跳；高墙或过厚障碍仍走普通跳跃）
     if (_wantJump && p.onGround && p.vaultT <= 0 && p.vaultCd <= 0 && p.medT <= 0) {
@@ -2597,12 +2584,6 @@ const Game = G.Game = {
     if (_wantJump && p.onGround) {
       if (p.stance !== 'stand') { p.setStance('stand'); this.input.jump = false; sfx('step'); }
       else { p.vy = 5.5 * (p.perks.includes('runner') ? 1.12 : 1); p.onGround = false; this.input.jump = false; sfx('step'); }
-    } else if (this.input.jump && !p.onGround && (_hsp.double_jump || 0) > (p._airJumps || 0)) {
-      p._airJumps = (p._airJumps || 0) + 1; p.vy = 5.6; this.input.jump = false;
-      FX.burst(p.pos.x, p.pos.y + 0.1, p.pos.z, 14, 0x63e2ff, 3.4, 0.08, 0.35, { up: 0.4 });
-      FX.flash(p.pos.x, p.pos.y + 0.15, p.pos.z, 1.4, 0.2, 0x63e2ff);
-      sfx('skill');
-      if (G.UI && G.UI.toast) G.UI.toast('⇪ 相位跳跃 ' + p._airJumps + '/' + _hsp.double_jump);
     } else if (this.input.jump && !p.onGround) { this.input.jump = false; }
     if (!p.onGround || p.pos.y > 0) {
       p.vy -= 17 * dt; p.pos.y += p.vy * dt;
@@ -2615,7 +2596,7 @@ const Game = G.Game = {
     const fireAutoOn = p.autoBattle || !!p.smartFireEn;
     const wantAds = (p.adsHeld || (p.smartADS && adsAutoOn)) && !p.reloading && p.switchT <= 0 && !w.melee && p.medT <= 0;
     const adsBefore = p.adsK;
-    p.adsK = lerp(p.adsK, wantAds ? 1 : 0, Math.min(1, dt * 11 * ((p.mods && p.mods.ads) || 1) * (p.perks && p.perks.includes('sleight') ? 1.10 : 1) * (G.weaponFeel ? G.weaponFeel(w).ads : 1) * ((p.isPlayer && G.playerSkillOn && G.playerSkillOn(p, 'quickaim')) ? 1.25 : 1)));   // 第 59/60/111 批：战术速拔 + 技能「快速瞄准」开镜 +25%
+    p.adsK = lerp(p.adsK, wantAds ? 1 : 0, Math.min(1, dt * 11 * ((p.mods && p.mods.ads) || 1) * (p.perks && p.perks.includes('sleight') ? 1.10 : 1) * (G.weaponFeel ? G.weaponFeel(w).ads : 1) * ((G.playerSkillOn && G.playerSkillOn(p, 'quickaim')) ? 1.25 : 1)));   // 第 59/60/111 批：战术速拔 + 技能「快速瞄准」开镜 +25%
     if (adsBefore < 0.5 && p.adsK >= 0.5 && !w.melee) sfx('scope');   // 开镜音效
     // 开火（第 6 批：自动射击受独立开关 smartFireEn 控制）
     const wantFire = (p.fireHeld || (smartOn && fireAutoOn && p.smartTarget && p.smartFire && p.smartTarget.alive)) && p.medT <= 0;
@@ -2633,14 +2614,12 @@ const Game = G.Game = {
       }
     }
   },
-  /* 第 39/55 批：智能战斗 / 自动战斗共用全部自动行为 —— 切枪、投雷、连杀、海克斯、自动打针、
+  /* 第 39/55/113 批：智能战斗 / 自动战斗共用全部自动行为 —— 切枪、投雷、连杀、自动打针、
      自动战术投掷、自动换弹、自动近战、自动滑铲、自动蹲姿、自动脉冲扫描 */
   playerAutoAssist(dt, wx, wz) {
     const p = this.player; if (!p || !p.alive || p.vehicle || this.frozenAI) return;
     const tg = p.smartTarget && p.smartTarget.alive ? p.smartTarget : null;
     const td = tg ? dist2(p.pos.x, p.pos.z, tg.pos.x, tg.pos.z) : 99999;
-    // 海克斯自动三选一（有能量且未满 8 次，每 16 秒自动领一次）
-    if (!this.noHex && p.hexCharges > 0 && (p.hexPicks || 0) < (G.HEX_MAX_PICKS || 8) && this.time >= (p.hexAutoAt || 0)) { p.hexCharges--; p.grantHex(G.rollRandomHex(p.mods.luck)); p.hexAutoAt = this.time + 16; }
     // 自动脉冲扫描（冷却好且附近存在敌人时无提示自动释放，标记 7 秒）
     if (!this.noSkills && p.scanCd <= 0 && p.scanT <= 0 && p.medT <= 0) {
       let nearE = false;
@@ -2896,52 +2875,15 @@ const Game = G.Game = {
     return losClear(this.map.colliders, eye, tgt);
   },
   /* ---------------- 玩家开火 ---------------- */
-  /* 第 12 批：海克斯机制 —— 命中附加（液氮减速 / 燃焰点燃 / 连锁电弧） */
-  hexOnHit(p, o, dmg, stacks) {
-    if (this.noHex) return;   // 第 25 批：爆破 / 军备竞赛禁用海克斯
-    if (!o || !o.alive) return;
-    if (stacks.slow_round > 0) {
-      const lv = stacks.slow_round;
-      o.applySlow(1.2 + 0.5 * (lv - 1), Math.max(0.3, 0.62 - 0.08 * (lv - 1)));
-      FX.burst(o.pos.x, o.pos.y + 1.0, o.pos.z, 3, 0x8fe6ff, 1.4, 0.06, 0.35, { up: 0.8 });
-    }
-    if (stacks.flame_round > 0) {
-      const was = (o.burnT || 0) > 0;
-      o.burnT = Math.max(o.burnT || 0, 3 + (stacks.flame_round - 1) * 1.0);
-      o.burnBy = p; if (!was) o.burnTick = 0.5;
-    }
-    const jumps = stacks.chain_lightning || 0;
-    if (jumps > 0) {
-      const hitIds = [o]; let prev = o; const base = dmg * 0.45;
-      for (let j = 0; j < jumps; j++) {
-        let next = null, nd = 49;
-        for (const e of this.actors) {
-          if (!e.alive || !this.isEnemy(p, e) || hitIds.indexOf(e) >= 0) continue;
-          const dd = dist2(prev.pos.x, prev.pos.z, e.pos.x, e.pos.z);
-          if (dd <= 49 && dd < nd) { nd = dd; next = e; }
-        }
-        if (!next) break;
-        FX.tracer(prev.pos.x, prev.pos.y + 1.1, prev.pos.z, next.pos.x, next.pos.y + 1.1, next.pos.z, 0x7fd2ff, 0.085);
-        FX.burst(next.pos.x, next.pos.y + 1.1, next.pos.z, 6, 0x9fe4ff, 3.2, 0.07, 0.3, {});
-        hitIds.push(next);
-        next.takeDamage(base, p, { weapon: 'hex_chain' });
-        prev = next;
-      }
-      if (hitIds.length > 1) sfx('zap');
-    }
-  },
   playerShoot() {
     const p = this.player, w = p.wdef;
     this._lensFlash = Math.max(this._lensFlash || 0, 0.09);   // 第 66 批：枪口火光轻微照亮镜片灰尘
     const _trS = G.weaponTrait(w);   // 第 43 批：当前武器特性
-    const stacks = p.hexStacks || {};
     p.lastFireT = this.time; p.syncSlot();
     const origin = { x: p.pos.x, y: p.pos.y + (p.eyeH || 1.56) + 0.06 + Math.sin(p.bobT * 2) * 0.02, z: p.pos.z };
     const spread = p.curSpreadDeg() * DEG;
-    // 第 12 批：海克斯「双发齐射」每次射击额外多 1 发（每层 +1），不额外耗弹
-    const extraShots = (stacks.twin_shot || 0);
-    const pellets = (w.pellets || 1) + extraShots;
-    const pierceMax = stacks.pierce || 0;
+    const pellets = (w.pellets || 1);
+    const pierceMax = 0;
     const maxRange = w.pellets ? 38 : 220;
     let yaw0 = p.yaw + p.kickYaw, pitch0 = p.pitch + p.kick;
     const tp = !!G.S.settings.thirdPerson;
@@ -2958,7 +2900,7 @@ const Game = G.Game = {
       const dir = dirFromAngles(yw, pt);
       const wall = rayWorld(this.map.colliders, origin, dir, maxRange);
       const maxT = wall ? wall.t : maxRange;
-      // 第 12 批：海克斯「贯穿弹道」—— 沿弹道收集多个敌人并逐一结算（不衰减）
+      // 沿弹道收集敌人，按最近目标结算
       const cands = [];
       for (const o of this.actors) {
         if (o === p || !o.alive || !this.isEnemy(p, o)) continue;
@@ -2986,7 +2928,7 @@ const Game = G.Game = {
         for (const best of hits) {
           const hx = origin.x + dir.x * best.t, hy = origin.y + dir.y * best.t, hz = origin.z + dir.z * best.t;
           // 第 111 批：红色技能「致命一击」—— 玩家子弹 30% 概率伤害翻倍
-          const _lethalMul = (!w.melee && !w.rocket && p.isPlayer && G.playerSkillOn && G.playerSkillOn(p, 'lethal') && Math.random() < 0.30) ? 2 : 1;
+          const _lethalMul = (!w.melee && !w.rocket && G.playerSkillOn && G.playerSkillOn(p, 'lethal') && Math.random() < 0.30) ? 2 : 1;
           if (best.veh) {
             const v = best.veh; if (!v.alive) continue;
             const vd = w.dmg * falloff(w, best.t) * (p.mods ? p.mods.dmg : 1) * (w.rocket ? 1.6 : 0.5) * weaponTraitDmgMul(w, best.t) * G.metaWeaponMul(p.mods, w) * G.metaDistMul(p.mods, best.t) * G.metaLowHpMul(p, 'lowHpDmg') * _lethalMul;
@@ -2997,7 +2939,7 @@ const Game = G.Game = {
           const _wasAlive = o.alive;
           const dmg = w.dmg * falloff(w, best.t) * sniperRangeMul(w, best.t) * (p.mods ? p.mods.dmg : 1) * weaponTraitDmgMul(w, best.t) * G.metaWeaponMul(p.mods, w) * G.metaDistMul(p.mods, best.t) * G.metaLowHpMul(p, 'lowHpDmg') * (best.head ? 1.8 * weaponTraitHeadMul(w) * (p.mods ? p.mods.head : 1) : 1) * ((p.mods && p.mods.crit && Math.random() < p.mods.crit) ? 1.6 * ((p.mods && p.mods.critDmg) || 1) : 1) * _lethalMul;
           const ok = o.takeDamage(dmg, p, { head: best.head, weapon: p.weapon, dist: best.t });
-          if (ok) { anyHit = true; anyDmg += dmg; anyDist = Math.max(anyDist, best.t); if (best.head) anyHead = true; if (_wasAlive && !o.alive) anyKill = true; weaponTraitHit(p, w, o, dmg); FX.burst(hx, hy, hz, 5, 0xb3161b, 2.4 + Math.min(2.4, best.t * 0.03), 0.06, 0.34, { up: 0.65 }); this.hexOnHit(p, o, dmg, stacks); }
+          if (ok) { anyHit = true; anyDmg += dmg; anyDist = Math.max(anyDist, best.t); if (best.head) anyHead = true; if (_wasAlive && !o.alive) anyKill = true; weaponTraitHit(p, w, o, dmg); FX.burst(hx, hy, hz, 5, 0xb3161b, 2.4 + Math.min(2.4, best.t * 0.03), 0.06, 0.34, { up: 0.65 }); }
         }
       } else if (wall) {
         FX.burst(ex, ey, ez, 3, 0xffd28a, 2.2, 0.05, 0.25, { up: 0.7 });
@@ -3621,7 +3563,7 @@ const Game = G.Game = {
         if (w && w.cls === '近战') G.addDaily('knifeKills', 1);
         if (opts.explosive) G.addDaily('grenadeKills', 1);
         G.setDailyMax('streak', killer.streak);
-        // 第 7 批：海克斯吸血 / 姿态击杀统计 / 大战场击杀 / 海克斯能量
+        // 第 7/113 批：姿态击杀统计 / 大战场击杀
         if (killer.mods && killer.mods.lifesteal > 0) killer.hp = Math.min(killer.maxHp, killer.hp + killer.mods.lifesteal);
         // 第 9 批：被动「拾荒者」击杀回血回弹、「肾上腺素」击杀后 3 秒加速回血
         if (killer.perks && killer.perks.indexOf('vulture') >= 0) {
@@ -3632,8 +3574,6 @@ const Game = G.Game = {
         if (killer.perks && killer.perks.indexOf('adrenaline') >= 0) killer.adrenalineT = 3;
         if (killer.stance !== 'stand') G.S.stats.stanceKills = (G.S.stats.stanceKills || 0) + 1;
         if (this.mode === 'war' || this.mode === 'armor') G.S.stats.warKills = (G.S.stats.warKills || 0) + 1;
-        this.onPlayerHexKill(killer);
-        this.onPlayerHexKillEffects(killer, victim, opts);   // 第 12 批：海克斯击杀机制
         if (!this.noSkills) this.checkPlayerStreaks(killer);
         this.checkPlayerMedal(opts);
         sfx('kill');
@@ -3644,13 +3584,6 @@ const Game = G.Game = {
           killer.hp = Math.min(killer.maxHp, killer.hp + 10);
           if (killer.mag !== undefined) killer.mag = Math.max(killer.mag, killer.wdef.mag);
           if (killer.res !== undefined) killer.res = Math.min(killer.wdef.res, killer.res + Math.round(killer.wdef.mag * 1.2));
-        }
-        // 第 55 批：人机海克斯能量 —— 每 6 杀 +1 充能（上限 2、冷却 12 秒、最多 8 次），与玩家同一套节奏
-        if (!this.noHex && (this.mode !== 'surv' || killer.team === 0) && !this.ggFair) {
-          const _hs = G.HEX_KILL_STEP || 6, _hc = G.HEX_MAX_CHARGES || 2, _hp = G.HEX_MAX_PICKS || 8;
-          if (killer.kills > 0 && killer.kills % _hs === 0 && (killer.hexCharges || 0) < _hc && (killer.hexPicks || 0) < _hp && this.time >= (killer.hexNextAt || 0)) {
-            killer.hexCharges = (killer.hexCharges || 0) + 1; killer.hexNextAt = this.time + 12;
-          }
         }
         // 第 64 批：人机随机强化养成 —— 每累计 3 次击杀额外随机成长 1 次（每局最多 4 次，与定时成长共用上限）
         if (!this.ggFair && (this.mode !== 'surv' || killer.team === 0) && killer.metaLv) {
@@ -3754,84 +3687,6 @@ const Game = G.Game = {
     }
     if (this.mode === 'sd' && this.ms.roundPhase !== 'ended' && this.subState !== 'killcam') this.sdCheckRoundEnd();
     if (this.mode === 'tdm' || this.mode === 'sniper' || this.mode === 'melee' || this.mode === 'pistol' || this.mode === 'shotgun' || this.mode === 'roulette' || this.mode === 'ffa' || this.mode === 'gg' || this.mode === 'dom' || this.mode === 'koth' || this.mode === 'kc' || this.mode === 'war' || this.mode === 'armor') this.checkMatchEnd();
-  },
-  /* ============ 第 7 批：海克斯能量（每 4 杀 1 次三选一；每 8 杀自动随机强化） ============ */
-  onPlayerHexKill(p) {
-    if (!p || this.noHex) return;
-    const k = p.kills;
-    // 击杀永久叠加类海克斯：每次击杀即时重算属性（数值膨胀）
-    if (p.hexStacks && (p.hexStacks.predator || p.hexStacks.battle_grow)) p.recalcMods();
-    // 第 26 批：海克斯能量限频 —— 每 6 杀 +1 次（两次间隔 ≥12 秒 · 最多存 2 次 · 单局总强化 ≤8 次），防止高频刷强化
-    const STEP = G.HEX_KILL_STEP || 6, MAXC = G.HEX_MAX_CHARGES || 2, MAXP = G.HEX_MAX_PICKS || 8;
-    if (k > 0 && k >= (p.hexKillNext || STEP) && p.hexCharges < MAXC && (p.hexPicks || 0) < MAXP && this.time >= (p.hexNextAt || 0)) {
-      p.hexCharges++;
-      p.hexKillNext = k + STEP;
-      p.hexNextAt = this.time + (G.HEX_CHARGE_CD || 12);
-      G.UI.toast('◈ 海克斯能量 +1（当前 ' + p.hexCharges + '/' + MAXC + ' 次 · 每 ' + STEP + ' 杀 +1，' + (G.HEX_CHARGE_CD || 12) + ' 秒冷却 · 已选 ' + (p.hexPicks || 0) + '/' + MAXP + ' 次' + (this.isTouch ? ' · 点左侧「海克斯」三选一' : '') + '）');
-      sfx('rank');
-    }
-    if (k >= p.hexAutoNext) {
-      p.hexAutoNext += (G.HEX_AUTO_STEP || 14);
-      if ((p.hexPicks || 0) < MAXP) {
-        const id = G.rollRandomHex(p.mods.luck);
-        p.grantHex(id);
-      }
-    }
-  },
-  /* 第 12 批：海克斯机制 —— 击杀触发（爆裂颅骨 / 杀戮弹匣 / 战术回路 / 猎杀雷达 / 震荡冲击） */
-  onPlayerHexKillEffects(p, victim, opts) {
-    if (this.noHex || !p || !p.hexStacks || !victim) return;
-    const hs = p.hexStacks; opts = opts || {};
-    if (hs.kill_mag > 0 && p.mag !== undefined && p.wdef && !p.wdef.melee) {
-      if (p.mag < p.wdef.mag || p.reloading) {
-        p.mag = p.wdef.mag; p.reloading = false; p.reloadT = 0; p.syncSlot();
-        G.UI.toast('⟳ 杀戮弹匣：弹匣已补满');
-        sfx('ammo');
-      }
-    }
-    if (hs.tac_refresh > 0) {
-      if ((p.lethalCd || 0) > 0.05 || (p.tacCd || 0) > 0.05) { G.UI.toast('✷ 战术回路：投掷物冷却已重置'); sfx('beep'); }
-      p.lethalCd = 0; p.tacCd = 0;
-    }
-    if (hs.radar_kill > 0) {
-      const dur = 4 + 1.5 * (hs.radar_kill - 1);
-      p.scanT = Math.max(p.scanT || 0, dur);
-      G.UI.toast('◎ 猎杀雷达：' + dur.toFixed(1) + ' 秒内全场敌人显形');
-      sfx('sonar');
-    }
-    const kw = hs.knock_wave || 0;
-    if (kw > 0) {
-      const rad = 4.5 + 1.2 * (kw - 1), vx = victim.pos.x, vz = victim.pos.z;
-      FX.flash(vx, victim.pos.y + 1.0, vz, rad, 0.28, 0x63e2ff);
-      FX.burst(vx, victim.pos.y + 0.9, vz, 20, 0x8fe6ff, Math.min(14, rad * 1.6), 0.1, 0.45, { up: 0.5 });
-      this.shake = Math.max(this.shake || 0, 0.5);
-      sfx('sonic');
-      for (const e of this.actors) {
-        if (!e.alive || !this.isEnemy(p, e)) continue;
-        const dx = e.pos.x - vx, dz = e.pos.z - vz, d = Math.hypot(dx, dz);
-        if (d > rad || d < 0.05) continue;
-        const r = G.moveActorBody(this.map, e, e.pos.x + dx / d * 2.4, e.pos.z + dz / d * 2.4, G.BODY_R || 0.45);
-        e.pos.x = r.x; e.pos.z = r.z;
-        if (e.isBot) {
-          e.applySlow(1.2, 0.45);
-          e.reactT = Math.max(e.reactT || 0, 0.9); e.fireCd = Math.max(e.fireCd || 0, 0.7);
-          e.aimT = 0; e.target = null; e.thinkT = Math.min(e.thinkT || 0, 0.05);
-        }
-      }
-    }
-    const bh = hs.blast_head || 0;
-    if (opts.head && bh > 0 && !opts.hexBlast) {
-      const rad = 5 + 0.8 * (bh - 1), vx = victim.pos.x, vz = victim.pos.z;
-      FX.flash(vx, victim.pos.y + 1.1, vz, rad, 0.35, 0xffb03a);
-      FX.burst(vx, victim.pos.y + 1.1, vz, 26, 0xffa53a, Math.min(16, rad * 2.2), 0.12, 0.5, { up: 1.2 });
-      sfx('boom');
-      for (const e of this.actors) {
-        if (!e.alive || !this.isEnemy(p, e)) continue;
-        const d = Math.hypot(e.pos.x - vx, e.pos.z - vz);
-        if (d > rad) continue;
-        e.takeDamage(60 * (1 - 0.35 * d / rad), p, { weapon: 'hex_blast', explosive: true, hexBlast: true });
-      }
-    }
   },
   checkPlayerStreaks(p) {
     if (this.noSkills) return;
@@ -4159,13 +4014,17 @@ const Game = G.Game = {
       if (!isSniperCls(primary)) primary = 'awm';
       if (!isSniperCls(secondary) || secondary === primary) secondary = (primary === 'barrett' ? 'awm' : 'barrett');
     }
-    p.pickedSlots = [false, false, false];
-    p.setLoadout(primary, secondary, melee);
-    // 第 56 批：换配装组后按该组主/副武器各自读取大厅「枪械改装」配置
+    let rocket = (lo.rocket && WMAP[lo.rocket] && WMAP[lo.rocket].cls === '火箭筒') ? lo.rocket : '';
+    if (!rocket || rocket === primary || this.mode === 'sniper') rocket = '';
+    if (rocket && !G.weaponUnlocked(WMAP[rocket])) rocket = 'panzerfaust';
+    p.pickedSlots = [false, false, false, false];
+    p.setLoadout(primary, secondary, melee, rocket);
+    // 第 56/113 批：换配装组后按该组主/副武器与 5 号火箭筒各自读取大厅「枪械改装」配置
     p.setSlotAtts(0, G.gunsmithAtts(primary));
     p.setSlotAtts(1, G.gunsmithAtts(secondary));
     p.setSlotOptic(0, G.gunsmithOptic(primary));
     p.setSlotOptic(1, G.gunsmithOptic(secondary));
+    if (rocket) { p.setSlotAtts(3, G.gunsmithAtts(rocket)); p.setSlotOptic(3, G.gunsmithOptic(rocket)); }
     p.lethal = lo.lethal; p.tactical = lo.tactical; p.lethalKind = p.lethal; p.tacticalKind = p.tactical;
     p.lethalCd = 0; p.tacCd = 0;
     p.snapshotOwnLoadout(true);
@@ -4403,11 +4262,11 @@ const Game = G.Game = {
       for (let sl = 0; sl < 3; sl++) a.equipSlot(sl, id, [], opt);
       a.slot = 0; a.pendingSlot = -1; a.applySlot(0);
       if (a.snapshotOwnLoadout) a.snapshotOwnLoadout(true);
-      a.pickedSlots = [false, false, false];
+      a.pickedSlots = [false, false, false, false];
       if (rebuild !== false && this.buildViewmodel) this.buildViewmodel();
     } else {
       a.setWeapon(id, [], opt);
-      a.pickedSlots = [false, false, false];
+      a.pickedSlots = [false, false, false, false];
       a._pickedWeapon = false;
     }
     a.rouletteWeapon = id;
@@ -4783,7 +4642,7 @@ const Game = G.Game = {
     if (wv >= 6 && Math.random() < 0.14) wpool = ['w59_rl03', 'w59_rl18', 'rpg7'].filter(id => WMAP[id]);
     prof.weapon = wpool[rndInt(0, wpool.length - 1)];
     const skill = Object.assign({}, DIFFS[clamp(this.diffIdx, 0, 3)]);
-    // 第 59 批：敌人默认枪皮肤（skin:null），不使用技能 / 海克斯 / 养成强化 + 波次成长（越往后越耐打）
+    // 第 59 批：敌人默认枪皮肤（skin:null），不使用技能 / 养成强化 + 波次成长（越往后越耐打）
     const b = new Actor(this, { name: prof.name, team: 1, gender: prof.gender, outfit: prof.outfit, level: prof.level, rankIdx: prof.rankIdx, weapon: prof.weapon, skill, skin: null, feelPref: prof.feelPref });
     b.nadeSkill = false; b.tacSkill = false; b.botStreaks.length = 0;
     b.mods = G.baseMods(); b.metaLv = null;
@@ -6268,7 +6127,7 @@ const Game = G.Game = {
   lootUseful(a, lt) {
     if (!lt.alive) return false;
     if (lt.kind === 'weapon') { const w = WMAP[lt.wid]; if (!w) return false; const nv = this.gunScore(w); if (a.isPlayer) { const s0 = this.gunScore(a.defForSlot(0)), s1 = this.gunScore(a.defForSlot(1)); return nv > Math.min(s0, s1) * 1.02; } return nv > this.gunScore(a.wdef) * 1.04; }
-    if (lt.kind === 'armor') return !(this.cfg && this.cfg.ranked) && a.maxHp < 158;
+    if (lt.kind === 'armor') return a.hp < a.maxHp;
     if (lt.kind === 'medkit') return a.hp < a.maxHp * 0.82;
     if (lt.kind === 'ammo') { if (a.isPlayer) return a.slotStates.some((st, i) => { const d = a.defForSlot(i); return d && !d.melee && (st.mag < d.mag * 0.65 || st.res < d.res * 0.5); }); return a.mag < a.wdef.mag * 0.65 || a.res < a.wdef.res * 0.5; }
     if (lt.kind === 'lethal') return a.lethalCd > 1.5;
@@ -6299,14 +6158,14 @@ const Game = G.Game = {
         const tr = G.weaponTrait(w);
         sfx('reload'); if (G.voiceSay) G.voiceSay(6, 'cheer');
         if (G.UI && G.UI.toast) G.UI.toast((manual ? '🔫 F 拾起更换：' : '🔫 智能拾取：') + w.name + (a.slotW && a.slotW[idx] && a.slotW[idx].attName ? ' [' + a.slotW[idx].attName + ']' : '') + ' · ✦' + tr.name + '（' + tr.desc + '）→ ' + (idx === 0 ? '主武器' : '副武器') + ' · 弹药补满 · 阵亡后恢复原武器');
-      } else if (k === 'armor') { if (this.cfg && this.cfg.ranked) return false; a.lootHp = Math.min(60, (a.lootHp || 0) + 25); a.recalcMods(); a.hp = Math.min(a.maxHp, a.hp + 25); sfx('ui'); G.UI.toast('🛡 智能拾取：防弹插板 · 最大生命 +25 并回复 25'); }
+      } else if (k === 'armor') { a.hp = Math.min(a.maxHp, a.hp + 25); sfx('ui'); G.UI.toast('🛡 智能拾取：防弹插板 · 回复 25 生命'); }
       else if (k === 'medkit') { a.hp = Math.min(a.maxHp, a.hp + 50); sfx('ui'); G.UI.toast('💉 智能拾取：急救包 · 生命 +50'); }
       else if (k === 'ammo') { a.slotStates.forEach((st, i) => { const d = a.defForSlot(i); if (d && !d.melee) { st.mag = d.mag; st.res = d.res; } }); a.applySlot(a.slot); sfx('reload'); G.UI.toast('📦 智能拾取：弹药箱 · 全部武器弹药补满'); }
       else if (k === 'lethal') { a.lethalCd = 0; sfx('ui'); G.UI.toast('💣 智能拾取：手雷补给已就绪（G 投掷）'); }
       else if (k === 'tactical') { a.tacCd = 0; sfx('ui'); G.UI.toast('🧪 智能拾取：战术装备补给已就绪（Q 投掷）'); }
     } else {
       if (k === 'weapon') { a.setWeapon(lt.wid, lt.atts, lt.optic); a._pickedWeapon = true; if (Math.random() < 0.5) this.queueChat(a, 'cheer', rnd(0.1, 0.6)); }
-      else if (k === 'armor') { if (this.cfg && this.cfg.ranked) return false; a.maxHp = Math.min(160, a.maxHp + 25); a.hp = Math.min(a.maxHp, a.hp + 25); }
+      else if (k === 'armor') { a.hp = Math.min(a.maxHp, a.hp + 25); }
       else if (k === 'medkit') { a.hp = Math.min(a.maxHp, a.hp + 50); }
       else if (k === 'ammo') { a.mag = a.wdef.mag; a.res = a.wdef.res; if (a.slotStates) a.slotStates.forEach((st, i) => { const d = a.defForSlot(i); if (d && !d.melee) { st.mag = d.mag; st.res = d.res; } }); }
       else if (k === 'lethal') { a.lethalCd = 0; if (a.isBot) { a.lethalKind = choice(LETHALS).id; a.tacticalKind = choice(TACTICALS).id; } }

@@ -923,13 +923,27 @@ function gunsmithOptic(wid) {
 }
 G.gsOptions = gsOptions; G.normGunsmith = normGunsmith;
 G.gunsmithFor = gunsmithFor; G.gunsmithAtts = gunsmithAtts; G.gunsmithOptic = gunsmithOptic;
-/* 第 111 批：玩家当前武器是否装备指定改装技能（每色一个，按枪械配置生效） */
+/* 第 111/113 批：当前武器是否装备指定改装技能（玩家按枪械配置；人机每局随机 1~3 个技能） */
 function playerSkillOn(p, id) {
-  if (!p || p.isBot || !p.weapon || !WMAP[p.weapon] || WMAP[p.weapon].melee) return false;
+  if (!p || !p.weapon || !WMAP[p.weapon] || WMAP[p.weapon].melee) return false;
+  if (p.isBot) { const bs = p.botSkills; return !!(bs && (bs.skillB === id || bs.skillG === id || bs.skillR === id)); }
   const c = (G.S && G.S.gunsmith && G.S.gunsmith[p.weapon]) ? normGunsmith(G.S.gunsmith[p.weapon]) : null;
   return !!(c && (c.skillB === id || c.skillG === id || c.skillR === id));
 }
 G.playerSkillOn = playerSkillOn;
+/* 第 113 批：人机每局随机技能（3 个颜色各最多 1 个，随机 1~3 个，不重复） */
+G.rollBotSkills = function () {
+  const out = { skillB: '', skillG: '', skillR: '' };
+  const cols = ['skillB', 'skillG', 'skillR'];
+  let any = false;
+  for (const c of cols) {
+    if (Math.random() < 0.62) {
+      const arr = GS_SKILLS[c]; out[c] = arr[Math.floor(Math.random() * arr.length)].id; any = true;
+    }
+  }
+  if (!any) { const c = cols[Math.floor(Math.random() * cols.length)]; const arr = GS_SKILLS[c]; out[c] = arr[Math.floor(Math.random() * arr.length)].id; }
+  return out;
+};
 
 function rollAtts(wid, n) {
   const w = WMAP[wid];
@@ -1811,30 +1825,7 @@ G.STREAKS = STREAKS;
 G.NO_SKILL_MODES = ['sd', 'gg', 'sniper', 'melee', 'pistol', 'shotgun', 'roulette'];   // 第 104 批：轮盘大乱斗同样禁用全部技能 / 投掷物 / 连杀
 G.skillsOff = function (mode) { return G.NO_SKILL_MODES.indexOf(mode) >= 0; };
 
-/* ============ 第 12 批：海克斯强化 —— 取消银/金/彩分级，统一配色，全部改为「机制」而非数值 ============ */
-const HEX_THEME = '#63e2ff';
-const HEXES = [
-  { id: 'twin_shot',      name: '双发齐射',   icon: '⧉', desc: '每次射击额外射出 1 发平行子弹（不额外耗弹）· 每层 +1 发' },
-  { id: 'pierce',         name: '贯穿弹道',   icon: '⇶', desc: '子弹可多贯穿 1 名敌人，贯穿伤害不衰减 · 每层 +1 名' },
-  { id: 'blast_head',     name: '爆裂颅骨',   icon: '☠', desc: '爆头击杀引发范围爆炸，伤及 5 米内敌人 · 每层 +0.8 米范围' },
-  { id: 'double_jump',    name: '相位跳跃',   icon: '⇪', desc: '脱离地面后可在空中再跳 1 段 · 每层 +1 段空中跳' },
-  { id: 'kill_mag',       name: '杀戮弹匣',   icon: '⟳', desc: '每次击杀立刻补满当前弹匣，无需换弹 · 可叠加' },
-  { id: 'tac_refresh',    name: '战术回路',   icon: '✷', desc: '每次击杀立刻重置手雷与战术道具冷却 · 可叠加' },
-  { id: 'slow_round',     name: '液氮弹头',   icon: '❄', desc: '命中使敌人减速 1.2 秒并降低移速 · 每层 +0.5 秒且减速更强' },
-  { id: 'chain_lightning',name: '连锁电弧',   icon: 'ϟ', desc: '命中时电弧弹跳至 7 米内 1 名敌人，造成 45% 伤害 · 每层 +1 跳' },
-  { id: 'revive',         name: '不屈协议',   icon: '✚', desc: '每局 +1 次不屈：致命伤害保留 1 点生命并短暂无敌 · 每层 +1 次' },
-  { id: 'radar_kill',     name: '猎杀雷达',   icon: '◎', desc: '击杀后 4 秒内全场敌人被标记显形 · 每层 +1.5 秒' },
-  { id: 'flame_round',    name: '燃焰弹头',   icon: '♨', desc: '命中点燃敌人 3 秒持续灼烧 · 每层 +1 秒' },
-  { id: 'knock_wave',     name: '震荡冲击',   icon: '≈', desc: '击杀时释放冲击波，击退并震慑 4.5 米内敌人 · 每层 +1.2 米' }
-];
-const WHEX = {}; HEXES.forEach(h => { WHEX[h.id] = h; });
-G.HEX_THEME = HEX_THEME; G.HEXES = HEXES; G.WHEX = WHEX;
-/* 第 26 批：海克斯与技能节奏平衡（玩家与人机统一限频，防止频繁刷强化 / 连杀技能破坏平衡） */
-G.HEX_KILL_STEP = 6;        // 每 6 杀积攒 1 次海克斯三选一能量（原 4 杀）
-G.HEX_CHARGE_CD = 12;       // 两次海克斯能量之间至少间隔 12 秒
-G.HEX_MAX_CHARGES = 2;      // 海克斯能量最多储存 2 次（原 3 次）
-G.HEX_AUTO_STEP = 14;       // 每 14 杀自动随机获得 1 个海克斯（原 8 杀）
-G.HEX_MAX_PICKS = 8;        // 单局海克斯强化总次数上限（含开局随机 / 自动 / 手动三选一）
+/* 第 113 批：系统彻底删除（保留连杀技能节奏常量） */
 G.SKILL_CD = 18;            // 玩家每次释放连杀技能后的个人冷却（秒）
 G.SKILL_GLOBAL_CD = 8;      // 全场技能公共节奏锁：任意玩家/人机释放技能后 8 秒内不可再放
 G.BOT_SKILL_CD_MIN = 18; G.BOT_SKILL_CD_MAX = 28;   // 人机连续两次连杀技能的间隔（秒）
@@ -1846,12 +1837,6 @@ G.baseMods = function () { return { dmg: 1, rpm: 1, reload: 1, speed: 1, head: 1
   bulletArmor: 1, meleeArmor: 1, closeArmor: 1, longArmor: 1, lowHpArmor: 1, vehicleResist: 1, spawnShield: 0, regenDelay: 0, healPower: 1, medSpeed: 1,
   killHeal: 0, killReload: 1, ammoOnKill: 0, sprintSpeed: 1, adsMove: 1, crouchSpeed: 1, slideBoost: 1, vaultSpeed: 1, reloadMove: 1, swapSpeed: 1, strafeSpeed: 1, lowHpSpeed: 1,
   slideCd: 1, vaultCd: 1, vehicleSpeed: 1, vehicleTurn: 1, killRush: 1, killGuard: 1, flashResist: 1, slowResist: 1, medArmor: 1, lowHpRegen: 0 }; };
-G.rollHexOptions = function (n, luck) {
-  const pool = HEXES.slice();
-  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
-  return pool.slice(0, Math.min(n, pool.length)).map(h => h.id);
-};
-G.rollRandomHex = function (luck) { const o = G.rollHexOptions(1, luck); return o[0] || 'twin_shot'; };
 
 /* ============ 第 7 批：局外养成（强化晶体 upgrades，永久生效） ============ */
 const META_UPS = [
@@ -1860,7 +1845,7 @@ const META_UPS = [
   { id: 'reload', name: '快速换弹', icon: '⟳', per: '换弹时间 -4% / 级', desc: '每级缩短 4% 换弹时间（最低保留 60%）', max: 10, base: 60, step: 35 },
   { id: 'speed',  name: '战术机动', icon: '⚡', per: '移动速度 +2.5% / 级', desc: '每级提升 2.5% 移动速度',           max: 12, base: 60, step: 35 },
   { id: 'head',   name: '精准射击', icon: '◎', per: '爆头伤害 +6% / 级', desc: '每级提升 6% 爆头伤害',               max: 12, base: 60, step: 35 },
-  { id: 'luck',   name: '幸运星',   icon: '🍀', per: '海克斯积攒 +5% / 级', desc: '每级加快海克斯能量的积攒速度', max: 10, base: 70, step: 40 },
+  { id: 'luck',   name: '幸运星',   icon: '🍀', per: '战利品运气 +5% / 级', desc: '每级提升战斗掉落与奖励品质', max: 10, base: 70, step: 40 },
   /* ---- 第 8 批：新增 20 项强化养成（玩家升级永久生效；人机每局也会随机获得） ---- */
   { id: 'rpm',        name: '极速扳机', icon: '⚙', per: '射速 +2% / 级',      desc: '每级提升所有武器 2% 射速',                 max: 12, base: 60, step: 35 },
   { id: 'mag',        name: '扩容弹匣', icon: '▮', per: '弹匣容量 +4% / 级', desc: '每级提升所有武器 4% 弹匣容量',             max: 10, base: 60, step: 35 },
@@ -1935,7 +1920,7 @@ const META_UPS = [
   { id: 'lowHpRegen', name: '残血恢复', icon: '❤', per: '残血回血 +0.3/秒 / 级', desc: '生命低于 40% 时，每级额外每秒回复 0.3 生命', max: 8, base: 80, step: 50 }
 ];
 G.META_UPS = META_UPS;
-/* 第 104 批：其他角色的随机强化从 72 项战斗类里抽（经验 / 晶体 / 海克斯积攒 / 弹药补给 4 项为玩家专属）；总池 76 项 */
+/* 第 104 批：其他角色的随机强化从 72 项战斗类里抽（经验 / 晶体 / 积攒 / 弹药补给 4 项为玩家专属）；总池 76 项 */
 G.BOT_META_GROW_MAX = 4;
 G.BOT_META_EXCLUDE = ['luck', 'drop', 'xp', 'credit'];
 G.BOT_META_POOL = META_UPS.filter(u => G.BOT_META_EXCLUDE.indexOf(u.id) < 0);
@@ -3635,12 +3620,12 @@ const MODES = [
   { id: 'koth', name: '热点争夺', short: 'KOTH', team: 4, time: 600, target: 500, ranked: true, desc: '热点每 30 秒转移一次，占领并守住热点每秒 +2 分，先到 500 分获胜。' },
   { id: 'kc', name: '确认击杀', short: 'KC', team: 4, time: 300, target: 50, ranked: true, desc: '击倒敌人后要抢着拾取掉落的军牌才算得分，先到 50 分获胜（5 分钟快节奏争夺，敌人会主动抢牌）。' },
   { id: 'ffa', name: '自由混战', short: 'FFA', team: 8, time: 300, target: 25, ranked: true, desc: '8 人无差别混战，个人击杀数先到 25 称王。' },
-  { id: 'gg', name: '军备竞赛', short: 'GG', team: 8, time: 600, target: 20, ranked: true, desc: '8 人个人战：每击杀一次换一把武器，20 级武器阶梯（步枪→冲锋枪→霰弹→机枪→狙击→射手→手枪→近战），统一规则禁用随机武器/配件/技能/海克斯，谁先打穿 20 级谁赢。' },
+  { id: 'gg', name: '军备竞赛', short: 'GG', team: 8, time: 600, target: 20, ranked: true, desc: '8 人个人战：每击杀一次换一把武器，20 级武器阶梯（步枪→冲锋枪→霰弹→机枪→狙击→射手→手枪→近战），统一规则禁用随机武器/配件/技能/，谁先打穿 20 级谁赢。' },
   { id: 'sniper', name: '狙击对决', short: 'SNIPER', team: 4, time: 420, target: 30, ranked: true, desc: '只准使用狙击枪，先到 30 击杀获胜，考验一枪定胜负的手法。' },
-  { id: 'melee', name: '近战对决', short: 'MELEE', team: 4, time: 300, target: 40, ranked: true, desc: '4v4 纯近战对决：禁用枪械、投掷物、技能与海克斯，全员每局随机近战武器（每局/每次复活重新随机），先到 40 击杀获胜。' },
-  { id: 'pistol', name: '手枪对决', short: 'PISTOL', team: 4, time: 300, target: 40, ranked: true, desc: '4v4 手枪对决：只准使用手枪（玩家使用背包副武器手枪，人机随机手枪），禁用技能与海克斯，先到 40 击杀获胜。' },
-  { id: 'shotgun', name: '霰弹对决', short: 'SHOTGUN', team: 4, time: 300, target: 40, ranked: true, desc: '4v4 霰弹枪对决：全员仅使用霰弹枪（玩家优先使用背包主武器中的霰弹枪，否则随机霰弹枪；人机随机霰弹枪），禁用技能/海克斯/被动，统一 100 生命，禁切配装与拾取非霰弹枪，先到 40 击杀获胜。' },
-  { id: 'roulette', name: '轮盘大乱斗', short: 'ROULETTE', team: 4, time: 300, target: 40, ranked: true, desc: '4v4 同步轮盘：每 20 秒全场转盘一次，所有玩家与人机强制换成同一把随机武器（步枪/冲锋枪/霰弹/狙击/轻机枪/手枪/近战/火箭筒八类轮转），禁技能/海克斯/被动/配件/配装切换与拾取，100 生命纯拼适应力，先到 40 击杀获胜。' },
+  { id: 'melee', name: '近战对决', short: 'MELEE', team: 4, time: 300, target: 40, ranked: true, desc: '4v4 纯近战对决：禁用枪械、投掷物与技能，全员每局随机近战武器（每局/每次复活重新随机），先到 40 击杀获胜。' },
+  { id: 'pistol', name: '手枪对决', short: 'PISTOL', team: 4, time: 300, target: 40, ranked: true, desc: '4v4 手枪对决：只准使用手枪（玩家使用背包副武器手枪，人机随机手枪），禁用技能与，先到 40 击杀获胜。' },
+  { id: 'shotgun', name: '霰弹对决', short: 'SHOTGUN', team: 4, time: 300, target: 40, ranked: true, desc: '4v4 霰弹枪对决：全员仅使用霰弹枪（玩家优先使用背包主武器中的霰弹枪，否则随机霰弹枪；人机随机霰弹枪），禁用技能//被动，统一 100 生命，禁切配装与拾取非霰弹枪，先到 40 击杀获胜。' },
+  { id: 'roulette', name: '轮盘大乱斗', short: 'ROULETTE', team: 4, time: 300, target: 40, ranked: true, desc: '4v4 同步轮盘：每 20 秒全场转盘一次，所有玩家与人机强制换成同一把随机武器（步枪/冲锋枪/霰弹/狙击/轻机枪/手枪/近战/火箭筒八类轮转），禁技能//被动/配件/配装切换与拾取，100 生命纯拼适应力，先到 40 击杀获胜。' },
   { id: 'surv', name: '生存模式', short: 'SURVIVAL', team: 1, time: 0, target: 0, ranked: false, desc: '单人迎战一波波敌人围剿，撑得越久奖励越丰厚（娱乐模式，不参与排位）。' },
   { id: 'war', name: '大战场', short: 'WAR', team: 8, time: 480, target: 90, ranked: true, desc: '三方阵营 24 人混战：蓝隼特遣队（我方）／赤焰军团／沙暴佣兵 互相厮杀；战场散落武器与装备，靠近即可智能拾取越战越强；先到 90 杀获胜。排位赛胜利 RP 与经验双倍。' }
 ,
@@ -3756,7 +3741,7 @@ const MAPS = [
   { id: 'desert', name: '沙漠小镇', size: 78, sub: '78 × 78 · 中距离交火', kind: 'desert',
     desc: '黄沙掩埋的边境小镇，土墙与商铺构成街道战场，中距离对枪的主场。', sky: 0xd8b98b, fog: 0xdcc19a, gnd: 0xa88f63 },
   { id: 'snow', name: '雪域基地', size: 74, sub: '74 × 74 · 开阔视野', kind: 'snow', overcast: true,
-    desc: '暴雪中的军事基地，机库与货柜堆场交错，开阔视野适合狙击压制。', sky: 0xb9cbd8, fog: 0xc8d7e2, gnd: 0xdfe8ee },
+    desc: '暴雪中的军事基地，机库与货柜堆场交错，开阔视野适合狙击压制。', sky: 0x8499ad, fog: 0x98adbd, gnd: 0xa8b8c6 },
   { id: 'harbor', name: '港口仓库', size: 72, sub: '72 × 72 · 立体集装箱', kind: 'harbor', overcast: true,
     desc: '六号码头的集装箱迷宫，狭窄通道与高处视野并存，转角即是杀机。', sky: 0x7f95a8, fog: 0x8ba0b2, gnd: 0x5d666d },
   { id: 'jungle', name: '丛林哨站', size: 80, sub: '80 × 80 · 植被遮蔽', kind: 'jungle', overcast: true,
@@ -3786,7 +3771,7 @@ const MAPS = [
   { id: 'reactor', name: '核电站', size: 78, sub: '78 × 78 · 穹顶与冷却塔', kind: 'factory', overcast: true,
     desc: '停堆的核电站：反应堆安全壳、两座冷却塔与汽轮机厂房，管线掩体纵横。', sky: 0x868d92, fog: 0x959ca1, gnd: 0x6a7076 },
   { id: 'ski', name: '极星滑雪场', size: 80, sub: '80 × 80 · 雪屋与缆车', kind: 'snow', overcast: true,
-    desc: '大雪封山的滑雪度假地，雪屋、缆车塔架与雪坡掩体分布在山道之间。', sky: 0xc2d6e6, fog: 0xd3e2ee, gnd: 0xe8f0f5 },
+    desc: '大雪封山的滑雪度假地，雪屋、缆车塔架与雪坡掩体分布在山道之间。', sky: 0x8fa5b8, fog: 0xa6bac8, gnd: 0xb2c2cf },
   { id: 'casino', name: '赌城之夜', size: 70, sub: '70 × 70 · 霓虹大厅与酒店', kind: 'night',
     desc: '不夜城的豪华娱乐厅：老虎机排、赌桌与霓虹灯牌，四周酒店翼楼灯火通明。', sky: 0x14101e, fog: 0x201a33, gnd: 0x40404a },
   /* ---------- 第 84 批：临河古镇（规整城镇建筑群，排位地图池） ---------- */
@@ -3801,7 +3786,7 @@ const MAPS = [
   { id: 'canyon', name: '赤金大峡谷', size: 104, sub: '104 × 104 · 峡谷岩壁与吊桥', kind: 'desert',
     desc: '风化千年的赤金峡谷：层叠岩台、横跨深沟的吊桥与风蚀拱门，最大的一张野外大图，适合狙击与绕后突袭。', sky: 0xe0a878, fog: 0xe6b98e, gnd: 0xc08050 },
   { id: 'arcticport', name: '极地军港', size: 98, sub: '98 × 98 · 破冰船与码头吊机', kind: 'snow', overcast: true,
-    desc: '冰封海域上的军港：停泊的破冰船、成排集装箱与巨型吊机，仓库区与冰面码头构成开阔与狭窄交替的战场。', sky: 0xb4c8dc, fog: 0xc6d8e6, gnd: 0xe4edf3 },
+    desc: '冰封海域上的军港：停泊的破冰船、成排集装箱与巨型吊机，仓库区与冰面码头构成开阔与狭窄交替的战场。', sky: 0x8398ac, fog: 0x97abbc, gnd: 0xa7b8c6 },
   { id: 'volcano', name: '火山基地', size: 102, sub: '102 × 102 · 火山口与熔岩沟', kind: 'factory', overcast: true,
     desc: '活火山口下的秘密基地：科研穹顶、管道长廊与熔岩沟堑，烟尘与火光笼罩的超大工业战场。', sky: 0x4a2c28, fog: 0x5e3a32, gnd: 0x4a3a36 },
   { id: 'fortress', name: '钢铁要塞', size: 100, sub: '100 × 100 · 外城墙与内堡', kind: 'factory', overcast: true,
@@ -3812,7 +3797,7 @@ const MAPS = [
   { id: 'armorport', name: '熔炉港区·装甲港', size: 200, sub: '200 × 200 · 装甲大战场 · 港区仓库与燃料罐', kind: 'factory', overcast: true,
     desc: '200×200 米钢铁港区：成排集装箱堆场、四座可被炮火掀顶的仓库与指挥楼、岸桥吊机、三只殉爆燃料罐与两座瞭望塔；十处载具停机坪分布码头与广场（四步战车为主力，编成各图不同），港区主干道与环码头路串联三大战区，三阵营在集装箱迷宫中展开装甲争夺。', sky: 0x7d93a6, fog: 0x8fa4b4, gnd: 0x5c686f, armor: true },
   { id: 'armorsnow', name: '雪岭要塞·装甲基地', size: 200, sub: '200 × 200 · 装甲大战场 · 雪地机库与松林', kind: 'snow', overcast: true,
-    desc: '200×200 米暴雪装甲基地：四座可破坏雪地机库与兵营、三座瞭望塔、两座燃料罐和成片可被坦克碾平的雪松；冰面环道与中央补给广场贯通三阵营出生通道，十处停机坪（重火箭炮与直升机编成，各图载具配置互不相同）。', sky: 0xb9c8d6, fog: 0xc8d5e0, gnd: 0xdbe5ec, armor: true },
+    desc: '200×200 米暴雪装甲基地：四座可破坏雪地机库与兵营、三座瞭望塔、两座燃料罐和成片可被坦克碾平的雪松；冰面环道与中央补给广场贯通三阵营出生通道，十处停机坪（重火箭炮与直升机编成，各图载具配置互不相同）。', sky: 0x8599ab, fog: 0x99adbd, gnd: 0xa7b7c4, armor: true },
   { id: 'armordunes', name: '赤沙油田·装甲战场', size: 200, sub: '200 × 200 · 装甲大战场 · 井架与炼油罐', kind: 'desert',
     desc: '200×200 米沙漠油田：四座可破坏油田仓库与营房、三座高耸井架、四只可殉爆的炼油罐、沙袋掩体与耐旱枯树；中央环岛与双十字沙路连接三阵营基地，十处停机坪（机动突击车编成，各图载具配置互不相同）。', sky: 0xd8b382, fog: 0xdfbf94, gnd: 0xb59366, armor: true },
   { id: 'armorruins', name: '余烬都会·装甲废墟', size: 200, sub: '200 × 200 · 装甲大战场 · 街区楼宇与广场', kind: 'night',
@@ -3882,7 +3867,7 @@ function defaultSave() {
       weaponKills: {}, modePlays: {}, domCaptures: 0, bombPlants: 0, bombDefuses: 0,
       ggWins: 0, sniperKills: 0, pistolKills: 0, knifeKills: 0, grenadeKills: 0,
       tasksDone: 0, doubleXpMatches: 0, totalScore: 0, assists: 0,
-      hexTotal: 0, stanceKills: 0, creditsTotal: 0, warKills: 0,
+      stanceKills: 0, creditsTotal: 0, warKills: 0,
       shotsFired: 0, shotsHit: 0, timePlayed: 0, kothCaps: 0, confirms: 0, signIns: 0, history: []
     },
     loadout: { primary: 'm4a1', secondary: 'glock', melee: 'knife', lethal: 'frag', tactical: 'flash', perk1: 'ghost', perk2: 'sprint', perk3: 'fast', perk4: 'medic', card: 'nova', optic: 'auto' },
@@ -3997,7 +3982,10 @@ function normalizeLoadouts(s) {
       const _normLo = (lo, fb) => {
         const src = (lo && typeof lo === 'object') ? lo : {};
         const out = {};
-        out.primary = WMAP[src.primary] ? src.primary : fb.primary;
+        const _srcPrimaryRocket = !!(WMAP[src.primary] && WMAP[src.primary].cls === '火箭筒');
+        out.primary = (WMAP[src.primary] && WMAP[src.primary].cls !== '火箭筒' && !WMAP[src.primary].melee) ? src.primary : fb.primary;
+        out.rocket = (fb.rocket && ((WMAP[src.rocket] && WMAP[src.rocket].cls === '火箭筒') ? src.rocket : (_srcPrimaryRocket ? src.primary : fb.rocket))) || '';
+        if (out.rocket && (!WMAP[out.rocket] || WMAP[out.rocket].cls !== '火箭筒')) out.rocket = fb.rocket || '';
         out.secondary = (WMAP[src.secondary] && WMAP[src.secondary].cls === '手枪') ? src.secondary : fb.secondary;
         out.melee = (WMAP[src.melee] && WMAP[src.melee].melee) ? src.melee : fb.melee;
         out.lethal = LETHALS.some(l => l.id === src.lethal) ? src.lethal : fb.lethal;
@@ -4008,13 +3996,14 @@ function normalizeLoadouts(s) {
         out.name = typeof src.name === 'string' && src.name.trim() ? src.name.slice(0, 8) : fb.name;
         return out;
       };
-      const _baseLo = { primary: 'm4a1', secondary: 'glock', melee: 'knife', lethal: 'frag', tactical: 'flash', perk1: 'ghost', perk2: 'sprint', perk3: 'fast', perk4: 'medic', card: 'nova', optic: 'auto', name: '突击组' };
+      const _baseLo = { primary: 'm4a1', secondary: 'glock', melee: 'knife', rocket: '', lethal: 'frag', tactical: 'flash', perk1: 'ghost', perk2: 'sprint', perk3: 'fast', perk4: 'medic', card: 'nova', optic: 'auto', name: '突击组' };
       const _lo1 = Object.assign({}, _baseLo, s.loadout || {});
       // 第 62 批：旧存档若引用了被去重删除的武器，先修正回退基准，避免 fallback 仍落回无效 id
       if (!WMAP[_lo1.primary] || WMAP[_lo1.primary].melee) _lo1.primary = _baseLo.primary;
       if (!WMAP[_lo1.secondary] || WMAP[_lo1.secondary].cls !== '手枪') _lo1.secondary = _baseLo.secondary;
       if (!WMAP[_lo1.melee] || !WMAP[_lo1.melee].melee) _lo1.melee = _baseLo.melee;
-      const _lo2 = Object.assign({}, _baseLo, { name: '爆破组', lethal: 'semtex', tactical: 'smoke', perk1: 'tough', perk2: 'blast', perk3: 'deadeye', perk4: 'marksman', optic: 'reddot' });
+      // 第 113 批：爆破组 1 号键主武器（冲锋枪/霰弹枪）与 5 号键独立火箭筒槽同时装备
+      const _lo2 = Object.assign({}, _baseLo, { name: '爆破组', primary: 'w31_smg01', rocket: 'panzerfaust', lethal: 'semtex', tactical: 'smoke', perk1: 'tough', perk2: 'blast', perk3: 'deadeye', perk4: 'marksman', optic: 'reddot' });
       const _lo3 = Object.assign({}, _baseLo, { name: '狙击组', lethal: 'thermite', tactical: 'sonar', perk1: 'scout', perk2: 'runner', perk3: 'vulture', perk4: 'medic', optic: 'holo' });
       // 第 78 批：新增第四组「火力组」—— 轻机枪（解锁等级 1 的 MG3 风暴）+ 高爆手雷 + 弹匣/抗伤类被动，主打持续压制
       const _lo4 = Object.assign({}, _baseLo, { name: '火力组', primary: 'w31_lmg02', secondary: 'deagle', lethal: 'he', tactical: 'flash', perk1: 'armorer', perk2: 'tough', perk3: 'deadeye', perk4: 'supply', optic: 'reddot' });
@@ -4853,7 +4842,6 @@ function getBotProfile(x, kind, wk) {
   const timePlayed = Math.round(matches * ri(320, 610));
   const bestWave = ri(2, 27);
   const doubleXpMatches = Math.round(matches * rf(0.08, 0.52));
-  const hexTotal = Math.round(matches * rf(1.8, 8.2));
   const stanceKills = Math.round(totalKills * rf(0.1, 0.46));
 
   const cardsMax = Math.max(1, PUBLIC_CARDS.length), achMax = Math.max(1, ACHS.length);
@@ -4920,7 +4908,7 @@ function getBotProfile(x, kind, wk) {
     winRate, headshots, hsRate, accuracy, shotsHit, shotsFired, assists, bestStreak, bestWinStreak,
     rankedMatches, rankedWins, rankedWinRate: rankedMatches ? rankedWins / rankedMatches * 100 : 0,
     totalScore, domCaptures, bombPlants, bombDefuses, confirms, tasksDone, timePlayed, bestWave,
-    doubleXpMatches, hexTotal, stanceKills, cardsUn, achDone, cp, boxes, cratesTotal, drawsTotal: drawCount,
+    doubleXpMatches, stanceKills, cardsUn, achDone, cp, boxes, cratesTotal, drawsTotal: drawCount,
     exp: { into: ri(0, need - 1), need }, seasonText, peakRp, peakTierLabel: peakTier.name + ' ' + peakTier.div,
     boardRank: x.rankPos || 0, boardKind: kind, boardValue: (typeof x.value === 'number' ? x.value : (kind === 1 ? rp : weeklyKills)),
     boardUnit: x.unit || (kind === 1 ? 'RP' : '击杀'),
@@ -5008,7 +4996,7 @@ const ACHS = [
   { id: 'n_5matches', name: '身经百战', icon: '⚔', desc: '累计完成 5 场对局', check: s => s.matches >= 5 },
   { id: 'n_assist5', name: '最佳拍档', icon: '✋', desc: '累计助攻 5 次', check: s => (s.stats.assists || 0) >= 5 },
   { id: 'n_score', name: '战场之星', icon: '✪', desc: '累计得分达到 3000', check: s => (s.stats.totalScore || 0) >= 3000 },
-  { id: 'n_hex5', name: '海克斯大师', icon: '✦', desc: '累计获得 5 个海克斯强化', check: s => (s.stats.hexTotal || 0) >= 5 },
+  { id: 'n_stance3', name: '伏击专家', icon: '▽', desc: '在蹲下 / 匍匐姿态下累计击杀 3 人', check: s => (s.stats.stanceKills || 0) >= 3 },
   { id: 'n_meta3', name: '强化先锋', icon: '⛨', desc: '任意一项局外养成升到 3 级', check: s => Object.keys(s.meta || {}).some(k => (s.meta[k] || 0) >= 3) },
   { id: 'n_stance', name: '战术卧倒', icon: '▽', desc: '在蹲下 / 匍匐姿态下完成 1 次击杀', check: s => (s.stats.stanceKills || 0) >= 1 },
   { id: 'n_credit', name: '百战老兵', icon: '⚔', desc: '累计完成 20 场对局', check: s => (s.matches || 0) >= 20 },

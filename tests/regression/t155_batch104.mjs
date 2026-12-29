@@ -153,7 +153,7 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
         const botAnime = g.actors.filter(a => a.isBot && a.mesh && a.mesh.userData && a.mesh.userData.anime);
         const botShoeOk = botAnime.length > 0 ? botAnime.every(a => !!(a.mesh.userData.shoes && a.mesh.userData.shoes.name && a.mesh.userData.shoes.style)) : true;
         p.perks = []; p.mods = G.baseMods(); p.spawnProtect = 0; p.mods.armorPen = 0;
-        b.perks = []; b.maxHp = 1000; b.hp = 1000; b.lootHp = 0; b.spawnProtect = 0; b.alive = true; b.mods = G.baseMods(); b.mods.bulletArmor = 0.5;
+        b.perks = []; b.botSkills = null; b.maxHp = 1000; b.hp = 1000; b.lootHp = 0; b.spawnProtect = 0; b.alive = true; b.mods = G.baseMods(); b.mods.bulletArmor = 0.5;
         const h0 = b.hp; b.takeDamage(100, p, { weapon: 'm4a1', dist: 15 }); const d1 = h0 - b.hp;
         p.mods.armorPen = 0.4; b.hp = 1000; b.takeDamage(100, p, { weapon: 'm4a1', dist: 15 }); const d2 = 1000 - b.hp;
         p.mods.armorPen = 0; b.mods = G.baseMods(); b.mods.closeArmor = 0.8; b.mods.lowHpArmor = 0.5; b.hp = 300; b.takeDamage(100, p, { weapon: 'm4a1', dist: 5 }); const d3 = 300 - b.hp;

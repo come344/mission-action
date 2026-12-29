@@ -621,8 +621,8 @@ class Actor {
     // 第 9 批：状态 —— 减速 / 肾上腺素 / 背水一战 / 人体化瞄准
     this.slowT = 0; this.slowMul = 1; this.adrenalineT = 0; this.lastStandUsed = false;
     this.humanSeed = Math.random() * 100; this.aimWobbleT = Math.random() * 6; this.suppressT = 0; this.investigate = null;
-    // 第 55 批：人机海克斯容器（与玩家同结构，供开机强化 / 击杀充能 / 自动选取使用）
-    this.hexStacks = {}; this.hexCharges = 0; this.hexPicks = 0; this.hexRevive = 0; this.hexAutoAt = 0;
+    // 第 113 批：人机每局随机枪械改装技能（蓝/绿/红各最多 1 个）
+    this.botSkills = (this.isBot && G.rollBotSkills) ? G.rollBotSkills() : null;
     this.target = null; this.seesTarget = false; this.path = null; this.pathIdx = 0; this.stuckT = 0;
     this.lang = cfg.lang || null;                 // 聊天语言（与昵称语言一致）
     this.card = cfg.card != null ? cfg.card : rndInt(0, CARDS.length - 1); // 随机动态名片下标
@@ -1052,7 +1052,7 @@ class Actor {
     this.reloading = true;
     const _trR = (G.weaponTrait ? G.weaponTrait(this.wdef) : null);
     const _flR = (G.weaponFeel ? G.weaponFeel(this.wdef) : null);
-    this.reloadT = this.wdef.reload * (_flR ? _flR.reload : 1) * ((this.perks && this.perks.indexOf('fast') >= 0) ? 0.72 : 1) * ((this.perks && this.perks.indexOf('killerTempo') >= 0 && this.tempoT && this.game.time < this.tempoT) ? 0.75 : 1) * (this.mods ? this.mods.reload : 1) * ((this._killReloadT && this.game.time < this._killReloadT && this.mods && this.mods.killReload > 1) ? (1 / this.mods.killReload) : 1) * (this.isPlayer ? 1 : rnd(0.95, 1.2)) * ((_trR && _trR.id === 'quick') ? 0.75 : 1) * ((this.isPlayer && G.playerSkillOn && G.playerSkillOn(this, 'quickhands')) ? 0.70 : 1);   // 第 43/59/104/111 批：速换 + 杀戮节奏 + 击杀换弹强化 + 技能「快手」
+    this.reloadT = this.wdef.reload * (_flR ? _flR.reload : 1) * ((this.perks && this.perks.indexOf('fast') >= 0) ? 0.72 : 1) * ((this.perks && this.perks.indexOf('killerTempo') >= 0 && this.tempoT && this.game.time < this.tempoT) ? 0.75 : 1) * (this.mods ? this.mods.reload : 1) * ((this._killReloadT && this.game.time < this._killReloadT && this.mods && this.mods.killReload > 1) ? (1 / this.mods.killReload) : 1) * (this.isPlayer ? 1 : rnd(0.95, 1.2)) * ((_trR && _trR.id === 'quick') ? 0.75 : 1) * ((G.playerSkillOn && G.playerSkillOn(this, 'quickhands')) ? 0.70 : 1);   // 第 43/59/104/111 批：速换 + 杀戮节奏 + 击杀换弹强化 + 技能「快手」
     this.reloadT0 = this.reloadT;
     if (this.isPlayer) sfx(this.wdef.rocket ? 'rocketLoad' : 'reload', { dur: this.reloadT, rocket: !!this.wdef.rocket });
     else {
@@ -1130,6 +1130,8 @@ class Actor {
       if (this.suppressT > 0) err *= 1.18;
       if (_tr.id === 'steady') err *= 0.78;   // 第 43 批：稳控特性
       if (this.perks && this.perks.indexOf('stabilizer') >= 0) err *= 0.90;   // 第 59 批：稳定器（开镜更稳）
+      // 第 113 批：人机随机技能「固定射击」腰射散布 -35% / 「快速瞄准」瞄准修正 +20%
+      if (G.playerSkillOn) { if (G.playerSkillOn(this, 'steadyshot')) err *= 0.65; if (G.playerSkillOn(this, 'quickaim')) err *= 0.80; }
       if (w.pellets) err *= 1.35 + dist * 0.09;
       if (this.blindT > 0) err *= 7;
       const er = err * Math.sqrt(Math.random()) * DEG, ea = rnd(TAU);
@@ -1162,11 +1164,9 @@ class Actor {
         g.damageVehicle(bestVeh, dmg * 0.35, this, { weapon: this.weapon, bullet: true });
         if (p < 2) FX.burst(ex, ey, ez, 2, 0xffe0a0, 2.2, 0.05, 0.25, { up: 0.6 });
       } else if (best) {
-        const dmg = w.dmg * falloff(w, best.t) * sniperRangeMul(w, best.t) * skill.dmg * (this.dmgScale || 1) * ((this.mods && this.mods.dmg) || 1) * weaponTraitDmgMul(w, best.t) * G.metaWeaponMul(this.mods, w) * G.metaDistMul(this.mods, best.t) * G.metaLowHpMul(this, 'lowHpDmg') * (best.head ? 1.75 * weaponTraitHeadMul(w) * ((this.mods && this.mods.head) || 1) : 1) * ((this.mods && this.mods.crit && Math.random() < this.mods.crit) ? 1.6 * ((this.mods && this.mods.critDmg) || 1) : 1);
+        const dmg = w.dmg * falloff(w, best.t) * sniperRangeMul(w, best.t) * skill.dmg * (this.dmgScale || 1) * ((this.mods && this.mods.dmg) || 1) * weaponTraitDmgMul(w, best.t) * G.metaWeaponMul(this.mods, w) * G.metaDistMul(this.mods, best.t) * G.metaLowHpMul(this, 'lowHpDmg') * (best.head ? 1.75 * weaponTraitHeadMul(w) * ((this.mods && this.mods.head) || 1) : 1) * ((this.mods && this.mods.crit && Math.random() < this.mods.crit) ? 1.6 * ((this.mods && this.mods.critDmg) || 1) : 1) * ((G.playerSkillOn && G.playerSkillOn(this, 'lethal') && Math.random() < 0.30) ? 2 : 1);
         const ok = best.actor.takeDamage(dmg, this, { head: best.head, weapon: this.weapon, dist: best.t });
         if (ok) weaponTraitHit(this, w, best.actor, dmg);
-        // 第 55 批：人机海克斯命中效果（液氮减速 / 燃焰点燃 / 连锁电弧）同样生效
-        if (ok && g.hexOnHit) g.hexOnHit(this, best.actor, dmg, this.hexStacks || {});
         if (ok && p < 2) FX.burst(ex, ey, ez, 2, 0xb01a1a, 1.6, 0.06, 0.3, { up: 0.6 });
       } else if (wall && p < 2) {
         FX.burst(ex, ey, ez, 2, 0xffd08a, 1.9, 0.05, 0.25, { up: 0.6 });
@@ -1183,11 +1183,6 @@ class Actor {
     const g = this.game;
     if (this.scanCd > 0) this.scanCd = Math.max(0, this.scanCd - dt);
     if (this.scanT > 0) this.scanT = Math.max(0, this.scanT - dt);
-    // 第 55 批：人机海克斯自动选取（与玩家同节奏：有充能后间隔 16~30 秒自动获得一项随机强化，最多 8 次）
-    if (!g.noHex && (g.mode !== 'surv' || this.team === 0) && this.hexCharges > 0 && (this.hexPicks || 0) < (G.HEX_MAX_PICKS || 8) && g.time >= (this.hexAutoAt || 0)) {
-      this.hexCharges--; this.grantHex(G.rollRandomHex(0.5), true); this.hexAutoAt = g.time + rnd(18, 30);
-      if (g.player && dist2(this.pos.x, this.pos.z, g.player.pos.x, g.player.pos.z) < 26) FX.burst(this.pos.x, 1.2, this.pos.z, 8, 0xb388ff, 3.0, 0.08, 0.45, { up: 0.9 });
-    }
     // 第 7 批：爆破 / 军备 / 狙击模式禁用全部主动技能（人机同样不投掷、不放连杀）
     if (g.noSkills || (g.mode === 'surv' && this.team !== 0)) { this.botStreaks.length = 0; return; }   // 第 59 批：生存模式智能队友（team 0）允许使用技能与连杀
     if (this.lethalCd > 0) this.lethalCd -= dt;
@@ -1261,7 +1256,7 @@ class Actor {
     /* 第 104 批：新增防护类强化（子弹 / 近战 / 距离 / 残血 / 打针 / 击杀后减伤）与攻击方破甲穿透 */
     if (!opts.explosive) dmg *= (opts.melee ? (_mm.meleeArmor || 1) : (_mm.bulletArmor || 1));
     // 第 111 批：枪械改装绿色技能「护甲」—— 玩家抵消每一发子弹 30% 伤害（爆炸 / 近战不触发）
-    if (this.isPlayer && !opts.explosive && !opts.melee && G.playerSkillOn && G.playerSkillOn(this, 'armor')) dmg *= 0.70;
+    if (!opts.explosive && !opts.melee && G.playerSkillOn && G.playerSkillOn(this, 'armor')) dmg *= 0.70;
     if (opts.dist != null) dmg *= G.metaDistArmorMul(_mm, opts.dist);
     if (this.hp <= this.maxHp * 0.4) dmg *= (_mm.lowHpArmor || 1);
     if (this.medT > 0) dmg *= (_mm.medArmor || 1);
@@ -1311,15 +1306,6 @@ class Actor {
       if (h) h.t = g.time; else this.hits.push({ attacker, t: g.time });
     }
     if (this.hp <= 0) {
-      // 第 12 批：海克斯机制「不屈协议」—— 致命伤保留 1 点生命并短暂无敌（每层 +1 次）
-      if (this.isPlayer && (this.hexRevive || 0) > 0 && !(this.game && this.game.noHex)) {
-        this.hexRevive--; this.hp = 1; this.spawnProtect = Math.max(this.spawnProtect, 1.3);
-        if (g.fxGroup) FX.flash(this.pos.x, this.pos.y + 1.0, this.pos.z, 2.4, 0.4, 0x63e2ff);
-        FX.burst(this.pos.x, this.pos.y + 1.0, this.pos.z, 20, 0x63e2ff, 5.5, 0.1, 0.6, { up: 1.4 });
-        sfx('rank');
-        if (G.UI && G.UI.toast) G.UI.toast('✚ 不屈协议触发：保留 1 点生命并无敌 1.3 秒！（剩余 ' + this.hexRevive + ' 次）');
-        return true;
-      }
       // 第 9 批：被动「背水一战」—— 致命伤保留 1 点生命并短暂无敌（每局一次）
       if (_pk.indexOf('lastStand') >= 0 && !this.lastStandUsed) {
         this.lastStandUsed = true; this.hp = 1; this.spawnProtect = Math.max(this.spawnProtect, 1.2);
@@ -1401,16 +1387,6 @@ class Actor {
     this.spawnProtect = Math.max(0, this.spawnProtect - dt);
     if (this.blindT > 0) this.blindT -= dt;
     if (this.slowT > 0) { this.slowT -= dt; if (this.slowT <= 0) this.slowMul = 1; }
-    // 第 12 批：海克斯「燃焰弹头」持续灼烧
-    if (this.burnT > 0) {
-      this.burnT -= dt; this.burnTick = (this.burnTick || 0) - dt;
-      if (this.burnTick <= 0) {
-        this.burnTick = 0.5;
-        FX.burst(this.pos.x, this.pos.y + 1.0, this.pos.z, 3, 0xff7a2a, 1.6, 0.07, 0.35, { up: 1.2 });
-        this.takeDamage(4, (this.burnBy && this.burnBy.alive) ? this.burnBy : null, { weapon: 'hex_flame' });
-        if (!this.alive) return;
-      }
-    }
     if (this.suppressT > 0) this.suppressT -= dt;
     if (this.hitReactT > 0) this.hitReactT = Math.max(0, this.hitReactT - dt);
     // 第 13 批：人机滑铲计时（滑行 → 进入冷却，冷却 1.7~3.2s 随机，避免连续滑铲）
@@ -1718,6 +1694,7 @@ class Actor {
       }
       this.sprinting = bSprint;
       if (bSprint) spd *= 1.30 * ((this.mods && this.mods.sprintSpeed) || 1);
+      if (G.playerSkillOn && G.playerSkillOn(this, 'light')) spd *= 1.10;   // 第 113 批：人机「轻装上阵」移速 +10%
       this.vel.x = mvx * spd; this.vel.z = mvz * spd;
     } else { this.vel.x = 0; this.vel.z = 0; this.sprinting = false; }
     if (this.vel.x || this.vel.z) {
@@ -2107,20 +2084,27 @@ class Player extends Actor {
     this.smartTarget = null; this.smartThinkT = 0;
     this.kills = 0; this.deaths = 0; this.assists = 0; this.score = 0; this.headshots = 0; this.streak = 0;
     this.alive = false;
-    // 第 7 批：海克斯强化 + 局外养成属性
+    // 第 7 批：局外养成属性
     this.mods = G.baseMods();
-    this.hexStacks = {}; this.hexCharges = 0; this.hexPicks = 0; this.hexAutoNext = 14; this.hexKillNext = 6; this.hexNextAt = 0;
-    this.lootHp = 0; this.magBase = [0, 0, 0];
-    this.ownLoadout = null; this.pickedSlots = [false, false, false];   // 第 43 批：拾取武器临时占用槽位，阵亡后恢复自有配装
+    this.lootHp = 0; this.magBase = [0, 0, 0, 0];
+    this.ownLoadout = null; this.pickedSlots = [false, false, false, false];   // 第 43/113 批：拾取武器临时占用槽位，阵亡后恢复自有配装（含 5 号火箭筒槽）
   }
-  /* 配装：主武器 / 副武器 / 近战武器（第 25 批：第三槽支持 11 把近战武器） */
-  setLoadout(primary, secondary, melee) {
+  /* 配装：主武器(1号) / 副武器(2号) / 近战(3号) / 火箭筒(5号，仅爆破组存在) */
+  setLoadout(primary, secondary, melee, rocket) {
     let mid = (melee && WMAP[melee] && WMAP[melee].melee) ? melee : ((G.S && G.S.loadout && WMAP[G.S.loadout.melee] && WMAP[G.S.loadout.melee].melee) ? G.S.loadout.melee : 'knife');
+    const rk = (rocket && WMAP[rocket] && WMAP[rocket].cls === '火箭筒') ? rocket : null;
     this.slots = [primary, secondary, mid];
     this.slotStates = [{ mag: WMAP[primary].mag, res: WMAP[primary].res }, { mag: WMAP[secondary].mag, res: WMAP[secondary].res }, { mag: 1, res: 0 }];
     this.slotAtts = [[], [], []];
     this.slotOptics = [null, null, 'iron'];
     this.slotW = [null, null, WMAP[mid]];
+    if (rk) {
+      this.slots.push(rk);
+      this.slotStates.push({ mag: WMAP[rk].mag, res: WMAP[rk].res });
+      this.slotAtts.push([]); this.slotOptics.push(null); this.slotW.push(WMAP[rk]);
+    }
+    this.pickedSlots = [false, false, false, false];
+    this.magBase = [0, 0, 0, 0]; this.resBase = [0, 0, 0, 0];
     this.slot = 0; this.pendingSlot = -1; this.switchT = 0;
     this.applySlot(0);
     const _lo = G.S.loadout, _pk = [];
@@ -2153,11 +2137,11 @@ class Player extends Actor {
   defForSlot(i) { return (this.slotW && this.slotW[i]) ? this.slotW[i] : WMAP[this.slots ? this.slots[i] : this.weapon]; }
   /* 给第 i 号槽位装配件并立即生效（war 拾取武器 / 开局随机配件都用它） */
   equipSlot(i, wid, atts, optic) {
-    if (!this.slotW) this.slotW = [null, null, null];
-    if (!this.slotAtts) this.slotAtts = [[], [], []];
-    if (!this.slotOptics) this.slotOptics = ['iron', 'iron', 'iron'];
+    if (!this.slotW) this.slotW = [null, null, null, null];
+    if (!this.slotAtts) this.slotAtts = [[], [], [], []];
+    if (!this.slotOptics) this.slotOptics = ['iron', 'iron', 'iron', 'iron'];
     if (!this.slots) this.slots = [this.weapon, 'glock', (G.S && G.S.loadout && G.S.loadout.melee) || 'knife'];
-    if (!this.slotStates) this.slotStates = [{ mag: 0, res: 0 }, { mag: 0, res: 0 }, { mag: 1, res: 0 }];
+    if (!this.slotStates) this.slotStates = [{ mag: 0, res: 0 }, { mag: 0, res: 0 }, { mag: 1, res: 0 }, { mag: 0, res: 0 }];
     this.slots[i] = wid; this.slotAtts[i] = (atts || []).slice();
     // 瞄具：显式指定 > 保留该槽位已有瞄具 > 随机配镜
     let op = OPTICS[optic] ? optic : (OPTICS[this.slotOptics[i]] ? this.slotOptics[i] : G.rollOptic(wid));
@@ -2166,25 +2150,25 @@ class Player extends Actor {
     this.slotOptics[i] = op;
     const d = G.attWdef(wid, this.slotAtts[i], op) || WMAP[wid];
     const _magMul = (this.mods && this.mods.mag) || 1;
-    this.magBase = this.magBase || [0, 0, 0]; this.magBase[i] = d.mag;
+    this.magBase = this.magBase || [0, 0, 0, 0]; this.magBase[i] = d.mag;
     this.slotW[i] = d.melee ? d : ((_magMul !== 1) ? Object.assign({}, d, { mag: Math.max(1, Math.round(d.mag * _magMul)) }) : d);
-    this.resBase = this.resBase || [0, 0, 0]; this.resBase[i] = d.res;
+    this.resBase = this.resBase || [0, 0, 0, 0]; this.resBase[i] = d.res;
     this.slotStates[i] = { mag: this.slotW[i].mag, res: Math.max(0, Math.round(d.res * ((this.mods && this.mods.ammo) || 1))) };
     if (this.slot === i) { this.pendingSlot = -1; this.switchT = 0; this.applySlot(i); if (typeof this.buildViewmodel === 'function') this.buildViewmodel(); }
   }
   /* 第 43 批：记录开局限定自有配装；任意拾取武器临时进入槽位，阵亡后丢弃并恢复自有武器 */
   snapshotOwnLoadout(force) {
     if (this.ownLoadout && !force) return;
-    const at = this.slotAtts || [[], [], []], op = this.slotOptics || ['iron', 'iron', 'iron'];
+    const at = this.slotAtts || [[], [], [], []], op = this.slotOptics || ['iron', 'iron', 'iron', 'iron'];
     this.ownLoadout = {
-      slots: (this.slots || [this.weapon, 'glock', 'knife']).slice(0, 3),
-      atts: [0, 1, 2].map(i => (at[i] || []).slice()),
-      optics: [0, 1, 2].map(i => op[i] || 'iron')
+      slots: (this.slots || [this.weapon, 'glock', 'knife']).slice(0, 4),
+      atts: [0, 1, 2, 3].map(i => (at[i] || []).slice()),
+      optics: [0, 1, 2, 3].map(i => op[i] || 'iron')
     };
   }
   takePickedWeapon(idx, wid, atts, optic) {
     this.snapshotOwnLoadout();
-    if (!this.pickedSlots) this.pickedSlots = [false, false, false];
+    if (!this.pickedSlots) this.pickedSlots = [false, false, false, false];
     this.syncSlot();
     this.equipSlot(idx, wid, atts, optic);
     this.pickedSlots[idx] = true;
@@ -2192,14 +2176,15 @@ class Player extends Actor {
   }
   restoreOwnLoadout() {
     const o = this.ownLoadout; if (!o) return false;
-    const pk = this.pickedSlots || [false, false, false];
+    const pk = this.pickedSlots || [false, false, false, false];
     let changed = false;
-    for (let i = 0; i < 3; i++) {
+    const n = Math.max(3, (o.slots || []).length);
+    for (let i = 0; i < n; i++) {
       if (!pk[i]) continue;
       pk[i] = false; changed = true;
       this.equipSlot(i, o.slots[i], o.atts[i], o.optics[i]);
     }
-    if (changed) this.pickedSlots = [false, false, false];
+    if (changed) this.pickedSlots = [false, false, false, false];
     return changed;
   }
   setSlotAtts(i, atts) { this.equipSlot(i, this.slots[i], atts); }
@@ -2216,11 +2201,11 @@ class Player extends Actor {
   switchWeapon(target, force) {
     if (this.medT > 0 && !force) return;   // 注射治疗中禁止切枪
     if (this.switchT > 0 && !force) return;
-    if (target === undefined) target = (this.slot + 1) % 3;
+    if (target === undefined) target = (this.slot + 1) % Math.max(1, (this.slots && this.slots.length) || 3);
     if (target === this.slot || this.pendingSlot === target) return;
     this.syncSlot();
     const _trSw = (G.weaponTrait ? G.weaponTrait(this.defForSlot(target)) : null);
-    this.pendingSlot = target; this.switchT = 0.34 * ((_trSw && _trSw.id === 'quick') ? 0.75 : 1) * ((this.perks && this.perks.indexOf('sleight') >= 0) ? 0.65 : 1) * ((this.isPlayer && G.playerSkillOn && G.playerSkillOn(this, 'quickaim')) ? 0.75 : 1) / clamp((this.mods && this.mods.swapSpeed) || 1, 0.5, 2.5);   // 第 43/59/104/111 批：速换特性 / 战术速拔 / 快速切枪强化 / 技能「快速瞄准」
+    this.pendingSlot = target; this.switchT = 0.34 * ((_trSw && _trSw.id === 'quick') ? 0.75 : 1) * ((this.perks && this.perks.indexOf('sleight') >= 0) ? 0.65 : 1) * ((G.playerSkillOn && G.playerSkillOn(this, 'quickaim')) ? 0.75 : 1) / clamp((this.mods && this.mods.swapSpeed) || 1, 0.5, 2.5);   // 第 43/59/104/111 批：速换特性 / 战术速拔 / 快速切枪强化 / 技能「快速瞄准」
     this.reloading = false; this.reloadT = 0;
     sfx('ui');
   }
@@ -2233,24 +2218,11 @@ class Player extends Actor {
     this._tacT = 0; this._tacCd = 0; this._tacSprinting = false; this.uavT = 0; this.counterUavT = 0;
     this.path = null; this.repathT = 0; this.smartTarget = null;
   }
-  /* ============ 第 7 批：属性修正（局外养成 + 海克斯强化 + 击杀永久叠加 → 数值膨胀） ============ */
+  /* ============ 第 7 批：属性修正（局外养成 + 旧机制强化 + 击杀永久叠加 → 数值膨胀） ============ */
   calcRawMods() {
     const m = G.baseMods();
     const mt = (this.isPlayer ? (G.S && G.S.meta) : this.metaLv) || {};
     G.applyMetaToRaw(m, mt);   // 第 8 批：26 项局外养成统一换算（人机走同一函数）
-    for (const id in this.hexStacks) {
-      const h = G.WHEX[id], n = this.hexStacks[id]; if (!h) continue;
-      const e = h.eff || {};
-      if (e.dmg) m.dmg += e.dmg * n; if (e.rpm) m.rpm += e.rpm * n; if (e.reload) m.reload += e.reload * n;
-      if (e.speed) m.speed += e.speed * n; if (e.head) m.head += e.head * n; if (e.spread) m.spread += e.spread * n;
-      if (e.lethalCd) m.lethalCd += e.lethalCd * n; if (e.drop) m.drop += e.drop * n; if (e.mag) m.mag += e.mag * n;
-      if (e.hp) m.hp += e.hp * n; if (e.regen) m.regen += e.regen * n; if (e.lifesteal) m.lifesteal += e.lifesteal * n;
-      if (e.luck) m.luck += e.luck * n;
-      if (h.perKill && this.kills > 0) {
-        const pk = h.perKill, stacks = Math.min(pk.cap, this.kills) * n;
-        if (pk.dmg) m.dmg += pk.dmg * stacks; if (pk.rpm) m.rpm += pk.rpm * stacks;
-      }
-    }
     // 第 9 批：被动「军需官」—— 玩家主武器弹匣 +15%、备弹 +10%
     if (this.isPlayer && this.perks && this.perks.indexOf('armorer') >= 0) { m.mag += 0.15; m.ammo += 0.10; }
     // 第 59 批：新被动「壁垒 / 弹药补给」（玩家与其他角色同一计算）
@@ -2263,9 +2235,8 @@ class Player extends Actor {
   recalcMods() {
     const raw = this.calcRawMods();
     const oldMax = this.maxHp || 100;
-    // 第 40 / 64 批：排位赛统一生命值 100（玩家与其他角色都不吃局外生命养成 / 护甲 / 海克斯加血，保证排位公平）
-    const _rankedHP = !!(this.game && this.game.cfg && this.game.cfg.ranked);
-    const baseHp = _rankedHP ? 100 : (100 + Math.round(raw.hp) + (this.lootHp || 0));
+    // 第 113 批：删除旧机制后所有角色统一 100 生命（不再被局外生命 / 护甲 / 插件抬高）
+    const baseHp = 100;
     this.mods = G.normalizeMods(raw);
     this.maxHp = baseHp;
     if (this.alive) { if (baseHp > oldMax) this.hp = Math.min(baseHp, this.hp + (baseHp - oldMax)); this.hp = Math.min(this.hp, baseHp); }
@@ -2274,7 +2245,8 @@ class Player extends Actor {
   applyModsToSlots() {
     if (!this.slotW || !this.magBase) return;
     const mul = (this.mods && this.mods.mag) || 1;
-    for (let i = 0; i < 3; i++) {
+    const _n = (this.slotW && this.slotW.length) || 3;
+    for (let i = 0; i < _n; i++) {
       const w = this.slotW[i]; if (!w || w.melee) continue;
       const base = this.magBase[i] || w.mag;
       const nm = Math.max(1, Math.round(base * mul));
@@ -2285,21 +2257,6 @@ class Player extends Actor {
       if (this.slot === i) { this.wdef = this.slotW[i]; this.mag = Math.max(1, st.mag); st.mag = this.mag; }
     }
   }
-  grantHex(id, silent) {
-    if (this.game && this.game.noHex) return null;   // 第 25 批：爆破 / 军备竞赛禁用海克斯强化
-    const h = G.WHEX[id]; if (!h) return null;
-    this.hexStacks[id] = (this.hexStacks[id] || 0) + 1;
-    this.hexPicks = (this.hexPicks || 0) + 1;
-    if (id === 'revive') this.hexRevive = (this.hexRevive || 0) + 1;   // 第 12 批：不屈协议次数
-    this.hexMile = (this.hexMile || 0); this.hexAmmoK = (this.hexAmmoK || 0);
-    if (this.isPlayer && G.S && G.S.stats) G.S.stats.hexTotal = (G.S.stats.hexTotal || 0) + 1;
-    this.recalcMods();
-    if (!silent && G.UI && G.UI.toast) {
-      const n = this.hexStacks[id];
-      G.UI.toast('✦ 海克斯强化「' + h.name + '」' + (n > 1 ? ' ×' + n : '') + ' — ' + h.desc);
-    }
-    return h;
-  }
   curSpreadDeg() {
     const w = this.wdef;
     if (w.melee) return 0;
@@ -2309,7 +2266,7 @@ class Player extends Actor {
     let moveK = this.speedNow > 1 ? (autoK ? 1.2 : 1 + (this.perks.includes('marksman') ? 0.32 : 0.55) * (1 - ads * 0.62)) : 1;
     if (this.speedNow > 1) moveK *= 1 - (1 - (_mm.shootMove || 1)) * clamp((this.speedNow - 1) / 3.5, 0, 1);   // 第 104 批：移动射击散布削减
     let base = w.spread * moveK * (this.onGround ? 1 : 1.5) * (1 + Math.min(autoK ? 0.62 : 1.4, this.shotsHeat * 0.16 * (_mm.burstCtl || 1) * (1 - ads * 0.6)));
-    const _hipBase = (_mm.hipSpread || 1) * ((this.isPlayer && G.playerSkillOn && G.playerSkillOn(this, 'steadyshot')) ? 0.65 : 1);   // 第 111 批：技能「固定射击」腰射散布 -35%
+    const _hipBase = (_mm.hipSpread || 1) * ((G.playerSkillOn && G.playerSkillOn(this, 'steadyshot')) ? 0.65 : 1);   // 第 111 批：技能「固定射击」腰射散布 -35%
     let k = lerp(_hipBase, w.ads * (_mm.adsSpread || 1) * (this.perks.includes('deadeye') ? 0.8 : 1), ads);
     if (this.perks && this.perks.includes('stabilizer')) k *= 0.92;   // 第 59 批：稳定器 —— 开镜散布 -8%
     // 第 25 批修复：狙击对决（sniper）不开镜时也保持竞技级精度 —— 准星对准胸口即可命中（开镜保持更稳），
@@ -2437,8 +2394,7 @@ class Player extends Actor {
   }
 }
 
-// 第 55 批：人机复用玩家同一套海克斯 / 属性修正逻辑（局外养成使用各自 metaLv，海克斯效果完全一致）
-Actor.prototype.grantHex = Player.prototype.grantHex;
+// 第 55/113 批：人机复用玩家同一套属性修正逻辑（局外养成使用各自 metaLv；旧机制已删除）
 Actor.prototype.calcRawMods = Player.prototype.calcRawMods;
 Actor.prototype.recalcMods = Player.prototype.recalcMods;
 Actor.prototype.applyModsToSlots = Player.prototype.applyModsToSlots;
