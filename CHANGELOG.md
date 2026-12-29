@@ -8,7 +8,7 @@
 - **AI 不攻击未登上人员的载具**：`fireAt` 车辆命中循环跳过 `!v.driver` 的空载具。
 - **轻武器不能伤害装甲载具**：`G.ARMORED_VEHICLES` 覆盖 tank/ifv/apc/spaa/mlrs/heli/jet；仅 `rocket`/火箭筒可伤害，步枪/手枪/冲锋枪/霰弹枪/各类狙击子弹对装甲零伤害；持轻武器人机不再将装甲载具及乘员选为目标、不向乘员开火；jeep 不属装甲；爆炸与载具自身武器逻辑不变。
 - **测试**：新增 `t156_batch105.mjs` 双端 **10/0**；受影响 `t155` 28/0、`t143` 69/0、`t133` 40/0；`check.sh` 通过。
-- **构建与发布**：产物 3,036,647 字节，sha256 `36300f0e757d450e0c4d72a7bb58aef6e8ae24b3f38d8bd63c32d86e4fe317d2`；package `94.11.0`；tag `v94.11`。
+- **构建与发布**：产物 3,036,647 字节，sha256 `36300f0e757d450e0c4d72a7bb58aef6e8ae24b3f38d8bd63c32d86e4fe317d2`；package `94.11.0`；tag `v94.11`；GitHub Release `v94.11`（REST id `501959177`）；线上 app `app_17mdm67kryn` release `7724607889456958420` finished。
 
 ## v94.10 — 第 104 批（2026-12-29，强化 76 项 + 全局高清主题贴图 + 动漫角色鞋 + 轮盘大乱斗 + 载具朝向修复 + 暗色训练场大厅）
 - **强化养成 50 项（26→76）**：`src/g1_data.js` 新增 50 项强化、价格 ×1.6 更贵；满级后 `addRandomMeta` 按 60 CP/次折算，军需箱/抽卡满级跳过强化；`BOT_META_POOL` 72 项，人机随机与玩家共用；全部新数值接入 `g3_actors/g4_game/g4_vehicles`；`openMeta` 显示 76 项/满级停发。
