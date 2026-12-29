@@ -170,14 +170,18 @@ Object.assign(Game, {
   buildVehicleMesh(def, team) {
     const ac = team === 0 ? 0x3ad7ff : team === 1 ? 0xff5560 : team === 2 ? 0xffd24a : 0xcfd6dd;
     const grp = new THREE.Group();
+    // 第 106 批：载具使用专属「vehicle」贴图（装甲迷彩/铆钉/散热槽/轮胎纹），不再与建筑砖墙/木板/地砖共用贴图
+    const VS = 'vehicle';
     // 第 15 批修复：pixelBox 返回的是 1m 单位方块（w/h/d 仅用于 UV 像素密度），必须再 scale 成真实尺寸
-    const P = (w, h, d, c, k) => { const m = pixelBox(w, h, d, c, k || 'panel'); m.scale.set(w, h, d); return m; };
+    const P = (w, h, d, c, k) => { const m = pixelBox(w, h, d, c, k || 'panel', VS); m.scale.set(w, h, d); return m; };
+    const vCyl = (c, k) => pixelCyl(c, k || 'pillar', VS);
+    const vSphere = c => pixelSphere(c, VS);
     const put = (par, m, x, y, z, rx, ry, rz) => { m.position.set(x, y, z); if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz; par.add(m); return m; };
     const lamp = (par, x, y, z, c, w, h, d) => { const m = new THREE.Mesh(UNIT_BOX, new THREE.MeshBasicMaterial({ color: c })); m.scale.set(w, h, d || w); m.position.set(x, y, z); par.add(m); return m; };
     const turret = new THREE.Group(); grp.add(turret);
     const muzzle = new THREE.Object3D(); turret.add(muzzle);
     const glass = 0x16202a, dark = 0x202428;
-    const cyl = (par, r, h, c, x, y, z, rx, ry, rz, k) => { const m = pixelCyl(c, k || 'pillar'); m.scale.set(r, h, r); return put(par, m, x, y, z, rx, ry, rz); };
+    const cyl = (par, r, h, c, x, y, z, rx, ry, rz, k) => { const m = vCyl(c, k || 'pillar'); m.scale.set(r, h, r); return put(par, m, x, y, z, rx, ry, rz); };
     const antenna = (x, y, z, h) => cyl(grp, 0.018, h, dark, x, y + h / 2, z, 0, 0, 0.10);
     let wheels = [], rotor = null, rotor2 = null;
     if (def.id === 'jet') {
@@ -230,8 +234,8 @@ Object.assign(Game, {
       lamp(grp, -0.86, 1.58, -2.72, 0xfff1bf, 0.38, 0.19, 0.1); lamp(grp, 0.86, 1.58, -2.72, 0xfff1bf, 0.38, 0.19, 0.1);
       for (const sx of [-1, 1]) {
         for (let i = 0; i < 4; i++) {
-          const wm = pixelCyl(0x1b1f22); wm.scale.set(1.0, 0.44, 1.0); wm.rotation.z = Math.PI / 2; put(grp, wm, sx * 1.38, 0.56, -1.95 + i * 1.3); wheels.push(wm);
-          const hub = pixelCyl(0x687178, 'pillar'); hub.scale.set(0.4, 0.1, 0.4); hub.rotation.z = Math.PI / 2; put(grp, hub, sx * 1.6, 0.56, -1.95 + i * 1.3);
+          const wm = vCyl(0x1b1f22); wm.scale.set(1.0, 0.44, 1.0); wm.rotation.z = Math.PI / 2; put(grp, wm, sx * 1.38, 0.56, -1.95 + i * 1.3); wheels.push(wm);
+          const hub = vCyl(0x687178, 'pillar'); hub.scale.set(0.4, 0.1, 0.4); hub.rotation.z = Math.PI / 2; put(grp, hub, sx * 1.6, 0.56, -1.95 + i * 1.3);
         }
         put(grp, P(0.26, 0.42, 4.1, 0x57614f), sx * 1.4, 1.46, 0.05);
         put(grp, P(0.12, 0.22, 3.4, ac, 'stripe'), sx * 1.59, 1.58, 0.35);
@@ -263,7 +267,7 @@ Object.assign(Game, {
         put(grp, P(0.72, 1.05, 5.32, 0x24292d), sx * 1.48, 0.64, 0);
         put(grp, P(0.82, 0.16, 5.38, 0x3b4247, 'stripe'), sx * 1.48, 1.18, 0);
         put(grp, P(0.32, 0.2, 1.4, ac, 'stripe'), sx * 1.52, 1.02, -1.4);
-        for (let i = 0; i < 5; i++) { const wm = pixelCyl(0x42494e); wm.scale.set(0.56, 0.18, 0.56); wm.rotation.z = Math.PI / 2; put(grp, wm, sx * 1.86, 0.55, -2.0 + i * 1.0); wheels.push(wm); }
+        for (let i = 0; i < 5; i++) { const wm = vCyl(0x42494e); wm.scale.set(0.56, 0.18, 0.56); wm.rotation.z = Math.PI / 2; put(grp, wm, sx * 1.86, 0.55, -2.0 + i * 1.0); wheels.push(wm); }
         put(grp, P(0.3, 0.34, 0.48, 0x30363a), sx * 1.18, 1.55, 2.12);
         put(grp, P(0.36, 0.08, 0.85, 0x4e5748), sx * 1.34, 1.84, 0.45);
         lamp(grp, sx * 0.92, 1.6, -2.74, 0xfff2c4, 0.34, 0.2, 0.1);
@@ -278,7 +282,7 @@ Object.assign(Game, {
         put(turret, P(0.22, 0.18, 0.45, ac, 'stripe'), sx * 0.28, 0.52, -0.72);
         // 两侧防空导弹发射筒（各两联）
         for (let j = 0; j < 2; j++) {
-          const tube = pixelCyl(0x4d5850, 'pillar'); tube.scale.set(0.32, 1.85, 0.32); tube.rotation.x = Math.PI / 2; put(turret, tube, sx * (0.92 + j * 0.0), 0.48 + j * 0.42, 0.18);
+          const tube = vCyl(0x4d5850, 'pillar'); tube.scale.set(0.32, 1.85, 0.32); tube.rotation.x = Math.PI / 2; put(turret, tube, sx * (0.92 + j * 0.0), 0.48 + j * 0.42, 0.18);
           put(turret, P(0.38, 0.38, 0.14, 0x23292c), sx * 0.92, 0.48 + j * 0.42, -0.74);
         }
       }
@@ -302,7 +306,7 @@ Object.assign(Game, {
         put(grp, P(0.62, 0.5, 0.5, 0x3c4349), sx * 1.3, 1.62, 1.95);
         put(grp, P(0.3, 0.28, 1.4, ac, 'stripe'), sx * 1.5, 1.05, -1.4);
         // 负重轮（可见 4 个，随速度滚动）
-        for (let i = 0; i < 4; i++) { const wm = pixelCyl(0x3d4348); wm.scale.set(0.62, 0.2, 0.62); wm.rotation.z = Math.PI / 2; put(grp, wm, sx * 1.95, 0.56, -1.8 + i * 1.2); wheels.push(wm); }
+        for (let i = 0; i < 4; i++) { const wm = vCyl(0x3d4348); wm.scale.set(0.62, 0.2, 0.62); wm.rotation.z = Math.PI / 2; put(grp, wm, sx * 1.95, 0.56, -1.8 + i * 1.2); wheels.push(wm); }
       }
       lamp(grp, -1.05, 1.18, -2.62, 0xfff2c0, 0.42, 0.24, 0.1); lamp(grp, 1.05, 1.18, -2.62, 0xfff2c0, 0.42, 0.24, 0.1);
       // 炮塔
@@ -340,7 +344,7 @@ Object.assign(Game, {
       for (let i = 0; i < 4; i++) { const b = P(0.3, 0.06, 5.4, 0x202428); b.rotation.y = i * Math.PI / 4; rotor.add(b); }
       // 机头机炮塔
       turret.position.set(0, 0.72, -2.05);
-      put(turret, pixelCyl(0x2b3034, 'pillar'), 0, 0, 0, 0, 0, 0).scale.set(0.7, 0.45, 0.7);
+      put(turret, vCyl(0x2b3034, 'pillar'), 0, 0, 0, 0, 0, 0).scale.set(0.7, 0.45, 0.7);
       put(turret, P(0.16, 0.16, 1.3, 0x22262a), 0, -0.02, -0.72);
       muzzle.position.set(0, -0.02, -1.4);
       turret.rotation.x = 0;
@@ -349,7 +353,7 @@ Object.assign(Game, {
       put(grp, P(2.8, 1.05, 4.4, 0x8b8468), 0, 1.28, 0);
       put(grp, P(2.55, 0.38, 1.3, 0x9a9376, 'roof'), 0, 1.2, -1.95, -0.34, 0, 0);
       for (const sx of [-1, 1]) {
-        for (let i = 0; i < 3; i++) { const wm = pixelCyl(0x1e2225); wm.scale.set(1.12, 0.44, 1.12); wm.rotation.z = Math.PI / 2; put(grp, wm, sx * 1.45, 0.58, -1.55 + i * 1.55); wheels.push(wm); }
+        for (let i = 0; i < 3; i++) { const wm = vCyl(0x1e2225); wm.scale.set(1.12, 0.44, 1.12); wm.rotation.z = Math.PI / 2; put(grp, wm, sx * 1.45, 0.58, -1.55 + i * 1.55); wheels.push(wm); }
         put(grp, P(0.26, 0.3, 2.2, ac, 'stripe'), sx * 1.44, 1.45, -0.4);
         put(grp, P(0.3, 0.3, 0.5, 0x3a3f42), sx * 1.2, 1.5, 2.05);
       }
@@ -372,12 +376,12 @@ Object.assign(Game, {
         put(grp, P(0.1, 0.95, 0.1, 0x2b3033), sx * 0.92, 1.85, 1.5);
         put(grp, P(0.12, 0.12, 1.3, 0x2b3033), sx * 0.92, 2.33, 0.92);
         put(grp, P(0.22, 0.26, 1.6, ac, 'stripe'), sx * 1.1, 1.2, 0.1);
-        for (const zz of [-1.18, 1.2]) { const wm = pixelCyl(0x1d2124); wm.scale.set(1.04, 0.42, 1.04); wm.rotation.z = Math.PI / 2; put(grp, wm, sx * 1.06, 0.52, zz); wheels.push(wm); }
+        for (const zz of [-1.18, 1.2]) { const wm = vCyl(0x1d2124); wm.scale.set(1.04, 0.42, 1.04); wm.rotation.z = Math.PI / 2; put(grp, wm, sx * 1.06, 0.52, zz); wheels.push(wm); }
       }
       lamp(grp, -0.65, 1.45, -1.8, 0xfff2c0, 0.32, 0.18, 0.1); lamp(grp, 0.65, 1.45, -1.8, 0xfff2c0, 0.32, 0.18, 0.1);
       // 车载 12.7mm 重机枪
       turret.position.set(0, 1.78, 0.78);
-      put(turret, pixelCyl(0x4a4f54, 'pillar'), 0, 0.25, 0, 0, 0, 0).scale.set(0.34, 0.5, 0.34);
+      put(turret, vCyl(0x4a4f54, 'pillar'), 0, 0.25, 0, 0, 0, 0).scale.set(0.34, 0.5, 0.34);
       put(turret, P(0.26, 0.26, 1.65, 0x24282c), 0, 0.62, -0.7);
       put(turret, P(0.5, 0.3, 0.5, 0x505960), 0, 0.62, 0.1);
       put(turret, P(0.34, 0.24, 0.34, ac, 'stripe'), 0.34, 0.52, 0.1);
@@ -390,23 +394,23 @@ Object.assign(Game, {
       put(grp, P(1.85, 0.6, 0.14, 0x22323b), 0, 1.98, -2.92, -0.18, 0, 0);
       lamp(grp, -0.7, 1.2, -2.95, 0xfff2c0, 0.34, 0.2, 0.1); lamp(grp, 0.7, 1.2, -2.95, 0xfff2c0, 0.34, 0.2, 0.1);
       for (const sx of [-1, 1]) {
-        for (let i = 0; i < 3; i++) { const wm = pixelCyl(0x1d2124); wm.scale.set(1.16, 0.46, 1.16); wm.rotation.z = Math.PI / 2; put(grp, wm, sx * 1.22, 0.58, -1.75 + i * 1.75); wheels.push(wm); }
+        for (let i = 0; i < 3; i++) { const wm = vCyl(0x1d2124); wm.scale.set(1.16, 0.46, 1.16); wm.rotation.z = Math.PI / 2; put(grp, wm, sx * 1.22, 0.58, -1.75 + i * 1.75); wheels.push(wm); }
         put(grp, P(0.24, 0.26, 2.6, ac, 'stripe'), sx * 1.12, 1.0, 0.9);
       }
       // 发射箱（多管火箭）
       turret.position.set(0, 2.0, 1.05);
       put(turret, P(2.35, 0.42, 2.5, 0x3c4246), 0, -0.3, 0);
       for (let r = 0; r < 2; r++) for (let cidx = 0; cidx < 4; cidx++) {
-        const tube = pixelCyl(0x2b3034, 'pillar'); tube.scale.set(0.46, 2.5, 0.46); tube.rotation.x = Math.PI / 2;
+        const tube = vCyl(0x2b3034, 'pillar'); tube.scale.set(0.46, 2.5, 0.46); tube.rotation.x = Math.PI / 2;
         tube.position.set((cidx - 1.5) * 0.55, -0.1 + r * 0.56, 0.15); turret.add(tube);
-        const ring = pixelCyl(ac, 'stripe'); ring.scale.set(0.5, 0.16, 0.5); ring.rotation.x = Math.PI / 2; ring.position.set((cidx - 1.5) * 0.55, -0.1 + r * 0.56, -1.0); turret.add(ring);
+        const ring = vCyl(ac, 'stripe'); ring.scale.set(0.5, 0.16, 0.5); ring.rotation.x = Math.PI / 2; ring.position.set((cidx - 1.5) * 0.55, -0.1 + r * 0.56, -1.0); turret.add(ring);
       }
       put(turret, P(2.4, 0.16, 2.5, 0x495056), 0, 0.5, 0.15);
       muzzle.position.set(0, 0.1, -1.35);
       turret.rotation.x = -0.16;
     }
     // 第 80 批：载具精细化细节（轮毂随轮转、炮塔件随炮塔转；静态件随后一起合批）
-    addVehicleDetails(grp, turret, def, wheels, P, put, lamp, pixelCyl, pixelSphere);
+    addVehicleDetails(grp, turret, def, wheels, P, put, lamp, vCyl, vSphere);
     // 第 19 批：载具网格合批 —— 车体/炮塔/旋翼分别按材质合并，保留炮塔、旋翼、车轮独立转动
     try {
       mergeStaticMeshes(grp, { skipGroups: [turret, rotor, rotor2].concat(wheels).filter(Boolean) });

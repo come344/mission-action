@@ -35,10 +35,14 @@ G.mat = mat;
  * ============================================================ */
 const PIXC = {}, PIXGEO = {}, PIX_MAT = {};
 const PIX_TILE = 2.0;                         // 贴图块覆盖 2 米（高清图集 512²，细节线宽 1~6px）
+// 第 106 批性能优化：触屏/移动端 128² 分区贴图 + 4x 各向异性（显存/采样带宽约为 256²+8x 的 1/4），桌面保留 256²+8x 高清观感
+const _PIX_TOUCH = (() => { try { return (('ontouchstart' in window) || navigator.maxTouchPoints > 0) && window.matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
+const PIX_Q_SIZE_EFF = _PIX_TOUCH ? 128 : 256;
+const PIX_ANISO_EFF = _PIX_TOUCH ? 4 : 8;
 let _pixStyle = 'metal';                      // 当前贴图主题（地图构建期由 buildMap 切换，其余默认金属工业风）
 let _pixMapKeys = null;                       // 构建当前地图时创建的贴图 key 集合，随地图释放统一回收显存
 const PIX_LRU = [];                           // 超过上限时淘汰最久未使用的地图贴图，避免切图累积显存
-const PIX_CACHE_MAX = 96;
+const PIX_CACHE_MAX = 96;                     // 第 106 批：保持 96（手机端单纹理像素已降为 1/4，无需再缩缓存；64 会导致全图连续构建时反复重绘）
 /* 第 104 批：高清主题建筑贴图 —— 44 张地图按建筑风格映射到 10 套主题（砖墙/石砌/混凝土/工业钢构/金属波纹板/木构/灰泥/砂岩/雪地/现代玻璃幕墙） */
 const PIX_STYLE_MAP = {
   oldtown: 'brick', campus: 'brick', school: 'brick', railway: 'brick', armorruins: 'brick',
@@ -99,6 +103,23 @@ function pixDrawAtlas(cv, color, style) {
   // ============ Q0：地面 / 地砖 / 木板 / 花纹钢板 ============
   (function q0() {
     const ox = 0, oy = 0;
+    if (style === 'vehicle') {
+      // 第 106 批：载具专属贴图 —— 履带/轮胎防滑纹 + 橡胶磨损，不再复用建筑/地砖贴图
+      c.fillStyle = cssHex(shade(color, 0.70)); c.fillRect(ox, oy, Q, Q);
+      for (let r = 0; r < 8; r++) {
+        const y = oy + r * 32;
+        for (let k = 0; k < 6; k++) {
+          const x = ox + k * 44 + (r % 2 ? 18 : 0) - 8;
+          c.fillStyle = cssHex(shade(color, 1.02 + R() * 0.12)); c.fillRect(x, y + 5, 34, 20);
+          c.fillStyle = cssA(0xffffff, 0.16); c.fillRect(x, y + 5, 34, 2.5);
+          c.fillStyle = cssA(0x000000, 0.5); c.fillRect(x, y + 23, 34, 4.5);
+          c.fillStyle = cssA(0x000000, 0.32); c.fillRect(x + 32, y + 5, 3, 20);
+        }
+      }
+      for (let i = 0; i < 24; i++) { c.fillStyle = cssA(0x8a6a3e, rnd(0.10, 0.26)); c.beginPath(); c.ellipse(ox + rnd(0, Q), oy + rnd(0, Q), rnd(3, 10), rnd(2, 5), 0, 0, 6.3); c.fill(); }
+      speckle(ox, oy, 90, 0x000000, 0xffffff, 2.2); grime(ox, oy, 34, 0x1a1410, 0.34);
+      return;
+    }
     c.fillStyle = cssHex(shade(color, 0.92)); c.fillRect(ox, oy, Q, Q);
     if (style === 'wood') {
       for (let r = 0; r < 8; r++) {
@@ -161,6 +182,31 @@ function pixDrawAtlas(cv, color, style) {
   // ============ Q1：墙体（按主题区分结构） ============
   (function q1() {
     const ox = Q, oy = 0;   // 图集右上分区（pixelGeo q=1: qx=0.5, qy=0）
+    if (style === 'vehicle') {
+      // 第 106 批：载具顶面/机翼蒙皮 —— 铆接装甲板 + 散热槽 + 迷彩块（按底色冷暖取军用迷彩）
+      const rc = rgbOf(color), lum = rc[0] * 0.3 + rc[1] * 0.59 + rc[2] * 0.11;
+      const camoA = lum > 72 ? (rc[2] > rc[1] + 4 ? 0x2e3b46 : 0x222c1d) : shade(color, 0.62);
+      const camoB = lum > 72 ? (rc[2] > rc[1] + 4 ? 0x8795a1 : 0x7c6b48) : shade(color, 1.22);
+      c.fillStyle = cssHex(shade(color, 0.88)); c.fillRect(ox, oy, Q, Q);
+      for (let i = 0; i < 14 && lum > 72; i++) {
+        c.fillStyle = cssA(i % 2 ? camoA : camoB, rnd(0.28, 0.52));
+        c.beginPath(); c.ellipse(ox + rnd(10, Q - 10), oy + rnd(10, Q - 10), rnd(18, 48), rnd(10, 24), rnd(0, 3.1), 0, 6.3); c.fill();
+      }
+      for (let gy = 0; gy < 2; gy++) for (let gx = 0; gx < 2; gx++) {
+        const px = ox + gx * 128, py = oy + gy * 128;
+        c.strokeStyle = cssA(0x000000, 0.5); c.lineWidth = 5; c.strokeRect(px + 3, py + 3, 121, 121);
+        c.strokeStyle = cssA(0xffffff, 0.13); c.lineWidth = 2; c.beginPath(); c.moveTo(px + 5, py + 124); c.lineTo(px + 5, py + 5); c.lineTo(px + 124, py + 5); c.stroke();
+        for (const p of [[13, 13], [115, 13], [13, 115], [115, 115], [64, 13], [64, 115]]) {
+          c.fillStyle = cssA(0x111417, 0.72); c.beginPath(); c.arc(px + p[0], py + p[1], 4, 0, 6.3); c.fill();
+          c.fillStyle = cssA(0xffffff, 0.35); c.beginPath(); c.arc(px + p[0] - 1.2, py + p[1] - 1.2, 1.5, 0, 6.3); c.fill();
+        }
+      }
+      c.fillStyle = cssA(0x101417, 0.55); c.fillRect(ox + 72, oy + 42, 112, 42);
+      for (let i = 0; i < 7; i++) { c.fillStyle = cssHex(shade(color, 0.50)); c.fillRect(ox + 76, oy + 45 + i * 5.5, 104, 3); }
+      for (let i = 0; i < 10; i++) { const x = ox + rnd(14, 238), y = oy + rnd(16, 236); line(x, y, x + rnd(-24, 24), y + rnd(-14, 14), 0xffffff, rnd(0.06, 0.16), 1.4); }
+      speckle(ox, oy, 130, 0x000000, 0xffffff, 2.4); grime(ox, oy, 32, 0x241b12, 0.3);
+      return;
+    }
     c.fillStyle = cssHex(shade(color, 0.56)); c.fillRect(ox, oy, Q, Q);
     if (style === 'brick') {
       const bh = 32, bw = 64;
@@ -305,6 +351,46 @@ function pixDrawAtlas(cv, color, style) {
   // ============ Q2：金属板 / 木箱 / 预制板（通用道具面） ============
   (function q2() {
     const ox = Q, oy = Q;
+    if (style === 'vehicle') {
+      // 第 106 批：载具侧面/炮塔/车轮 —— 车体装甲板：迷彩 + 铆钉 + 焊缝 + 掉漆锈迹；深色件（轮胎/枪管）为细密金属/橡胶纹
+      const rc = rgbOf(color), lum = rc[0] * 0.3 + rc[1] * 0.59 + rc[2] * 0.11;
+      if (lum < 68) {
+        c.fillStyle = cssHex(shade(color, 0.86)); c.fillRect(ox, oy, Q, Q);
+        for (let r = 0; r < 8; r++) for (let k = 0; k < 8; k++) {
+          const x = ox + k * 32 + (r % 2 ? 16 : 0), y = oy + r * 32;
+          c.fillStyle = cssA(0x000000, 0.22); c.fillRect(x + 2, y + 2, 27, 27);
+          c.fillStyle = cssA(0xffffff, 0.08); c.fillRect(x + 2, y + 2, 27, 2); c.fillRect(x + 2, y + 2, 2, 27);
+          c.fillStyle = cssA(0x000000, 0.35); c.fillRect(x, y, 3, 32); c.fillRect(x, y, 32, 3);
+        }
+        for (let i = 0; i < 6; i++) { const y = oy + 20 + i * 42; c.fillStyle = cssA(0x8a6a3e, 0.14); c.fillRect(ox, y, Q, 5); }
+        speckle(ox, oy, 160, 0x000000, 0xffffff, 2); grime(ox, oy, 28, 0x0d0f11, 0.24);
+        return;
+      }
+      const camoA = rc[2] > rc[1] + 4 ? 0x2e3b46 : 0x222c1d;
+      const camoB = rc[2] > rc[1] + 4 ? 0x8795a1 : 0x7c6b48;
+      c.fillStyle = cssHex(shade(color, 0.88)); c.fillRect(ox, oy, Q, Q);
+      for (let i = 0; i < 16; i++) {
+        c.fillStyle = cssA(i % 2 ? camoA : camoB, rnd(0.30, 0.56));
+        c.beginPath(); c.ellipse(ox + rnd(8, Q - 8), oy + rnd(8, Q - 8), rnd(16, 46), rnd(9, 22), rnd(0, 3.1), 0, 6.3); c.fill();
+      }
+      for (let gy = 0; gy < 2; gy++) for (let gx = 0; gx < 2; gx++) {
+        const px = ox + gx * 128, py = oy + gy * 128;
+        c.strokeStyle = cssA(0x000000, 0.46); c.lineWidth = 4; c.strokeRect(px + 2.5, py + 2.5, 123, 123);
+        c.strokeStyle = cssA(0xffffff, 0.12); c.lineWidth = 1.6; c.strokeRect(px + 6, py + 6, 116, 116);
+        for (const p of [[14, 14], [114, 14], [14, 114], [114, 114]]) {
+          c.fillStyle = cssA(0x111417, 0.76); c.beginPath(); c.arc(px + p[0], py + p[1], 4.2, 0, 6.3); c.fill();
+          c.fillStyle = cssA(0xffffff, 0.32); c.beginPath(); c.arc(px + p[0] - 1.2, py + p[1] - 1.2, 1.5, 0, 6.3); c.fill();
+        }
+      }
+      c.fillStyle = cssA(0x000000, 0.16); c.fillRect(ox + 88, oy + 86, 82, 64);
+      c.strokeStyle = cssA(0x15181a, 0.7); c.lineWidth = 3; c.strokeRect(ox + 88, oy + 86, 82, 64);
+      for (let i = 0; i < 12; i++) { c.fillStyle = cssA(0xffffff, 0.14); c.fillRect(ox + 92 + i * 6.5, oy + 84, 3, 4); }
+      for (let i = 0; i < 12; i++) { const x = ox + rnd(8, Q - 12), y = oy + rnd(8, Q - 28); c.fillStyle = cssA(0x6b6458, rnd(0.25, 0.55)); c.fillRect(x, y, rnd(3, 9), rnd(2, 5)); }
+      for (let i = 0; i < 7; i++) { const x = ox + rnd(16, Q - 16); const g = c.createLinearGradient(0, oy + 180, 0, oy + Q); g.addColorStop(0, cssA(0x3a2c1c, 0)); g.addColorStop(1, cssA(0x3a2c1c, 0.42)); c.fillStyle = g; c.fillRect(x, oy + 180, rnd(3, 10), 76); }
+      for (let i = 0; i < 3; i++) { const x = ox + rnd(30, Q - 30), y = oy + rnd(30, Q - 30); c.fillStyle = cssA(0x101214, 0.6); c.beginPath(); c.arc(x, y, 3.4, 0, 6.3); c.fill(); c.strokeStyle = cssA(0xffffff, 0.28); c.lineWidth = 1.2; c.beginPath(); c.arc(x - 0.8, y - 0.8, 3.4, 3.3, 5.6); c.stroke(); }
+      speckle(ox, oy, 150, 0x000000, 0xffffff, 2.2); grime(ox, oy, 28, 0x2a1f14, 0.28);
+      return;
+    }
     if (style === 'wood') {
       // 木箱：竖板 + 上下横档 + 铆钉
       c.fillStyle = cssHex(shade(color, 0.86)); c.fillRect(ox, oy, Q, Q);
@@ -381,6 +467,23 @@ function pixDrawAtlas(cv, color, style) {
   // ============ Q3：警示斜纹 / 沙袋编织（斜纹 + 麻布经纬 + 磨损） ============
   (function q3() {
     const ox = 0, oy = Q;   // 图集左下分区（pixelGeo q=3: qx=0, qy=0.5）
+    if (style === 'vehicle') {
+      // 第 106 批：载具阵营识别条 / 警示条 —— 斜纹 + 金属包边 + 铆钉 + 磨损
+      c.fillStyle = cssHex(shade(color, 0.34)); c.fillRect(ox, oy, Q, Q);
+      c.save(); c.beginPath(); c.rect(ox, oy, Q, Q); c.clip();
+      c.translate(ox + Q / 2, oy + Q / 2); c.rotate(-Math.PI / 4);
+      for (let x = -320; x < 320; x += 58) {
+        c.fillStyle = cssHex(shade(color, 1.10)); c.fillRect(x, -320, 28, 640);
+        c.fillStyle = cssA(0xffffff, 0.22); c.fillRect(x + 2, -320, 3, 640);
+        c.fillStyle = cssA(0x000000, 0.32); c.fillRect(x + 26, -320, 3, 640);
+      }
+      c.restore();
+      c.fillStyle = cssHex(shade(color, 0.26)); c.fillRect(ox, oy, Q, 14); c.fillRect(ox, oy + Q - 14, Q, 14);
+      for (let i = 16; i < Q; i += 32) for (const yy of [oy + 7, oy + Q - 7]) { c.fillStyle = cssA(0x0c0f12, 0.8); c.beginPath(); c.arc(ox + i, yy, 3.2, 0, 6.3); c.fill(); c.fillStyle = cssA(0xffffff, 0.32); c.beginPath(); c.arc(ox + i - 1, yy - 1, 1.2, 0, 6.3); c.fill(); }
+      for (let i = 0; i < 12; i++) { c.fillStyle = cssA(0x2a2218, rnd(0.16, 0.36)); c.fillRect(ox + rnd(0, Q), oy + rnd(0, Q), rnd(4, 16), rnd(2, 5)); }
+      speckle(ox, oy, 90, 0x000000, 0xffffff, 2); grime(ox, oy, 26, 0x14100c, 0.3);
+      return;
+    }
     c.fillStyle = cssHex(shade(color, 0.58)); c.fillRect(ox, oy, Q, Q);
     c.save(); c.beginPath(); c.rect(ox, oy, Q, Q); c.clip();
     c.translate(ox + Q / 2, oy + Q / 2); c.rotate(-Math.PI / 4);
@@ -411,18 +514,19 @@ function pixelSet(color, style) {
     const atlas = document.createElement('canvas'); atlas.width = atlas.height = 512;
     pixDrawAtlas(atlas, color, style);
     const mats = [];
+    const TS = PIX_Q_SIZE_EFF;
     for (let q = 0; q < 4; q++) {
-      const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+      const cv = document.createElement('canvas'); cv.width = cv.height = TS;
       const cx = cv.getContext('2d'); cx.imageSmoothingEnabled = false;
       const sx = (q & 1) * 256, sy = (q >> 1) * 256;
-      cx.drawImage(atlas, sx, sy, 256, 256, 0, 0, 256, 256);
+      cx.drawImage(atlas, sx, sy, 256, 256, 0, 0, TS, TS);
       const tex = new THREE.CanvasTexture(cv);
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.magFilter = THREE.LinearFilter;
       tex.minFilter = THREE.NearestMipmapLinearFilter;
       tex.generateMipmaps = true;
-      tex.anisotropy = 8;
+      tex.anisotropy = PIX_ANISO_EFF;
       const mm = new THREE.MeshLambertMaterial({ color: 0xffffff, map: tex }); mm.__shared = true; mats.push(mm);
     }
     e = { tex: mats[0].map, mats, style, color, __shared: true };
@@ -484,20 +588,20 @@ function pixelGeo(quad, w, h, d) {
 }
 const PIX_Q = { solid: 2, panel: 2, pillar: 2, container: 2, floor: 0, crate: 0, tree: 0, wall: 1, brick: 1, roof: 1, bag: 3, stripe: 3 };
 function pixelQuad(kind) { return PIX_Q[kind] !== undefined ? PIX_Q[kind] : 2; }
-function pixelBox(w, h, d, color, kind) {
-  const q = pixelQuad(kind), set = pixelSet(color);
+function pixelBox(w, h, d, color, kind, style) {
+  const q = pixelQuad(kind), set = pixelSet(color, style);
   return new THREE.Mesh(pixelGeo(q, w, h, d), set.mats[q]);
 }
-function pixelCyl(color, kind) {
-  const q = pixelQuad(kind), set = pixelSet(color);
+function pixelCyl(color, kind, style) {
+  const q = pixelQuad(kind), set = pixelSet(color, style);
   return new THREE.Mesh(pixelShared().cyl[q], set.mats[q]);
 }
-function pixelCone(color) {
-  const set = pixelSet(color);
+function pixelCone(color, style) {
+  const set = pixelSet(color, style);
   return new THREE.Mesh(pixelShared().cone[0], set.mats[0]);
 }
-function pixelSphere(color) {
-  const set = pixelSet(color);
+function pixelSphere(color, style) {
+  const set = pixelSet(color, style);
   return new THREE.Mesh(pixelShared().sph[0], set.mats[0]);
 }
 G.pixelSet = pixelSet; G.pixelBox = pixelBox; G.PIX_Q = PIX_Q;
@@ -719,7 +823,7 @@ function buildOperatorLOD(group) {
  * 16×16 铺装格 + 大板缝 + 细砂/碎石颗粒 + 裂缝/水渍/油渍 + 各主题（雪地/沙漠/丛林/海岛/城市硬地）专属细节 */
 function pixelGround(base, kind) {
   const q = (G.S && G.S.settings && G.S.settings.quality) || 'mid';
-  const low = q === 'low' || _skyPowerSave();
+  const low = q === 'low' || _skyPowerSave() || _PIX_TOUCH;
   const W = low ? 256 : 512, N = 16, CELL = W / N;
   const cv = document.createElement('canvas'); cv.width = cv.height = W;
   const c = cv.getContext('2d');
@@ -800,7 +904,7 @@ function pixelGround(base, kind) {
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.NearestMipmapLinearFilter;
   t.generateMipmaps = true;
-  t.anisotropy = 8;   // 第 66 批：地面贴图各向异性 8x
+  t.anisotropy = PIX_ANISO_EFF;   // 第 106 批：地面贴图各向异性桌面 8x / 移动端 4x
   return t;
 }
 
@@ -1039,7 +1143,7 @@ function noiseTexture(base, dark, light) {
   const t = new THREE.CanvasTexture(cv);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
-  t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8;
+  t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = PIX_ANISO_EFF;   // 第 106 批：移动端 4x，减少斜视角采样发热
   return t;
 }
 
@@ -1053,7 +1157,8 @@ G.anisoDeep = function (root) {
       if (m && m.map && m.map.isTexture && !m.map._noAniso) {
         try {
           let ch = false;
-          if (m.map.anisotropy !== 8) { m.map.anisotropy = 8; ch = true; }
+          // 第 106 批：统一按端自适应（桌面 8x / 移动端 4x），避免手机端被强制拉回 8x 导致发热掉帧
+          if (m.map.anisotropy !== PIX_ANISO_EFF) { m.map.anisotropy = PIX_ANISO_EFF; ch = true; }
           const mf = m.map.minFilter;
           if (mf === THREE.NearestFilter || mf === THREE.NearestMipmapNearestFilter) {
             m.map.minFilter = THREE.NearestMipmapLinearFilter; m.map.generateMipmaps = true; ch = true;
@@ -3130,7 +3235,7 @@ function opPixelTex(kind, a, b, seed) {
   }
   const tex = new THREE.CanvasTexture(cv);
   // 第 66 批：角色 16×16 贴图开启 mipmap + 各向异性 8x（远距离不再闪烁糊成噪点）
-  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 8;
+  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = PIX_ANISO_EFF;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   // 第 104 批性能修复：角色贴图以底色 a 为主（少量点缀 b/阴影），直接给出平均色缓存，
   // 避免 buildOperatorLOD 的 texAvgColor 对每张 16×16 画布做 drawImage+getImageData（软件渲染每次同步读回约 40ms，开局会多花数秒）。
@@ -3387,11 +3492,11 @@ function buildOperator(opt) {
     box(group, 0.05, 0.022, 0.014, packAcc, 0.2 * s, 1.225, -0.24);
   } else {
     // 重型突击背心：加厚护肩 + 后颈护领（避开面部）+ 前大插板 + 侧挂杂物袋
-    box(group, 0.42, 0.34, 0.05, gearM, 0, 1.34, -0.21);
+    box(group, 0.42, 0.34, 0.04, gearM, 0, 1.34, -0.193);   // 第 106 批：重型胸板嵌入背心面并退到弹匣袋/标识条后方（间隙 7mm/29mm），消除共面闪烁
     // 肩轭下压到锁骨下方（顶 1.55 以下，不遮下巴/嘴/眼），两侧护肩在外侧
     box(group, 0.5 * s, 0.07, 0.25, strapM, 0, 1.505, 0.0);
     for (const sx of [-1, 1]) {
-      box(group, 0.13, 0.14, 0.28, strapM, sx * 0.29 * s, 1.56, 0.0);
+      box(group, 0.13, 0.14, 0.28, strapM, sx * 0.29 * s, 1.56, 0.0);   // 第 106 批：护肩进深 0.28≠竖带 0.30，消除双肩共面闪烁
       box(group, 0.075, 0.42, 0.3, strapM, sx * 0.21 * s, 1.4, 0.02);
       box(group, 0.11, 0.22, 0.18, gearM, sx * 0.315 * s, 1.27, 0.02);
     }
@@ -3420,7 +3525,7 @@ function buildOperator(opt) {
     // 大型行军包：高仓 + 顶部卷盖 + 侧袋 + 两条横绑带 + 底部睡袋卷
     box(group, 0.42, 0.52, 0.22, packM, 0, 1.37, 0.285);
     box(group, 0.44, 0.1, 0.24, packDk, 0, 1.66, 0.285);
-    box(group, 0.4, 0.12, 0.2, packDk, 0, 1.07, 0.285);
+    box(group, 0.44, 0.12, 0.24, packDk, 0, 1.07, 0.285);   // 第 106 批：底部睡袋卷加宽加深，不再与主仓背面共面
     for (const sx of [-1, 1]) box(group, 0.11, 0.26, 0.16, packDk, sx * 0.26, 1.32, 0.29);
     box(group, 0.43, 0.045, 0.23, packAcc, 0, 1.42, 0.29);
     box(group, 0.43, 0.045, 0.23, packAcc, 0, 1.24, 0.29);
@@ -3441,7 +3546,7 @@ function buildOperator(opt) {
   const head = new THREE.Mesh(UNIT_BOX, anime ? [skinM, skinM, hairM, skinM, faceM, hairM] : skinM);
   head.scale.set(0.3, 0.3, 0.29); headG.add(head);
   if (anime) {
-    box(headG, 0.335, 0.13, 0.335, hairM, 0, 0.14, 0);                 // 头顶
+    box(headG, 0.33, 0.12, 0.33, hairM, 0, 0.14, 0);                   // 头顶（第 106 批：略缩，避免与 bob/ahoge/wolf 发型外罩共面）
     box(headG, 0.31, 0.075, 0.05, hairM, 0, 0.085, 0.16);              // 齐刘海
     box(headG, 0.05, 0.05, 0.055, hairM, -0.1, 0.085, 0.165); box(headG, 0.05, 0.05, 0.055, hairM, 0.1, 0.085, 0.165);
     box(headG, 0.075, 0.26, 0.1, hairM, -0.17, -0.03, 0.03); box(headG, 0.075, 0.26, 0.1, hairM, 0.17, -0.03, 0.03);   // 鬓发
@@ -3467,7 +3572,7 @@ function buildOperator(opt) {
       box(headG, 0.095, 0.3, 0.075, hairM, -0.1, 0.31, 0.0); box(headG, 0.095, 0.3, 0.075, hairM, 0.1, 0.31, 0.0);
       box(headG, 0.06, 0.25, 0.05, accM, -0.1, 0.33, 0.028); box(headG, 0.06, 0.25, 0.05, accM, 0.1, 0.33, 0.028);
       box(headG, 0.34, 0.05, 0.07, accM, 0, 0.19, 0.01);
-      box(headG, 0.32, 0.32, 0.09, hairM, 0, -0.06, -0.15);
+      box(headG, 0.335, 0.32, 0.10, hairM, 0, -0.06, -0.155);   // 第 106 批：后发加厚外包，消除共面
       box(headG, 0.08, 0.3, 0.1, hairM, -0.175, -0.2, -0.01); box(headG, 0.08, 0.3, 0.1, hairM, 0.175, -0.2, -0.01);
       box(headG, 0.11, 0.07, 0.11, accM, -0.1, 0.05, -0.16); box(headG, 0.11, 0.07, 0.11, accM, 0.1, 0.05, -0.16);
     } else if (of.hairStyle === 'pony') {
@@ -3489,12 +3594,12 @@ function buildOperator(opt) {
         box(headG, 0.13, 0.045, 0.055, accM, sx * 0.26, 0.07, -0.05, 0, 0, sx * -0.78);
       }
       box(headG, 0.3, 0.5, 0.095, hairM, 0, -0.34, -0.165);
-      box(headG, 0.34, 0.055, 0.335, accM, 0, 0.185, 0);
+      box(headG, 0.355, 0.055, 0.355, accM, 0, 0.19, 0);   // 第 106 批：加宽包住头顶，消除共面
       box(headG, 0.08, 0.3, 0.09, hairM, -0.17, -0.2, 0.0); box(headG, 0.08, 0.3, 0.09, hairM, 0.17, -0.2, 0.0);
       box(headG, 0.09, 0.09, 0.09, accM, 0, 0.11, -0.175);
     } else if (of.hairStyle === 'bob') {
       // 第 16 批：短发波波头 + 发卡
-      box(headG, 0.34, 0.14, 0.34, hairM, 0, 0.15, 0);
+      box(headG, 0.35, 0.145, 0.35, hairM, 0, 0.155, 0);   // 第 106 批：外罩一层，消除与基础头顶共面
       box(headG, 0.1, 0.24, 0.34, hairM, -0.175, -0.05, -0.01); box(headG, 0.1, 0.24, 0.34, hairM, 0.175, -0.05, -0.01);
       box(headG, 0.3, 0.2, 0.09, hairM, 0, -0.08, -0.155);
       box(headG, 0.075, 0.075, 0.075, accM, 0.15, 0.16, 0.14);
@@ -3517,7 +3622,7 @@ function buildOperator(opt) {
       box(headG, 0.065, 0.065, 0.065, accM, 0.13, 0.125, 0.14);
     } else if (of.hairStyle === 'ahoge') {
       // 第 32 批：呆毛短发 + 翘发
-      box(headG, 0.34, 0.14, 0.34, hairM, 0, 0.15, 0);
+      box(headG, 0.35, 0.145, 0.35, hairM, 0, 0.155, 0);   // 第 106 批：外罩一层，消除与基础头顶共面
       box(headG, 0.3, 0.18, 0.09, hairM, 0, -0.03, -0.155);
       box(headG, 0.08, 0.22, 0.1, hairM, -0.17, -0.05, 0.0); box(headG, 0.08, 0.22, 0.1, hairM, 0.17, -0.05, 0.0);
       box(headG, 0.05, 0.19, 0.05, hairM, 0.0, 0.31, 0.02, 0, 0, 0.35);
@@ -3532,7 +3637,7 @@ function buildOperator(opt) {
       box(headG, 0.31, 0.56, 0.095, hairM, 0, -0.33, -0.17);
       box(headG, 0.085, 0.38, 0.1, hairM, -0.175, -0.2, -0.01); box(headG, 0.085, 0.38, 0.1, hairM, 0.175, -0.2, -0.01);
       box(headG, 0.31, 0.07, 0.1, accM, 0, -0.56, -0.17);
-      box(headG, 0.34, 0.04, 0.335, accM, 0, 0.18, 0);
+      box(headG, 0.355, 0.045, 0.355, accM, 0, 0.19, 0);   // 第 106 批：加宽包住头顶，消除共面
     } else {
       box(headG, 0.3, 0.44, 0.09, hairM, 0, -0.3, -0.16);
     }
@@ -3561,7 +3666,7 @@ function buildOperator(opt) {
       if (of.beard) box(headG, 0.28, 0.12, 0.1, beardM, 0, -0.095, 0.125);
       if (female) { box(headG, 0.09, 0.32, 0.1, hairM, -0.185, -0.18, -0.08); box(headG, 0.09, 0.32, 0.1, hairM, 0.185, -0.18, -0.08); }
     } else if (hat === 'hood') {
-      box(headG, 0.37, 0.35, 0.36, helmM, 0, 0.05, -0.035);
+      box(headG, 0.37, 0.35, 0.35, helmM, 0, 0.05, -0.04);   // 第 106 批：兜帽前缘后移 5mm，不再与脸部共面闪烁
       box(headG, 0.29, 0.19, 0.05, visorM, 0, 0.02, 0.155);
       box(headG, 0.31, 0.055, 0.055, accM, 0, -0.09, 0.16);
       box(headG, 0.3, 0.24, 0.07, helmM, 0, -0.25, -0.15);
@@ -3858,7 +3963,7 @@ function skinTexture(sk) {
   let t = SKIN_TEX.get(sk.id); if (t) return t;
   const cv = document.createElement('canvas'); cv.width = cv.height = 16;
   skinPaint(cv.getContext('2d'), sk, 16);
-  t = new THREE.CanvasTexture(cv); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t = new THREE.CanvasTexture(cv); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = PIX_ANISO_EFF; t.wrapS = t.wrapT = THREE.RepeatWrapping;
   SKIN_TEX.set(sk.id, t); return t;
 }
 const SKIN_ANIMS = [];   // 第 25 批：动态皮肤材质表（同一皮肤共享材质，全场同步流光 / 呼吸 / 脉冲）
