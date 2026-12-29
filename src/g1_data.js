@@ -5038,10 +5038,55 @@ function checkAchs() {
 G.checkAchs = checkAchs;
 
 /* ------------------------------ 音效（WebAudio 合成） ------------------------------ */
-const AUD = { ctx: null, noise: null, master: null, ready: false, muted: false };
+const AUD = { ctx: null, noise: null, master: null, ready: false, muted: false, _lastResumeT: 0, _bound: false, _lastClass: {}, _secT: 0, _secN: 0, _secSpatial: 0, stats: { played: 0, dropped: 0, resumes: 0, recreated: 0 } };
 G.AUD = AUD;   // 第 79 批：暴露音频总线（音量 / 音乐淡出调试与验收用）
+/* 第 110 批：音频恢复 —— 手机切后台 / 锁屏 / 来电打断后 AudioContext 会变 suspended 或 interrupted（iOS），
+   原逻辑只在按钮点击时 resume 且不处理 interrupted，大战场长时间对局容易整局无声。
+   audioResume 统一处理 suspended / interrupted / closed，并对 resume 调用做节流。 */
+function audioResume(force) {
+  const A = AUD;
+  if (!A.ctx) return false;
+  let st = ''; try { st = A.ctx.state; } catch (e) { return false; }
+  if (st === 'closed') {
+    try { A.ctx = null; A.master = null; A.noise = null; A.ready = false; } catch (e) { }
+    A.stats.recreated++;
+    audioInit();
+    return !!(A.ctx && A.ctx.state === 'running');
+  }
+  if (st === 'running') return true;
+  const nowMs = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  if (!force && nowMs - (A._lastResumeT || 0) < 700) return false;
+  A._lastResumeT = nowMs;
+  try {
+    const p = A.ctx.resume();
+    if (p && typeof p.then === 'function') p.then(() => { A.stats.resumes++; }).catch(() => { });
+    else A.stats.resumes++;
+  } catch (e) { }
+  return false;
+}
+G.audioResume = audioResume;
+function bindAudioRecovery() {
+  if (AUD._bound || typeof document === 'undefined' || typeof window === 'undefined') return;
+  AUD._bound = true;
+  const kick = () => { try { if (AUD.ctx && AUD.ctx.state !== 'running') audioResume(true); } catch (e) { } };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    kick();
+    if (G.Music && G.Music.playing) { try { G.Music.ensure(); } catch (e) { } }
+  });
+  window.addEventListener('focus', kick);
+  window.addEventListener('pageshow', kick);
+  document.addEventListener('pointerdown', kick, true);
+  document.addEventListener('touchstart', kick, { capture: true, passive: true });
+  document.addEventListener('keydown', kick, true);
+}
+G.bindAudioRecovery = bindAudioRecovery;
 function audioInit() {
-  if (AUD.ctx) { if (AUD.ctx.state === 'suspended') AUD.ctx.resume(); return; }
+  bindAudioRecovery();
+  if (AUD.ctx) {
+    try { if (AUD.ctx.state === 'closed') { AUD.ctx = null; AUD.master = null; AUD.noise = null; AUD.ready = false; AUD.stats.recreated++; } } catch (e) { AUD.ctx = null; AUD.master = null; AUD.ready = false; }
+    if (AUD.ctx) { audioResume(true); return; }
+  }
   try {
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return;
@@ -5056,6 +5101,7 @@ function audioInit() {
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
     AUD.noise = buf;
     AUD.ready = true;
+    if (AUD.ctx.state !== 'running') { try { const p = AUD.ctx.resume(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
   } catch (e) { AUD.ready = false; }
 }
 G.audioInit = audioInit;
@@ -5073,17 +5119,20 @@ G.setVolume = function (v) {
 };
 G.applyVolume = function () { return G.setVolume(G.volumePercent()); };
 function noiseBurst(vol, dur, f1, f2, type, freqEnd) {
-  if (!AUD.ready || AUD.muted) return;
-  const c = AUD.ctx, src = c.createBufferSource(), g = c.createGain(), fl = c.createBiquadFilter();
-  src.buffer = AUD.noise;
-  fl.type = type || 'bandpass';
-  fl.frequency.setValueAtTime(f1, c.currentTime);
-  if (freqEnd) fl.frequency.exponentialRampToValueAtTime(freqEnd, c.currentTime + dur);
-  fl.Q.value = 1.1;
-  g.gain.setValueAtTime(vol, c.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
-  src.connect(fl); fl.connect(g); g.connect(AUD.bus || AUD.master);
-  src.start(); src.stop(c.currentTime + dur + 0.02);
+  if (!AUD.ready || AUD.muted || !AUD.ctx || AUD.ctx.state !== 'running') return;
+  try {
+    const c = AUD.ctx, src = c.createBufferSource(), g = c.createGain(), fl = c.createBiquadFilter();
+    src.buffer = AUD.noise;
+    fl.type = type || 'bandpass';
+    fl.frequency.setValueAtTime(f1, c.currentTime);
+    if (freqEnd) fl.frequency.exponentialRampToValueAtTime(freqEnd, c.currentTime + dur);
+    fl.Q.value = 1.1;
+    g.gain.setValueAtTime(vol, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+    src.connect(fl); fl.connect(g); g.connect(AUD.bus || AUD.master);
+    src.onended = () => { try { src.disconnect(); fl.disconnect(); g.disconnect(); } catch (e) { } };   // 第 110 批：播完立即断开，避免长时对局节点堆积
+    src.start(); src.stop(c.currentTime + dur + 0.02);
+  } catch (e) { }
 }
 /* 第 39 批：每把武器独立枪声 —— 由武器 id 哈希 + 枪系派生唯一音色参数（低频/高频/枪体/尾音/机械声），玩家与人机共用 */
 function gunSoundProfile(wid) {
@@ -5111,7 +5160,32 @@ function gunSoundProfile(wid) {
 }
 G.gunSoundProfile = gunSoundProfile;
 function sfx(name, opt) {
-  if (!AUD.ready || AUD.muted || !G.S.settings.sfx) return;
+  if (!AUD.ready || AUD.muted || !G.S.settings || !G.S.settings.sfx) return;
+  if (!audioResume()) { AUD.stats.dropped++; return; }
+  const _nowMs = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  // 第 110 批：音频负载闸门 —— 大战场 24 人长时间交火时限制每秒空间音效 / 总音效数量并节流高频循环音，
+  // 避免手机 WebAudio 节点拥堵后整段静音（玩家自身无 spatial 的音效优先保留）。
+  if (_nowMs - (AUD._secT || 0) >= 1000) { AUD._secT = _nowMs; AUD._secN = 0; AUD._secSpatial = 0; }
+  const _spatialReq = !!(opt && opt.spatial && typeof opt.spatial.x === 'number' && typeof opt.spatial.z === 'number');
+  if (_spatialReq) {
+    const _slim = (G.Game && G.Game.mode === 'war') ? 14 : ((G.Game && G.Game.mode === 'armor') ? 18 : 24);
+    if (AUD._secSpatial >= _slim) { AUD.stats.dropped++; return; }
+    AUD._secSpatial++;
+  }
+  if (AUD._secN >= 40) { AUD.stats.dropped++; return; }
+  AUD._secN++;
+  let _cd = 0;
+  if (name === 'step') _cd = 55;
+  else if (name === 'engine' || name === 'heliRotor' || name === 'vehHeliRotor' || name.indexOf('vehEngine') === 0) _cd = 110;
+  else if (/Mg$/.test(name)) _cd = 42;
+  else if (_spatialReq && name === 'hit') _cd = 60;
+  if (_cd) {
+    const lk = (name === 'engine' || name.indexOf('vehEngine') === 0) ? 'engineAll' : ((name === 'heliRotor' || name === 'vehHeliRotor') ? 'rotorAll' : name);
+    const last = AUD._lastClass[lk] == null ? -1e9 : AUD._lastClass[lk];
+    if (_nowMs - last < _cd) { AUD.stats.dropped++; return; }
+    AUD._lastClass[lk] = _nowMs;
+  }
+  AUD.stats.played++;
   const c = AUD.ctx, t = c.currentTime;
   const _prevBus = AUD.bus || null;
   // 第 66 批：3D 空间音频 —— 他人 / 第三人称枪声按听者距离做真实衰减、远距离低通闷化与左右声像定位
@@ -5126,7 +5200,8 @@ function sfx(name, opt) {
       if (dist > maxD) return;
       if (name === 'gunshot' || name === 'rocket' || name === 'boom') {
         const nowMs = (typeof performance !== 'undefined' ? performance.now() : Date.now());
-        if (nowMs - (AUD._lastOtherShot || 0) < 32) return;   // 连发限流：避免多人同时开火堆叠爆音
+        const _shotGap = (G.Game && G.Game.mode === 'war') ? 52 : 32;
+        if (nowMs - (AUD._lastOtherShot || 0) < _shotGap) { AUD.stats.dropped++; return; }   // 连发限流：避免多人同时开火堆叠爆音（大战场 24 人更严格）
         AUD._lastOtherShot = nowMs;
       }
       const att = dist <= 5 ? 1 : Math.max(0.045, Math.min(0.96, Math.pow(5 / dist, 1.02) * 0.96));
@@ -5153,8 +5228,8 @@ function sfx(name, opt) {
     }
   }
   // 局部辅助：任意起始时间的振荡音 / 噪声（用于换弹多段音效与新增技能音效）
-  const tone = (t0, f0, f1, dur, wave, vol) => { try { const o = c.createOscillator(), g = c.createGain(); o.type = wave || 'sine'; o.frequency.setValueAtTime(f0, t0); if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + dur); g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + Math.min(0.012, dur * 0.25)); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur); o.connect(g); g.connect(AUD.bus || AUD.master); o.start(t0); o.stop(t0 + dur + 0.03); } catch (e) {} };
-  const nz = (t0, dur, vol, fq, type) => { try { const src = c.createBufferSource(), g = c.createGain(), fl = c.createBiquadFilter(); src.buffer = AUD.noise; fl.type = type || 'bandpass'; fl.frequency.setValueAtTime(fq, t0); g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur); src.connect(fl); fl.connect(g); g.connect(AUD.bus || AUD.master); src.start(t0); src.stop(t0 + dur + 0.02); } catch (e) {} };
+  const tone = (t0, f0, f1, dur, wave, vol) => { try { const o = c.createOscillator(), g = c.createGain(); o.type = wave || 'sine'; o.frequency.setValueAtTime(f0, t0); if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + dur); g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + Math.min(0.012, dur * 0.25)); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur); o.connect(g); g.connect(AUD.bus || AUD.master); o.onended = () => { try { o.disconnect(); g.disconnect(); } catch (e) { } }; o.start(t0); o.stop(t0 + dur + 0.03); } catch (e) {} };
+  const nz = (t0, dur, vol, fq, type) => { try { const src = c.createBufferSource(), g = c.createGain(), fl = c.createBiquadFilter(); src.buffer = AUD.noise; fl.type = type || 'bandpass'; fl.frequency.setValueAtTime(fq, t0); g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur); src.connect(fl); fl.connect(g); g.connect(AUD.bus || AUD.master); src.onended = () => { try { src.disconnect(); fl.disconnect(); g.disconnect(); } catch (e) { } }; src.start(t0); src.stop(t0 + dur + 0.02); } catch (e) {} };
   // 第 85 批：载具专属补充音色 —— 叠在上下车 / 爆炸 / 刷新 / 通用事件音上，让 5 类载具的同一事件听感也互不相同
   const vFlavor = (vid, kind) => {
     if (!vid) return;
@@ -5656,7 +5731,8 @@ const VOICE_SAY = {
   med: { n: 1, curve: [1.04], dur: 0.16, gap: 0.02, gain: 0.24 }
 };
 function voiceSay(voiceIdx, kind, dist) {
-  if (!AUD.ready || AUD.muted || !G.S.settings.sfx) return;
+  if (!AUD.ready || AUD.muted || !G.S.settings || !G.S.settings.sfx) return;
+  if (!audioResume()) return;
   const pre = VOICE_PRESETS[clamp(voiceIdx | 0, 0, VOICE_PRESETS.length - 1)];
   const say = VOICE_SAY[kind] || VOICE_SAY[kind && kind.indexOf('mode:') === 0 ? 'spot' : 'spot'] || VOICE_SAY.spot;
   const dk = dist == null ? 1 : clamp(1 - (dist || 0) / 46, 0.08, 1);
@@ -5723,7 +5799,7 @@ const MUSIC = {
   ensure(scene) {
     scene = scene === 'battle' ? 'battle' : 'lobby';
     if (!this.enabled()) { if (this.playing) this.stop(); return; }
-    if (this.playing && AUD.ctx && AUD.ctx.state === 'suspended') { try { AUD.ctx.resume(); } catch (e) {} }
+    if (this.playing && AUD.ctx) audioResume();
     // 本局开局音乐已经淡出播完：不再重播（新开一局 / 回大厅时 stop() 之后才会重新播放）
     if (scene === 'battle' && this.scene === 'battle' && this._faded && !this.playing) return;
     if (this.playing && this.scene === scene) return;
@@ -5770,7 +5846,7 @@ const MUSIC = {
     this.stop();
     if (!AUD.ready || !AUD.ctx) { this.cur = tr; this.lastId = tr.id; return; }
     this.cur = tr; this.lastId = tr.id; this.playing = true; this.step = 0;
-    if (AUD.ctx.state === 'suspended') { try { AUD.ctx.resume(); } catch (e) {} }
+    audioResume(true);
     this.nextT = AUD.ctx.currentTime + 0.1;
     this.timer = setInterval(() => this.pump(), 90);
   },
@@ -5812,7 +5888,7 @@ const MUSIC = {
     if (!this.playing || !AUD.ready || !AUD.ctx || !this.cur) return;
     if (!this.enabled()) { this.stop(); return; }
     if (this._tickFade()) return;
-    const c = AUD.ctx; if (c.state === 'suspended') return;
+    const c = AUD.ctx; if (c.state !== 'running') { audioResume(); return; }
     const tr = this.cur, spb = 60 / tr.bpm / 4;
     if (this.nextT < c.currentTime - 0.15) this.nextT = c.currentTime + 0.05;
     let guard = 0;

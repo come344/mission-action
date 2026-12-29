@@ -3,6 +3,14 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.16 — 第 110 批（2026-12-29，大战场长时间对局无声修复）
+
+- **根因**：① 音频链路没有全局恢复入口——`audioInit()` 只在少数按钮点击时 `resume()`，`visibilitychange` 仅做 resize，触屏摇杆 `pointerdown` 不初始化音频，iOS `interrupted` 不处理，`closed` 不重建；大战场背景音乐淡出后 `Music.pump` 也停止恢复；手机切后台/锁屏/来电打断后 `AudioContext` 停在 suspended/interrupted，整局静音且无任何操作能恢复。② 大战场 480 秒 24 人持续交火：空间枪声仅 32ms 全局限流，无每秒负载预算，高频循环音（脚步/引擎/机枪）与一次性音效节点只创建不断开，音频线程长期堆积后拥堵失灵。
+- **修复 1 — 音频自动恢复**：新增 `audioResume(force)`（处理 suspended/interrupted 节流 `resume()`、closed 清空重建 `audioInit()`，统计 `AUD.stats.resumes/recreated`）与 `bindAudioRecovery()`（`visibilitychange` 回前台、`focus`、`pageshow`、`pointerdown`/`touchstart`/`keydown` 捕获阶段触发恢复，仅绑定一次）；`audioInit` 兼容 closed 重建并接入恢复监听；`sfx` / `voiceSay` 入口检查并自动恢复；`Music.ensure/start/pump` 改走 `audioResume`。
+- **修复 2 — 大战场音频负载闸门**：`sfx` 每秒窗口限额——空间音效 大战场 14 / 装甲 18 / 其他 24，总音效 40，超限丢弃（玩家自身无 spatial 音效优先）；`step` 55ms、`engine/vehEngine*/heliRotor/vehHeliRotor` 110ms、`*Mg` 42ms、空间 `hit` 60ms 节流；大战场空间枪声/火箭/爆炸间隔 32→52ms；一次性音效 `noiseBurst`/`tone`/`nz` 播完 `onended` 断开节点，避免长局节点堆积；保留 `AUD.stats`（played/dropped/resumes/recreated）便于诊断。
+- **验证**：新增 `tests/regression/t161_batch110.mjs` 双端 **23/0**（源码断言 + 手机/PC 实测：大战场 24 人开局、挂起后音效自动恢复且首音丢弃、`visibilitychange`/`focus` 返回恢复、空间音效 120 次仅 14 次通过且玩家音效继续可播、脚步 10 次仅 1 次、AI 交火 180 帧无异常且单秒额度生效、`ctx.close()` 后自动重建、全程无脚本错误）；定向回归 `t116` 21/0、`t136` 38/0、`t129` 40/0、`t160` 12/0；`check.sh` 通过。
+- **构建与发布**：产物 **3,053,451 字节**，sha256 `1f655ce71a05d6bf97f8d930aec62774f43cf06f1615f183f7a2bf15860f0674`；package `94.16.0`；tag `v94.16`。
+
 ## v94.15 — 第 109 批（2026-12-29，手机端性能/资源释放专项修复 + 全量回归体检）
 
 - **定位**：在 4 核 / 8GB Linux 云 VM、Chromium headless（844×390 `mobile:true`）与 SwiftShader 软件渲染下对大厅/战斗/多地图做性能探针。SwiftShader 同步是帧耗时主因（armor 场景 rAF 平均 71.82ms、p95 150ms，但 `updateBattle` 仅 0.5–3ms、`render3D` 提交 10–14ms），**不能代表真机 GPU 帧率/发热**；真实手机仍存在 armor/war 约 600–800 draw calls 的中端机 60 帧风险（记入下一步优化建议，未在本批做角色/载具合批）。

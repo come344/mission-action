@@ -2,6 +2,17 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.16 / 第 110 批（大战场长时间对局无声修复：AudioContext 自动恢复 + 音频负载闸门）— 2026-12-29
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.16 / 第 110 批（v94 音频链路修订）/ package 94.16.0**（基于 v94.15 `77491ab`；工作树 `/tmp/mission-action-v94`） |
+| 根因 | ① 无全局音频恢复：`audioInit()` 只在少数按钮点击时 `resume()`；`visibilitychange` 不恢复音频、触屏摇杆 `pointerdown` 不初始化、iOS `interrupted` 不处理、`closed` 不重建；大战场音乐淡出后 `Music.pump` 也停止恢复 → 手机切后台/锁屏/来电打断后 `AudioContext` 停在 suspended/interrupted，整局无声且无操作可恢复。② 大战场 480s 24 人持续交火：空间音效仅 32ms 全局限流、无每秒预算、节点无断开，高频循环音与一次性音效长期堆积致手机音频线程拥堵失灵。 |
+| 源码修复 | ① `src/g1_data.js` 新增 `audioResume(force)`（suspended/interrupted 节流 `ctx.resume()` 700ms、closed 清空后 `audioInit()` 重建，`G.audioResume`）与 `bindAudioRecovery()`（`visibilitychange` 回前台、`focus`、`pageshow`、`pointerdown`/`touchstart`(passive capture)/`keydown` 捕获，幂等只绑一次，`G.bindAudioRecovery`）；`audioInit` 首行绑定并兼容 closed 重建；`sfx`/`voiceSay` 入口先 `audioResume()`；`Music.ensure` 在 `playing` 时走 `audioResume()`、`Music.start` 用 `audioResume(true)`、`Music.pump` 非 running 时 `audioResume()` 后 return。② `sfx` 每秒窗口负载闸门：空间音效大战场 14 / 装甲 18 / 其他 24、总音效 40（超限 `AUD.stats.dropped++`，玩家无 spatial 音效优先）；`step` 55ms、`engine/vehEngine*/heliRotor/vehHeliRotor` 110ms、`*Mg` 42ms、空间 `hit` 60ms 节流；大战场空间 `gunshot/rocket/boom` 间隔 52ms（其他 32ms）；`AUD.stats` 统计 `played/dropped/resumes/recreated`，窗口字段 `_secT/_secN/_secSpatial/_lastClass`（采用先检查上限再加计数，记录值不超过额度）。③ `noiseBurst`/`tone`/`nz` 播完 `onended` 断开节点（`noiseBurst` 加 running 检查与 try/catch）。 |
+| 验证 | 新增 `t161_batch110.mjs` 双端 **23/0**：源码断言（恢复/监听/额度/节流/断开/音乐） + 手机/PC 实测大战场 24 人、suspend 后 `sfx` 自动恢复（首音丢弃、resumes+1）、`visibilitychange`/`focus` 返回自动恢复、120 次空间枪声仅 14 次通过且玩家 rank 音效继续通过、10 次脚步仅 1 次、AI 交火 180 帧无异常且单秒额度生效（`_secSpatial<=14`/`_secN<=40`）、`ctx.close()` 自动重建 running、全程无脚本错误；定向回归 `t116` 21/0、`t136` 38/0、`t129` 40/0、`t160` 12/0；`check.sh` 通过。本批仅改音频模块，未重跑全量 59 项。 |
+| 构建 / 发布 | 产物 **3,053,451 字节**，sha256 `1f655ce71a05d6bf97f8d930aec62774f43cf06f1615f183f7a2bf15860f0674`；package `94.16.0`；tag `v94.16`。 |
+| 交接注意 | 改音频需保留 `audioResume`/`bindAudioRecovery` 与 `AUD` 既有字段/行为（`t129` 对 `AUD.master.gain.value`、Music fade 时序敏感）；新增音效仍走 `G.sfx`，不要绕过每秒闸门直接 `noiseBurst`；空间音效须传 `{x,z}` 才会纳入空间额度；新增长局模式建议复用 `_slim` 并按需给 `_secN` 上限；`t161` 验证双端 suspend/closed 自动恢复与额度，改动 `sfx` 入口顺序需同步。 |
+
 ## 0. v94.15 / 第 109 批（手机端性能与 GPU 资源释放专项 + 全量回归体检）— 2026-12-29
 
 | 项目 | 值 |

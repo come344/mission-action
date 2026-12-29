@@ -28,7 +28,7 @@ bash scripts/preflight.sh                    # AI 交接门禁（改 src/ 必须
 bash scripts/build.sh                        # 构建仓库根 使命行动.html（可加 --out / --cloud-api）
 bash scripts/test_one.sh t140_batch89.mjs    # 单跑（双端；日志写入 tests/logs/）
 bash scripts/test_smoke.sh                   # check+build+t155+t154+t153+t152+t151+t150+t149+t148+t147+t146+t143+t142+t141+t140+t139+t107（16 项，约 18–22 分钟）
-bash scripts/test_full.sh                    # 全量 t102–t160（58 项顺序，约 60–80 分钟）
+bash scripts/test_full.sh                    # 全量 t102–t161（59 项顺序，约 60–80 分钟）
 bash scripts/test_full.sh t143_batch92.mjs t142_batch91.mjs
 node --test server/cloud-sync.test.mjs       # 云后端自测
 node scripts/balance_report.mjs              # 平衡/地图体检（--no-match 跳过 30s 自动对局；--json）
@@ -97,6 +97,7 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 | `t158_batch107.mjs` | 第 107 批（v94.13）验收：大厅去吊灯/光锥/光斑/SpotLight，提亮灰墙/军绿地板/深灰顶，3 盏嵌顶方形白灯；双端 12/0 |
 | `t159_batch108.mjs` | 第 108 批（v94.14）验收：霓虹夜城 8 块灯牌按 signGap=0.08m 外移避免共面闪烁；桌面实拍；双端 8/0 |
 | `t160_batch109.mjs` | 第 109 批（v94.15）验收：手机端 844×390 性能巡检——角色阴影/瞄具/第一人称枪模资源释放，大厅换人/切枪 GPU 几何体稳定，Perf 主场景真实 Draw/Tri（夜城/大都会/装甲曜日/大战场海岛）；12/0 |
+| `t161_batch110.mjs` | 第 110 批（v94.16）验收：大战场长时间对局/切后台无声修复——AudioContext suspended→自动 resume、visibilitychange/focus 回前台恢复、closed 重建；大战场 24 人空间音效每秒封顶 14（装甲 18/其他 24）、总量 40、脚步/引擎/机枪节流；双端 23/0 |
 | `t154_batch103.mjs` | 第 103 批（v94.9）验收：枪械改装并入背包每把武器卡片（「🔧 改装」替代「🎨 皮肤」，关闭返回原背包并恢复滚动/分类，近战直通皮肤分类）；改装内选配件/皮肤保持 `.gsOptList`/`.gsSkGrid` 滚动位置不回顶；大厅删除左下模式面板，快速匹配部署页可选 14 种模式；黑市入口与其它侧栏按钮统一黑色；双端 28 项。 |
 | `t153_batch102.mjs` | 第 102 批（v94.8）验收：排位公开界面隐藏内部难度档位——`rankedRule` 仍保留 `diff/diffName` 强度字段，但公开 `label/boostLabel` 不含新兵/老兵/精英/噩梦；排位部署页隐藏难度选择条与标题、顶部标签为「标准竞技」；匹配遮罩段位行/随机模式行、暂停面板（标题「竞技规则」）均不出现难度词；结算/回放走 ranked 分支省略难度档位；普通娱乐模式自选难度保留；双端 14 项 |
 | `t152_batch101.mjs` | 第 101 批（v94.7）验收：翻越障碍高度上限整体提升一半——常量 `VAULT_MAX_H` 2.325（原 1.55×1.5）/ `VAULT_MAX_H_JUMP` 2.925（原 1.95×1.5）；2.3m 薄障碍普通/自动档翻越并完整落地，2.5m 薄墙自动档拒绝、按跳跃触发跳撑翻越（high 标记、弧线≥2.7m、0.6–0.8s），2.9m 接近上限可跳撑、3.0m 不可翻仅普通跳跃；厚障碍（2.0m 厚）/距离过远/悬空门楣/高位障碍继续拒绝，2.5m 圆柱可跳撑；双端真实 updatePlayer 接线 + 无脚本错误，共 32 项 |
