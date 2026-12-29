@@ -120,6 +120,8 @@ try {
     const S = G.S;
     const g = G.Game; g.startBattle({ mode: 'tdm', mapId: 'desert', diff: 1, ranked: false, training: false });
     const bot = g.actors.find(a => a.isBot && a.team !== 0) || g.actors.find(a => a.isBot);
+    // 第 109 批：人机随机武器可能抽到近战（res=0），保留备弹断言需固定为有备弹的枪械
+    if (bot.wdef && bot.wdef.melee) { const _fw = G.WEAPONS.find(w => !w.melee && w.res >= 1 && w.unlock <= 1); if (_fw) bot.setWeapon(_fw.id, [], 'iron', bot.skin); }
     // 构造一个确定的 3 项 build，便于验证成长补新项与保留状态
     bot.applyMeta({ dmg: 2, speed: 1, hp: 1 });
     bot.metaGrows = 0; bot.metaKills = 0; bot._metaGrowT = 20;

@@ -2,6 +2,19 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.15 / 第 109 批（手机端性能与 GPU 资源释放专项 + 全量回归体检）— 2026-12-29
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.15 / 第 109 批（v94 性能与资源释放修订）/ package 94.15.0**（基于 v94.14 `a3b6337`；工作树 `/tmp/mission-action-v94`） |
+| 测试环境 | 4 核 / 8GB Linux 云 VM，无真实 GPU；Chromium headless 844×390 `mobile:true` + SwiftShader 软件渲染。**帧率/发热不能代表真机**，仅用帧耗时、JS 耗时、真实 draw/tri、GPU 资源数量与动态分辨率间接评估。 |
+| 探针结论 | SwiftShader 同步为主瓶颈：armor 场景 rAF 平均 71.82ms（~14fps，p95 150ms，max 566ms），但 `updateBattle` 0.5–3ms、`render3D` 提交 10–14ms；主场景 armor 548–802 draw / 45k–66k tri（1852 Mesh；载具 323 Mesh、16 角色每人 56–89 Mesh、地图约 200 Mesh），war 745–757 draw / 51k–55k tri，megacity 378 draw / 10.8k tri，night 289 draw / 9.2k tri；armorsolar 同步 mapBuild 196–291ms；UI 同步耗时背包 ~113ms、通行证 ~50ms、黑市 ~43ms、设置 ~14ms；动态分辨率最低可降 `scale:0.42 / pixelRatio:0.45`；启动存档仍为 `q:'mid', fpsCap:'unlimited', res:'auto', powerSave:true`（t118 断言手机初始 mid 未改）。中端真机 60 帧最大风险：armor/war 600–800 draw calls（未做角色/载具合批，建议下一批做 LOD 降级/合批与背包 UI 分帧）。 |
+| 源码修复 | ① `g2_world.js`：角色脚下阴影改全局共享 `blobShadowMesh()`（`_blobShadowGeo/_blobShadowMat`，`__shared`）；`disposeMenuOperator` 修正 `g.type==='PlaneGeometry'`、跳过 `__shared` 并释放组内其余几何体/材质；新增 `G.disposeViewmodel(root)` 释放第一人称枪模合批/枪口火光/瞄具；高倍镜镜筒/镜片几何按尺寸缓存（`_scopeCylGeoCache/_scopeCircleGeoCache`）；`opMat`/`rigMat`/`skinMats`/枪臂材质/枪口火光几何标 `__shared=true`。② `g4_game.js`：`render3D` 主场景 `r.render` 后捕获 `_mainRenderInfo{calls,triangles}`；`cleanupBattle`/`buildViewmodel` 移除旧 `viewRoot` 前调用 `G.disposeViewmodel`。③ `g4_setup.js`：`Perf.snapshot()` 优先用 `_mainRenderInfo`（修复 SMAA 后 `drawCalls` 恒 1 / `triangles` 恒 2）。 |
+| 验证 | 新增 `t160_batch109.mjs` 手机端 **12/0**：换人 10 次几何 125–130 稳定（修前 129→192）、切 10 把枪 377→535 后稳定 528（修前持续增长）、退出战斗降至 224、Perf 返回真实 802 draw/45684 tri；**全量 58 项（t102–t160）**：3 并行 shard 首轮 52/58（并行抢 4 核导致 6 项时序/超时），逐项单跑 **6/6 通过**：t128 73s、t117 77s、t129 118s、t106 124s、t140 282s、t114 修复测试假设后 27/0 37s → **最终 58/58 通过**；`check.sh` 通过。 |
+| 测试适配 | `t114_batch64.mjs`：人机随机武器可能为近战（`res=0`），在保留备弹断言前固定为有备弹枪械。 |
+| 构建 / 发布 | 产物 **3,048,959 字节**，sha256 `abec5b12cf7d0f22444b32b4bf1442473bb38e3695432f12ff39e99092e42ad0`；package `94.15.0`；tag `v94.15`；GitHub Release `__GHREL__`；线上 app `app_17mdm67kryn` release `__REL__` finished。 |
+| 交接注意 | 新几何/材质若全局共享必须标 `__shared=true`；破坏性释放统一用 `G.disposeViewmodel(root)`/`G.disposeMenuOperator`，不要手工遍历 `renderer.info` 判断泄漏（帧末被 SMAA 覆盖）；`Perf.snapshot().drawCalls` 现在来自 `G.Game._mainRenderInfo`，改动 `render3D` 渲染顺序时需保留捕获；全量浏览器回归建议单跑，3 并行会因 SwiftShader 抢核出现时序假失败。 |
+
 ## 0. v94.14 / 第 108 批（霓虹夜城墙壁闪烁修复：霓虹灯牌与墙面不再共面）— 2026-12-29
 
 | 项目 | 值 |

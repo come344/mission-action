@@ -3,6 +3,16 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.15 — 第 109 批（2026-12-29，手机端性能/资源释放专项修复 + 全量回归体检）
+
+- **定位**：在 4 核 / 8GB Linux 云 VM、Chromium headless（844×390 `mobile:true`）与 SwiftShader 软件渲染下对大厅/战斗/多地图做性能探针。SwiftShader 同步是帧耗时主因（armor 场景 rAF 平均 71.82ms、p95 150ms，但 `updateBattle` 仅 0.5–3ms、`render3D` 提交 10–14ms），**不能代表真机 GPU 帧率/发热**；真实手机仍存在 armor/war 约 600–800 draw calls 的中端机 60 帧风险（记入下一步优化建议，未在本批做角色/载具合批）。
+- **修复 1 — 角色脚下阴影泄漏**：`buildOperator` 每个角色新建 `PlaneGeometry`+`MeshBasicMaterial`，`disposeMenuOperator` 用错 `g.isPlaneGeometry` 导致永不释放；改为全局共享 `blobShadowMesh()`（`_blobShadowGeo/_blobShadowMat`，`__shared`），`disposeMenuOperator` 修正 `g.type==='PlaneGeometry'`、跳过 `__shared` 并释放其余几何体/材质。
+- **修复 2 — 第一人称枪模泄漏**：新增 `G.disposeViewmodel(root)`，切枪/退出战斗（`buildViewmodel`/`cleanupBattle`）释放旧 `viewRoot` 内非共享几何体/材质（枪身合批、枪口火光 Plane、瞄具玻璃/红点）；高倍镜镜筒/镜片几何按尺寸缓存 `_scopeCylGeoCache/_scopeCircleGeoCache`；`opMat`/`rigMat`/`skinMats`/枪臂材质/枪口火光几何标记 `__shared=true` 防误删。
+- **修复 3 — Perf 遥测失真**：`render3D` 在主场景 `r.render` 后捕获 `_mainRenderInfo{calls,triangles}`（避免 SMAA 后处理把 `renderer.info` 覆盖成 1 draw/2 tri），`G.Perf.snapshot()` 优先返回主场景统计。
+- **验证**：新增 `tests/regression/t160_batch109.mjs` 手机端专项 **12/0**（源码断言、4 干员共享 1 阴影几何/材质、连续 8 次换人几何增长≤12、Perf 真值、night/megacity/armorsolar/island 真实 draw/tri + 动态分辨率 [0.42,1]、连续 6 次重建第一人称枪模几何增长≤8）；`check.sh` 通过；全量 58 项（t102–t160）并行首轮 52/58，6 项单跑全部通过（t128 73s、t117 77s、t129 118s、t106 124s、t140 282s；t114 修复测试假设后 27/0 37s）→ **最终 58/58 通过**。
+- **测试适配**：`t114_batch64.mjs` 人机随机抽到近战（`res=0`）时“保留备弹”断言误判，固定为有备弹的枪械后再测；不改产品逻辑。
+- **构建与发布**：产物 **3,048,959 字节**，sha256 `abec5b12cf7d0f22444b32b4bf1442473bb38e3695432f12ff39e99092e42ad0`；package `94.15.0`；tag `v94.15`；线上 app `app_17mdm67kryn` release `__REL__` finished；GitHub Release `__GHREL__`。
+
 ## v94.14 — 第 108 批（2026-12-29，霓虹夜城墙壁闪烁修复）
 - **根因**：霓虹夜城 `layNight` 的 8 块霓虹灯牌前表面与 `addRoom` 墙体外表面完全共面（灯牌中心 6.2/6.7/6.3/5.7 恰好 = 墙半厚 0.375 + 灯牌半厚 0.175 + 楼半宽），深度冲突使整面墙出现粉色/青色扫描线闪烁。
 - **修复**：`layNight` 新增 `signGap=0.08`，8 块灯牌按 `墙体外面 + 灯牌半厚 + 0.08m` 沿墙法线外移，与墙留 8cm 间隙；尺寸/高度/颜色/位置主题不变，仍无碰撞；其余夜城建筑、屋顶、喷泉、车辆、路灯、掩体核对无同面冲突。

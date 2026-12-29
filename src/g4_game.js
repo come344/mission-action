@@ -680,6 +680,7 @@ const Game = G.Game = {
         this._syncFxTarget();
         r.setRenderTarget(this.fxTarget);
         r.render(scene, cam);
+        const _ri = r.info && r.info.render; this._mainRenderInfo = { calls: _ri ? _ri.calls : 0, triangles: _ri ? _ri.triangles : 0 };   // 第 109 批：记录主场景真实 draw/tri（后处理 pass 会覆盖 r.info，不能等帧末再读）
         // 第 83 批：SMAA Pass 1 —— 边缘检测（scene → fxEdgeTarget）
         if (this.fxEdgeMat && this.fxEdgeTarget && this.fxEdgeScene) {
           r.setRenderTarget(this.fxEdgeTarget);
@@ -695,6 +696,7 @@ const Game = G.Game = {
       }
     }
     r.render(scene, cam);
+    const _ri2 = r.info && r.info.render; this._mainRenderInfo = { calls: _ri2 ? _ri2.calls : 0, triangles: _ri2 ? _ri2.triangles : 0 };
   },
   _initLensFx() {
     try {
@@ -1594,7 +1596,7 @@ const Game = G.Game = {
     while (this.fxGroup.children.length) this.fxGroup.remove(this.fxGroup.children[0]);
     while (this.wzGroup.children.length) this.wzGroup.remove(this.wzGroup.children[0]);
     FX.reset();
-    if (this.viewRoot) { _free(this.viewRoot); this.camera.remove(this.viewRoot); this.viewRoot = null; }
+    if (this.viewRoot) { try { if (G.disposeViewmodel) G.disposeViewmodel(this.viewRoot); } catch (e) { } _free(this.viewRoot); this.camera.remove(this.viewRoot); this.viewRoot = null; }
     if (this._nadeHand) this._nadeHand.visible = false;
     this.hideFpMed();   // 第 47 批：退出战斗时清理第一人称打针/投掷手模
     this.actors = []; this.projectiles = []; this.helis = []; this.artillery = []; this.fxZones = [];
@@ -1930,7 +1932,7 @@ const Game = G.Game = {
     this.camSnap = true;
   },
   buildViewmodel() {
-    if (this.viewRoot) { this.camera.remove(this.viewRoot); this.viewRoot = null; }
+    if (this.viewRoot) { try { if (G.disposeViewmodel) G.disposeViewmodel(this.viewRoot); } catch (e) { } this.camera.remove(this.viewRoot); this.viewRoot = null; }
     const p = this.player, w = p.wdef;
     // 第 16 批：优先使用玩家在背包为该武器装备的皮肤（100 款像素皮肤），未装备则原厂涂装（按品质着色点缀）
     const skin = (G.equippedGunSkin && G.equippedGunSkin(p.weapon)) || (w.rarity !== 'common' ? parseInt(RARITY[w.rarity].slice(1), 16) : undefined);

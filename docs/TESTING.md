@@ -5,7 +5,7 @@
 ```text
 tests/
 ├── lib/cdp.mjs          # 零依赖 CDP 驱动（Chromium + WebSocket；默认固定随机种子）
-├── regression/          # 活跃回归测试 t102–t155（53 个 .mjs）
+├── regression/          # 活跃回归测试 t102–t160（58 个 .mjs）
 ├── screenshots/         # 测试输出截图（Git 忽略；保留 .gitkeep）
 └── logs/                # test_full/test_one/balance 输出（Git 忽略；保留 .gitkeep）
 server/cloud-sync.test.mjs   # 云后端 Node 内置测试（无需浏览器）
@@ -28,7 +28,7 @@ bash scripts/preflight.sh                    # AI 交接门禁（改 src/ 必须
 bash scripts/build.sh                        # 构建仓库根 使命行动.html（可加 --out / --cloud-api）
 bash scripts/test_one.sh t140_batch89.mjs    # 单跑（双端；日志写入 tests/logs/）
 bash scripts/test_smoke.sh                   # check+build+t155+t154+t153+t152+t151+t150+t149+t148+t147+t146+t143+t142+t141+t140+t139+t107（16 项，约 18–22 分钟）
-bash scripts/test_full.sh                    # 全量 t102–t155（53 项顺序，约 60–80 分钟）
+bash scripts/test_full.sh                    # 全量 t102–t160（58 项顺序，约 60–80 分钟）
 bash scripts/test_full.sh t143_batch92.mjs t142_batch91.mjs
 node --test server/cloud-sync.test.mjs       # 云后端自测
 node scripts/balance_report.mjs              # 平衡/地图体检（--no-match 跳过 30s 自动对局；--json）
@@ -39,7 +39,7 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 - 不要并行跑多个浏览器测试（机器负载高会拖慢并放大超时）；CI 的 `smoke` job 顺序跑 16 个核心测试（t155/t154/t153/t152/t151/t150/t149/t148/t147/t146/t143/t142/t141/t140/t139/t107）。
 - `scripts/balance_report.mjs` 输出写入 `tests/logs/balance_report.json`，不发送遥测；`--no-match` 仅做数据/地图检查（约 10 秒）。
 
-## 3. 活跃回归清单（t102–t154）
+## 3. 活跃回归清单（t102–t160）
 
 | 测试文件 | 验收主题（取自文件头注释） |
 | --- | --- |
@@ -92,6 +92,11 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 | `t149_batch98.mjs` | 第 98 批（v94.4）验收：双倍经验刷新/重登持久化；大厅黑市（6 件每周随机未拥有、昂贵 CP、不发 CP、不重复、跨周换新）；130 成就/红点/弹窗；通行证升级弹窗红点；每周排行榜弹窗仅一次；9 张新图（医院/博物馆/铁路/船厂/农庄/度假村/体育城/水电坝/军港）；3 新载具 apc/spaa/jet 与航母甲板 F/A-18 登机；聊天降 @ 频静态参数；CSS 位于 style 内且 13 侧栏按钮（第 103 批移除独立枪械改装入口）双端无溢出 |
 | `t150_batch99.mjs` | 第 99 批（v94.5）验收：大厅黑市真实鼠标/触摸点击可打开、购买扣 CP 且提示无 undefined/NaN；S.bm 数组/脏字段/旧周云合并存档清洗后重建当前周 6 件合法商品；侧栏 13 按钮（第103批移除独立枪械改装）单行不换行/裁切且黑市徽标为「N天」+ title；新手指引副标题「›」；全部有云地图云底 ≥42m、9 张装甲 200×200 地图云底 ≥63m（低/中/高画质档）、armorvalley/armornaval 实战云层与天穹；双端 29 项 |
 | `t155_batch104.mjs` | 第 104 批（v94.10）验收：① 强化养成 76 项（新增 50 项全部接入 `baseMods`/`applyMetaToRaw`，价格 ×1.6，人机随机池 72 项，满级后停发强化并折算 CP +60/次、军需箱 +120、抽奖/开箱跳过，弹窗文案 76/72/满级停发）；② `PIX_STYLE_MAP` 覆盖全部 44 图 10 主题并实测 campus/skyport/armorsnow/factory `pixStyle` 与 512² 地面贴图；③ 战斗实测 bulletArmor/armorPen/closeArmor/lowHpArmor 减伤；④ 二次元角色 6 款鞋随机/可复现/双模同步、非动漫为 null，玩家强制动漫角色与人机动漫角色均带鞋；⑤ 轮盘大乱斗第 15 模式、8 类轮盘无相邻重复、开局全员同款三槽一致 100 血禁技能海克斯/禁切配装/禁拾取、8 类换装含近战火箭不报错、20s 全员同步转盘 + HUD、40 杀结算；⑥ PC 键鼠坦克/直升机/舰载机与手机触屏摇杆坦克/直升机上车对齐/镜头/前进/倒车；⑦ 大厅暗训练场 4 吊灯/4 光锥/3 聚光/4 靶 + 背景 `06090d`；双端 28 项 |
+| `t156_batch105.mjs` | 第 105 批（v94.11）验收：载具弹道与准星一致；AI 不攻击无乘员载具；步枪/手枪/冲锋枪/霰弹枪/狙击等轻武器对装甲载具零伤害（双端 10/0） |
+| `t157_batch106.mjs` | 第 106 批（v94.12）验收：角色共面防闪烁；手机 128²/4x 自适应贴图、桌面 256²/8x；载具 vehicle 专属贴图与建筑贴图分离（双端 11/0） |
+| `t158_batch107.mjs` | 第 107 批（v94.13）验收：大厅去吊灯/光锥/光斑/SpotLight，提亮灰墙/军绿地板/深灰顶，3 盏嵌顶方形白灯；双端 12/0 |
+| `t159_batch108.mjs` | 第 108 批（v94.14）验收：霓虹夜城 8 块灯牌按 signGap=0.08m 外移避免共面闪烁；桌面实拍；双端 8/0 |
+| `t160_batch109.mjs` | 第 109 批（v94.15）验收：手机端 844×390 性能巡检——角色阴影/瞄具/第一人称枪模资源释放，大厅换人/切枪 GPU 几何体稳定，Perf 主场景真实 Draw/Tri（夜城/大都会/装甲曜日/大战场海岛）；12/0 |
 | `t154_batch103.mjs` | 第 103 批（v94.9）验收：枪械改装并入背包每把武器卡片（「🔧 改装」替代「🎨 皮肤」，关闭返回原背包并恢复滚动/分类，近战直通皮肤分类）；改装内选配件/皮肤保持 `.gsOptList`/`.gsSkGrid` 滚动位置不回顶；大厅删除左下模式面板，快速匹配部署页可选 14 种模式；黑市入口与其它侧栏按钮统一黑色；双端 28 项。 |
 | `t153_batch102.mjs` | 第 102 批（v94.8）验收：排位公开界面隐藏内部难度档位——`rankedRule` 仍保留 `diff/diffName` 强度字段，但公开 `label/boostLabel` 不含新兵/老兵/精英/噩梦；排位部署页隐藏难度选择条与标题、顶部标签为「标准竞技」；匹配遮罩段位行/随机模式行、暂停面板（标题「竞技规则」）均不出现难度词；结算/回放走 ranked 分支省略难度档位；普通娱乐模式自选难度保留；双端 14 项 |
 | `t152_batch101.mjs` | 第 101 批（v94.7）验收：翻越障碍高度上限整体提升一半——常量 `VAULT_MAX_H` 2.325（原 1.55×1.5）/ `VAULT_MAX_H_JUMP` 2.925（原 1.95×1.5）；2.3m 薄障碍普通/自动档翻越并完整落地，2.5m 薄墙自动档拒绝、按跳跃触发跳撑翻越（high 标记、弧线≥2.7m、0.6–0.8s），2.9m 接近上限可跳撑、3.0m 不可翻仅普通跳跃；厚障碍（2.0m 厚）/距离过远/悬空门楣/高位障碍继续拒绝，2.5m 圆柱可跳撑；双端真实 updatePlayer 接线 + 无脚本错误，共 32 项 |
@@ -114,7 +119,7 @@ TEST_TIMEOUT=600 bash scripts/test_one.sh ...  # 慢机器放宽单测超时
 
 ## 5. 如何为新批次写验收测试
 
-1. 命名：当前最后是 `t155_batch104.mjs`，下一批用 `tests/regression/t156_batchXX.mjs`，依次递增。
+1. 命名：当前最后是 `t160_batch109.mjs`，下一批用 `tests/regression/t161_batchXX.mjs`，依次递增。
 2. 文件头统一路径头（复制即可，禁止写绝对路径）：
 
 ```js

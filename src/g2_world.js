@@ -717,14 +717,34 @@ G.mergeStaticMeshes = mergeStaticMeshes;
 /* 第 49 批性能优化：释放大厅展示干员独占的合批几何体 / 阴影面片，避免每次回大厅换人生成新缓冲后旧 GPU 缓冲长期堆积 */
 G.disposeMenuOperator = function (group) {
   if (!group || !group.traverse) return;
+  const mats = new Set();
   group.traverse(o => {
-    if (!o.isMesh || !o.geometry) return;
+    if (!o.isMesh) return;
     const g = o.geometry;
-    const ownMerged = g.userData && g.userData.mergedStatic;
-    const ownShadow = g.isPlaneGeometry && g.parameters && Math.abs((g.parameters.width || 0) - 1.3) < 0.01;
-    const ownLod = o.name === 'actorLod' || o.name === 'actorLodBak';
-    if (ownMerged || ownShadow || ownLod) { try { g.dispose(); } catch (e) {} }
+    if (g) {
+      const ownMerged = g.userData && g.userData.mergedStatic;
+      const ownShadow = g.type === 'PlaneGeometry' && g.parameters && Math.abs((g.parameters.width || 0) - 1.3) < 0.01;
+      const ownLod = o.name === 'actorLod' || o.name === 'actorLodBak';
+      if ((ownMerged || ownShadow || ownLod) && !g.__shared) { try { g.dispose(); } catch (e) {} }
+    }
+    const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    for (const m of ms) if (m && !m.__shared) mats.add(m);   // 第 109 批：释放每把枪独立生成的瞄具玻璃/红点材质
   });
+  for (const m of mats) { try { m.dispose(); } catch (e) {} }
+};
+/* 第 109 批性能修复：第一人称枪模每次切枪都重建，旧 viewRoot 以前仅从相机移除、从未 dispose；
+ * 改为统一释放独占几何体（合批枪身 / 枪口火光）与独占材质（瞄具玻璃 / 红点 / 手臂），共享 UNIT_* / skinGeo / 缓存材质跳过。 */
+G.disposeViewmodel = function (root) {
+  if (!root || !root.traverse) return;
+  const mats = new Set();
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    const g = o.geometry;
+    if (g && !g.__shared) { try { g.dispose(); } catch (e) {} }
+    const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    for (const m of ms) if (m && !m.__shared) mats.add(m);
+  });
+  for (const m of mats) { try { m.dispose(); } catch (e) {} }
 };
 G.disposeOwnedGeometry = G.disposeMenuOperator;   // 战斗实体（干员 / 枪械 / 载具）退出时释放独占几何体；共享 UNIT_BOX / 皮肤缓存不释放
 /* 第 86 批：整张地图退出时释放独占 GPU 资源（合批几何体 / 独立几何体 / 非共享材质 / 地面与天穹贴图），共享缓存材质几何体与全局云贴图不释放 */
@@ -3255,6 +3275,7 @@ function opMat(kind, a, b, seed, emissive) {
   const opt = { map: opPixelTex(kind, a, b, seed) };
   if (emissive != null) { opt.emissive = new THREE.Color(emissive); opt.emissiveIntensity = 0.55; }
   m = new THREE.MeshLambertMaterial(opt);
+  m.__shared = true;   // 第 109 批：缓存材质在干员/枪模销毁时不得 dispose
   OP_MAT_CACHE.set(key, m); return m;
 }
 G.opPixelTex = opPixelTex;
@@ -3284,6 +3305,7 @@ function rigMat(color) {
       color: out,
       emissive: out.clone().multiplyScalar(0.22)                  // 同色弱自发光：背光面/阴影里也不至于变成黑剪影
     });
+    _rigMatCache[k].__shared = true;                              // 第 109 批：低模材质缓存共享
   }
   return _rigMatCache[k];
 }
@@ -3772,9 +3794,7 @@ function buildOperator(opt) {
   parts.gun = gun;
 
   // 影子
-  const shadowTex = blobShadow();
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3),
-    new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.55, depthWrite: false }));
+  const shadow = blobShadowMesh();
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02; group.add(shadow);
 
   // 第 19 批：干员合批 —— 躯干 / 腿 / 头 / 手臂各自按材质合并（四肢、头部、枪械保持独立分组做动作），
@@ -3818,6 +3838,15 @@ function buildOperator(opt) {
 G.buildOperator = buildOperator;
 
 let _blob = null;
+/* 第 109 批性能修复：每个角色/干员的脚下阴影此前都新建一份 PlaneGeometry + MeshBasicMaterial，
+ * 且 disposeMenuOperator 用了不存在的 g.isPlaneGeometry，导致大厅换人与每局战斗退出都残留 4–20 份显存几何体/材质。
+ * 改为全角色共享同一份阴影几何体与材质（单个平面+同一张 blob 贴图），只保留每个角色自己的 Mesh 节点。 */
+let _blobShadowGeo = null, _blobShadowMat = null;
+function blobShadowMesh() {
+  if (!_blobShadowGeo) { _blobShadowGeo = new THREE.PlaneGeometry(1.3, 1.3); _blobShadowGeo.__shared = true; }
+  if (!_blobShadowMat) { _blobShadowMat = new THREE.MeshBasicMaterial({ map: blobShadow(), transparent: true, opacity: 0.55, depthWrite: false }); _blobShadowMat.__shared = true; }
+  return new THREE.Mesh(_blobShadowGeo, _blobShadowMat);
+}
 function blobShadow() {
   if (_blob) return _blob;
   const cv = document.createElement('canvas'); cv.width = cv.height = 64;
@@ -3985,6 +4014,7 @@ function skinMats(sk) {
     glow: new THREE.MeshBasicMaterial({ color: sk.d })
   };
   if (sk.dyn) SKIN_ANIMS.push({ sk, m });
+  m.body.__shared = true; m.sec.__shared = true; m.metal.__shared = true; m.acc.__shared = true; m.glow.__shared = true;   // 第 109 批：皮肤缓存共享材质
   SKIN_MATS.set(sk.id, m); return m;
 }
 const _dynTmpC = new THREE.Color();
@@ -4406,6 +4436,15 @@ function buildGun(wid, skinArg, opticId, attsArg) {
   const _newOpen = (opId === 'micro' || opId === 'reflex' || opId === 'rv' || opId === 'o59_canted' || opId === 'o59_dotx' || opId === 'o59_wide' || opId === 'o59_ironx' || opId === 'o59_quad');
   const _newScope = (opId === '2x' || opId === 'lpv' || opId === 'prism' || opId === 'thermal' || opId === 'o59_2xhd' || opId === 'o59_3xhd' || opId === 'o59_4xhd' || opId === 'o59_5xhd' || opId === 'o59_8xhd');
   const _tubeScope = (opId === 'sniper' || opId === 'acog' || opId === '3x' || opId === '5x' || opId === '6x');
+  // 第 109 批：高倍镜透明镜片几何体按尺寸缓存共享，避免每次建枪（每局人机/切枪/回大厅）都泄漏独立 GPU 缓冲
+  const _scopeCylGeo = (rR, rF, len, seg) => {
+    const k = rR + '|' + rF + '|' + len + '|' + seg; let cg = G._scopeCylGeoCache || (G._scopeCylGeoCache = new Map());
+    let cgeo = cg.get(k); if (!cgeo) { cgeo = new THREE.CylinderGeometry(rR, rF, len, seg); cgeo.__shared = true; cg.set(k, cgeo); } return cgeo;
+  };
+  const _scopeCircleGeo = (rad, seg) => {
+    const k = rad + '|' + seg; let cg = G._scopeCircleGeoCache || (G._scopeCircleGeoCache = new Map());
+    let cgeo = cg.get(k); if (!cgeo) { cgeo = new THREE.CircleGeometry(rad, seg); cgeo.__shared = true; cg.set(k, cgeo); } return cgeo;
+  };
   // ===== 第 56 批：高倍镜合理化 —— 真实瞄准镜结构：主镜筒 + 物镜喇叭口/物镜片 + 目镜喇叭口/目镜片 + 变倍环 + 俯仰/风偏调节塔 + 双镜环支架 =====
   const _addScopeTube = (spec) => {
     const ry = topY + spec.h, rz = spec.rz, L = spec.len, r = spec.r, rO = spec.rO, rE = spec.rE, lO = spec.lO, lE = spec.lE;
@@ -4414,11 +4453,11 @@ function buildGun(wid, skinArg, opticId, attsArg) {
     const darkGlass = new THREE.MeshLambertMaterial({ color: 0x0b2a35, emissive: lensHex, emissiveIntensity: 0.30, transparent: true, opacity: 0.42, depthWrite: false });
     const frust = (rRear, rFront, length, y, z, mat) => {
       // 旋转后 +Y → +Z（后方/目镜侧），-Y → -Z（前方/物镜侧）
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(rRear, rFront, length, 12), mat);
+      const m = new THREE.Mesh(_scopeCylGeo(rRear, rFront, length, 12), mat);
       m.rotation.x = Math.PI / 2; m.position.set(0, y, z); g.add(m); return m;
     };
     const disc = (rad, thick, y, z, mat) => {
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, thick, 14), mat);
+      const m = new THREE.Mesh(_scopeCylGeo(rad, rad, thick, 14), mat);
       m.rotation.x = Math.PI / 2; m.position.set(0, y, z); g.add(m); return m;
     };
     const zObj = rz - L * 0.5 - lO * 0.5, zObjEnd = rz - L * 0.5 - lO;
@@ -4492,7 +4531,7 @@ function buildGun(wid, skinArg, opticId, attsArg) {
     const glassM = new THREE.MeshLambertMaterial({ color: lensHex, emissive: lensHex, emissiveIntensity: 0.28, transparent: true, opacity: opId === 'thermal' ? 0.16 : 0.11, depthWrite: false, side: THREE.DoubleSide });
     const tube = new THREE.Mesh(new THREE.TorusGeometry(rr + 0.01, 0.016, 6, 20), metal); tube.position.set(0, ry, rz); g.add(tube);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(rr + 0.024, 0.008, 5, 20), accM); rim.position.set(0, ry, rz + 0.004); g.add(rim);
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(rr * 0.92, 20), glassM); lens.position.set(0, ry, rz - 0.018); g.add(lens);
+    const lens = new THREE.Mesh(_scopeCircleGeo(rr * 0.92, 20), glassM); lens.position.set(0, ry, rz - 0.018); g.add(lens);
     const mount = new THREE.Mesh(UNIT_BOX, bodyM); mount.scale.set(0.07, 0.045, 0.14); mount.position.set(0, topY + 0.01, rz); g.add(mount);
     for (const dz of [-0.065, 0.055]) { const foot = new THREE.Mesh(UNIT_BOX, metal); foot.scale.set(0.045, 0.05, 0.032); foot.position.set(0, topY + 0.02, rz + dz); g.add(foot); }
     // 外圈分划：只在靠近镜框处画短线，中心留空
@@ -4570,20 +4609,24 @@ function buildViewmodel(wid, skinColor, opticId, attsArg) {
   root.userData.optic = gun.userData.optic;
   root.userData.skin = gun.userData.skin || null;   // 第 16 批：当前装备皮肤 id（测试 / 调试）
   root.userData.gun = gun;
-  // 手臂
-  const sleeve = new THREE.Mesh(UNIT_BOX, new THREE.MeshLambertMaterial({ color: 0x2f3a44 }));
+  // 手臂（第 109 批：共用材质/火光几何体，避免每次切枪重复创建）
+  const _vmSleeveM = G._vmSleeveMat || (G._vmSleeveMat = new THREE.MeshLambertMaterial({ color: 0x2f3a44 }));
+  const _vmGloveM = G._vmGloveMat || (G._vmGloveMat = new THREE.MeshLambertMaterial({ color: 0x1c242b }));
+  const _vmFlashGeo = G._vmFlashGeo || (G._vmFlashGeo = (() => { const fg = new THREE.PlaneGeometry(0.4, 0.4); fg.__shared = true; return fg; })());
+  _vmSleeveM.__shared = true; _vmGloveM.__shared = true;
+  const sleeve = new THREE.Mesh(UNIT_BOX, _vmSleeveM);
   sleeve.scale.set(0.075, 0.075, 0.34); sleeve.position.set(0.02, -0.075, 0.18); sleeve.rotation.x = 0.25; root.add(sleeve);
-  const glove = new THREE.Mesh(UNIT_BOX, new THREE.MeshLambertMaterial({ color: 0x1c242b }));
+  const glove = new THREE.Mesh(UNIT_BOX, _vmGloveM);
   glove.scale.set(0.085, 0.1, 0.12); glove.position.set(0.005, -0.07, 0.02); root.add(glove);
   // 第 55 批：保存右手袖口 / 手套基准，用于第一人称两套冲刺动作（单手举枪 / 双手拿枪）
   root.userData.handR = sleeve; root.userData.gloveR = glove;
   root.userData.handRY = sleeve.position.y; root.userData.handRZ = sleeve.position.z; root.userData.handRX = sleeve.rotation.x;
   root.userData.gloveRY = glove.position.y; root.userData.gloveRZ = glove.position.z;
-  const sleeve2 = new THREE.Mesh(UNIT_BOX, new THREE.MeshLambertMaterial({ color: 0x2f3a44 }));
+  const sleeve2 = new THREE.Mesh(UNIT_BOX, _vmSleeveM);
   sleeve2.scale.set(0.07, 0.07, 0.3); sleeve2.position.set(-0.12, -0.13, 0.1); sleeve2.rotation.set(0.4, 0.25, 0); root.add(sleeve2);
   root.userData.handL = sleeve2; root.userData.handLY = sleeve2.position.y; root.userData.handLZ = sleeve2.position.z; root.userData.handLX = sleeve2.position.x;
   // 枪口火光
-  const flash = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4),
+  const flash = new THREE.Mesh(_vmFlashGeo,
     new THREE.MeshBasicMaterial({ color: 0xffd08a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
   flash.position.copy(gun.userData.muzzle.position);
   gun.userData.muzzle.parent.add(flash);

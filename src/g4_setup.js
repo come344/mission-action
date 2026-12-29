@@ -310,10 +310,11 @@ G.Perf = {
     const arr = this.frameMs.slice(-120); const sorted = arr.slice().sort((a, b) => a - b);
     const avg = arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
     const p95 = sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] : 0;
-    const r = G.Game && G.Game.renderer; const info = r && r.info && r.info.render;
+    const r = G.Game && G.Game.renderer; const info = r && r.info && r.info.render; const mi = G.Game && G.Game._mainRenderInfo;
     let heap = null; try { if (performance.memory) heap = +(performance.memory.usedJSHeapSize / 1048576).toFixed(1); } catch (e) { }
+    // 第 109 批：优先取 render3D 捕获的主场景统计（否则帧末读到的是 SMAA 后处理 1 draw / 2 tri）
     return { fps: avg > 0 ? +(1000 / avg).toFixed(1) : 0, frameAvgMs: +avg.toFixed(2), frameP95Ms: +p95.toFixed(2), frames: arr.length,
-      drawCalls: info ? info.calls : 0, triangles: info ? info.triangles : 0, heapMB: heap, userAgent: navigator.userAgent || '', debug: this.debugEnabled(), marks: this.marks.slice(-20) };
+      drawCalls: mi ? mi.calls : (info ? info.calls : 0), triangles: mi ? mi.triangles : (info ? info.triangles : 0), heapMB: heap, userAgent: navigator.userAgent || '', debug: this.debugEnabled(), marks: this.marks.slice(-20) };
   },
   initOverlay() {
     if (!this.debugEnabled() || this._overlay) return;

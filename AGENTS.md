@@ -24,6 +24,7 @@
 - **角色防闪烁（第 106 批）**：角色盒件禁止不同材质共面/近共面：重型背心胸板 `0.42×0.34×0.04 @z=-0.193`（退到弹匣袋/标识条后，不要前移压袋子）、护肩深度 0.28 对竖带 0.30、大型行军包底卷 `0.44×0.12×0.24 @z=.285`、二次元头顶收至 `0.33×0.12×0.33` 并由 wings/wolf/bob/ahoge 外罩包住、bunny 后发 `0.335×0.32×0.10 @z=-.155`、兜帽 `0.37×0.35×0.35 @z=-.04`；新增角色配件时避免同面重叠。
 - **大厅背景（第 107 批）**：`g4_game.buildMenuScene` 取消全部吊灯/吊杆/灯泡/光锥/光斑/SpotLight（`menuLamp*`/`menuLight*`/`SpotLight` 不得回加）；背景 0x15181d、雾 0x1c2026，中灰墙 0x70747a/0x696d73、军绿地板 0x4c5b3a、深灰顶 0x24282d；天花板后侧左/中/右 3 盏 3.46m 方形嵌顶白板灯 `menuCeilingPanel`（x=-8/0/8、z=-9、y=7.31，颜色 `0xf4f7ff`、`fog:false`）+ 3 盏冷白 PointLight；`menuRange={dark:false, lamps:[], spotlights:0, ceilingPanels:3, panels:[...], wallColor:0x70747a, floorColor:0x4c5b3a, ceilingColor:0x24282d}`，`t155`/`t158` 同时断言，改背景需同步两测试。
 - **霓虹夜城灯牌防闪烁（第 108 批）**：`g2_world.layNight` 8 块霓虹灯牌前表面严禁与 `addRoom` 墙体外表面共面；必须按 `墙体外面 + 灯牌半厚(0.175) + signGap(0.08)` 沿墙法线外移（bld1 13×12 外皮 6.875/6.375，bld2 同，bld3/4 12×11 外皮 6.375/5.875），灯牌与墙留 8cm 间隙；不要恢复旧坐标 6.2/6.7/6.3/5.7（正好贴在墙外皮导致整面墙粉色扫描线闪烁），`t159` 静态断言防回退。
+- **性能与 GPU 资源释放（第 109 批，v94.15）**：角色脚下阴影必须走 `blobShadowMesh()` 共享 `_blobShadowGeo(1.3×1.3 PlaneGeometry)/_blobShadowMat`（两者 `__shared=true`），不得恢复每角色 new 几何体/材质；`disposeMenuOperator` 释放非 `__shared` 几何体与材质；`G.disposeViewmodel(root)` 在 `buildViewmodel` 切枪与 `cleanupBattle` 时释放旧第一人称枪模独占几何体/材质；高倍镜镜片几何使用 `G._scopeCylGeoCache/_scopeCircleGeoCache`（`__shared=true`）；`opMat/skinMats/rigMat` 缓存材质全部标 `__shared=true`，禁止在销毁干员/枪模时 dispose。`render3D` 主场景 `r.render(scene,cam)` 后立即写 `_mainRenderInfo`，`G.Perf.snapshot()` 优先返回它（帧末 `renderer.info` 已被 SMAA 覆盖成 1 draw/2 tri）。改这些路径须跑 `t160_batch109.mjs`。
 - **二次元鞋子（第 104 批）**：仅 `OUTFITS[i].anime` 角色在 `buildOperator`/`buildOperatorRig` 中调用 `animeShoePick` + `addAnimeShoe`（6 款：运动鞋/短靴/玛丽珍/毛绒便鞋/轻甲战靴/凉鞋，seed 可复现），写 `group.userData.shoes`；非动漫角色保持原战术战靴且 `userData.shoes=null`，不要给其他角色加鞋。
 - **载具上车朝向（第 104 批）**：`enterVehicle` 必须先把玩家 `actor.yaw=v.yaw; actor.pitch=0; v.aimYaw=v.yaw; v.aimPitch=0; if(def.fly) v.faceYaw=v.yaw;` 并重置后视/镜头（玩家 `camSnap=true`）；全部 10 张装甲图与 8 类载具（tank/ifv/jeep/mlrs/heli/apc/spaa/jet）在 PC 与触屏摇杆下前进/倒车/镜头均正向，不要移除对齐逻辑。
 - **大厅暗训练场（第 104 批）**：`buildMenuScene` 为自建暗色室内战术训练场（背景 `0x06090d`、雾 `0x0a0f16`、混凝土地板/砖墙裙/警示带/钢柱桁架/4 靶纸/招牌/射击台/弹药箱/武器架/沙袋，顶部 4 盏吊灯带体积光锥、3 个暖色 SpotLight，`menuRange={style:'indoor-training-range',dark:true,lamps:4,spotlights:3,targets:4}`）；不要回退成街景城市或白天背景。
@@ -51,7 +52,7 @@
    bash scripts/build.sh
    ```
 5. **写/更新测试**：
-   - 新批次新增 `tests/regression/tNNN_batchXX.mjs`，编号从当前最大号递增：当前最后是 `t159_batch108.mjs`，下一批用 `t160_batchXX.mjs`。
+   - 新批次新增 `tests/regression/tNNN_batchXX.mjs`，编号从当前最大号递增：当前最后是 `t160_batch109.mjs`，下一批用 `t161_batchXX.mjs`。
    - 若改了地图数/模式数/静态文案/资源共享/存档版本等，同步更新既有断言（常见 `t107/t108/t137/t138/t139/t140`）。
    - 用 `bash scripts/test_one.sh tNNN_batchXX.mjs` 双端跑通；再跑 `bash scripts/test_smoke.sh`（当前含 `t155/t154/t153/t152/t151/t150/t149/t148/t147/t146/t143/t142/t141/t140/t139/t107` 共 16 项）。
 6. **全量回归**：`bash scripts/test_full.sh`（约 40–60 分钟；偶发先读日志单跑复核，已知偶发见 `docs/TESTING.md`）。
