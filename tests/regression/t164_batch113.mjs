@@ -122,7 +122,7 @@ for (const cfg of CASES) {
         for (const b of g.actors.filter(a=>a.isBot)) {
           const bs = b.botSkills || {}; const arr=[bs.skillB,bs.skillG,bs.skillR].filter(Boolean);
           if (arr.length) anySkill++;
-          for (const id of arr) { validIds.add(id); if (!['light','quickhands','armor','quickaim','steadyshot','lethal'].includes(id)) bad++; }
+          for (const id of arr) { validIds.add(id); if (!G.GS_SKILLS.skillB.concat(G.GS_SKILLS.skillG, G.GS_SKILLS.skillR).some(x => x.id === id)) bad++; }
           const gs=[bs.skillB,bs.skillG,bs.skillR].filter(Boolean);
           if (new Set(gs).size !== gs.length) bad++;
           variants.add(gs.slice().sort().join('+'));

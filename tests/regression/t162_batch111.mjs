@@ -79,9 +79,9 @@ try {
     U.closeModal();
     return out;
   })())`));
-  chk('改装界面 3 个技能分类（蓝/绿/红）各 2 个技能：轻装上阵/快手、护甲/快速瞄准、固定射击/致命一击',
-    gs.groups.join(',') === 'skillB,skillG,skillR' && gs.counts.skillB === 2 && gs.counts.skillG === 2 && gs.counts.skillR === 2
-    && gs.names.skillB.join('/') === '轻装上阵/快手' && gs.names.skillG.join('/') === '护甲/快速瞄准' && gs.names.skillR.join('/') === '固定射击/致命一击'
+  chk('改装界面 3 个技能分类（蓝/绿/红）共 16 个技能（6/5/5，原 6 个 + 新增 10 个）',
+    gs.groups.join(',') === 'skillB,skillG,skillR' && gs.counts.skillB === 6 && gs.counts.skillG === 5 && gs.counts.skillR === 5
+    && gs.names.skillB.join('/') === '轻装上阵/快手/疾跑强化/弹药搜集/投掷专家/战地急救' && gs.names.skillG.join('/') === '护甲/快速瞄准/防爆装甲/灵巧闪避/坚韧' && gs.names.skillR.join('/') === '固定射击/致命一击/爆头专家/近距压制/急速连射'
     && gs.tabs.join(',') === 'skillB,skillG,skillR', gs);
   chk('技能装备：同色只保留一个（轻装上阵→快手覆盖）、三色可各装一个、其他枪独立、卸下清空',
     gs.cfg1.skillB === 'light' && gs.cfg2.skillB === 'quickhands' && gs.cfg2.skillG === '' && gs.cfg3.skillB === 'quickhands' && gs.cfg3.skillG === 'armor' && gs.cfg3.skillR === 'lethal'

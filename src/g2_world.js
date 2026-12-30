@@ -23,6 +23,7 @@ function mat(color, opt) {
   return MATC[key];
 }
 G.mat = mat;
+G.ART_STYLE = { characters: 'ysm', scenes: 'polygon', lighting: 'lightweight-pbr', version: 'v95' };   // 第 115 批美术风格标记
 
 /* ============================================================
  * 第 13 批：像素方块风材质系统（参考《像素射击》《迷你世界》）
@@ -527,7 +528,10 @@ function pixelSet(color, style) {
       tex.minFilter = THREE.NearestMipmapLinearFilter;
       tex.generateMipmaps = true;
       tex.anisotropy = PIX_ANISO_EFF;
-      const mm = new THREE.MeshLambertMaterial({ color: 0xffffff, map: tex }); mm.__shared = true; mats.push(mm);
+      // 第 115 批：场景 Polygon 低多边形 + 轻量 PBR —— 金属/载具类更亮更硬，墙面/地面偏粗糙，全部平直着色
+      const _metal = (style === 'metal' || style === 'vehicle' || style === 'panel');
+      const mm = new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex, roughness: _metal ? 0.50 : 0.88, metalness: _metal ? 0.18 : 0.03, flatShading: true });
+      mm.__shared = true; mm.__pbr = true; mm.__poly = true; mats.push(mm);
     }
     e = { tex: mats[0].map, mats, style, color, __shared: true };
     PIXC[key] = e;
@@ -1649,7 +1653,7 @@ function _buildMapInner(mapId, big, opt) {
   const gTex = pixelGround(meta.gnd, meta.kind);
   const gRep = Math.max(2, Math.round((S + 8) / 4));
   gTex.repeat.set(gRep, gRep);
-  const gMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: gTex });
+  const gMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: gTex, roughness: 0.94, metalness: 0.02 });   // 第 115 批：轻量 PBR 地面
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(S + 8, S + 8), gMat);
   ground.rotation.x = -Math.PI / 2;
   g.add(ground);
@@ -3433,6 +3437,7 @@ function buildOperatorRig(of, gender, gear) {
   box(gun, 0.072, 0.2, 0.24, gm2, 0, -0.12, 0.05);
   root.add(gun);
   root.userData.shoes = of.anime ? animeShoePick(of, (gear && gear.seed) || 0) : null;
+  root.userData.style = 'ysm';
   return { root, parts: { legs, arms, gun, head: null, gunHand: null }, gun };
 }
 
@@ -3755,6 +3760,8 @@ function buildOperator(opt) {
       }
     }
   }
+  // 第 115 批：全角色 YSM 方块大头比例（头身比放大、像素脸/刘海更醒目）
+  headG.scale.setScalar(1.22); headG.position.y = 1.74;
   group.add(headG); parts.head = headG;
 
   // 手臂（肩部为轴的两段式：上臂 → 前臂 → 像素手套，右手握握把、左手托护木）
@@ -3830,7 +3837,7 @@ function buildOperator(opt) {
 
   group.userData.parts = parts;
   group.userData.gender = gender;
-  group.userData.outfit = of.name; group.userData.anime = anime;
+  group.userData.outfit = of.name; group.userData.anime = anime; group.userData.style = 'ysm'; group.userData.poly = true;
   group.userData.gear = { vest: vestStyle, pack: packStyle };   // 第 82 批：战斗背心 / 战术背包款式（0-2 / 0-3）
   group.userData.shoes = _shoePick ? { idx: _shoePick.idx, style: _shoePick.style, name: _shoePick.name, count: 2 } : null;   // 第 104 批：二次元专属鞋
   return group;

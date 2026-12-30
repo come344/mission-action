@@ -655,6 +655,8 @@ class Actor {
     this.vaultPeak = 0; this.vaultTop = 0; this.vaultCd = 0; this.vaultDirX = 0; this.vaultDirZ = -1; this._vaultScanT = 0;
     // 第 23 批：奔跑状态（玩家左 Shift / 触屏键；人机远距转点冲刺）+ 远距观感平滑渲染坐标
     this.sprinting = false; this._sprintVis = 0; this.sprintMood = rnd(0.36, 0.96); this._visX = null; this._visZ = null;
+    // 第 115 批：人机拟人化随机路线 / 临场判断
+    this._route = null; this._routeT = rnd(2.2, 5.0); this._holdT = 0; this._planT = rnd(1.5, 3.5); this._humanPlan = 'advance';
     // 第 55 批：冲刺两套交替动作 —— 0 单手举枪 / 1 双手拿枪（每次开始冲刺上升沿切换；默认初值 1，首次冲刺切到 0）
     this._sprintStyle = 1; this._sprintStyVis = 0; this._sprintWas = false; this._sprintFixedStyle = null;
     if (!this.isPlayer) this.buildMesh();
@@ -743,7 +745,7 @@ class Actor {
     this.optic = (optic && OPTICS[optic]) ? optic : (this.isBot ? G.rollOptic(id) : 'iron');
     let w = G.attWdef(id, this.atts, this.optic) || WMAP[id];
     if (this.mods && !w.melee && (this.mods.mag !== 1 || this.mods.ammo !== 1)) {
-      w = Object.assign({}, w, { mag: Math.max(1, Math.round(w.mag * this.mods.mag)), res: Math.max(1, Math.round(w.res * this.mods.ammo)) });
+      w = Object.assign({}, w, { mag: Math.max(1, Math.round(w.mag * this.mods.mag)), res: Math.max(1, Math.round(w.res * this.mods.ammo * ((G.playerSkillOn && G.playerSkillOn(this, 'scavenger')) ? 1.25 : 1))) });
     }
     // 第 64 批：重算武器时保留人机被动的弹匣 / 备弹倍率（强化成长后不会丢失军需官 / 补给加成）
     if (this.isBot && !w.melee && (this._perkMagMul || this._perkAmmoMul)) {
@@ -816,7 +818,7 @@ class Actor {
     if (this.hp >= this.maxHp - 0.5) return false;
     if (this.game && this.game.paused) return false;
     this.medUses--;
-    this.medT = this.medT0 = clamp(1.45 / ((this.mods && this.mods.medSpeed) || 1), 0.55, 1.8);   // 第 104 批：快速注射缩短打针时间
+    this.medT = this.medT0 = clamp(1.45 / ((this.mods && this.mods.medSpeed) || 1) * ((G.playerSkillOn && G.playerSkillOn(this, 'medic')) ? 0.65 : 1), 0.45, 1.8);   // 第 104 批：快速注射缩短打针时间
     this.reloading = false; this.reloadT = 0;
     this.slideT = 0; this._slideVis = 0; this.sprinting = false;
     if (this._pendThrow) this._pendThrow = null;
@@ -1019,7 +1021,7 @@ class Actor {
       if (this.mag <= 0) { this.startReload(); return; }
       if (!g.spawnRocket) return;
       this.mag--;
-      this.fireCd = Math.max(0.55, 60 / w.rpm) * rnd(1.7, 2.6) / ((this.mods && this.mods.rpm) || 1) * _rapid;
+      this.fireCd = Math.max(0.55, 60 / w.rpm) * rnd(1.7, 2.6) / ((this.mods && this.mods.rpm) || 1) * _rapid * ((G.playerSkillOn && G.playerSkillOn(this, 'firerate')) ? 0.88 : 1);
       this.flashT = 0.08;
       if (this.flash) { this.flash.visible = true; this.flash.material.rotation = rnd(TAU); }
       const eye = _e1.set(this.pos.x, this.pos.y + (this.eyeH || 1.46) + 0.04, this.pos.z);
@@ -1045,7 +1047,7 @@ class Actor {
     }
     if (this.mag <= 0) { this.startReload(); return; }
     this.mag--;
-    this.fireCd = Math.max(0.13, (60 / w.rpm) * rnd(1.25, 1.95)) * (this.isPlayer ? 1 : (this.rateScale || 1) / ((this.mods && this.mods.rpm) || 1)) * _rapid;
+    this.fireCd = Math.max(0.13, (60 / w.rpm) * rnd(1.25, 1.95)) * (this.isPlayer ? 1 : (this.rateScale || 1) / ((this.mods && this.mods.rpm) || 1)) * _rapid * ((G.playerSkillOn && G.playerSkillOn(this, 'firerate')) ? 0.88 : 1);
     if (!this.isPlayer) {
       // 人机点射：每打 2~3 发停火 0.7~1.4 秒重新瞄准，避免泼水式无脑压制
       this.burstLeft = (this.burstLeft == null ? rndInt(2, 3) : this.burstLeft) - 1;
@@ -1100,7 +1102,7 @@ class Actor {
         g.damageVehicle(bestVeh, dmg * 0.35, this, { weapon: this.weapon, bullet: true });
         if (p < 2) FX.burst(ex, ey, ez, 2, 0xffe0a0, 2.2, 0.05, 0.25, { up: 0.6 });
       } else if (best) {
-        const dmg = w.dmg * falloff(w, best.t) * sniperRangeMul(w, best.t) * skill.dmg * (this.dmgScale || 1) * ((this.mods && this.mods.dmg) || 1) * weaponTraitDmgMul(w, best.t) * G.metaWeaponMul(this.mods, w) * G.metaDistMul(this.mods, best.t) * G.metaLowHpMul(this, 'lowHpDmg') * (best.head ? 1.75 * weaponTraitHeadMul(w) * ((this.mods && this.mods.head) || 1) : 1) * ((this.mods && this.mods.crit && Math.random() < this.mods.crit) ? 1.6 * ((this.mods && this.mods.critDmg) || 1) : 1) * ((G.playerSkillOn && G.playerSkillOn(this, 'lethal') && Math.random() < 0.30) ? 2 : 1);
+        const dmg = w.dmg * falloff(w, best.t) * sniperRangeMul(w, best.t) * skill.dmg * (this.dmgScale || 1) * ((this.mods && this.mods.dmg) || 1) * weaponTraitDmgMul(w, best.t) * G.metaWeaponMul(this.mods, w) * G.metaDistMul(this.mods, best.t) * G.metaLowHpMul(this, 'lowHpDmg') * (best.head ? 1.75 * weaponTraitHeadMul(w) * ((this.mods && this.mods.head) || 1) : 1) * ((G.playerSkillOn && G.playerSkillOn(this, 'headhunter')) ? 1.25 : 1) * ((G.playerSkillOn && G.playerSkillOn(this, 'closerange') && best.t <= 10) ? 1.20 : 1) * ((this.mods && this.mods.crit && Math.random() < this.mods.crit) ? 1.6 * ((this.mods && this.mods.critDmg) || 1) : 1) * ((G.playerSkillOn && G.playerSkillOn(this, 'lethal') && Math.random() < 0.30) ? 2 : 1);
         const ok = best.actor.takeDamage(dmg, this, { head: best.head, weapon: this.weapon, dist: best.t });
         if (ok) weaponTraitHit(this, w, best.actor, dmg);
         if (ok && p < 2) FX.burst(ex, ey, ez, 2, 0xb01a1a, 1.6, 0.06, 0.3, { up: 0.6 });
@@ -1149,7 +1151,7 @@ class Actor {
     }
     if (this.nadeSkill && this.lethalCd <= 0 && d > 6.5 && d < 19 && Math.random() < dt * 0.75) {
       if (G.losClear(g.map.colliders, eye, { x: t.pos.x, y: t.pos.y + 1.3, z: t.pos.z })) {
-        this.lethalCd = rnd(24, 40) * ((this.perks && this.perks.indexOf('quickhand') >= 0) ? 0.7 : 1); this.throwAnimT = 0.42;
+        this.lethalCd = rnd(24, 40) * ((this.perks && this.perks.indexOf('quickhand') >= 0) ? 0.7 : 1) * ((G.playerSkillOn && G.playerSkillOn(this, 'thrower')) ? 0.65 : 1); this.throwAnimT = 0.42;
         const _lk = this.lethalKind || choice(LETHALS).id;
         this._pendThrow = { kind: _lk, lethal: true, target: t, t: 0.2 };
         return;
@@ -1157,7 +1159,7 @@ class Actor {
     }
     if (this.tacSkill && this.tacCd <= 0 && d > 7 && d < 22 && Math.random() < dt * 0.5) {
       if (G.losClear(g.map.colliders, eye, { x: t.pos.x, y: t.pos.y + 1.5, z: t.pos.z })) {
-        this.tacCd = rnd(32, 50) * ((this.perks && this.perks.indexOf('quickhand') >= 0) ? 0.7 : 1); this.throwAnimT = 0.42;
+        this.tacCd = rnd(32, 50) * ((this.perks && this.perks.indexOf('quickhand') >= 0) ? 0.7 : 1) * ((G.playerSkillOn && G.playerSkillOn(this, 'thrower')) ? 0.65 : 1); this.throwAnimT = 0.42;
         const _tk = this.tacticalKind || choice(TACTICALS).id;
         this._pendThrow = { kind: _tk, lethal: false, target: t, t: 0.2 };
       }
@@ -1193,6 +1195,9 @@ class Actor {
     if (!opts.explosive) dmg *= (opts.melee ? (_mm.meleeArmor || 1) : (_mm.bulletArmor || 1));
     // 第 111 批：枪械改装绿色技能「护甲」—— 玩家抵消每一发子弹 30% 伤害（爆炸 / 近战不触发）
     if (!opts.explosive && !opts.melee && G.playerSkillOn && G.playerSkillOn(this, 'armor')) dmg *= 0.70;
+    if (opts.explosive && G.playerSkillOn && G.playerSkillOn(this, 'blastarmor')) dmg *= 0.65;
+    if (opts.melee && G.playerSkillOn && G.playerSkillOn(this, 'evade')) dmg *= 0.60;
+    if (this.hp <= this.maxHp * 0.35 && G.playerSkillOn && G.playerSkillOn(this, 'resilient')) dmg *= 0.75;
     if (opts.dist != null) dmg *= G.metaDistArmorMul(_mm, opts.dist);
     if (this.hp <= this.maxHp * 0.4) dmg *= (_mm.lowHpArmor || 1);
     if (this.medT > 0) dmg *= (_mm.medArmor || 1);
@@ -1501,26 +1506,61 @@ class Actor {
         else if (this.fireCd <= 0) this.fireAt(t, dist);
       } else if (this.mag <= 0 && !this.reloading) this.startReload();
     } else {
-      // ---------- 寻路（A* + 视线拉直 + 前瞻切角 + 目标保持） ----------
+      // ---------- 寻路（A* + 视线拉直 + 前瞻切角 + 目标保持 + 第 115 批拟人随机路线/临场判断） ----------
       const nav = g.map.nav;
       this.goalT = (this.goalT || 0) - dt;
       const arrived = !this.path || this.pathIdx >= this.path.length;
       if (arrived) this.arriveT = (this.arriveT || 0) + dt; else this.arriveT = 0;
       const goal = g.aiGoal ? g.aiGoal(this) : null;
-      if (goal) {
+      // 拟人路线：每 2~6 秒随机决定「直达 / 侧翼绕行 / 停下观察 / 全速赶路」，像真人一样不会每局都走同一条直线
+      this._routeT = (this._routeT == null ? rnd(2.2, 5.0) : this._routeT) - dt;
+      this._holdT = Math.max(0, (this._holdT || 0) - dt);
+      this._planT = (this._planT == null ? rnd(1.5, 3.5) : this._planT) - dt;
+      if (this._routeT <= 0 && !g.frozenAI) {
+        this._routeT = rnd(2.8, 6.2);
+        const rp = Math.random();
+        if (goal && rp < 0.30 && !inCombat) {
+          // 侧翼绕行：以当前→目标连线的垂直方向偏移 3~8m 取可达点作为临时航点
+          const ddx = goal.x - this.pos.x, ddz = goal.z - this.pos.z, dl = Math.hypot(ddx, ddz) || 1;
+          if (dl > 7) {
+            const side = Math.random() < 0.5 ? -1 : 1, off = rnd(3.0, 8.0);
+            const txr = goal.x + (-ddz / dl) * side * off, tzr = goal.z + (ddx / dl) * side * off;
+            let cand = null;
+            try { cand = g.jitterNear ? g.jitterNear(txr, tzr, 2.2, this) : { x: txr, z: tzr }; } catch (eR) { cand = null; }
+            if (cand) { this._route = { x: cand.x, z: cand.z }; this._humanPlan = 'flank'; }
+          }
+        } else if (rp < 0.46 && !inCombat) {
+          this._route = null; this._holdT = rnd(0.35, 0.9); this._humanPlan = 'observe';
+        } else if (rp < 0.72 && !inCombat) {
+          this._route = null; this._humanPlan = 'advance';
+        } else if (goal && rp < 0.86 && !inCombat) {
+          // 随机路点：在目标附近随机挑一个可达落点，避免所有 AI 走同一条路径
+          let cand = null;
+          try { cand = g.jitterNear ? g.jitterNear(goal.x, goal.z, 4.5 + Math.random() * 4.5, this) : null; } catch (eR2) { cand = null; }
+          if (cand) { this._route = { x: cand.x, z: cand.z }; this._humanPlan = 'reroute'; }
+        } else { this._route = null; this._humanPlan = 'advance'; }
+      }
+      if (this._route && dist2(this.pos.x, this.pos.z, this._route.x, this._route.z) < 1.7) { this._route = null; this.goalT = 0; }
+      const activeGoal = (this._route && !this._holdT) ? this._route : goal;
+      if (activeGoal && !(this._holdT > 0 && !this._route)) {
         // 目标点挪动超过 2.4m、到达停留片刻或超时，才真正重算 A*（避免每帧重算 + 原地抖动）
-        const gx = this._goal ? dist2(goal.x, goal.z, this._goal.x, this._goal.z) : 99;
+        const gx = this._goal ? dist2(activeGoal.x, activeGoal.z, this._goal.x, this._goal.z) : 99;
         const needNew = !this._goal || gx > 2.4 || this.goalT <= 0 || (arrived && this.arriveT > 0.4);
         if (needNew) {
           this.goalT = 1.8 + Math.random() * 1.6; this.arriveT = 0;
-          this._goal = { x: goal.x, z: goal.z };
-          const p = nav.findPath(this.pos, goal);
+          this._goal = { x: activeGoal.x, z: activeGoal.z };
+          const p = nav.findPath(this.pos, activeGoal);
           if (p && p.length) {
             this.path = p; this.pathIdx = 0;
             // 路径首点若就在脚下，直接跳到下一个航点，避免起步原地打转
             if (this.path.length > 1 && dist2(this.pos.x, this.pos.z, this.path[0].x, this.path[0].z) < 0.9) this.pathIdx = 1;
-          } else { this.path = [{ x: goal.x, z: goal.z }]; this.pathIdx = 0; }
+          } else { this.path = [{ x: activeGoal.x, z: activeGoal.z }]; this.pathIdx = 0; }
         }
+      } else if (this._holdT > 0) {
+        this.path = null; this.arriveT = 0;
+        // 停下来左右观察，像真人确认拐角/听声辨位；姿势与枪口缓慢扫视
+        this.yaw += Math.sin(g.time * 1.9 + this.humanSeed) * dt * 1.35;
+        this.pitch = lerp(this.pitch, 0, Math.min(1, dt * 4));
       } else { this.path = null; this._goal = null; this.arriveT = 0; }
       if (this.path && this.pathIdx < this.path.length) {
         // 前瞻：下一个航点若已直线可达，直接跳过中间点（自然切角，走位顺滑）
@@ -1628,6 +1668,7 @@ class Actor {
       }
       this.sprinting = bSprint;
       if (bSprint) spd *= 1.30 * ((this.mods && this.mods.sprintSpeed) || 1);
+      if (bSprint && G.playerSkillOn && G.playerSkillOn(this, 'sprint')) spd *= 1.15;
       if (G.playerSkillOn && G.playerSkillOn(this, 'light')) spd *= 1.10;   // 第 113 批：人机「轻装上阵」移速 +10%
       this.vel.x = mvx * spd; this.vel.z = mvz * spd;
     } else { this.vel.x = 0; this.vel.z = 0; this.sprinting = false; }
@@ -2087,7 +2128,7 @@ class Player extends Actor {
     this.magBase = this.magBase || [0, 0, 0, 0]; this.magBase[i] = d.mag;
     this.slotW[i] = d.melee ? d : ((_magMul !== 1) ? Object.assign({}, d, { mag: Math.max(1, Math.round(d.mag * _magMul)) }) : d);
     this.resBase = this.resBase || [0, 0, 0, 0]; this.resBase[i] = d.res;
-    this.slotStates[i] = { mag: this.slotW[i].mag, res: Math.max(0, Math.round(d.res * ((this.mods && this.mods.ammo) || 1))) };
+    this.slotStates[i] = { mag: this.slotW[i].mag, res: Math.max(0, Math.round(d.res * ((this.mods && this.mods.ammo) || 1) * (G.skillAmmoMul ? G.skillAmmoMul(this) : 1))) };
     if (this.slot === i) { this.pendingSlot = -1; this.switchT = 0; this.applySlot(i); if (typeof this.buildViewmodel === 'function') this.buildViewmodel(); }
   }
   /* 第 43 批：记录开局限定自有配装；任意拾取武器临时进入槽位，阵亡后丢弃并恢复自有武器 */
@@ -2145,7 +2186,7 @@ class Player extends Actor {
   }
   respawnFull(x, z, yaw) {
     this.restoreOwnLoadout();   // 第 43 批：复活时丢弃拾取武器，恢复自有主/副/近战配装
-    this.slotStates.forEach((st, i) => { const d = this.defForSlot(i); st.mag = d.mag; st.res = Math.max(0, Math.round(d.res * ((this.mods && this.mods.ammo) || 1))); });
+    this.slotStates.forEach((st, i) => { const d = this.defForSlot(i); st.mag = d.mag; st.res = Math.max(0, Math.round(d.res * ((this.mods && this.mods.ammo) || 1) * (G.skillAmmoMul ? G.skillAmmoMul(this) : 1))); });
     this.pendingSlot = -1; this.switchT = 0; this.applySlot(0);
     this.respawnAt(x, z, yaw);
     this.lethalCd = 0; this.tacCd = 0; this.kick = 0; this.recoilAccum = 0; this.shotsHeat = 0; this.scanCd = 0; this.scanT = 0;
@@ -2234,7 +2275,7 @@ class Player extends Actor {
     if (w.rocket) {
       // 火箭筒：发射实体火箭弹（由 g4.playerRocket 处理方向 / 模型 / 爆炸）
       this.mag--;
-      this.fireCd = (60 / w.rpm) / ((this.isPlayer && this.mods) ? this.mods.rpm : 1) * ((G.weaponTrait(w).id === 'rapid') ? (1 / 1.12) : 1);
+      this.fireCd = (60 / w.rpm) / ((this.isPlayer && this.mods) ? this.mods.rpm : 1) * ((G.weaponTrait(w).id === 'rapid') ? (1 / 1.12) : 1) * ((G.playerSkillOn && G.playerSkillOn(this, 'firerate')) ? 0.88 : 1);
       this.shotsHeat = Math.min(10, this.shotsHeat + 1); this.heatT = 0.35;
       sfx('rocket', { wid: this.weapon });
       // 第 25 批：先按准星方向发射火箭，再把后坐力加到下一发（原先后坐力提前叠加会让火箭上抬打空）
@@ -2245,7 +2286,7 @@ class Player extends Actor {
     }
     this.mag--;
     const _trF = G.weaponTrait(w);
-    this.fireCd = (60 / w.rpm) / ((this.isPlayer && this.mods) ? this.mods.rpm : 1) * ((_trF.id === 'rapid') ? (1 / 1.12) : 1);
+    this.fireCd = (60 / w.rpm) / ((this.isPlayer && this.mods) ? this.mods.rpm : 1) * ((_trF.id === 'rapid') ? (1 / 1.12) : 1) * ((G.playerSkillOn && G.playerSkillOn(this, 'firerate')) ? 0.88 : 1);
     this.shotsHeat = Math.min(10, this.shotsHeat + 1); this.heatT = 0.35;
     const _flF = (G.weaponFeel ? G.weaponFeel(w) : null);
     const kk = (w.recoil || 1) * (this.adsK > 0.5 ? 0.82 : 1) * (this.perks.includes('marksman') ? 0.75 : 1) * (this.perks.includes('stabilizer') ? 0.82 : 1) * ((_trF.id === 'steady') ? 0.78 : 1) * (_flF ? _flF.kick : 1) * ((this.mods && this.mods.recoilCtl) || 1);
@@ -2270,6 +2311,7 @@ class Player extends Actor {
     let _cdMul = this.mods ? (isLethal ? this.mods.lethalCd : this.mods.tacticalCd) : 1;
     if (this.perks && this.perks.indexOf('quickhand') >= 0) _cdMul *= 0.7;
     if (this.perks && this.perks.indexOf('demolitionist') >= 0) _cdMul *= 0.85;   // 第 59 批：爆破专家投掷物冷却 -15%
+    if (G.playerSkillOn && G.playerSkillOn(this, 'thrower')) _cdMul *= 0.65;
     if (isLethal) this.lethalCd = def.cd * _cdMul; else this.tacCd = def.cd * _cdMul;
     this.game.spawnProjectile(def.id, isLethal);
     if (this.isPlayer) {

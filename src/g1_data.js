@@ -865,15 +865,25 @@ const GS_SKILL_GROUPS = [
 const GS_SKILLS = {
   skillB: [
     { id: 'light',      slot: 'skillB', name: '轻装上阵', icon: '⚡', desc: '移动速度增加 10%' },
-    { id: 'quickhands', slot: 'skillB', name: '快手',     icon: '✋', desc: '加快换弹匣速度（换弹时间 -30%）' }
+    { id: 'quickhands', slot: 'skillB', name: '快手',     icon: '✋', desc: '加快换弹匣速度（换弹时间 -30%）' },
+    { id: 'sprint',     slot: 'skillB', name: '疾跑强化', icon: '💨', desc: '冲刺速度额外增加 15%' },
+    { id: 'scavenger',  slot: 'skillB', name: '弹药搜集', icon: '🎒', desc: '初始备弹量增加 25%' },
+    { id: 'thrower',    slot: 'skillB', name: '投掷专家', icon: '💣', desc: '投掷物与战术装备冷却减少 35%' },
+    { id: 'medic',      slot: 'skillB', name: '战地急救', icon: '💉', desc: '注射治疗速度加快 35%' }
   ],
   skillG: [
     { id: 'armor',    slot: 'skillG', name: '护甲',     icon: '🛡', desc: '抵消每一发子弹 30% 的伤害' },
-    { id: 'quickaim', slot: 'skillG', name: '快速瞄准', icon: '🎯', desc: '加快开镜、切枪速度（+25%）' }
+    { id: 'quickaim', slot: 'skillG', name: '快速瞄准', icon: '🎯', desc: '加快开镜、切枪速度（+25%）' },
+    { id: 'blastarmor', slot: 'skillG', name: '防爆装甲', icon: '🧱', desc: '受到的爆炸伤害减少 35%' },
+    { id: 'evade',      slot: 'skillG', name: '灵巧闪避', icon: '💫', desc: '受到的近战伤害减少 40%' },
+    { id: 'resilient',  slot: 'skillG', name: '坚韧',     icon: '❤️', desc: '生命低于 35% 时受到的伤害减少 25%' }
   ],
   skillR: [
     { id: 'steadyshot', slot: 'skillR', name: '固定射击', icon: '◎', desc: '提升腰射精度（腰射散布 -35%）' },
-    { id: 'lethal',     slot: 'skillR', name: '致命一击', icon: '☠', desc: '有 30% 概率使子弹伤害翻倍' }
+    { id: 'lethal',     slot: 'skillR', name: '致命一击', icon: '☠', desc: '有 30% 概率使子弹伤害翻倍' },
+    { id: 'headhunter', slot: 'skillR', name: '爆头专家', icon: '🎯', desc: '爆头伤害增加 25%' },
+    { id: 'closerange', slot: 'skillR', name: '近距压制', icon: '⚔️', desc: '10 米内造成的伤害增加 20%' },
+    { id: 'firerate',   slot: 'skillR', name: '急速连射', icon: '🔥', desc: '射速提升 12%' }
   ]
 };
 G.GS_SKILL_GROUPS = GS_SKILL_GROUPS; G.GS_SKILLS = GS_SKILLS;
@@ -931,6 +941,7 @@ function playerSkillOn(p, id) {
   return !!(c && (c.skillB === id || c.skillG === id || c.skillR === id));
 }
 G.playerSkillOn = playerSkillOn;
+G.skillAmmoMul = function (a) { return (G.playerSkillOn && G.playerSkillOn(a, 'scavenger')) ? 1.25 : 1; };
 /* 第 113 批：人机每局随机技能（3 个颜色各最多 1 个，随机 1~3 个，不重复） */
 G.rollBotSkills = function () {
   const out = { skillB: '', skillG: '', skillR: '' };

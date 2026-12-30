@@ -2514,7 +2514,7 @@ const Game = G.Game = {
       // 左 Ctrl 战术冲刺耗尽后仍按住 Ctrl：自动切换回「双手抱枪」普通冲刺；其余保持原键位动作
       p._sprintFixedStyle = (ctrlHold && p._tacCd > 0) ? 1 : ((this.input.sprintStyle === 0 || this.input.sprintStyle === 1) ? this.input.sprintStyle : null);
       if (p.syncSprintStyle) p.syncSprintStyle();
-      if (canSprint) spd *= (_tacOn ? 1.50 : 1.30) * (_pm.sprintSpeed || 1);
+      if (canSprint) spd *= (_tacOn ? 1.50 : 1.30) * (_pm.sprintSpeed || 1) * ((G.playerSkillOn && G.playerSkillOn(p, 'sprint')) ? 1.15 : 1);
     }
     if (p.slideT > 0) {
       // 滑铲移动：方向锁定 + 4.4→8.8 m/s 爆发衰减；尘烟拖尾
@@ -2930,7 +2930,7 @@ const Game = G.Game = {
           }
           const o = best.actor; if (!o || !o.alive) continue;
           const _wasAlive = o.alive;
-          const dmg = w.dmg * falloff(w, best.t) * sniperRangeMul(w, best.t) * (p.mods ? p.mods.dmg : 1) * weaponTraitDmgMul(w, best.t) * G.metaWeaponMul(p.mods, w) * G.metaDistMul(p.mods, best.t) * G.metaLowHpMul(p, 'lowHpDmg') * (best.head ? 1.8 * weaponTraitHeadMul(w) * (p.mods ? p.mods.head : 1) : 1) * ((p.mods && p.mods.crit && Math.random() < p.mods.crit) ? 1.6 * ((p.mods && p.mods.critDmg) || 1) : 1) * _lethalMul;
+          const dmg = w.dmg * falloff(w, best.t) * sniperRangeMul(w, best.t) * (p.mods ? p.mods.dmg : 1) * weaponTraitDmgMul(w, best.t) * G.metaWeaponMul(p.mods, w) * G.metaDistMul(p.mods, best.t) * G.metaLowHpMul(p, 'lowHpDmg') * (best.head ? 1.8 * weaponTraitHeadMul(w) * (p.mods ? p.mods.head : 1) : 1) * ((G.playerSkillOn && G.playerSkillOn(p, 'headhunter')) ? 1.25 : 1) * ((G.playerSkillOn && G.playerSkillOn(p, 'closerange') && best.t <= 10) ? 1.20 : 1) * ((p.mods && p.mods.crit && Math.random() < p.mods.crit) ? 1.6 * ((p.mods && p.mods.critDmg) || 1) : 1) * _lethalMul;
           const ok = o.takeDamage(dmg, p, { head: best.head, weapon: p.weapon, dist: best.t });
           if (ok) { anyHit = true; anyDmg += dmg; anyDist = Math.max(anyDist, best.t); if (best.head) anyHead = true; if (_wasAlive && !o.alive) anyKill = true; weaponTraitHit(p, w, o, dmg); FX.burst(hx, hy, hz, 5, 0xb3161b, 2.4 + Math.min(2.4, best.t * 0.03), 0.06, 0.34, { up: 0.65 }); }
         }
