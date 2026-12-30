@@ -182,12 +182,14 @@ async function run(tag, cfg) {
       p.alive=true; p.hp=p.maxHp; p.smart=false; p.autoBattle=false; p.autoPath=false;
       // 隔离目标：保留直升机与一辆敌方步战车
       for(const x of g.vehicles){ if(x.def.id!=='heli' && x.def.id!=='ifv') x.alive=false; }
-      const v=g.vehicles.find(x=>x.def.id==='heli'); v.alive=true; v.hp=v.maxHp; v.pos.set(0,12,0); v.yaw=0; v.aimYaw=0; v.aimPitch=0; v.vel.x=0; v.vel.z=0; v.faceYaw=0;
+      const v=g.vehicles.find(x=>x.def.id==='heli'); v.alive=true; v.hp=v.maxHp; v.pos.set(0,0,0); v.yaw=0; v.aimYaw=0; v.aimPitch=0; v.vel.x=0; v.vel.z=0; v.faceYaw=0;
       const tv=g.vehicles.find(x=>x.def.id==='ifv'); tv.alive=true; tv.hp=tv.maxHp; tv.maxHp=3300; tv.team=1; tv.driver=null; tv.pos.set(0,0,-26); tv.hitFlash=0;
       for(const a of g.actors) if(a!==p){ a.alive=false; a.vehicle=null; }
       p.yaw=0; p.pitch=0; p.adsHeld=false; p.fireHeld=false;
       out.entered=!!g.enterVehicle(p,v); out.hp0={hp:v.hp,max:v.maxHp}; out.sel=v.selWeapon;
-      v.pos.set(0,12,0); v.yaw=0; v.aimYaw=0; v.aimPitch=0; p.yaw=0; p.pitch=0;
+      // 第 122 批：直升机改为地面载具（y 恒为 0）。本用例只验证锁定锥/进度/追踪，遮挡 LOS 由其它用例覆盖，故隔离视线。
+      const __los=g.losBetween; g.losBetween=()=>true;
+      v.pos.set(0,0,0); v.yaw=0; v.aimYaw=0; v.aimPitch=0; p.yaw=0; p.pitch=0;
       // 1 号机炮
       v.fireCd=0; v.mainCd=0; v.hellfireCd=0; v.mgCd=0; clear(); g.vehicleFire(v,p,false);
       out.s1={n:g.vehShots.length, kind:g.vehShots[0]&&g.vehShots[0].kind, dmg:g.vehShots[0]&&g.vehShots[0].dmg, fcd:+v.fireCd.toFixed(3), main:+v.mainCd.toFixed(2), hf:+v.hellfireCd.toFixed(2)};
@@ -232,6 +234,7 @@ async function run(tag, cfg) {
       out.behind={hasT:!!v.lockTarget, locked:!!v.locked, prog:+(v.lockProg||0).toFixed(2)};
       // 锁定步兵目标（敌方 actor）：先把敌方步战车移出锁定范围，避免优先锁定载具
       tv.alive=false; tv.pos.set(0,0,200); const ta=g.actors.find(a=>a!==p); if(ta){ ta.alive=true; ta.vehicle=null; ta.team=1; ta.name=ta.name||'灰狼'; ta.pos.set(0,0,-20); }
+      v.pos.set(0,0,0); v.aimYaw=0; p.yaw=0;
       const aimP2=Math.atan2((ta?ta.pos.y+1.15:1.15)-(v.pos.y+0.6),20); p.pitch=aimP2; v.aimPitch=aimP2;
       g.updateHeliLock(0.01,v,p); g.updateHeliLock(0.3,v,p); g.updateHeliLock(0.3,v,p);
       out.actorLock={locked:!!v.locked, type:v.lockType, name:v.lockName, isTa:v.lockTarget===ta, info:g.heliLockInfo(v).name};
@@ -239,6 +242,7 @@ async function run(tag, cfg) {
       // 目标被摧毁/消失 → 解锁
       if(ta){ ta.alive=false; } g.updateHeliLock(0.1,v,p);
       out.lost={locked:!!v.locked, hasT:!!v.lockTarget, prog:+(v.lockProg||0).toFixed(2)};
+      g.losBetween=__los;
       g.exitVehicle(p,false);
       return out;
     })())`));
@@ -266,7 +270,7 @@ async function run(tag, cfg) {
     chk(tag + ' 锁定目标被击毁/消失后自动解除锁定（不残留锁定框）', !hl.lost.locked && !hl.lost.hasT, hl.lost);
 
     // 截图（HUD 布局审阅）：直升机锁定 HUD
-    await ev(`(()=>{ const g=G.Game,p=g.player; const v=g.vehicles.find(x=>x.def.id==='heli'); v.alive=true; v.hp=v.maxHp; v.pos.set(0,12,0); v.yaw=0; v.aimYaw=0; v.aimPitch=0; const tv=g.vehicles.find(x=>x.def.id==='ifv'); tv.alive=true; tv.hp=tv.maxHp; tv.team=1; tv.pos.set(0,0,-26); g.enterVehicle(p,v); g.selectVehicleWeapon(v,3,true); const ap=Math.atan2(1.25-(v.pos.y+0.6),26); p.yaw=0; p.pitch=ap; v.aimYaw=0; v.aimPitch=ap; v.yaw=0; for(let i=0;i<4;i++) g.updateHeliLock(0.2,v,p); G.UI.frameHud(0.016); return 1; })()`);
+    await ev(`(()=>{ const g=G.Game,p=g.player; const __los=g.losBetween; g.losBetween=()=>true; const v=g.vehicles.find(x=>x.def.id==='heli'); v.alive=true; v.hp=v.maxHp; v.pos.set(0,0,0); v.yaw=0; v.aimYaw=0; v.aimPitch=0; const tv=g.vehicles.find(x=>x.def.id==='ifv'); tv.alive=true; tv.hp=tv.maxHp; tv.team=1; tv.pos.set(0,0,-26); g.enterVehicle(p,v); g.selectVehicleWeapon(v,3,true); const ap=Math.atan2(1.25-(v.pos.y+0.6),26); p.yaw=0; p.pitch=ap; v.aimYaw=0; v.aimPitch=ap; v.yaw=0; for(let i=0;i<4;i++) g.updateHeliLock(0.2,v,p); G.UI.frameHud(0.016); g.losBetween=__los; return 1; })()`);
     await wait(120);
     await b.shot(DIR + `t143_${cfg.m ? 'mb' : 'pc'}_heli_lock.png`);
 
