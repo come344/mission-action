@@ -88,7 +88,7 @@ h1,h2,h3,h4{font-weight:900;letter-spacing:.02em}
   text-shadow:0 4px 30px rgba(255,120,40,.25)}
 .titleBox .sl{font-size:10px;letter-spacing:.4em;color:var(--or);margin-bottom:2px;font-weight:700}
 .titleBox p{font-size:11px;color:#dcc9b8;margin-top:5px;letter-spacing:.08em;text-shadow:0 2px 8px rgba(0,0,0,.9)}
-.mBtns{display:grid;grid-template-columns:1.55fr 1fr 1fr;grid-auto-rows:56px;gap:9px;max-width:860px;pointer-events:auto}
+.mBtns{display:grid;grid-template-columns:1.55fr 1fr 1fr 1fr;grid-auto-rows:56px;gap:9px;max-width:860px;pointer-events:auto}
 .mBtns .btn{font-size:14px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .mBtns .btn small{font-size:9px;font-weight:700;opacity:.72;letter-spacing:.1em}
 .mBtns .btn.hasDailyReady{border-color:rgba(255,200,90,.68);box-shadow:0 0 12px rgba(255,143,60,.16)}
@@ -97,6 +97,7 @@ h1,h2,h3,h4{font-weight:900;letter-spacing:.02em}
 .mBtns .btn.big span{font-size:9px;font-weight:700;opacity:.75;letter-spacing:.12em}
 .mBtns .btn.big i{font-style:normal;font-size:26px;line-height:1}
 .mBtns .wide{grid-column:span 3}
+.mBtns .wide2{grid-column:span 2}
 /* ===== 第 17 批：大厅底部「全部模式」改为自动换行的堆叠网格（全部 11 个模式一眼可见，不再横向溢出被右侧栏遮挡） ===== */
 #menu .mMain{right:146px}
 .modePanel{max-width:860px;margin-top:8px;pointer-events:none}
@@ -1918,6 +1919,50 @@ html.forceLand #actCards .acHead{justify-content:center}
   .mSideBtn>span+span{font-size:8px!important;max-width:46px;overflow:hidden;text-overflow:ellipsis}
   #btnBM #bmBadge{font-size:8px!important;padding-right:7px}
 }
+
+/* ===== 第 117 批：大厅天梯面板 ===== */
+.ladHero{display:flex;gap:12px;align-items:center;padding:11px 12px;margin-bottom:9px;border:1px solid rgba(255,180,86,.45);background:linear-gradient(120deg,rgba(255,143,60,.16),rgba(95,214,255,.07));position:relative;overflow:hidden}
+.ladHero::after{content:'';position:absolute;right:-30px;top:-40px;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,var(--tc,#ff8f3c),transparent 70%);opacity:.16;pointer-events:none}
+.ladBadge{flex:0 0 76px;width:76px;height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:2px solid var(--tc,#ff8f3c);background:radial-gradient(circle,rgba(255,255,255,.1),rgba(0,0,0,.45));box-shadow:inset 0 0 18px rgba(0,0,0,.45)}
+.ladBadge b{font-size:18px;font-weight:900;color:var(--tc,#ff8f3c);line-height:1.05;text-shadow:0 2px 8px rgba(0,0,0,.8)}
+.ladBadge small{font-size:11px;color:#e7eff6;font-weight:800;letter-spacing:.06em;margin-top:2px}
+.ladMain{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.ladTopLine{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.ladTopLine b{font-size:16px;color:#fff;letter-spacing:.04em}
+.ladTopLine .ladRank{margin-left:auto;font-size:10.5px;color:#b9c8d6}
+.ladTopLine .ladRank b{font-size:13px;color:#ffd24a}
+.ladRp{font-size:12px;color:#ffcf7a;font-weight:800;font-variant-numeric:tabular-nums}
+.ladRp span{font-size:10px;color:#aebfce;font-weight:600;margin-left:5px}
+.ladRp span b{color:#fff}
+.ladBar{height:7px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.35);overflow:hidden}
+.ladBar i{display:block;height:100%;background:linear-gradient(90deg,var(--or),var(--or2));transition:width .3s}
+.ladSub{font-size:9.5px;color:#93a9bb}
+.ladStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:9px}
+.ladStat{padding:7px 8px;border:1px solid var(--line);background:rgba(255,255,255,.035);display:flex;flex-direction:column;gap:2px;min-width:0}
+.ladStat b{font-size:14px;color:#ffc46b;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ladStat span{font-size:9px;color:var(--dim);letter-spacing:.04em}
+.ladSec{font-size:11px;font-weight:900;color:#ffc46b;border-left:3px solid var(--or);padding-left:7px;margin:9px 0 5px;letter-spacing:.05em}
+.ladRules{font-size:10px;line-height:1.65;color:#c3d2de;background:rgba(255,255,255,.03);border:1px solid var(--line);padding:7px 9px}
+.ladRules b{color:#ffcf7a}
+.ladRecent{display:flex;flex-direction:column;gap:4px}
+.ladRecentRow{display:flex;align-items:center;gap:7px;padding:5px 8px;border:1px solid var(--line);border-left:3px solid #5fd6ff;background:rgba(255,255,255,.03);font-size:10px;color:#cfdbe6}
+.ladRecentRow.win{border-left-color:#5df59a}.ladRecentRow.lose{border-left-color:#ff5560}.ladRecentRow.draw{border-left-color:#ffd24a}
+.ladRecentRow em{font-style:normal;font-weight:900;font-size:9.5px;padding:1px 5px;color:#06131a;background:#5df59a;flex:0 0 auto}
+.ladRecentRow.lose em{background:#ff6b73;color:#1a0508}.ladRecentRow.draw em{background:#ffd24a;color:#1c1405}
+.ladRecentRow b{font-size:10.5px;color:#e9eef4;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ladRecentRow span{font-size:9px;color:#8ea2b4;flex:0 0 auto}
+.ladRecentRow i{font-style:normal;font-weight:900;font-size:10.5px;color:#8fe6ff;flex:0 0 auto}
+.ladBoard{display:grid;grid-template-columns:repeat(auto-fill,minmax(228px,1fr));gap:4px}
+.ladRow{display:flex;align-items:center;gap:6px;padding:4px 7px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03);font-size:10px;color:#cfdbe6;cursor:pointer;pointer-events:auto;min-width:0}
+.ladRow:hover{border-color:rgba(255,143,60,.55);background:rgba(255,143,60,.08)}
+.ladRow.me{border-color:var(--or2);background:linear-gradient(135deg,rgba(255,143,60,.28),rgba(255,196,107,.08));box-shadow:inset 0 0 0 1px rgba(255,196,107,.3)}
+.ladRow .lpos{flex:0 0 24px;text-align:center;font-weight:900;font-size:9.5px;color:#93a9bb;font-variant-numeric:tabular-nums}
+.ladRow .lpos.top{color:#ffd24a}
+.ladRow .lname{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;color:#e9f1f8}
+.ladRow .lname em{font-style:normal;font-size:7.5px;color:#0a0d10;background:var(--or2);padding:0 3px;margin-left:3px;font-weight:900}
+.ladRow .ltier{flex:0 0 auto;font-size:8.5px;font-weight:800;white-space:nowrap}
+.ladRow .lrp{flex:0 0 62px;text-align:right;font-weight:900;color:#8fe6ff;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (max-width:700px){.ladStats{grid-template-columns:repeat(2,minmax(0,1fr))}.ladBadge{flex-basis:60px;width:60px;height:60px}.ladBadge b{font-size:15px}.ladHero{padding:8px 9px;gap:8px}.ladTopLine b{font-size:14px}.ladBoard{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}}
 </style>
 </head>
 <body>

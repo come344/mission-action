@@ -17,8 +17,8 @@ const chk = (n, ok, info) => { console.log((ok ? '  PASS ' : '  FAIL ') + n + (o
 const J = s => JSON.parse(s);
 
 // ---------- 静态检查 ----------
-chk('源码：大厅主按钮顺序为 快速匹配→排位赛→训练场→排行榜→每日任务，且已移除 btnSurvival/btnLoadout2/btnSkins',
-  /id="btnQuick"[\s\S]*?id="btnRanked"[\s\S]*?id="btnTrain"[\s\S]*?id="btnBoards"[\s\S]*?id="btnDaily"[\s\S]*?<\/div>/.test(HTML)
+chk('源码：大厅主按钮顺序为 快速匹配→排位赛→训练场→天梯→排行榜→每日任务，且已移除 btnSurvival/btnLoadout2/btnSkins',
+  /id="btnQuick"[\s\S]*?id="btnRanked"[\s\S]*?id="btnTrain"[\s\S]*?id="btnLadder"[\s\S]*?id="btnBoards"[\s\S]*?id="btnDaily"[\s\S]*?<\/div>/.test(HTML)
   && !/id="btnSurvival"/.test(HTML) && !/id="btnLoadout2"/.test(HTML) && !/id="btnSkins"/.test(HTML)
   && (HTML.match(/id="btnBoards"/g) || []).length === 1 && (HTML.match(/id="btnDaily"/g) || []).length === 1);
 chk('源码：右侧 .mSide 前两位为 角色→背包，独立枪械改装入口已移除，排序中不含排行榜/每日任务/枪皮入口',
@@ -60,7 +60,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
         sideInView:side.every(id=>{const r=sideRect[id]; return r.l>=0&&r.t>=0&&r.r<=innerWidth+1&&r.b<=innerHeight+1;}),
         boardsBadge:(document.getElementById('boardBadge')||{}).textContent||'', dailyInfo };
     })())`));
-    chk(tag + ' 大厅主按钮顺序：快速匹配 / 排位赛 / 训练场 / 排行榜 / 每日任务；无配装与生存模式入口', lob.main.join(',') === 'btnQuick,btnRanked,btnTrain,btnBoards,btnDaily' && lob.removed.surv === false && lob.removed.load2 === false && lob.removed.skins === false, lob);
+    chk(tag + ' 大厅主按钮顺序：快速匹配 / 排位赛 / 训练场 / 天梯 / 排行榜 / 每日任务；无配装与生存模式入口', lob.main.join(',') === 'btnQuick,btnRanked,btnTrain,btnLadder,btnBoards,btnDaily' && lob.removed.surv === false && lob.removed.load2 === false && lob.removed.skins === false, lob);
     chk(tag + ' 右侧菜单顺序：角色 → 背包居顶，独立枪械改装入口已移除；排行榜/每日任务/枪皮均不在右侧', lob.side.slice(0, 2).join(',') === 'btnChar,btnLoadout' && !lob.side.includes('btnGunsmith') && lob.sideIn && !lob.side.includes('btnBoards') && !lob.side.includes('btnDaily') && !lob.side.includes('btnSkins') && lob.side.length === 12 && lob.side.includes('btnBM') && !lob.side.includes('btnMeta'), lob.side);
     chk(tag + ' 主按钮与侧栏按钮均可见、无溢出视口（' + lob.vw + '×' + lob.vh + '）', lob.mainVis && lob.mainInView && lob.sideVis && lob.sideInView, { main: lob.mainRects, side: lob.sideRect });
     await b.shot(DIR + `t146_${tag}_lobby.png`);

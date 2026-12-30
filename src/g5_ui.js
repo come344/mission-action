@@ -225,6 +225,7 @@ const UI = G.UI = {
     const on = (id, fn) => { const el = this.$(id); if (el) el.addEventListener('click', (e) => { audioInit(); sfx('ui'); fn(e); }); };
     on('btnQuick', () => this.openDeploy(Game.quickMode, { randomMap: true }));
     on('btnRanked', () => this.startRankedMatch());
+    on('btnLadder', () => this.openLadder());   // 第 117 批：大厅天梯面板（段位/晋级/赛季/天梯榜/一键天梯匹配）
     on('btnTrain', () => this.openDeploy('tdm', { training: true, mapId: 'train', diff: 0 }));
     on('btnProfile', () => this.openProfile());
     /* 第 14 批：大厅左上角档案卡 / 周榜 / 抽奖 / 军需箱入口 */
@@ -447,6 +448,9 @@ const UI = G.UI = {
     const tierEl = this.$('mTier'); if (tierEl) { tierEl.style.color = t.color; tierEl.style.borderColor = t.color; }
     const sea = G.seasonOf ? G.seasonOf() : null, ss = S.season || {};
     this.setText('mSeason', sea ? ('赛季 ' + sea.id + '/' + (sea.total || G.SEASON_COUNT || 6) + ' · ' + (sea.name || '') + ' · 剩 ' + sea.daysLeft + ' 天 · 最高 ' + tierOf(ss.peakRp || 0).label) : '');
+    // 第 117 批：大厅天梯入口徽标（当前段位 + RP 提示）
+    { const lb = this.$('ladderBadge'); if (lb) { lb.textContent = t.name + ' ' + t.div; lb.style.color = t.color; }
+      const lbBtn = this.$('btnLadder'); if (lbBtn) lbBtn.title = '天梯：' + t.label + ' · ' + Math.round(S.rp || 0) + ' RP · 距 ' + G.rankProgress(Math.round(S.rp || 0)).nextLabel + ' 还差 ' + G.rankProgress(Math.round(S.rp || 0)).need + ' RP（点击查看天梯面板 / 一键天梯匹配）'; }
     // 第 24 批：大厅赛季通行证横条（在左上档案卡正下方，不与周榜/右侧菜单重叠）
     if (G.bpEnsure) { try {
       const b = G.bpEnsure(S);
@@ -658,6 +662,69 @@ const UI = G.UI = {
     this.openModal('大厅排行榜', subtitle, body, [{ label: '关闭', fn: () => this.closeModal() }]);
   },
   openLeaderboard() { this.openBoards(0); },
+  /* ============================ 第 117 批：大厅天梯（完整版） ============================ */
+  openLadder() {
+    const S = G.S, st = S.stats || {}, rp = Math.max(0, Math.round(S.rp || 0));
+    const pt = tierOf(rp), pg = G.rankProgress(rp), sea = G.seasonOf ? G.seasonOf() : null, ss = S.season || {};
+    const tb = G.getTierBoard ? G.getTierBoard() : { list: [], meRank: 1, size: 101 };
+    const pct = pt.infinite ? Math.round(clamp((pt.step - pt.next) / pt.step * 100, 0, 100)) : Math.round(clamp(pt.into / pt.step * 100, 0, 100));
+    const rm = S.rankedMatches || 0, rw = S.rankedWins || 0, wr = rm > 0 ? (rw / rm * 100) : 0;
+    const peakRp = Math.max(ss.peakRp || 0, rp), peakT = tierOf(peakRp);
+    const pad2 = n => String(n).padStart(2, '0');
+    const fmtD = ts => { const d = new Date(ts || Date.now()); return d.getFullYear() + '.' + pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()); };
+    const fmtDT = ts => { const d = new Date(ts || Date.now()); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+    const meRank = tb.meRank || 0, size = tb.size || 101;
+    const rows = (tb.list || []).map((x, i) => {
+      const pos = x.rankPos || (i + 1), top = pos <= 3 ? ' top' : '';
+      const act = x.isPlayer ? 'profileMe' : 'botProfile';
+      const val = x.isPlayer ? '1' : ('1:' + i);
+      return `<div class="ladRow${x.isPlayer ? ' me' : ''}" data-act="${act}" data-val="${val}" title="点击查看${x.isPlayer ? '我的' : '该玩家'}档案">
+        <span class="lpos${top}">${pos}</span>
+        <span class="lname">${escapeHtml(x.name)}${x.isPlayer ? '<em>你</em>' : ''}</span>
+        <span class="ltier" style="color:${x.tierColor || pt.color}">${escapeHtml(x.tierLabel || '')}</span>
+        <span class="lrp">${Math.round(x.rp || 0)} RP</span>
+      </div>`;
+    }).join('');
+    const hist = (st.history || []).filter(h => h && h.ranked).slice(0, 5);
+    const histHtml = hist.length ? hist.map(rc => {
+      const cls = rc.draw ? 'draw' : (rc.win ? 'win' : 'lose'), txt = rc.draw ? '平局' : (rc.win ? '胜利' : '失败');
+      const dRP = (rc.rp || 0), rpTxt = dRP ? ((dRP > 0 ? '+' : '') + dRP + ' RP') : '0 RP';
+      return `<div class="ladRecentRow ${cls}"><em>${txt}</em><b>${escapeHtml(rc.modeName || '')} · ${escapeHtml(rc.mapName || '')} · ${escapeHtml(rc.scoreText || '')}</b><span>${fmtDT(rc.ts)} · K/D ${rc.k || 0}/${rc.d || 0}</span><i style="color:${dRP >= 0 ? '#8fe6ff' : '#ff7a82'}">${rpTxt}</i></div>`;
+    }).join('') : '<div class="miniNote">本赛季还没有天梯战绩，点击下方「开始天梯匹配」即可进入排位对局。</div>';
+    const endTxt = sea ? ('本赛季 ' + sea.id + '/' + (sea.total || 6) + ' · ' + sea.name + ' · ' + fmtD(sea.start) + ' – ' + fmtD(sea.end) + ' · 还剩 ' + sea.daysLeft + ' 天') : '赛季信息加载中';
+    const body = `
+      <div class="ladHero" style="--tc:${pt.color}">
+        <div class="ladBadge"><b>${escapeHtml(pt.name)}</b><small>${escapeHtml(pt.div)}</small></div>
+        <div class="ladMain">
+          <div class="ladTopLine"><b>${escapeHtml(pt.label)}</b><span class="ladRank">天梯排名 <b>#${meRank || '-'}</b> / ${size}</span></div>
+          <div class="ladRp">${rp} RP <span>距 ${escapeHtml(pg.nextLabel)} 还差 <b>${pg.need}</b> RP</span></div>
+          <div class="ladBar"><i style="width:${pct}%"></i></div>
+          <div class="ladSub">${pt.infinite ? '传奇星数无上限 · 每 300 RP 提升 1 星' : '本小段进度 ' + Math.round(pt.into) + ' / ' + pt.step + ' RP'} · 赛季最高 ${escapeHtml(peakT.label)}（${peakRp} RP）</div>
+        </div>
+      </div>
+      <div class="ladStats">
+        <div class="ladStat"><b>${rp} RP</b><span>当前 RP · ${escapeHtml(pt.label)}</span></div>
+        <div class="ladStat"><b>#${meRank || '-'} / ${size}</b><span>天梯排名（前 100 + 你）</span></div>
+        <div class="ladStat"><b>${rm} 场 · ${wr.toFixed(1)}%</b><span>排位场次 · 胜率（${rw} 胜）</span></div>
+        <div class="ladStat"><b>${sea ? sea.daysLeft + ' 天' : '--'}</b><span>赛季剩余 · 结束自动软重置</span></div>
+      </div>
+      <div class="ladSec">天梯规则</div>
+      <div class="ladRules">
+        · <b>晋级</b>：胜利 +22~38 RP，平局 +3 RP；大战场 / 装甲模式排位奖励 <b>×2</b>。<br>
+        · <b>降级</b>：失败扣除 8 + 当前大段位×2 RP（最低 0 RP）；段位从青铜 III 到传奇，每 500 RP 晋级一小段（III → II → I），传奇满 3 星后每 300 RP 提升 1 星、无上限。<br>
+        · <b>赛季</b>：${escapeHtml(endTxt)}；赛季结束后按最高段位软重置，保证新赛季从较高起点继续冲分。<br>
+        · <b>天梯匹配</b>：沿用排位赛 10 种竞技模式随机地图/模式匹配，对局结果直接计入 RP 与天梯排名。
+      </div>
+      <div class="ladSec">最近天梯战绩</div>
+      <div class="ladRecent">${histHtml}</div>
+      <div class="ladSec">天梯榜 · 前 100 名玩家 + 你（共 ${size} 人，按 RP 排序）</div>
+      <div class="ladBoard">${rows || '<div class="miniNote">暂无天梯数据</div>'}</div>`;
+    this.openModal('天梯', '段位天梯 · RP 晋级 · 赛季排名 · 点击榜上玩家查看档案', body, [
+      { label: '🎯 开始天梯匹配', fn: () => { this.closeModal(); this.startRankedMatch({ ladder: true }); } },
+      { label: '完整榜单', cls: 'ghost', fn: () => { this.boardTab = 1; this.openBoards(1); } },
+      { label: '关闭', cls: 'ghost', fn: () => this.closeModal() }
+    ]);
+  },
 
   /* ============================ 第 14 批：每周抽奖活动（5 次） ============================ */
   openLottery() {
@@ -3151,10 +3218,12 @@ const UI = G.UI = {
   startRankedMatch(opts) {
     opts = opts || {};
     const avoidMapId = opts.avoidMapId || '';
+    const isLadder = !!opts.ladder;
     const S = G.S, r = G.rankInfo();
     if (r.rank < 1) { this.toast('军衔达到 1 级后解锁排位赛'); return; }
     if (this.mmRunning) return;
     const ov = this.mmEl || this.buildMatchOverlay();
+    const mmTitleEl = ov.querySelector('.mmTitle'); if (mmTitleEl) mmTitleEl.textContent = isLadder ? '天 梯 赛 · 随 机 匹 配' : '排 位 赛 · 随 机 匹 配';
     // 第 35 批：排位随机池只包含符合条件的竞技模式（10 种）；生存模式属于单人娱乐模式，移出排位池
     const modes = MODES.filter(m => m.ranked && m.id !== 'surv');
     const mode = choice(modes);
@@ -3168,7 +3237,7 @@ const UI = G.UI = {
     const rule = G.rankedRule(S.rp);                  // 第 14/102 批：内部强度随段位提升，可见界面不展示难度档位
     const diff = rule.diff;
     const waitSec = rndInt(5, 20);                    // 第 25 批：排位匹配秒数 5~20 秒随机（更真实）
-    this.mmPick = { mode: mode.id, mapId: map.id, diff, ranked: true, waitSec };
+    this.mmPick = { mode: mode.id, mapId: map.id, diff, ranked: true, waitSec, ladder: isLadder };
     const tier = rule.tier || tierOf(S.rp);
     const pool = ['夜枭', '铁锤', '猎隼', '狼牙', '幽灵', '锋刃', '北辰', '孤鹰', '赤焰', '雷管', '寒鸦', '沙暴'];
     const foeA = choice(pool), foeB = choice(pool.filter(n => n !== foeA));
@@ -3203,7 +3272,7 @@ const UI = G.UI = {
       setTimeout(() => { L[0].classList.add('on'); L[0].querySelector('b').textContent = map.name + '（随机地图）'; sfx('ui'); }, at(0.22)),
       setTimeout(() => { L[1].classList.add('on'); L[1].querySelector('b').textContent = mode.name + ' · ' + mode.short + (rule.boostLabel ? ' · ' + rule.boostLabel : ''); sfx('ui'); }, at(0.42)),
       setTimeout(() => { L[2].classList.add('on'); L[2].querySelector('b').textContent = isArmor ? ('装甲战场 200×200（' + ARMOR_MAPS.length + ' 张随机图 · 各图载具编成不同）· 可破坏建筑/树木 · 5 种载具 · 5 秒重生') : (isWar ? '大战场 ' + mapPool.length + ' 图池：' + mapPool.map(x => x.name).join(' / ') : ('共 ' + G.STD_MAPS.length + ' 张标准地图 + 装甲战场 · 全 ' + modes.length + ' 种排位模式随机')); sfx('ui'); }, at(0.58)),
-      setTimeout(() => { L[3].classList.add('on'); L[3].querySelector('b').textContent = isArmor ? '🛡 装甲模式排位双倍：胜利 RP ×2 · 经验 ×2 · 结算宝箱加成' : (isWar ? '🔥 大战场排位双倍：胜利 RP ×2 · 经验 ×2' : '标准排位（抽中大战场/装甲模式即享 RP ×2 · 经验 ×2）'); sfx('ui'); }, at(0.72)),
+      setTimeout(() => { L[3].classList.add('on'); L[3].querySelector('b').textContent = isArmor ? '🛡 装甲模式天梯双倍：胜利 RP ×2 · 经验 ×2 · 结算宝箱加成' : (isWar ? '🔥 大战场天梯双倍：胜利 RP ×2 · 经验 ×2' : (isLadder ? '天梯排位（抽中大战场/装甲模式即享 RP ×2 · 经验 ×2）' : '标准排位（抽中大战场/装甲模式即享 RP ×2 · 经验 ×2）')); sfx('ui'); }, at(0.72)),
       setTimeout(() => {
         this.mmDone = true;
         if (this.mmTimer) { clearInterval(this.mmTimer); this.mmTimer = null; }
