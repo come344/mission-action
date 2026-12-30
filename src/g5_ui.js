@@ -646,7 +646,9 @@ const UI = G.UI = {
     const d = this.deploy;
     if (d.ranked) { const r = G.rankInfo(); if (r.rank < 1) return; }
     G.S.loadout.lastDiff = d.diff; G.S.loadout.lastMap = d.mapId; G.persist();
-    Game.startBattle({ mode: d.mode, mapId: d.mapId, diff: d.diff, ranked: d.ranked, training: d.training });
+    const ok = Game.startBattle({ mode: d.mode, mapId: d.mapId, diff: d.diff, ranked: d.ranked, training: d.training });
+    // M8.7：在「进入战场」按钮真实用户手势中同步申请全屏（按设置）与 Pointer Lock，分别处理结果
+    if (ok !== false && Game.onBattleLaunchGesture) Game.onBattleLaunchGesture();
   },
 
   /* ============================ 部署页 ============================ */
@@ -813,6 +815,8 @@ const UI = G.UI = {
     if (Game.state === 'battle' && Game.subState !== 'ended') {
       Game.paused = true;
       if (Game.player) { Game.player.fireHeld = false; Game.player.adsHeld = false; }
+      // M8.7：任何战斗弹窗均主动释放鼠标锁，便于点击弹窗；关闭时再在用户手势内重新申请
+      this.releaseCursor();
     }
   },
   closeModal() {
@@ -831,14 +835,17 @@ const UI = G.UI = {
   },
   /* 第 12 批：释放 / 重新获取鼠标指针（海克斯弹窗显示鼠标；选择后自动回到射击视角） */
   releaseCursor() {
+    Game._plIntentional = true;
     if (document.pointerLockElement && document.exitPointerLock) { try { document.exitPointerLock(); } catch (e) {} }
     if (Game.player) { Game.player.fireHeld = false; Game.player.adsHeld = false; }
     Game.mouseDown = false; Game.mouseRight = false;
+    if (document.pointerLockElement) setTimeout(() => { if (!document.pointerLockElement && Game) Game._plIntentional = false; }, 260);
   },
   relockCursor() {
     const g = Game;
     if (!g || g.state !== 'battle' || g.isTouch || g.paused || g.subState !== 'playing' || g.playerLocked || !g.player || !g.player.alive || !g.renderer) return;
     const cv = g.renderer.domElement; if (!cv || document.pointerLockElement === cv) return;
+    if (g.requestPointerLockSafe) { try { g.requestPointerLockSafe('relock'); } catch (e) {} return; }
     try { const pr = cv.requestPointerLock(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {}
   },
   /* 第 9 批：弹窗内重渲染时保留当前滚动位置（背包上下滑动不跳回顶部） */
@@ -2460,7 +2467,7 @@ const UI = G.UI = {
       <div class="miniNote" style="margin-top:-3px">${((G.GFX_PRESETS && G.GFX_PRESETS[st.quality]) || {}).desc || ''}；档位越高，实时阴影、锐化 / 泛光 / 调色、镜头耀斑 / 月晕与夜空星量逐级增强。</div>
       <div class="miniNote" style="margin-top:-3px">🖥 渲染后端：${(function () { try { const bs = G.RenderCore && G.RenderCore.backendState ? G.RenderCore.backendState() : null; if (!bs) return 'WebGL2'; return (bs.activeBackend === 'webgpu' ? 'WebGPU（实验）' : 'WebGL2（稳定）') + ' · WebGPU 实验原型：' + (bs.webgpuAdapter ? '适配器可用（独立原型验证，不改变正式后端）' : '当前环境未检测到适配器/API（独立原型验证，不改变正式后端）'); } catch (e) { return 'WebGL2（稳定）'; } })()}</div>
       ${Game.isTouch ? `<div class="setRow"><span>🔋 手机省电模式（降温 · 省电，触屏设备生效）</span>${tg('powerSave', st.powerSave !== false, '开启', '关闭')}</div>
-      <div class="miniNote" style="margin-top:-3px">开启后：最高 <b>60 帧</b>、渲染精度上限降至 <b>1.0×</b>（像素量约减半）、关闭泛光 / 锐化 / 颗粒、镜头叠加画布降采样并在无耀斑时不再逐帧重绘、大厅 3D 背景 <b>30 帧</b>、切后台 / 熄屏自动暂停对局与渲染。关闭后按当前画质档与帧数上限满血运行（发热会明显增加）。</div>` : ''}
+      <div class="miniNote" style="margin-top:-3px">开启后：最高 <b>60 帧</b>、渲染精度上限降至 <b>1.0×</b>（像素量约减半）、关闭泛光 / 锐化、镜头叠加画布降采样并在无耀斑时不再逐帧重绘、大厅 3D 背景 <b>30 帧</b>、切后台 / 熄屏自动暂停对局与渲染。关闭后按当前画质档与帧数上限满血运行（发热会明显增加）。</div>` : ''}
       <div class="setRow"><span>🎞 帧数上限（30 / 60 / 90 / 无限帧）</span><div class="mini">${[['30', '30帧'], ['60', '60帧'], ['90', '90帧'], ['unlimited', '无限帧']].map(([v, l]) => `<button class="miniB${(st.fpsCap || 'unlimited') === v ? ' on' : ''}" data-act="setFpsCap" data-val="${v}">${l}</button>`).join('')}</div></div>
       <div class="setRow"><span>🖥 分辨率（自动 = 动态分辨率保帧率）</span><div class="mini">${[['auto', '自动'], ['low', '流畅'], ['mid', '均衡'], ['high', '高清'], ['ultra', '超清']].map(([v, l]) => `<button class="miniB${(st.res || 'auto') === v ? ' on' : ''}" data-act="setResolution" data-val="${v}">${l}</button>`).join('')}</div></div>
       <div class="setRow"><span>🪟 窗口化设置（浏览器全屏 / 窗口）</span><div class="mini">${[['window', '窗口化'], ['fullscreen', '全屏']].map(([v, l]) => `<button class="miniB${(st.windowMode || 'window') === v ? ' on' : ''}" data-act="setWindowMode" data-val="${v}">${l}</button>`).join('')}</div></div>
@@ -3682,14 +3689,16 @@ const UI = G.UI = {
     }
     this.renderBoard();
   },
-  pauseGame() {
+  pauseGame(reason) {
     if (Game.state !== 'battle') return;
     if (this.boardShown) this.hideBoard();
     if (this.modalOpen) { this.closeModal(); return; }
     if (Game.subState === 'ended') return;
     if (Game.subState === 'killcam') { Game.endKillcam(); return; }
     const p = Game.player;
-    const body = `<div class="setRow"><span>模式</span><b>${Game.mdef.name}</b></div>
+    const _plLost = (reason === 'locklost' || reason === 'lockfail');
+    const _plNote = _plLost ? `<div id="plModalNote" class="miniNote" style="margin:0 0 8px;padding:8px 10px;border:1px solid rgba(255,179,71,.65);background:rgba(255,179,71,.10);border-radius:7px;color:#ffe0a8">🖱 鼠标未锁定，视角输入已停用。请点击下方「重新捕获鼠标」或「返回游戏」重新锁定鼠标。<br><span style="font-size:10.5px;opacity:.9">Pointer Lock 与全屏互不依赖；若 Edge 仍弹出右键手势，请在浏览器设置中关闭「鼠标手势」。</span></div>` : '';
+    const body = _plNote + `<div class="setRow"><span>模式</span><b>${Game.mdef.name}</b></div>
       <div class="setRow"><span>地图</span><b>${Game.map.meta.name}</b></div>
       <div class="setRow"><span>对局难度</span><b>${Game.diff.name}</b></div>
       <div class="setRow"><span>本局战绩</span><b>${p.kills} 杀 / ${p.deaths} 死 / ${p.headshots} 爆头</b></div>
@@ -3700,11 +3709,19 @@ const UI = G.UI = {
       <div class="setRow"><span>海克斯强化</span><b>${Game.noHex ? '⛔ 本模式已禁用' + (Game.cfg && Game.cfg.ranked ? '（排位赛）' : '') : (Object.keys(p.hexStacks || {}).length + ' 种 · 三选一能量 ' + (p.hexCharges || 0) + ' 次' + (Game.isTouch ? '（点「海克斯」）' : '（按 Alt，或 1/2/3 直接选）'))}</b></div>
       <div class="setRow"><span>战斗视角（${Game.isTouch ? '左上角按钮' : 'V'}）</span><div class="mini"><button class="miniB${!G.S.settings.thirdPerson ? ' on' : ''}" data-act="setView" data-val="0">第一人称</button><button class="miniB${G.S.settings.thirdPerson ? ' on' : ''}" data-act="setView" data-val="1">第三人称</button></div></div>
       <div class="miniNote" style="margin-top:8px">🔒 自动寻路 / 自动战斗 / 智能战斗 / 智能开镜 / 自动射击 / 自动拾取掉落武器默认全部关闭，且<b>只能在大厅「设置」中手动开启或关闭</b>，游戏内不提供自动开关。${Game.isTouch ? '左摇杆移动，右半屏滑动瞄准；左侧按钮切换第一/第三人称，右侧「半蹲 / 趴下 / 滑铲」按钮切换姿态与滑铲（其他角色也会滑铲），右侧「💉」按钮打针回血（每次复活 3 次，其他角色脱战残血也会自己打针）。' : 'WASD 移动 · 鼠标瞄准 · 左键开火 · 右键开镜 · R 换弹 · 4 打针回血（每次复活 3 次，所有角色都会用）· 空格跳跃 / 面对矮障碍自动翻越 · 左 Shift 双手抱枪冲刺 / 左 Ctrl 单手举枪冲刺 · 按住任一冲刺键 + C 滑铲（滑铲中按空格可滑铲跳）· 单独 C 蹲下 · Z 趴下 · 1/2/3 或鼠标滚轮切枪 · F 拾起更换武器 / 上下车 · G 手雷 · Q 战术弹 · E 连杀奖励 · X 扫描 · V 切换第一/第三人称 · 长按 Tab 战况（松开即关）· J 团队聊天 / K 全部聊天（回车发送 / Esc 取消）· 按 Alt 海克斯三选一（1/2/3 选择）。触屏 / 双击 W 冲刺仍自动交替「单手举枪 / 双手抱枪」两套动作；PC 左 Shift 固定双手抱枪、左 Ctrl 固定单手举枪。'}</div>`;
-    this.openModal('暂停', '战斗已暂停', body, [
-      { label: '继续战斗', fn: () => this.closeModal() },
-      { label: '玩家资料', cls: 'ghost', fn: () => this.openProfile() },
-      { label: '退出战斗', cls: 'ghost', fn: () => { this.closeModal(); Game.quitBattle(); } }
-    ]);
+    const _foot = _plLost
+      ? [
+          { label: '重新捕获鼠标', fn: () => { this.closeModal(); if (Game.requestPointerLockSafe) Game.requestPointerLockSafe('recapture'); } },
+          { label: '返回游戏', fn: () => this.closeModal() },
+          { label: '退出战斗', cls: 'ghost', fn: () => { this.closeModal(); Game.quitBattle(); } }
+        ]
+      : [
+          { label: '返回游戏', fn: () => this.closeModal() },
+          { label: '玩家资料', cls: 'ghost', fn: () => this.openProfile() },
+          { label: '退出战斗', cls: 'ghost', fn: () => { this.closeModal(); Game.quitBattle(); } }
+        ];
+    this.openModal(_plLost ? '鼠标未锁定' : '暂停', _plLost ? '战斗已暂停 · 请重新捕获鼠标' : '战斗已暂停', body, _foot);
+    if (_plLost) Game.showLockPrompt && Game.showLockPrompt();
   },
 
   /* ============================ 对局结束：游戏内胜利 / 失败 / 平局 大横幅 ============================ */

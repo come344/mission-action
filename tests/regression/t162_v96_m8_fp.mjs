@@ -192,5 +192,127 @@ if (run('m82')) {
   }
 }
 
+
+const _startM8Game = async (b, tag, gun) => {
+  await b.nav(pathToFileURL(LOCAL).href + '?' + tag + '=' + Date.now());
+  for (let i = 0; i < 800; i++) { if (await b.ev('!!(window.G&&G.Game&&G.UI&&G.UI.screen==="menu"&&G.TaczRuntime&&G.TaczRuntime.active)')) break; await b.wait(100); }
+  await b.ev(`(()=>{ const id=${JSON.stringify(gun || 'm4a1')}, w=G.WMAP[id]; G.S.loadouts[0].primary=id; G.S.loadouts[0].secondary='glock'; G.S.loadoutIdx=0; G.S.loadout=G.S.loadouts[0]; const g=G.Game; g.startBattle({mode:'tdm',mapId:'desert',diff:1,ranked:false,training:true}); g.frozenAI=true; g.subState='playing'; g.countdown=0; g.playerLocked=false; g.paused=false; const p=g.player; p.weapon=id; p.wdef=w; p.optic='iron'; p.atts=[]; p.slots=[G.WMAP[id]?id:'m4a1','glock','knife']; p.slot=0; p.mag=w.mag; p.reloading=false; p.adsK=0; p.adsHeld=false; p.lastFireT=-99; p.alive=true; p.switchT=0; p.pendingSlot=-1; g.buildViewmodel(); })()`);
+};
+const _pickGun = `(()=>{ const g=G.Game,p=g.player,id=window.__wantedGun,w=G.WMAP[id]; p.weapon=id; p.wdef=w; p.optic=window.__wantedOptic||'iron'; p.atts=window.__wantedAtts||[]; p.slots=['m4a1','glock','knife']; p.slot=0; p.mag=w.mag; p.reloading=false; p.reloadT=0; p.adsK=0; p.adsHeld=false; p.lastFireT=-99; p.alive=true; p.switchT=0; p.pendingSlot=-1; p.speedNow=0; g.buildViewmodel(); const step=(n)=>{for(let i=0;i<n;i++){g.time+=1/60; g.syncViewmodel(1/60,false); g.updateCamera(1/60);}}; step(110); return !!G.TaczRuntime._vmRec; })()`;
+
+if (run('m83')) {
+  chk('M8.3 静态：握把/瞄具/枪口校准真实网格中心、辅助网格与祖先隐藏过滤、Bedrock 旋转约定、腿/枪比例与手部校准链路齐全',
+    /_calibrateFirstPerson\(geo, att, gun\)/.test(G8) && /grip_lower.*grip.*grip2/.test(G8) && /scopeAtt\.geo\.root/.test(G8) && /_taczMeshBox\(node, outBox\)/.test(G8) && /pn\.visible === false/.test(G8) && /sight_illuminated|views\?|frustum_/.test(G8) && /rotation\.order = 'ZYX'|rotation\.order='ZYX'/.test(fs.readFileSync(path.join(ROOT, 'src/g8_tacz_core.js'), 'utf8')) && /leftGrip/.test(G8));
+  if (fs.existsSync(LOCAL)) {
+    const b = await launch({ width: 1280, height: 720, mobile: false });
+    try {
+      await _startM8Game(b, 'm83', 'm4a1');
+      const r = J(await b.ev(`JSON.stringify((()=>{
+        const g=G.Game,p=g.player,T=G.TaczRuntime,cam=g.camera;
+        const out=[];
+        const ids=['m4a1','ak12','mp5','awm','glock','p90','aug'];
+        for(const id of ids){
+          window.__wantedGun=id; window.__wantedOptic='iron'; window.__wantedAtts=[];
+          if(!(${_pickGun})) { out.push({id,err:'no rec'}); continue; }
+          const rec=T._vmRec, cal=rec.calibrate, b=rec.geo.bounds, sz=b.size;
+          const localOf=(node)=>{const v=node.getWorldPosition(new THREE.Vector3()); rec.anchor.worldToLocal(v); return v;};
+          const gripL=localOf(cal.gripNode), leftL=localOf(cal.leftNode), sightL=localOf(cal.sightNode);
+          const inBounds=(v,m)=> v.x>=b.min.x-m&&v.x<=b.max.x+m&&v.y>=b.min.y-m&&v.y<=b.max.y+m&&v.z>=b.min.z-m&&v.z<=b.max.z+m;
+          const meshes=rec.arms?rec.arms.children.filter(o=>o.isMesh):[];
+          rec.anchor.updateWorldMatrix(true,true); cam.updateMatrixWorld(true);
+          const mb=rec.muzzle.clone(); const apos=rec.anchor.position.toArray();
+          const handRvsGrip=rec.handRig.handR.position.distanceTo(gripL.clone().applyMatrix4(new THREE.Matrix4())); // anchor local group, compare gripL
+          out.push({id,isPistol:cal.isPistol,pistolExpected:sz.z<1.25,size:+Math.max(sz.x,sz.y,sz.z).toFixed(2),scale:+rec.autoScale.toFixed(3),
+            gripLocal:[+gripL.x.toFixed(2),+gripL.y.toFixed(2),+gripL.z.toFixed(2)], leftGripOk:inBounds(cal.leftGrip,0.3), sightIn:inBounds(cal.sight,0.15), muzzleIn:inBounds(cal.muzzle,0.25),
+            handR:rec.handRig.handR.position.distanceTo(gripL)<0.22, handL:rec.handRig.handL.position.distanceTo(leftL)<0.25,
+            arms:meshes.length, drawcalls:meshes.length, vcol:meshes.every(m=>!!(m.geometry&&m.geometry.attributes&&m.geometry.attributes.color)), armVerts:meshes.reduce((a,m)=>a+(m.geometry.attributes.position.count||0),0),
+            anchorX:+apos[0].toFixed(3),anchorY:+apos[1].toFixed(3),sightNode:!!cal.sightNode,magNode:!!cal.magNode,boltNode:!!cal.boltNode,
+            muzzleZ:+mb.z.toFixed(3), errs:T.errors.slice(0,1)});
+        }
+        return {out, errs:T.errors.slice(0,3)};
+      })())`));
+      const A = Object.fromEntries(r.out.map(x => [x.id, x]));
+      chk('M8.3 7 类代表枪校准：握把/瞄具/枪口均在合理包围盒，Glock 判手枪、长枪非手枪，标记挂点齐全', Object.values(A).every(x => !x.err && x.leftGripOk && x.sightIn && x.muzzleIn && x.sightNode && x.magNode && x.boltNode && x.isPistol === x.pistolExpected && x.size > 0.3 && x.size < 4.2 && x.scale >= 0.18 && x.scale <= 0.6), A);
+      chk('M8.3 构图稳定：anchor 位于屏幕右下持枪区、无巨大贴脸模型；枪械比例与类别匹配', Object.values(A).every(x => x.anchorX > 0.08 && x.anchorY < -0.05 && x.anchorY > -0.35 && x.armVerts > 500), A);
+      chk('M8.3 手臂：每把枪 4 个合并网格（双手+双前臂）且顶点色/手部贴住握把与护木、无运行时错误',
+        Object.values(A).every(x => x.arms === 4 && x.drawcalls === 4 && x.vcol && x.handR && x.handL && x.errs.length === 0) && r.errs.length === 0, r);
+    } catch (e) { chk('M8.3 校准流程无异常', false, String(e && e.stack || e)); }
+    await b.close();
+  }
+}
+
+if (run('m84')) {
+  chk('M8.4 静态：真实 muzzleNode 每帧由世界矩阵更新，火光/烟雾/弹道使用实时 muzzle；枪口附件/枪管代理参与前端定位',
+    /rec\.muzzleNode/.test(G8) && /rec\.muzzle\.position\.copy\(rec\._muzzleWorld\)/.test(G8) && /rec\.flash\.position\.copy\(rec\.muzzle\.position\)/.test(G8) && /muzzle_pos|muzzle_flash/.test(G8) && /proxyBarrel/.test(G8));
+  if (fs.existsSync(LOCAL)) {
+    const b = await launch({ width: 1280, height: 720, mobile: false });
+    try {
+      await _startM8Game(b, 'm84', 'm4a1');
+      const r = J(await b.ev(`JSON.stringify((()=>{
+        const g=G.Game,p=g.player,T=G.TaczRuntime;
+        const settle=(n)=>{for(let i=0;i<n;i++){g.time+=1/60; g.syncViewmodel(1/60,false); g.updateCamera(1/60);}};
+        window.__wantedGun='m4a1'; window.__wantedOptic='iron'; window.__wantedAtts=[]; $(`+ "`+_pickGun+`" + r`); settle(80);
+        const rec=T._vmRec; const localMuzzle=()=>{const v=rec.muzzleNode.getWorldPosition(new THREE.Vector3()); rec.anchor.updateWorldMatrix(true,true); rec.anchor.worldToLocal(v); return v;};
+        const base={m:rec.muzzle.clone(), node:!!rec.muzzleNode, dist:localMuzzle().distanceTo(rec.muzzle), flashScale:rec.flash?rec.flash.scale.x:0};
+        // 开火瞬间：火光在实时 muzzle 上
+        p.lastFireT=g.time; settle(1);
+        const fire={flash:!!(rec.flash&&rec.flash.visible), err:rec.flash?rec.flash.position.distanceTo(rec.muzzle):9, dist:localMuzzle().distanceTo(rec.muzzle)};
+        settle(8); const afterShoot={m:rec.muzzle.clone(), dist:localMuzzle().distanceTo(rec.muzzle)};
+        // 行走 + 连射 ADS：随着动画/后坐移动，火光不留在枪管内部
+        p.adsK=1; p.speedNow=4.4; let maxD=0, flashOn=0, minZ=9;
+        for(let i=0;i<60;i++){ if(i%9===0) p.lastFireT=g.time; g.time+=1/60; g.syncViewmodel(1/60,false); g.updateCamera(1/60); const d=localMuzzle().distanceTo(rec.muzzle); if(d>maxD)maxD=d; if(rec.flash&&rec.flash.visible){flashOn++; if(rec.flash.position.distanceTo(rec.muzzle)>maxD)maxD=rec.flash.position.distanceTo(rec.muzzle); if(rec.muzzle.z<minZ)minZ=rec.muzzle.z;} }
+        p.adsK=0; p.speedNow=0; settle(30); p.lastFireT=-99;
+        // 安装消音器：真实前端前移，火光跟随
+        window.__wantedGun='m4a1'; window.__wantedOptic='iron'; window.__wantedAtts=['muzzle_suppressor']; $(_pickGun); settle(80);
+        const rec2=T._vmRec; const sup={att:rec2.att.attached.some(a=>a.slot==='muzzle'), z:+rec2.muzzle.z.toFixed(3), baseZ:+base.m.z.toFixed(3), node:!!rec2.muzzleNode, dist:rec2.muzzleNode?(()=>{const v=rec2.muzzleNode.getWorldPosition(new THREE.Vector3()); rec2.anchor.updateWorldMatrix(true,true); rec2.anchor.worldToLocal(v); return v.distanceTo(rec2.muzzle);})():9};
+        // 安装红点：原机械瞄具骨骼隐藏，RMR 可见
+        window.__wantedGun='m4a1'; window.__wantedOptic='reddot'; window.__wantedAtts=[]; $(_pickGun); settle(80);
+        const rec3=T._vmRec; const rd={scope:rec3.att.attached.some(a=>a.slot==='scope'), sightHidden:rec3.geo.boneMap.sight&&rec3.geo.boneMap.sight.visible===false, foreHidden:rec3.geo.boneMap.sight_illuminated&&rec3.geo.boneMap.sight_illuminated.visible===false};
+        return {base,fire,afterShoot,maxD,flashOn,minZ,sup,rd,errs:T.errors.slice(0,3)};
+      })())`));
+      chk('M8.4 枪口挂点动态跟随：初始/开火/后坐/行走连射 ADS 中 muzzleNode 世界位置与火光挂点误差 <1e-4m，连射有可见火光',
+        r.base.node && r.base.dist < 1e-4 && r.fire.flash && r.fire.err < 1e-4 && r.fire.dist < 1e-4 && r.afterShoot.dist < 1e-4 && r.maxD < 1e-4 && r.flashOn > 3, r);
+      chk('M8.4 消音器/枪口附件重定位：安装后真实枪口前端前移，火光基准随附件同步；安装红点后原机械瞄具隐藏', r.sup.att && r.sup.z < r.baseZ - 0.025 && r.sup.dist < 1e-4 && r.rd.scope && r.rd.sightHidden && r.rd.foreHidden && r.errs.length === 0, r);
+    } catch (e) { chk('M8.4 枪口流程无异常', false, String(e && e.stack || e)); }
+    await b.close();
+  }
+}
+
+if (run('m85')) {
+  chk('M8.5 静态：ADS 以真实 sightNode 每帧转 anchor 本地并动态补偿（含动画 root 偏移），离镜清楚，不改射击 ray/伤害/后坐逻辑',
+    /rec\.sightNode\.getWorldPosition/.test(G8) && /rec\.anchor\.worldToLocal\(rec\._sightLocal\)/.test(G8) && /const tx = -rec\._adsTarget\.x/.test(G8) && /a\.position\.x = lerp\(a\.position\.x, tx, ads\)/.test(G8) && !/sightNode[\s\S]{0,200}p\.yaw\s*=/.test(G8));
+  if (fs.existsSync(LOCAL)) {
+    const b = await launch({ width: 1280, height: 720, mobile: false });
+    try {
+      await _startM8Game(b, 'm85', 'm4a1');
+      const r = J(await b.ev(`JSON.stringify((()=>{
+        const g=G.Game,p=g.player,T=G.TaczRuntime,cam=g.camera;
+        const step=(n)=>{for(let i=0;i<n;i++){g.time+=1/60; g.syncViewmodel(1/60,false); g.updateCamera(1/60);}};
+        const ndc=()=>{ const rec=T._vmRec; rec.anchor.updateWorldMatrix(true,true); cam.updateMatrixWorld(true); const v=rec.sightNode.getWorldPosition(new THREE.Vector3()); v.project(cam); return [+v.x.toFixed(4),+v.y.toFixed(4),+v.z.toFixed(3)]; };
+        const cases=[['m4a1','iron'],['m4a1','reddot'],['m4a1','acog'],['mp5','iron'],['glock','iron'],['awm','sniper'],['ak12','iron'],['aug','iron'],['p90','reddot']];
+        const out=[];
+        for(const [id,optic] of cases){
+          window.__wantedGun=id; window.__wantedOptic=optic; window.__wantedAtts=[]; if(!(${_pickGun})) { out.push({id,optic,err:'no rec'}); continue; }
+          step(40);
+          const rec=T._vmRec; const yaw0=p.yaw,pitch0=p.pitch,hp=rec.anchor.position.toArray(), hipFov=cam.fov;
+          const showBefore=rec.anchor.visible;
+          p.adsHeld=true; p.adsK=1; step(70); const adsNdc=ndc(); const adsFov=cam.fov; const showAds=rec.anchor.visible;
+          p.speedNow=4.4; step(45); const walkNdc=ndc();
+          p.speedNow=0; p.adsHeld=false; p.adsK=0; step(85); const rec0=T._vmRec; const hip=rec0.anchor.position.toArray(); const hold=rec0.hold.pos;
+          const distHip=Math.hypot(hip[0]-hold[0],hip[1]-hold[1],hip[2]-hold[2]);
+          out.push({id,optic,adsNdc,walkNdc,showAds,showBefore,distHip:+distHip.toFixed(3),yawSame:p.yaw===yaw0,pitchSame:p.pitch===pitch0,hipFov:+hipFov.toFixed(1),adsFov:+adsFov.toFixed(1),weaponSame:p.weapon===id,errs:T.errors.slice(0,1)});
+        }
+        return {out,errs:T.errors.slice(0,3)};
+      })())`));
+      const O = r.out;
+      chk('M8.5 机瞄/红点/ACOG/狙击镜：ADS 真实瞄具标记投影 NDC 居中（|x|,|y|<0.006），移动中仍居中（<0.02）',
+        O.every(x => !x.err && Math.abs(x.adsNdc[0]) < 0.006 && Math.abs(x.adsNdc[1]) < 0.006 && Math.abs(x.walkNdc[0]) < 0.02 && Math.abs(x.walkNdc[1]) < 0.02), O);
+      chk('M8.5 ADS 进出平滑：松镜回 hip 距基准 <0.05m；不改 yaw/pitch/武器/伤害参数；高倍镜 ADS 隐藏视模且 FOV 正常收缩',
+        O.every(x => !x.err && x.distHip < 0.05 && x.yawSame && x.pitchSame && x.weaponSame) && O.find(x => x.id === 'awm').showAds === false && O.find(x => x.id === 'awm').adsFov < O.find(x => x.id === 'awm').hipFov - 8 && r.errs.length === 0, {O,errs:r.errs});
+    } catch (e) { chk('M8.5 ADS 流程无异常', false, String(e && e.stack || e)); }
+    await b.close();
+  }
+}
+
 if (fail) { console.log('\nM8 FP FAILED ' + fail + ' / ' + (pass + fail)); process.exit(1); }
 console.log('\nM8 FP PASS ' + pass + ' / ' + (pass + fail));

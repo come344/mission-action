@@ -327,8 +327,13 @@
         ag.root.scale.setScalar(1); ag.root.name = 'tacz_att_' + ad.id;
         // division* 是 TaCZ 瞄镜内分划板（含 100×100 的远平面），不是普通外观；当前游戏用独立开镜画面，不能随腰射模型渲染。
         ag.reticleBones = [];
-        for (const [bn, bo] of Object.entries(ag.boneMap || {})) if (/^division(_illuminated|2)?$/.test(bn)) { bo.visible = false; ag.reticleBones.push(bo); }
+        for (const [bn, bo] of Object.entries(ag.boneMap || {})) if (/^(?:division.*|views?|frustum_\d+|scope_view|red_illuminated|dot_illuminated)$/i.test(bn)) { bo.visible = false; ag.reticleBones.push(bo); }
         geo.boneMap[boneName].add(ag.root);
+        if (slot === 'scope') {
+          // 安装独立瞄具后隐藏原枪机械瞄具网格，避免准星/照门遮挡镜窗或与红点争抢瞄准轴
+          const ironRx = /(?:^|_)(?:rear_?sight\d*|fore_?sight\d*|iron_?sight\d*|sights?\d*|back_?sight|foresight|rare_sight|front_?sight|sight_illuminated|foresight_illuminated|sight_front_illuminated|rear_sight_illuminated)\b/i;
+          for (const [bn, bo] of Object.entries(geo.boneMap || {})) if (ironRx.test(bn) && !/folded/i.test(bn)) bo.visible = false;
+        }
         out.attached.push({ slot, id: ad.id, name: ad.name || ad.id, bone: boneName, geo: ag, display: ad.display || {}, sounds: ad.sounds || {} });
         try { G.TaczAudio.playAttachment(out.attached[out.attached.length - 1], 'install'); } catch (e) {}
       }
@@ -336,7 +341,7 @@
     },
 
     /* 游戏六槽改装 → TaCZ 标准配件 id（通用语义匹配，不按枪特判；没有原配件时明确 skipped，不拿错误模型冒充） */
-    presentationKey(p) { return [p && p.weapon || '', p && p.optic || 'iron', ((p && p.atts) || []).join(',')].join('|'); },
+    presentationKey(p) { return [p && p.weapon || '', p && p.optic || 'iron', ((p && p.atts) || []).slice().sort().join(',')].join('|'); },
     isSuppressed(atts) {
       return (atts || []).some(id => { const a = G.GS_ATTS && G.GS_ATTS[id]; return /suppress|shroud|silence/i.test(String(id)) || !!(a && /suppress|shroud|silence/i.test(String(a.vis || a.id))); });
     },
@@ -387,32 +392,378 @@
       return true;
     },
 
+    /* v96-M8.3：按真实网格/附件包围盒解析握把、瞄具、枪口与 ADS 校准，不依赖 TaCZ 动画枢轴（部分枢轴是动画转轴而非视觉位置） */
+    _taczMeshBox(node, outBox) {
+      const box = outBox || new THREE.Box3(); box.makeEmpty(); let n = 0; const tmp = new THREE.Box3();
+      if (!node) return { box, n };
+      node.traverse(o => {
+        if (!o.isMesh || !o.visible || o.userData.taczHelper || !o.geometry) return;
+        // 检查祖先骨骼可见性：隐藏骨骼（分划板/备用弹匣等）的子网格虽自身 visible=true 也不能计入
+        let vis = true, pn = o;
+        while (vis && pn && pn !== node) { pn = pn.parent; if (pn && pn.visible === false) vis = false; }
+        if (!vis) return;
+        if (!o.geometry.boundingBox) { try { o.geometry.computeBoundingBox(); } catch (e) { return; } }
+        if (!o.geometry.boundingBox) return;
+        tmp.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+        if (isFinite(tmp.min.x) && isFinite(tmp.max.x)) { box.union(tmp); n++; }
+      });
+      return { box, n };
+    },
+    _calibrateFirstPerson(geo, att, gun) {
+      const b = geo.bounds, s = geo.autoScale || 0.32;
+      const min = b.min, max = b.max, size = b.size;
+      geo.root.updateMatrixWorld(true);
+      const center = new THREE.Vector3((min[0] + max[0]) * 0.5, (min[1] + max[1]) * 0.5, (min[2] + max[2]) * 0.5);
+      const isPistol = size[2] < 1.25;
+      // 1) 右手握把：优先真实 grip 网格中心（grip_lower 优先，兼容手枪/步枪不同命名）
+      let grip = null, gb = null;
+      for (const name of ['grip_lower', 'grip', 'grip2', 'grip_standard', 'grip_main', 'pistol_grip']) {
+        const node = geo.boneMap[name]; if (!node) continue;
+        const r = this._taczMeshBox(node); if (r.n && !r.box.isEmpty()) { gb = r.box; break; }
+      }
+      if (gb) grip = gb.getCenter(new THREE.Vector3());
+      else {
+        const rearOff = isPistol ? Math.min(0.40, size[2] * 0.44) : Math.min(0.95, Math.max(0.55, size[2] * 0.30));
+        grip = new THREE.Vector3(0, center.y + (isPistol ? 0 : -size[1] * 0.04), max[2] - rearOff);
+      }
+      grip.x = Math.max(min[0], Math.min(max[0], grip.x));
+      grip.y = Math.max(min[1], Math.min(max[1], grip.y));
+      grip.z = Math.max(min[2], Math.min(max[2], grip.z));
+      // 2) 瞄具：已安装独立瞄具时取附件可见网格中心；机械瞄具取前后瞄具骨骼可见网格顶部共轴；缺失时用中轴最高网格
+      let sight = null;
+      const scopeAtt = att && att.attached ? att.attached.find(a => a.slot === 'scope' && a.geo) : null;
+      if (scopeAtt && scopeAtt.geo) {
+        scopeAtt.geo.root.updateMatrixWorld(true);
+        const r = this._taczMeshBox(scopeAtt.geo.root);
+        if (r.n && !r.box.isEmpty()) sight = r.box.getCenter(new THREE.Vector3());
+      }
+      if (!sight) {
+        const sb = new THREE.Box3(); let n = 0; const tmp = new THREE.Box3();
+        const sightRx = /(?:^|_)(?:rear_?sight\d*|fore_?sight\d*|iron_?sight\d*|sights?\d*|back_?sight|foresight|rare_sight|front_?sight|sight_illuminated|foresight_illuminated|sight_front_illuminated|rear_sight_illuminated)\b/i;
+        for (const [bn, node] of Object.entries(geo.boneMap || {})) {
+          if (!sightRx.test(bn) || /folded/i.test(bn)) continue;
+          const r = this._taczMeshBox(node); if (r.n && !r.box.isEmpty()) { sb.union(r.box); n += r.n; }
+        }
+        if (n && !sb.isEmpty()) sight = new THREE.Vector3(0, sb.max.y - Math.min(0.02, size[1] * 0.03), (sb.min.z + sb.max.z) * 0.5);
+      }
+      if (!sight) {
+        // 无 sight 骨骼（如 AUG/P90）：扫描中轴附近最高可见顶点作为准星基线
+        let bestY = -1e9, sumX = 0, sumZ = 0, cnt = 0; const v = new THREE.Vector3(); const halfW = Math.max(0.10, size[0] * 0.18);
+        geo.root.updateMatrixWorld(true);
+        geo.root.traverse(o => {
+          if (!o.isMesh || !o.visible || o.userData.taczHelper || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return;
+          const pa = o.geometry.attributes.position;
+          for (let i = 0; i < pa.count; i++) {
+            v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld);
+            if (Math.abs(v.x) > halfW || v.z < min[2] + size[2] * 0.08 || v.z > max[2] - size[2] * 0.12) continue;
+            if (v.y > bestY + 0.015) { bestY = v.y; sumX = v.x; sumZ = v.z; cnt = 1; }
+            else if (v.y > bestY - 0.015) { sumX += v.x; sumZ += v.z; cnt++; }
+          }
+        });
+        sight = cnt ? new THREE.Vector3(sumX / cnt, bestY - 0.006, sumZ / cnt) : new THREE.Vector3(0, max[1] - 0.02, grip.z - size[2] * 0.08);
+      }
+      // 3) 枪口：TaCZ muzzle 骨骼 + 已安装枪口附件/枪管代理的真实前端
+      const mv = new THREE.Vector3();
+      let muzzleNode = geo.muzzle || null;
+      try { if (muzzleNode) muzzleNode.getWorldPosition(mv); } catch (e) {}
+      if (!muzzleNode || !isFinite(mv.x) || mv.z > min[2] + size[2] * 0.12) { mv.set(0, center.y, min[2]); muzzleNode = null; }
+      let muzzleCustom = false;
+      const muzzleAtt = att && att.attached ? att.attached.find(a => a.slot === 'muzzle' && a.geo) : null;
+      if (muzzleAtt && muzzleAtt.geo) {
+        const ag = muzzleAtt.geo; ag.root.updateMatrixWorld(true);
+        let am = null;
+        for (const nm of ['muzzle_pos', 'muzzle', 'muzzle_flash']) if (ag.boneMap && ag.boneMap[nm]) { am = ag.boneMap[nm]; break; }
+        if (am) { am.getWorldPosition(mv); muzzleNode = am; }
+        else { const r = this._taczMeshBox(ag.root); if (r.n && !r.box.isEmpty()) { mv.z = r.box.min.z; muzzleCustom = true; } }
+      }
+      if (att && att.proxyBarrel) {
+        geo.root.updateMatrixWorld(true);
+        const r = this._taczMeshBox(att.proxyBarrel);
+        if (r.n && !r.box.isEmpty() && r.box.min.z < mv.z) { mv.z = r.box.min.z; muzzleCustom = true; }
+      }
+      if (muzzleCustom) {
+        // 无独立 locator 的末端附件/枪管代理：在真实枪口骨骼下建本地标记，随骨骼动画移动
+        const par = geo.muzzle || geo.root; geo.root.updateMatrixWorld(true);
+        const mk = new THREE.Object3D(); mk.name = 'tacz_muzzle_marker'; par.add(mk);
+        par.updateMatrixWorld(true); const lp = mv.clone(); par.worldToLocal(lp); mk.position.copy(lp); muzzleNode = mk;
+      }
+      if (!muzzleNode) { const par = geo.root; const mk = new THREE.Object3D(); mk.name = 'tacz_muzzle_marker'; mk.position.set(mv.x, mv.y, mv.z); par.add(mk); muzzleNode = mk; }
+      grip.x = Math.max(min[0] - 0.05, Math.min(max[0] + 0.05, grip.x));
+      const gripV = grip.clone(), sightV = sight.clone(), muzzleV = mv.clone();
+      const sOff = [(sightV.x - gripV.x) * s, (sightV.y - gripV.y) * s, (sightV.z - gripV.z) * s];
+      const relief = isPistol ? 0.34 : 0.38;
+      const scaledLen = size[2] * s;
+      const hipZ = isPistol ? -0.34 : -(0.40 + Math.max(0, scaledLen - 0.90) * 0.42);
+      const hipPos = isPistol ? [0.145, -0.125, hipZ] : [0.17, -0.185, hipZ];
+      const hipRot = isPistol ? [0.02, 0.10, 0.0] : [0.02, 0.14, 0.025];
+      const adsPos = [-sOff[0], -sOff[1], -relief - sOff[2]];
+      const hold = { pos: hipPos, rot: hipRot, ads: adsPos, adsRot: [0, 0, 0] };
+      // 左手护木/前握把基准（安装独立握把附件时优先其网格中心；否则用 grip_pos 定位骨骼；再否则按枪型估算）
+      let leftGrip = null;
+      const gripAtt = att && att.attached ? att.attached.find(a => a.slot === 'grip' && a.geo) : null;
+      if (gripAtt && gripAtt.geo) {
+        gripAtt.geo.root.updateMatrixWorld(true);
+        const r = this._taczMeshBox(gripAtt.geo.root); if (r.n && !r.box.isEmpty()) leftGrip = r.box.getCenter(new THREE.Vector3());
+      }
+      if (!leftGrip && geo.boneMap.grip_pos) {
+        try {
+          const gp = new THREE.Vector3(); geo.root.updateMatrixWorld(true); geo.boneMap.grip_pos.getWorldPosition(gp);
+          if (gp.z >= min[2] - 0.25 && gp.z <= max[2] + 0.25 && gp.z < grip.z - Math.max(0.12, size[2] * 0.10)) leftGrip = gp;
+        } catch (e) {}
+      }
+      if (!leftGrip) {
+        if (isPistol) leftGrip = grip.clone().add(new THREE.Vector3(-0.030, -0.022, 0.025));
+        else leftGrip = new THREE.Vector3(0, center.y - size[1] * 0.02, Math.max(min[2] + size[2] * 0.18, grip.z - Math.min(0.62, size[2] * 0.24)));
+      }
+      // 动画根骨骼（root/gun_and_righthand）及附属标记：随动画姿态移动，供 ADS/枪口/手臂/换弹每帧对齐
+      let sightNode = null, gripNode = null, leftNode = null, magNode = null, boltNode = null;
+      let sightParent = geo.boneMap.root || geo.boneMap.gun_and_righthand || null;
+      try {
+        if (!sightParent) {
+          let best = null, bestN = -1;
+          for (const it of geo.bones) {
+            if (it.grp.parent && it.grp.parent !== geo.root) continue;
+            let c = 0; it.grp.traverse(o => { if (o.isMesh && o.visible && !o.userData.taczHelper) c++; });
+            if (c > bestN) { bestN = c; best = it.grp; }
+          }
+          sightParent = best || geo.root;
+        }
+        geo.root.updateMatrixWorld(true); sightParent.updateMatrixWorld(true);
+        const mkAt = (parent, raw, name) => {
+          const mk = new THREE.Object3D(); mk.name = name; const lp = raw.clone(); parent.worldToLocal(lp); mk.position.copy(lp); parent.add(mk); return mk;
+        };
+        sightNode = mkAt(sightParent, sightV, 'tacz_sight_marker');
+        gripNode = mkAt(sightParent, gripV, 'tacz_grip_marker');
+        leftNode = mkAt(sightParent, leftGrip, 'tacz_left_marker');
+        // 弹匣/枪栓：挂到实际对应骨骼，跟随换弹/拉栓动画
+        const pickBoneBox = (rx, preferTop) => {
+          let best = null, score = -1e9;
+          for (const [bn, node] of Object.entries(geo.boneMap || {})) {
+            if (!rx.test(bn) || /release|and_|bullet|catch|mag_pos|size/i.test(bn)) continue;
+            let vis = true, pn = node; while (vis && pn && pn !== geo.root) { pn = pn.parent; if (pn && pn.visible === false) vis = false; }
+            if (!vis) continue;
+            const r = this._taczMeshBox(node); if (!r.n || r.box.isEmpty()) continue;
+            const c = r.box.getCenter(new THREE.Vector3()), sz = r.box.getSize(new THREE.Vector3());
+            const sc = (preferTop ? c.y : 0) + sz.x * sz.y * sz.z * 40 + c.z * 0.01;
+            if (sc > score) { score = sc; best = { node, raw: c }; }
+          }
+          return best;
+        };
+        const mb = pickBoneBox(/^mag(?:_standard|azine|_extended_\d+|extd_mag\d*)?$/i, false);
+        if (mb) { mb.node.updateMatrixWorld(true); magNode = mkAt(mb.node, mb.raw, 'tacz_mag_marker'); }
+        const bb = pickBoneBox(/bolt|charging|slide/i, true);
+        if (bb) { bb.node.updateMatrixWorld(true); boltNode = mkAt(bb.node, bb.raw, 'tacz_bolt_marker'); }
+      } catch (e) { sightNode = sightNode || null; }
+      return { grip: gripV, sight: sightV, leftGrip, muzzle: muzzleV, sOff, relief, isPistol, hold, muzzleNode, sightNode, gripNode, leftNode, magNode, boltNode, sightParent, scale: s };
+    },
+
+
+    /* ===================== v96-M8.6：统一高质量第一人称手臂（程序化+顶点色合并，低 draw call，移动端友好） ===================== */
+    _coloredGeom(geom, mat4, hex) {
+      const g = geom.index ? geom.toNonIndexed() : geom.clone();
+      if (geom.index) { try { geom.dispose(); } catch (e) {} }
+      g.applyMatrix4(mat4);
+      const col = new THREE.Color(hex), n = g.attributes.position.count, arr = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { arr[i * 3] = col.r; arr[i * 3 + 1] = col.g; arr[i * 3 + 2] = col.b; }
+      g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+      return g;
+    },
+    _mergeColored(list) {
+      let n = 0; for (const g of list) n += g.attributes.position.count;
+      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
+      let o = 0;
+      for (const g of list) {
+        const cnt = g.attributes.position.count;
+        pos.set(g.attributes.position.array, o); nor.set(g.attributes.normal.array, o); col.set(g.attributes.color.array, o);
+        o += cnt * 3;
+        try { g.dispose(); } catch (e) {}
+      }
+      const out = new THREE.BufferGeometry();
+      out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      out.computeBoundingSphere(); out.computeBoundingBox();
+      return out;
+    },
+    _armCapsule(a, b, r, color, out, scale) {
+      const va = new THREE.Vector3(a[0], a[1], a[2]), vb = new THREE.Vector3(b[0], b[1], b[2]);
+      const d = vb.clone().sub(va), len = d.length(); if (len < 1e-5) return;
+      const mid = va.clone().add(vb).multiplyScalar(0.5), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+      const g = THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(r, Math.max(0.002, len - r * 1.3), 3, 7) : new THREE.CylinderGeometry(r, r, len, 7, 1, false);
+      const sc = scale || [1, 1, 1];
+      out.push(this._coloredGeom(g, new THREE.Matrix4().compose(mid, q, new THREE.Vector3(sc[0], sc[1], sc[2])), color));
+      try { g.dispose(); } catch (e) {}
+    },
+    _armEllipsoid(p, sc, color, out) {
+      const g = new THREE.SphereGeometry(1, 9, 7);
+      out.push(this._coloredGeom(g, new THREE.Matrix4().compose(new THREE.Vector3(p[0], p[1], p[2]), new THREE.Quaternion(), new THREE.Vector3(sc[0], sc[1], sc[2])), color));
+      try { g.dispose(); } catch (e) {}
+    },
+    _makeHandGeo(kind, side) {
+      const C = { glove: 0x1d2329, glove2: 0x232a31, pad: 0x2a343d, seam: 0x171c21 };
+      const parts = []; const G1 = C.glove, G2 = C.glove2, P = C.pad;
+      let wrist = [side * 0.022, -0.052, 0.033];
+      if (kind === 'rail') {
+        // 左手托护木：掌面在下，四指沿枪管方向排开向上包覆左侧，拇指从右侧扣住
+        this._armEllipsoid([0, -0.037, 0.002], [0.032, 0.021, 0.049], G1, parts);
+        this._armEllipsoid([0.006, -0.031, 0.004], [0.024, 0.014, 0.038], G2, parts);
+        const zs = [0.033, 0.011, -0.011, -0.033];
+        for (let i = 0; i < 4; i++) {
+          const z = zs[i], r = 0.0084 - i * 0.0003;
+          this._armCapsule([-0.002, -0.036, z], [-0.036, -0.023, z], r, G1, parts);
+          this._armCapsule([-0.036, -0.023, z], [-0.030, 0.011, z - 0.002], r * 0.92, G2, parts);
+          this._armEllipsoid([-0.040, -0.014, z], [0.0075, 0.010, 0.009], P, parts);
+        }
+        // 拇指
+        this._armCapsule([0.019, -0.030, 0.029], [0.038, -0.010, 0.022], 0.0092, G1, parts);
+        this._armCapsule([0.038, -0.010, 0.022], [0.032, 0.013, 0.010], 0.0086, G2, parts);
+        // 腕口包边
+        this._armEllipsoid([0, -0.050, 0.050], [0.030, 0.023, 0.030], 0x161b20, parts);
+        wrist = [0, -0.050, 0.050];
+      } else {
+        // 握持手枪握把/垂直握把：掌背在侧，四指绕前方包覆至对侧，拇指扣在上方
+        const sx = side * 0.031;
+        this._armEllipsoid([sx, 0.010, 0.000], [0.025, 0.044, 0.034], G1, parts);
+        this._armEllipsoid([sx + side * 0.010, 0.012, 0.002], [0.018, 0.036, 0.029], G2, parts);
+        const ys = [0.044, 0.019, -0.006, -0.031];
+        for (let i = 0; i < 4; i++) {
+          const y = ys[i], r = 0.0088 - i * 0.0003;
+          this._armCapsule([sx, y, -0.008], [side * 0.013, y - 0.002, -0.043], r, G1, parts);
+          this._armCapsule([side * 0.013, y - 0.002, -0.043], [-side * 0.019, y - 0.006, -0.021], r * 0.92, G2, parts);
+          // 指背/指节护垫
+          this._armEllipsoid([sx + side * 0.007, y, -0.005], [0.008, 0.010, 0.014], P, parts);
+        }
+        // 拇指
+        this._armCapsule([sx * 0.85, 0.053, 0.012], [side * 0.018, 0.055, -0.019], 0.0095, G1, parts);
+        this._armCapsule([side * 0.018, 0.055, -0.019], [-side * 0.007, 0.047, -0.033], 0.0088, G2, parts);
+        this._armEllipsoid([side * 0.024, 0.046, 0.019], [0.013, 0.017, 0.018], P, parts);
+        this._armEllipsoid([side * 0.022, -0.052, 0.033], [0.030, 0.023, 0.030], 0x161b20, parts);
+        wrist = [side * 0.022, -0.052, 0.033];
+      }
+      return { geo: this._mergeColored(parts), wrist };
+    },
+    _makeForearmGeo() {
+      const C = { sleeve: 0x333c30, sleeve2: 0x293227, cuff: 0x13181c, pad: 0x252d35 };
+      const parts = [];
+      // 沿 +Y 从肘部(0)到腕部(1)；袖管略呈锥形
+      const sleeve = new THREE.CylinderGeometry(0.032, 0.048, 1, 10, 3, false); sleeve.translate(0, 0.5, 0);
+      parts.push(this._coloredGeom(sleeve, new THREE.Matrix4(), C.sleeve));
+      // 战术袖口罗纹 + 腕带
+      for (const it of [[0.84, 0.035, 0.017, C.sleeve2], [0.885, 0.036, 0.018, C.cuff], [0.93, 0.034, 0.020, C.cuff]]) {
+        const y = it[0], r = it[1], h = it[2], col = it[3];
+        const ring = new THREE.CylinderGeometry(r - 0.0015, r + 0.002, h, 10, 1, false); ring.translate(0, y, 0);
+        parts.push(this._coloredGeom(ring, new THREE.Matrix4(), col));
+      }
+      // 前臂护肘贴片
+      this._armEllipsoid([0.016, 0.26, 0.034], [0.030, 0.060, 0.016], C.pad, parts);
+      return this._mergeColored(parts);
+    },
+    _buildHandRig(cal, gun) {
+      const isPistol = !!cal.isPistol;
+      const rHand = this._makeHandGeo('grip', 1);
+      const lHand = isPistol ? this._makeHandGeo('pistolSupport', -1) : this._makeHandGeo('rail', 1);
+      const forearmGeo = this._makeForearmGeo();
+      // 单材质+顶点色：整只手/手臂合并为 1 个网格，整个 rig 仅 4 个 draw call（手机端友好）
+      const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+      const group = new THREE.Group(); group.name = 'tacz_fp_arms';
+      const handR = new THREE.Mesh(rHand.geo, mat); handR.name = 'tacz_arm_hand_r'; handR.frustumCulled = false;
+      const handL = new THREE.Mesh(lHand.geo, mat); handL.name = 'tacz_arm_hand_l'; handL.frustumCulled = false;
+      const armR = new THREE.Mesh(forearmGeo, mat); armR.name = 'tacz_arm_fore_r'; armR.frustumCulled = false;
+      const armL = new THREE.Mesh(forearmGeo, mat); armL.name = 'tacz_arm_fore_l'; armL.frustumCulled = false;
+      group.add(armR, armL, handR, handL);
+      // anchor 本地肘部（进入画面右下/左下，位于镜头近处之外）
+      const elbowR = isPistol ? [0.370, -0.370, 0.230] : [0.405, -0.375, 0.215];
+      const elbowL = isPistol ? [-0.360, -0.370, 0.230] : [-0.400, -0.380, 0.215];
+      return {
+        group, mat, handR, handL, armR, armL, wristR: rHand.wrist, wristL: lHand.wrist, wristRVec: new THREE.Vector3(rHand.wrist[0], rHand.wrist[1], rHand.wrist[2]), wristLVec: new THREE.Vector3(lHand.wrist[0], lHand.wrist[1], lHand.wrist[2]), elbowR, elbowL,
+        isPistol, kindL: isPistol ? 'pistolSupport' : 'rail', gunWid: gun.id,
+        _aq: new THREE.Quaternion(), _qRoot: new THREE.Quaternion(), _qL: new THREE.Quaternion(), _qTmp: new THREE.Quaternion(),
+        _v1: new THREE.Vector3(), _v2: new THREE.Vector3(), _v3: new THREE.Vector3(), _v4: new THREE.Vector3(), _v5: new THREE.Vector3(), _v6: new THREE.Vector3(),
+        _v7: new THREE.Vector3(), _v8: new THREE.Vector3(), _v9: new THREE.Vector3(), _v10: new THREE.Vector3(), _v11: new THREE.Vector3(), _v12: new THREE.Vector3(),
+        _qReload: new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.22, 0.16, isPistol ? 0.18 : -0.95, 'XYZ')),
+        _qSprint: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.18, 0.10, -0.18, 'XYZ')),
+        _qDown: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, -1, 0)),
+        _up: new THREE.Vector3(0, 1, 0)
+      };
+    },
+    _setForearmMesh(mesh, elbow, wrist) {
+      const d = wrist.clone().sub(elbow), dist = d.length();
+      if (dist < 1e-4) { mesh.visible = false; return; }
+      mesh.visible = true;
+      mesh.position.copy(elbow);
+      mesh.quaternion.setFromUnitVectors(this._fpHookUp || (this._fpHookUp = new THREE.Vector3(0, 1, 0)), d.normalize());
+      mesh.scale.set(1, dist, 1);
+    },
+    _updateHandRig(rec, p, ads, sf) {
+      const rig = rec.handRig, a = rec.anchor; if (!rig || !rig.group) return;
+      try {
+        a.updateWorldMatrix(true, true);
+        const rootBone = rec.sightParent || rec.geo.root; if (!rootBone) return;
+        a.getWorldQuaternion(rig._aq); rig._aq.invert();
+        const qRoot = rig._qRoot; rootBone.getWorldQuaternion(qRoot); qRoot.premultiply(rig._aq);
+        const localPos = (node, out) => { node.getWorldPosition(out); a.worldToLocal(out); return out; };
+        const gripP = rec.calibrate && rec.calibrate.gripNode ? localPos(rec.calibrate.gripNode, rig._v1) : rig._v1.set(0, 0, 0);
+        const baseL = rec.calibrate && rec.calibrate.leftNode ? localPos(rec.calibrate.leftNode, rig._v2) : rig._v2.set(0, -0.05, -0.18);
+        // 右手：始终贴住真实握把标记，随 root/后坐/换弹动画移动
+        rig.handR.position.copy(gripP); rig.handR.quaternion.copy(qRoot);
+        // 左手：默认护木/前握把；换弹时按弹匣/枪栓标记做过渡；冲刺单手持枪时略收
+        const qL = rig._qL.copy(qRoot);
+        const targetL = rig._v4.copy(baseL);
+        const reloading = !!p.reloading && !(p.medT > 0);
+        if (reloading) {
+          const u = clamp(1 - (p.reloadT || 0) / (p.reloadT0 || 1), 0, 1);
+          const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+          const magP = rec.magNode ? localPos(rec.magNode, rig._v5) : rig._v5.copy(gripP).add(rig._v9.set(0, -0.07, -0.06).applyQuaternion(qRoot));
+          const boltP = rec.boltNode ? localPos(rec.boltNode, rig._v6) : rig._v6.copy(magP).add(rig._v10.set(0, 0.06, -0.05).applyQuaternion(qRoot));
+          const offGrip = rig._v7.set(-0.030, -0.020, 0.024).applyQuaternion(qRoot);
+          const downV = rig._v8.set(0, -1, 0).applyQuaternion(qRoot);
+          const backV = rig._v9.set(0, 0, 1).applyQuaternion(qRoot);
+          const magHand = rig._v10.copy(magP).add(offGrip);
+          const boltHand = rig._v11.copy(boltP);
+          const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+          if (u < 0.18) targetL.copy(baseL).lerp(magHand, ease(u / 0.18));
+          else if (u < 0.42) targetL.copy(magHand).addScaledVector(downV, 0.070 * Math.sin(Math.PI * clamp((u - 0.18) / 0.24, 0, 1)));
+          else if (u < 0.62) targetL.copy(magHand);
+          else if (u < 0.82 && rec.reloadEmpty) targetL.copy(boltHand).addScaledVector(backV, 0.052 * Math.sin(Math.PI * clamp((u - 0.62) / 0.20, 0, 1)));
+          else if (u < 0.84) targetL.copy(magHand);
+          else targetL.copy(magHand).lerp(baseL, ease((u - 0.84) / 0.16));
+          // 换弹手部翻转：托举/抓握弹匣更自然
+          const rotK = u < 0.18 ? ease(u / 0.18) : (u > 0.84 ? 1 - ease((u - 0.84) / 0.16) : 1);
+          rig._qTmp.copy(qRoot).multiply(rig._qReload); qL.slerp(rig._qTmp, rotK);
+        } else if (sf > 0.01 && !rig.isPistol && p._sprintStyle === 0) {
+          // 单手举枪冲刺：左手略向下后收，避免手臂横挡准星
+          const k = clamp(sf, 0, 1) * 0.72;
+          targetL.copy(baseL).addScaledVector(rig._v8.set(0, -1, 0).applyQuaternion(qRoot), 0.045 * k).addScaledVector(rig._v9.set(0, 0, 1).applyQuaternion(qRoot), 0.030 * k);
+          rig._qTmp.copy(qRoot).multiply(rig._qSprint); qL.slerp(rig._qTmp, k);
+        }
+        rig.handL.position.copy(targetL); rig.handL.quaternion.copy(qL);
+        // 前臂：肘部固定在 anchor 本地，每一帧朝向腕部（手腕点随手部姿态变换）
+        const wR = rig._v11.copy(rig.wristRVec || rig._v11.set(0, -0.05, 0.03)).applyQuaternion(rig.handR.quaternion).add(gripP);
+        const wL = rig._v12.copy(rig.wristLVec || rig._v12.set(0, -0.05, 0.03)).applyQuaternion(qL).add(targetL);
+        this._setForearmMesh(rig.armR, rig._v7.set(rig.elbowR[0], rig.elbowR[1], rig.elbowR[2]), wR);
+        this._setForearmMesh(rig.armL, rig._v8.set(rig.elbowL[0], rig.elbowL[1], rig.elbowL[2]), wL);
+      } catch (e) { this.errors.push('arms: ' + String(e && e.message || e)); }
+    },
+
     /* 第一人称视模：模型组挂在相机上（独立层，不依赖游戏原有程序化枪模）；返回记录对象 */
     makeFirstPerson(wid, opts) {
       opts = opts || {};
       const gun = this.getGun(wid); if (!gun) return null;
       const geo = this.buildModel(gun.id, { lod: false, cache: false, anisotropy: 4 }); if (!geo) return null;
+      // 配件：通用映射游戏六槽改装；缺失项记录 skipped，不静默丢关键配置（先装配再校准握把/瞄具/枪口）
+      const attIds = this.attachmentIdsFor(gun, opts);
+      const att = this.attachParts(geo, gun, attIds); att.proxyBarrel = this.addBarrelProxy(geo, opts);
+      const cal = this._calibrateFirstPerson(geo, att, gun);
       const anchor = new THREE.Group(); anchor.name = 'tacz_fp_anchor';
       const fit = new THREE.Group(); fit.name = 'tacz_fp_fit';
       const s = geo.autoScale;
       fit.scale.setScalar(s);
-      const c = geo.bounds; const cx = (c.min[0] + c.max[0]) * 0.5, cy = (c.min[1] + c.max[1]) * 0.5, cz = (c.min[2] + c.max[2]) * 0.5;
-      // 居中位移必须放在被缩放组内部（position 不随 fit.scale 缩放）
-      // v96：向前平移 36% 枪长，让枪托后缘离相机约 0.3m，避免枪托贴到近裁剪面被透视放大占满右下角
-      const isPistol = (c.size[1] > c.size[2] * 0.55) || (c.size[0] < 0.18 && c.size[2] < 1.2);
-      const hold = isPistol ? { pos: [0.17, -0.17, -0.42], ads: [-0.005, -0.10, -0.30], rot: [0.03, -0.05, 0.0] } : this.anchor;
-      const fpShift = c.size[2] * s * (isPistol ? 0.20 : 0.36);
-      const modelWrap = new THREE.Group(); modelWrap.position.set(-cx, -cy, -cz - fpShift); modelWrap.add(geo.root);
+      // 以真实握把为 WeaponAnchor 原点：modelWrap 内平移抵消握把坐标（raw 单位，随 fit.scale 缩放）
+      const modelWrap = new THREE.Group(); modelWrap.position.set(-cal.grip.x, -cal.grip.y, -cal.grip.z); modelWrap.add(geo.root);
       fit.add(modelWrap); anchor.add(fit);
-      // 世界坐标下枪口位置（用于火光/音效定位，可选）
+      // 世界坐标下枪口位置（用于火光/音效定位）；每帧由 muzzleNode 世界矩阵更新，兼容动画与附件
       const muzzle = new THREE.Object3D(); muzzle.name = 'tacz_fp_muzzle';
-      try {
-        geo.root.updateMatrixWorld(true);
-        const wp = new THREE.Vector3(); geo.muzzle.getWorldPosition(wp);
-        // 相对 fit 局部（未缩放）：wp + fit.position；换算到 anchor 局部需 * s - center*s
-        const local = new THREE.Vector3((wp.x - cx) * s, (wp.y - cy) * s, (wp.z - cz) * s - fpShift);
-        muzzle.position.copy(local);
-      } catch (e) { muzzle.position.set(0, 0, -0.5); }
+      muzzle.position.set((cal.muzzle.x - cal.grip.x) * s, (cal.muzzle.y - cal.grip.y) * s, (cal.muzzle.z - cal.grip.z) * s);
       anchor.add(muzzle);
       // v96：第一人称枪口火光挂在 TACZ 锚点枪口上，供 game.viewRoot.userData.flash / 弹道曳光取世界坐标
       let flash = null;
@@ -420,14 +771,14 @@
         const fmat = new THREE.SpriteMaterial({ map: (typeof muzzleTex === 'function' ? muzzleTex() : null), color: 0xffd28a, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
         flash = new THREE.Sprite(fmat); flash.name = 'tacz_fp_flash'; flash.scale.setScalar(0.42); flash.position.copy(muzzle.position); flash.visible = false; anchor.add(flash);
       } catch (e) {}
-      // 配件：通用映射游戏六槽改装；缺失项记录 skipped，不静默丢关键配置
-      const attIds = this.attachmentIdsFor(gun, opts);
-      const att = this.attachParts(geo, gun, attIds); att.proxyBarrel = this.addBarrelProxy(geo, opts);
       const animator = CORE.createAnimator(geo, gun.anim ? gun.anim.clips : {}, (effect, clipName, ev) => { G.TaczAudio.playEvent(gun, effect, { spatial: null, clip: clipName }); });
+      // v96-M8.6：统一第一人称手臂（低 draw call 顶点色合并网格，随握把/护木/弹匣/枪栓标记运动）
+      let handRig = null;
+      try { handRig = this._buildHandRig(cal, gun); anchor.add(handRig.group); } catch (e) { handRig = null; this.errors.push('buildArms: ' + String(e && e.message || e)); }
       // 初始姿态：static_idle / idle
       const idleName = ['static_idle', 'idle', 'idle_stand'].find(n => gun.anim && gun.anim.clips[n]);
       if (idleName) animator.play(idleName, { loop: true, silent: true });
-      return { gun, geo, anchor, fit, muzzle, flash, animator, idleName, state: 'idle', lastFireT: (opts.lastFireT != null ? opts.lastFireT : -99), lastReloading: false, lastWid: gun.id, att, autoScale: s, isPistol, hold, presentationKey: this.presentationKey(opts), created: performance.now(), moving: false, moveHoldT: 0, lifecycle: 'alive' };
+      return { gun, geo, anchor, fit, muzzle, muzzleNode: cal.muzzleNode, sightNode: cal.sightNode, gripNode: cal.gripNode, leftNode: cal.leftNode, magNode: cal.magNode, boltNode: cal.boltNode, sightParent: cal.sightParent, calibrate: cal, flash, animator, idleName, state: 'idle', lastFireT: (opts.lastFireT != null ? opts.lastFireT : -99), lastReloading: false, lastWid: gun.id, att, autoScale: s, isPistol: cal.isPistol, hold: cal.hold, arms: handRig ? handRig.group : null, handRig, presentationKey: this.presentationKey(opts), created: performance.now(), moving: false, moveHoldT: 0, lifecycle: 'alive' };
     },
 
     /* v96-M8.1：第一人称生命周期（死亡/死亡镜头/观战/暂停隐藏，复活安全复用或重建，退出销毁） */
@@ -533,7 +884,8 @@
       const kick = Number.isFinite(p.kick) ? p.kick : 0;
       let px = lerp(basePos[0], adsPos[0], ads), py = lerp(basePos[1], adsPos[1], ads), pz = lerp(basePos[2], adsPos[2], ads);
       px += bx; py += by - Math.abs(kick) * 0.10; pz += kick * 1.0;
-      let rx = lerp(baseRot[0], 0, ads) + kick * 2.6, ry = lerp(baseRot[1], 0, ads), rz = lerp(baseRot[2], 0, ads);
+      const adsRot = hold.adsRot || [0, 0, 0];
+      let rx = lerp(baseRot[0], adsRot[0], ads) + kick * 2.6, ry = lerp(baseRot[1], adsRot[1], ads), rz = lerp(baseRot[2], adsRot[2], ads);
       // 冲刺姿态（单手/双手与游戏既有 p._sprintVis / p._sprintStyle 一致）：压低/抬起视模
       if (sf > 0.01 && !p.reloading && !(p.medT > 0)) {
         const one = (p._sprintStyle === 0);
@@ -543,9 +895,6 @@
       if (p.medT > 0) { const mk = 1 - clamp(p.medT / (p.medT0 || 1.45), 0, 1); const up = Math.sin(clamp(mk / 0.18, 0, 1) * Math.PI * 0.5) * Math.min(1, Math.max(0, (1 - mk) / 0.16)); rz += up * 0.58; rx += up * 0.22; py -= up * 0.19; px += up * 0.06; }
       if (p.vaultT > 0) { const vk = 1 - clamp(p.vaultT / (p.vaultDur || 0.55), 0, 1); const vsw = Math.sin(vk * Math.PI); rx -= vsw * 0.38; ry += vsw * 0.16; py -= vsw * 0.08; }
       if (p.throwAnimT > 0) { rx -= 0.2; rz += 0.25; }
-      // 墙体贴近收枪（与旧视模同样避免枪管穿墙）
-      const wb = clamp(p._wallBlockVis || 0, 0, 1);
-      if (wb > 0.01) { py -= wb * 0.12; pz += wb * 0.34; rx -= wb * 1.2; rz += wb * 0.18; }
       a.position.set(px, py, pz); a.rotation.set(rx, ry, rz);
       // 状态机（动画 + 事件）
       const A = rec.animator, clips = gun.anim ? gun.anim.clips : {};
@@ -556,6 +905,7 @@
         const empty = (p.mag <= 0), xmag = !!(rec.att && rec.att.attached && rec.att.attached.some(a => a.slot === 'extended_mag'));
         const names = empty ? (xmag ? ['reload_empty_xmag', 'reload_empty', 'reload_tactical_xmag', 'reload_tactical'] : ['reload_empty', 'reload_tactical']) : (xmag ? ['reload_tactical_xmag', 'reload_tactical', 'reload_empty_xmag', 'reload_empty'] : ['reload_tactical', 'reload_empty']);
         const rn = names.find(has);
+        rec.reloadEmpty = empty;
         if (rn) { A.play(rn, { loop: false, fade: 0.08 }); rec.state = 'reload'; if (!G.TaczAudio.hasClipAudio(gun, rn)) G.TaczAudio.playDisplay(gun, rn.replace(/_xmag$/, '')); } else rec.state = 'reload';
       } else if (!reloading && rec.lastReloading) {
         if (has(rec.idleName)) { A.play(rec.idleName, { loop: true, fade: 0.12 }); rec.state = 'idle'; }
@@ -614,17 +964,42 @@
         a.rotation.x -= dip * 0.34; a.rotation.z += dip * 0.46; a.position.y -= dip * 0.10; a.position.x -= dip * 0.03;
       }
       // 程序化弹匣（没有 reload 动画且模型有 mag 骨骼时）——不单独实现，原始动画覆盖
+      // v96-M8.5：ADS 使用当前动画姿态下的真实 sight marker 动态对齐相机中心轴（含 root 动画偏移），保持平滑
+      if (ads > 0.001 && rec.sightNode) {
+        try {
+          if (!rec._sightLocal) { rec._sightLocal = new THREE.Vector3(); rec._adsTarget = new THREE.Vector3(); rec._adsRotV = new THREE.Vector3(); }
+          rec.anchor.updateWorldMatrix(false, true);
+          rec.sightNode.getWorldPosition(rec._sightLocal); rec.anchor.worldToLocal(rec._sightLocal);
+          const ar = hold.adsRot || [0, 0, 0];
+          rec._adsTarget.set(rec._sightLocal.x, rec._sightLocal.y, rec._sightLocal.z).applyEuler(new THREE.Euler(ar[0], ar[1], ar[2], 'XYZ'));
+          const tx = -rec._adsTarget.x, ty = -rec._adsTarget.y, tz = -(rec.calibrate ? rec.calibrate.relief : 0.38) - rec._adsTarget.z;
+          a.position.x = lerp(a.position.x, tx, ads);
+          a.position.y = lerp(a.position.y, ty, ads);
+          a.position.z = lerp(a.position.z, tz, ads);
+        } catch (e) {}
+      }
       // 显示规则：高倍镜开镜隐藏视模（与旧逻辑一致）；机瞄保持
       const iron = !p.optic || p.optic === 'iron';
       const show = !(scoped && ads > 0.78 && !iron);
       a.visible = show;
       rec.geo.root.visible = true;
+      // v96-M8.4：每帧按当前姿态/附件骨骼世界矩阵更新真实枪口，火光不再使用创建时静态位置
+      try {
+        if (rec.muzzleNode) {
+          rec.anchor.updateWorldMatrix(true, true);
+          if (!rec._muzzleWorld) rec._muzzleWorld = new THREE.Vector3();
+          rec.muzzleNode.getWorldPosition(rec._muzzleWorld);
+          rec.anchor.worldToLocal(rec._muzzleWorld); rec.muzzle.position.copy(rec._muzzleWorld);
+        }
+      } catch (e) {}
       if (rec.flash) {
         const fm = (p.lastFireT != null && t - p.lastFireT >= 0 && t - p.lastFireT < 0.055 && !reloading && rec.state !== 'draw');
         rec.flash.visible = show && fm;
         if (fm) { rec.flash.position.copy(rec.muzzle.position); rec.flash.material.rotation = (p.lastFireT * 97.0) % 6.28318; }
       }
       if (vm) vm.userData.flash = rec.flash;
+      // v96-M8.6：手臂跟随真实握把/护木/弹匣/枪栓标记（低 draw call）
+      this._updateHandRig(rec, p, ads, sf);
       // 记录调试指标（仅诊断开关开启时记录，正式运行不产生日志/环形缓存）
       rec.lastPos = [px, py, pz]; rec.lastAds = ads;
       const _dbg = this.debug;

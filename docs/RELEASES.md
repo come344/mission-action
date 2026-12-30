@@ -5,6 +5,7 @@
 
 | 批次 / tag | 主要主题 | 产物字节数 | release_id | 状态 |
 | --- | --- | ---: | --- | --- |
+| **v96.9**（分支 `feature/v96-core-modernization`，package 96.9.0） | **M8.3–M8.11 第一人称系统收尾正式发布**：Bedrock ZYX 旋转与真实网格校准（握把/瞄具/枪口/左握点、独立瞄具隐藏机瞄）；动态 muzzle 火光；ADS 真实瞄具逐帧对齐；程序化双手/前臂（4 draw call、换弹跟弹匣）；全屏与 Pointer Lock 分离（锁定后鼠标才响应、失锁提示重新捕获）；删除第一人称贴墙收枪与胶片颗粒；BF2 中文 Bot 昵称池；31 枪双端回归 t157 35/35、t163 13/13、t160 18/18 | 2,931,369 | 待回填 | 发布中 |
 | v96-M8.2 checkpoint（分支 `feature/v96-core-modernization`，未发布） | M8.2 移动抖动：移动/冲刺/ADS 迟滞、dt 钳制、anchor bob 低频轻量（maxDY 0.0038→0.00037m）、Animator 单次 update；t162 M8.2 9/9 PASS；未线上发布 | — | — | 未发布（dev） |
 | v96-M8.1 checkpoint（分支 `feature/v96-core-modernization`，未发布） | M8.1 第一人称生命周期：`onKill` 当帧隐藏/清火光与 ADS/换弹，死亡镜头/观战/结束门控冻结动画，`doRespawn` 复用或按展示键重建并播 draw，退出释放；t162 M8.1 5/5 PASS；未线上发布 | — | — | 未发布（dev） |
 | v96-M8.0 checkpoint（分支 `feature/v96-core-modernization`，未发布） | M8.0 第一人称诊断环境：默认关闭 Viewmodel Debug（结构化环形缓冲 + 3D locator/Anchor/包围盒覆盖层 + 设置开关）；实测定位 14Hz 高频 anchor bob 根因；未改 31 枪白名单/平衡/单机化、未线上发布 | — | — | 未发布（dev） |

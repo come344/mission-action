@@ -2,14 +2,22 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
-## v96 主线（2026-12-28）—— M8 专项修复进行中（M8.0 诊断环境）
+## v96.9（2026-12-30）—— M8.3–M8.11 第一人称系统收尾 + 正式发布
 
-- 分支 `feature/v96-core-modernization`，从 M7.3 docs `7763664` 继续；不改 main、不移动 `v96` tag、不线上发布、不扩枪包/WebGPU/武器平衡。
-- **M8.0**：新增默认关闭的 `TaczRuntime.setDebug/debugStart/debugFrames` 诊断环形缓冲 + `Viewmodel Debug` 3D 覆盖层（Anchor/包围盒/muzzle/sight/左右握把 locator）与设置开关 `vmDebug`；默认关闭、不逐帧 console。
-- **M8.1（完成）**：`setFirstPersonVisible/onPlayerDeath/onPlayerRespawn/releaseFirstPerson`；`updateFirstPerson` 按 alive/state/subState/paused 门控；`Game.onKill`/`startSpectate`/`endMatch`/`doRespawn` 已接入；死亡同帧隐藏并清状态，5 次连续复活复用同 Anchor，展示键变化才重建；t162 M8.1 5/5 PASS。
-- **M8.2（完成）**：移动 0.32/0.16 + 0.14s 迟滞、冲刺/ADS 迟滞、dt 钳制；anchor bob 低频化并大幅减少重复 bob（maxDY 0.0038→0.00037m），Animator 单次 update；t162 M8.2 9/9 PASS。
-- 诊断根因：M4A1 行走时 anchor 额外 bob 为 `sin(p.bobT*9.5)`（约 14Hz，xRange 0.0086m），与相机 bob 不同频；M8.2 修复。
-- 进度与精确下一步见 `docs/M8_PROGRESS.md`；测试 `tests/regression/t162_v96_m8_fp.mjs`（分段 `M8_SECTION`）。
+| 项目 | 值 |
+| --- | --- |
+| 分支 / 版本 | `feature/v96-core-modernization`（基于 M8.2 `eb3475b`）；package **96.9.0**；tag **`v96.9`** |
+| 范围 | **M8.0–M8.11 ✅ 全部完成**；按用户 2026-12-30「执行发布」发布线上与 GitHub Release；未合并 `main`、未移动旧 `v96` tag |
+| M8.3 构图校准 | `g8_tacz_core.js` Bedrock 旋转约定 `Euler('ZYX') (-x,+y,-z)` + `restRotDeg`（动画同约定）；`g8_tacz.js` `_taczMeshBox/_calibrateFirstPerson`：按真实可见网格包围盒求握把/瞄具/枪口/左握点，`Anchor` 以握把为原点，独立瞄具安装后隐藏原机瞄，`presentationKey` 配件排序 |
+| M8.4–M8.6 | 动态 muzzle（每帧 `muzzleNode`→`rec.muzzle`，火光/烟雾同步）；ADS 每帧用真实 `sightNode` 动态对齐相机轴（含动画 root 偏移，不改射击/伤害）；程序化双手+前臂（顶点色单材质 4 draw call，换弹跟弹匣/枪栓、冲刺收手） |
+| M8.7 输入 | 全屏与 Pointer Lock 独立申请与失败提示（`requestFullscreenSafe/requestPointerLockSafe/isPointerLocked`、`onBattleLaunchGesture`）；桌面仅指针锁定时响应鼠标视角/开火/右键 ADS；失锁进「鼠标未锁定」暂停并可重新捕获；战斗弹窗主动释放锁；战斗区屏蔽右键菜单 |
+| M8.8–M8.10 | 删除第一人称贴墙收枪（`syncViewmodel` 不再传 `_wallBlockVis`，TP 收枪改名 `_tpGunTuck*` 仅角色动画）；删除胶片颗粒（`grain/uGrain/uTime` 及文案）；新增 `BF2_BOT_NAMES` 中文 Bot 昵称池（28% 概率、不重复） |
+| 测试 | `t162` M8.0 **3/3**、M8.1 **5/5**、M8.2 **9/9**；`t163_v96_m8_fixes.mjs` M8.3–M8.6 **13/13**（`tests/logs/t163_v96_m8_fixes.log`）；`t157` 31 枪双端 **35/35**；`t160` PC 提示/输入 **18/18**（指针锁定桩适配）；其余核心回归复跑全部通过：t153 **38/38**、t154 **40/40**、t155 **27/27**、t158 **18/18**、t159 **8/8**、t161 **51/51**（t156 WebGPU 原型本次未复跑，改动不涉及该模块） |
+| 构建 | 公开 `使命行动.html` **2,931,369 字节** SHA-256 `c46a959e0911b20c0477a91d5d721f8570e92c2d5a952d8a140c995ef82525e5`；本地 31 枪完整版 `dist-local/mission-action-v96-m6.html` 48,170,221 字节 SHA-256 `f313886dea1718d40f9a7a1af763cfc65819e4cc2854a3b5834bab45a94a501c`（私有，gitignore 不入库/不线上） |
+| 发布 | 待本次提交推送后执行 GitHub Release 与 `scripts/deploy.sh`（`app_17mdm67kryn`）；release_id/状态发布后回填 |
+| 交接注意 | 桌面鼠标输入必须经 Pointer Lock（`isPointerLocked()`），headless 测试需桩 `isPointerLocked`；`t162` 分 `M8_SECTION=m80/m81/m82` 单跑（m83–m85 为旧版断言，已由 t163 取代）；不要恢复 `_wallBlockVis`/`uGrain`；`BF2_BOT_NAMES` 仅中文 Bot 28% 池，不进玩家档案 |
+
+## v96 主线（2026-12-28）—— M8 专项修复（M8.0 诊断 / M8.1 生命周期 / M8.2 抖动）
 
 ## v96 主线（2026-12-28）—— M7.3 小修：大厅入口重排、本地生涯排行榜与枪械皮肤并入枪械改装
 

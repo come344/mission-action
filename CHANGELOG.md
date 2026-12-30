@@ -3,7 +3,19 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
-## v96-M8.2 — 第一人称移动抖动修复（2026-12-28，开发分支，进行中）
+## v96.9 — M8.3–M8.11 第一人称系统收尾并正式发布（2026-12-30）
+- **M8.3 构图/校准（`src/g8_tacz_core.js`、`src/g8_tacz.js`）**：骨骼旋转改为 TaCZ Bedrock 约定 `Euler('ZYX')` 的 `(-x,+y,-z)` 并保留 `restRotDeg`（动画采样同约定）；新增 `_calibrateFirstPerson(geo, att, gun)`，按真实可见网格包围盒（过滤 `taczHelper`/隐藏祖先）解析右手握把（`grip_lower/grip/...`）、瞄具（独立瞄具网格中心/机瞄骨骼顶部共轴/中轴最高点兜底）、枪口（muzzle 骨骼+枪口附件/枪管代理前端）与左手护木/前握把位置；`WeaponAnchor` 以真实握把为原点，`hold` 腰射/ADS 姿态按枪型给出；安装独立瞄具后隐藏原机瞄（后照门/准星等可见网格）。
+- **M8.4 动态枪口**：`makeFirstPerson` 记录 `muzzleNode`（真实 muzzle 骨骼/附件前端/自定义 marker），`updateFirstPerson` 每帧按世界矩阵更新 `rec.muzzle.position`；枪口火光/烟雾/弹道改为读取实时 `rec.muzzle`，消音器等枪口附件安装后火光基准随附件前移。
+- **M8.5 ADS 动态对齐**：每帧将真实 `sightNode` 世界坐标转 `WeaponAnchor` 本地并对相机轴做补偿（含动画 root 偏移），机瞄/红点/ACOG/狙击镜在各姿态下投影居中；离镜恢复腰射位；不改射击 ray/伤害/后坐/yaw/pitch。附属 `presentationKey` 对配件列表排序，避免同套装不同顺序重复重建。
+- **M8.6 第一人称手臂**：新增程序化 `_makeHandGeo`/`_makeForearmGeo`/`_buildHandRig`/`_updateHandRig`，左右手+双前臂单材质顶点色合并（4 draw call），右手贴握把、左手护木/前握把；换弹时左手跟随弹匣/枪栓过渡并回位，单手持枪冲刺略收；不依赖外部手臂模型。
+- **M8.7 全屏与 Pointer Lock 分离（`src/g4_game.js`、`src/g5_ui.js`）**：`requestFullscreenSafe/requestPointerLockSafe/isPointerLocked`；桌面端仅 Pointer Lock 成功后才响应鼠标视角/开火/右键 ADS；`UI.deployGo` 在真实点击手势内调用 `onBattleLaunchGesture()` 分别申请全屏（按设置）与鼠标锁；失锁/失败进入「鼠标未锁定」暂停提示并可「重新捕获鼠标」；打开任何战斗弹窗主动释放指针锁、关闭后手势内重锁；战斗区域屏蔽右键菜单。headless 测试用 `isPointerLocked` 桩适配（t160）。
+- **M8.8 删除第一人称墙体避让**：移除 `syncViewmodel` 中向 TaCZ 传递 `_wallBlockVis` 的贴墙收枪与 `updateFirstPerson` 对应偏移；第三人称角色持枪收枪改名 `_tpGunTuck*` 仅作用于角色模型动画（`src/g3_actors.js`），第一人称不再回正/收枪。
+- **M8.9 删除胶片颗粒**：`GFX_PRESETS` 移除 `grain` 字段与文案提及；SMAA 合成 shader 删除 `uGrain/uTime` 与颗粒函数，`_applyPostPreset`/uniform 同步清理。
+- **M8.10 BF2 昵称池（`src/g1_data.js`）**：新增 `BF2_BOT_NAMES`（社区 ID、保留原大小写/空格/标点）与 `G.BF2_BOT_NAMES`；中文 Bot 28% 概率从固定池无重复抽取，不挤占其他语言池。
+- **测试**：`t162` M8.0 3/3、M8.1 5/5、M8.2 9/9；`t163_v96_m8_fixes.mjs` M8.3–M8.6 **13/13**；`t157` 31 枪逐枪双端 **35/35**；`t160` PC 提示/输入 **18/18**；t153 38/38、t154 40/40、t155 27/27、t158 18/18、t159 8/8、t161 51/51。
+- **发布**：package `96.9.0`；tag `v96.9`；公开构建 `使命行动.html` **2,931,369 字节** SHA-256 `c46a959e0911b20c0477a91d5d721f8570e92c2d5a952d8a140c995ef82525e5`；本地 31 枪完整版 48,170,221 字节（sha256 `f313886d...`，仅私有交付，不入库/不线上）。
+
+## v96-M8.2 — 第一人称移动抖动修复（2026-12-28，已并入 v96.9）
 - **移动状态机稳定化**：`src/g8_tacz.js` 帧时长钳制 `0..0.05s`；行走判定改 0.32 进入/0.16 退出 + 0.14s 保持迟滞；冲刺视觉 0.34/0.18 迟滞；ADS 0.72/0.56 迟滞，消除贴墙/减速/开镜边界的 walk↔idle、run↔walk、ADS 闪切。
 - **去除 14Hz 高频抖动的根因**：anchor 额外 bob 由 `sin(bobT*9.5)` 改为低频 `cos(bobT)`/`sin(2*bobT)` 极小整体反馈（0.0018/0.0015m，ADS×0.16、冲刺×0.45），骨骼动作继续由 TaCZ 原始 walk/run/ADS 动画负责；Animator 保持每帧单次 update，删除末帧重复采样/应用。实测 M4A1 行走 30s：anchor Y 范围 0.0086→0.0026m、最大单帧ΔY 0.0038→0.00037m；ADS 行走 Y 范围 0.0004m。
 - **测试**：`t162` M8.2 9/9 PASS（静止/慢走/行走/冲刺/行走静止交替/行走 ADS/ADS 静止/行走射击/行走换弹/行走切枪各 30s + 异常 dt 防护）。

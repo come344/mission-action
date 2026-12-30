@@ -59,6 +59,7 @@ const Game = G.Game = {
     // 第 23 批：窗口化 / 全屏状态同步（Esc 退出全屏时设置项自动回到「窗口化」）
     document.addEventListener('fullscreenchange', () => {
       const on = !!document.fullscreenElement;
+      this._fsState = on ? 'ok' : 'off';
       if (G.S && G.S.settings && !!G.S.settings.windowMode !== on) { G.S.settings.windowMode = on ? 'fullscreen' : 'window'; G.persist(); }
       if (G.UI && G.UI.refreshSettingsIfOpen) G.UI.refreshSettingsIfOpen();
       setTimeout(() => { try { this.resize(); } catch (e) {} }, 80);
@@ -151,25 +152,98 @@ const Game = G.Game = {
     if (this._perf) { this._perf.lodK = 1; if (v === 'auto') this._perf.scale = 1; }
     G.persist(); this.applyDpr(true); this.applyLodTier();   // 第 70 批：设置内切换分辨率立即在当前位置生效（不受大厅 keepCur 延迟）
   },
+  /* ===================== v96-M8.7：全屏与 Pointer Lock 分离处理、失败提示与重新捕获 ===================== */
+  _onFsFailed(reason) {
+    this._fsState = 'error'; this._fsErr = reason || 'error';
+    if (G.S && G.S.settings && G.S.settings.windowMode === 'fullscreen') { G.S.settings.windowMode = 'window'; G.persist(); }
+    if (G.UI && G.UI.toast) G.UI.toast('全屏申请失败：已保持窗口化（不影响鼠标捕获与战斗）');
+    if (G.UI && G.UI.refreshSettingsIfOpen) G.UI.refreshSettingsIfOpen();
+  },
+  requestFullscreenSafe() {
+    const el = document.documentElement;
+    if (document.fullscreenElement) { this._fsState = 'ok'; return Promise.resolve(true); }
+    if (!el || !el.requestFullscreen) { this._onFsFailed('unsupported'); return Promise.resolve(false); }
+    this._fsState = 'pending';
+    try {
+      const pr = el.requestFullscreen();
+      if (pr && pr.then) {
+        return pr.then(() => { this._fsState = 'ok'; return true; }).catch(() => { this._onFsFailed('rejected'); return false; });
+      }
+      setTimeout(() => { if (!document.fullscreenElement && this._fsState === 'pending') this._onFsFailed('nosuccess'); }, 650);
+      return Promise.resolve(true);
+    } catch (e) { this._onFsFailed('exception'); return Promise.resolve(false); }
+  },
   applyWindowMode(v) {
     const want = v === 'fullscreen' ? 'fullscreen' : 'window';
     if (G.S.settings.windowMode !== want) { G.S.settings.windowMode = want; G.persist(); }
-    try {
-      if (want === 'fullscreen') {
-        const el = document.documentElement;
-        if (!document.fullscreenElement && el.requestFullscreen) {
-          const pr = el.requestFullscreen();
-          if (pr && pr.catch) pr.catch(() => {
-            G.S.settings.windowMode = 'window'; G.persist();
-            if (G.UI && G.UI.toast) G.UI.toast('当前环境不允许进入全屏，已保持窗口化');
-            if (G.UI && G.UI.refreshSettingsIfOpen) G.UI.refreshSettingsIfOpen();
-          });
-        }
-      } else if (document.fullscreenElement && document.exitFullscreen) {
-        const pr = document.exitFullscreen(); if (pr && pr.catch) pr.catch(() => {});
-      }
-    } catch (e) { G.S.settings.windowMode = 'window'; G.persist(); }
+    if (want === 'fullscreen') {
+      if (document.fullscreenElement) this._fsState = 'ok';
+      else this.requestFullscreenSafe();
+    } else if (document.fullscreenElement && document.exitFullscreen) {
+      try { const pr = document.exitFullscreen(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {}
+      this._fsState = 'off';
+    } else this._fsState = 'off';
     return want;
+  },
+  isPointerLocked() {
+    const cv = this.renderer && this.renderer.domElement;
+    return !!(cv && document.pointerLockElement === cv);
+  },
+  ensureLockPrompt() {
+    let el = document.getElementById('plPrompt');
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'plPrompt';
+    el.style.cssText = 'position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:12000;display:none;flex-direction:column;align-items:center;gap:8px;padding:12px 16px;background:rgba(8,13,18,.94);border:1px solid rgba(255,179,71,.7);border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.55);color:#eef4fa;font-size:13px;text-align:center;pointer-events:auto;max-width:min(460px,92vw)';
+    el.innerHTML = '<div id="plPromptMsg" style="line-height:1.5"></div><button id="plPromptBtn" type="button" style="font-family:inherit;font-size:13px;font-weight:800;color:#08111a;background:linear-gradient(180deg,#9fe9ff,#45b4e6);border:0;border-radius:6px;padding:8px 18px;cursor:pointer;pointer-events:auto">重新捕获鼠标</button>';
+    document.body.appendChild(el);
+    const btn = el.querySelector('#plPromptBtn');
+    if (btn) btn.addEventListener('click', () => { try { audioInit(); } catch (e) {} try { this.requestPointerLockSafe('recapture'); } catch (e) {} });
+    return el;
+  },
+  showLockPrompt(msg) {
+    if (this.isTouch) return;
+    const el = this.ensureLockPrompt(); const m = el.querySelector('#plPromptMsg');
+    if (m) m.innerHTML = msg || '🖱 鼠标未锁定，无法转动视角。请点击下方按钮重新捕获鼠标。<br><span style="font-size:11px;color:#ffcf8a">若使用 Edge 仍弹出右键手势，请在浏览器设置中关闭「鼠标手势」。</span>';
+    el.style.display = 'flex';
+  },
+  hideLockPrompt() { const el = document.getElementById('plPrompt'); if (el) el.style.display = 'none'; },
+  _onPointerLockFailed(reason) {
+    if (this._plState === 'locked') return;
+    this._plState = 'error'; this._plErr = reason || 'error';
+    this.mouseDown = false; this.mouseRight = false;
+    if (this.player) { this.player.fireHeld = false; this.player.adsHeld = false; }
+    if (this.state !== 'battle' || this.isTouch) return;
+    if (!this.paused && !(G.UI && G.UI.modalOpen)) {
+      if (G.UI && G.UI.pauseGame) G.UI.pauseGame('lockfail');
+      else this.showLockPrompt();
+    } else this.showLockPrompt();
+  },
+  requestPointerLockSafe(reason) {
+    if (this.isTouch) return Promise.resolve(false);
+    const cv = this.renderer && this.renderer.domElement;
+    if (!cv) return Promise.resolve(false);
+    if (document.pointerLockElement === cv) { this._plState = 'locked'; this._plErr = ''; this._plIntentional = false; this.hideLockPrompt(); return Promise.resolve(true); }
+    if (!cv.requestPointerLock) { this._onPointerLockFailed('unsupported'); return Promise.resolve(false); }
+    this._plIntentional = false; this._plState = 'pending'; this._plReason = reason || '';
+    let ret = null;
+    try { ret = cv.requestPointerLock(); } catch (e) { this._onPointerLockFailed('exception'); return Promise.resolve(false); }
+    if (ret && typeof ret.then === 'function') {
+      return ret.then(() => {
+        if (document.pointerLockElement === cv) { this._plState = 'locked'; this._plErr = ''; this.hideLockPrompt(); return true; }
+        if (this._plState === 'pending') this._onPointerLockFailed('rejected');
+        return this._plState === 'locked';
+      }).catch(() => { if (this._plState !== 'locked') this._onPointerLockFailed('rejected'); return false; });
+    }
+    setTimeout(() => { if (document.pointerLockElement !== cv && this._plState === 'pending') this._onPointerLockFailed('nosuccess'); }, 650);
+    return Promise.resolve(true);
+  },
+  // 桌面端从「进入战斗」按钮点击（真实用户手势）同步调用：全屏与 Pointer Lock 分别申请、互不假设成功
+  onBattleLaunchGesture() {
+    if (this.isTouch) return;
+    this._plIntentional = false;
+    if (G.S && G.S.settings && G.S.settings.windowMode === 'fullscreen') this.requestFullscreenSafe();
+    this.requestPointerLockSafe('entry');
   },
   /* 第 19 批：统一像素比 —— 大厅/部署降分辨率（0.78×）+ 战斗按动态分辨率缩放（_perf.scale，0.5~1.0）
    * 第 23 批：分辨率设置（auto 自动动态 / low 0.62× / mid 0.82× / high 原生 1.0× / ultra 1.25×）—— 固定档位时不再自动改分辨率，仅自适应 LOD */
@@ -322,7 +396,7 @@ const Game = G.Game = {
   gfxPreset(q) {
     const key = q || (G.S && G.S.settings && G.S.settings.quality) || 'mid';
     const T = G.GFX_PRESETS || {};
-    return T[key] || T.mid || { key: 'mid', label: '均衡', tier: 1, baseDpr: 1.4, shadow: true, shadowSize: 1024, shadowRange: 26, sat: 1.05, con: 1.03, bri: 0, temp: 0, vignette: 0, sharpen: 0, bloom: 0, grain: 0, dirt: 1, flare: 1, stars: 360 };
+    return T[key] || T.mid || { key: 'mid', label: '均衡', tier: 1, baseDpr: 1.4, shadow: true, shadowSize: 1024, shadowRange: 26, sat: 1.05, con: 1.03, bri: 0, temp: 0, vignette: 0, sharpen: 0, bloom: 0, dirt: 1, flare: 1, stars: 360 };
   },
   _applyShadowPreset() {
     // 第 68 批：阴影随画质档位切换（关闭 → 1024 → 2048 → 3072 → 4096；桌面均衡档起启用，移动端极致/电影档启用）
@@ -366,16 +440,14 @@ const Game = G.Game = {
   _applyPostPreset() {
     if (!this.fxMat) return;
     const qp = this.gfxPreset(), u = this.fxMat.uniforms, ps = this.powerSaveOn();
-    // 第 69 批：手机省电模式保留 FXAA 与轻调色，关闭锐化 / 泛光 / 颗粒（每像素少采样 9 次）并压低暗角
+    // 第 69 批：手机省电模式保留 SMAA 与轻调色，关闭锐化 / 泛光（每像素少采样 9 次）并压低暗角
     const sharpen = ps ? 0 : (qp.sharpen || 0);
     const bloom = ps ? 0 : (qp.bloom || 0);
-    const grain = ps ? 0 : (qp.grain || 0);
     const vig = ps ? Math.min(qp.vignette || 0, 0.05) : (qp.vignette || 0);
     if (u.uGrade) u.uGrade.value.set(qp.sat || 1, qp.con || 1, qp.bri || 0, (qp.temp || 0) + (this._night ? -0.016 : 0));
     if (u.uVignette) u.uVignette.value = vig;
     if (u.uSharpen) u.uSharpen.value = sharpen;
     if (u.uBloom) u.uBloom.value = bloom;
-    if (u.uGrain) u.uGrain.value = grain;
     if (u.uSmaaSteps) u.uSmaaSteps.value = ps ? 6 : (qp.tier >= 2 ? 14 : 10);   // 第 83 批：SMAA 边缘搜索步数（省电 6 步 / 均衡 10 / 高画质 14）
   },
   refreshGfx() {
@@ -395,7 +467,7 @@ const Game = G.Game = {
     /* 第 83 批：把原来一坨 FXAA 换成 SMAA（子像素形态学抗锯齿，2 pass + 最终合成）：
      *   Pass1 边缘检测（fxEdgeMat → fxEdgeTarget，RG 两通道分别存水平 / 垂直边沿）
      *   Pass2 最终合成（fxMat）：沿边沿走到尽头 → 用三角覆盖率做形态学混合（SMAA 混合权重）
-     *        随后照旧叠加锐化 / 高光泛光 / 调色 / 暗角 / 胶片颗粒 —— 保留原五档画质与省电语义。 */
+     *        随后照旧叠加锐化 / 高光泛光 / 调色 / 暗角 —— 保留原五档画质与省电语义。 */
     try {
       const r = this.renderer;
       this.fxTarget = new THREE.WebGLRenderTarget(256, 144, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, depthBuffer: true, stencilBuffer: false });
@@ -449,12 +521,12 @@ const Game = G.Game = {
         depthTest: false, depthWrite: false,
         uniforms: {
           tDiffuse: { value: this.fxTarget.texture }, tEdges: { value: this.fxEdgeTarget.texture }, uTexel: { value: new THREE.Vector2(1 / 256, 1 / 144) },
-          uGrade: { value: new THREE.Vector4(1, 1, 0, 0) }, uVignette: { value: 0 }, uSharpen: { value: 0 }, uBloom: { value: 0 }, uGrain: { value: 0 }, uTime: { value: 0 }, uSmaaSteps: { value: 12 }
+          uGrade: { value: new THREE.Vector4(1, 1, 0, 0) }, uVignette: { value: 0 }, uSharpen: { value: 0 }, uBloom: { value: 0 }, uSmaaSteps: { value: 12 }
         },
         vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
         fragmentShader: [
           'uniform sampler2D tDiffuse; uniform sampler2D tEdges; uniform vec2 uTexel; varying vec2 vUv;',
-          'uniform vec4 uGrade; uniform float uVignette, uSharpen, uBloom, uGrain, uTime, uSmaaSteps;',
+          'uniform vec4 uGrade; uniform float uVignette, uSharpen, uBloom, uSmaaSteps;',
           'float fxLuma(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }',
           '// SMAA 形态学覆盖率：d = 到最近端点的距离，len = 边沿总长；端点最大 0.5，向中段线性衰减',
           'float smaaCoverage(float d, float len){ return 0.5 * clamp(1.0 - (d + 0.5) / max(len, 1.0), 0.0, 1.0); }',
@@ -520,7 +592,6 @@ const Game = G.Game = {
           '  outc = (outc - 0.5) * uGrade.y + 0.5 + uGrade.z;',
           '  outc += vec3(uGrade.w, uGrade.w * 0.35, -uGrade.w * 0.6);',
           '  if (uVignette > 0.001) { vec2 q = vUv - 0.5; outc *= 1.0 - uVignette * smoothstep(0.06, 0.52, dot(q, q)); }',
-          '  if (uGrain > 0.001) { float gn = fract(sin(dot(vUv * 91.7 + fract(uTime) * 7.3, vec2(12.9898, 78.233))) * 43758.5453); outc += (gn - 0.5) * uGrain; }',
           '  gl_FragColor = vec4(clamp(outc, 0.0, 1.0), 1.0);',
           '  #include <colorspace_fragment>',
           '}'
@@ -564,7 +635,6 @@ const Game = G.Game = {
           r.render(this.fxEdgeScene, this.fxCam);
         }
         r.setRenderTarget(null);
-        if (this.fxMat.uniforms.uTime) this.fxMat.uniforms.uTime.value = this.time || 0;
         r.render(this.fxScene, this.fxCam);   // SMAA Pass 2：形态学混合 + 后处理合成
         return;
       } catch (e) {
@@ -1499,6 +1569,7 @@ const Game = G.Game = {
     const mdef0 = cfg && MMAP[cfg.mode];
     if (!mdef0) return false;
     this.state = 'battle';
+    this._plState = 'unlocked'; this._plErr = ''; this._plIntentional = false; this._plChangeT = 0; this.hideLockPrompt();
     this.cfg = Object.assign({ mode: 'tdm', mapId: 'desert', diff: 1, ranked: false, training: false }, cfg);
     const mode = this.cfg.mode, mdef = MMAP[mode];
     // 第 35 批：生存模式不支持排位，任何入口误传 ranked=true 也强制按普通娱乐模式结算（不计 RP / 不套用段位难度）
@@ -2011,6 +2082,13 @@ const Game = G.Game = {
       if (e.code === 'AltLeft' || e.code === 'AltRight' || e.key === 'Alt') e.preventDefault();
     });
     cv.addEventListener('contextmenu', e => e.preventDefault());
+    // 游戏活动区域（画布 / HUD / stage，除弹窗输入控件外）阻止右键菜单，避免干扰右键 ADS 与 Edge 手势
+    document.addEventListener('contextmenu', e => {
+      if (this.state !== 'battle' || this.isTouch) return;
+      const t = e.target;
+      if (t && t.closest && t.closest('#modal input, #modal textarea, #modal select')) return;
+      if (t === cv || (t && t.closest && (t.closest('#stage') || t.closest('#hud')))) e.preventDefault();
+    });
     // 第 39 批：鼠标滚轮切换武器（滚轮下 → 下一把，滚轮上 → 上一把；与 1/2/3 切枪一致）
     cv.addEventListener('wheel', e => {
       if (this.state !== 'battle' || this.paused) return;
@@ -2022,12 +2100,13 @@ const Game = G.Game = {
       p.switchWeapon((p.slot + dir) % 3);
     }, { passive: false });
     cv.addEventListener('mousedown', e => {
-      if (this.state !== 'battle' || this.paused) return;
+      if (this.state !== 'battle' || this.paused || this.isTouch) return;
       const p = this.player; if (!p) return;
       audioInit();
-      if (document.pointerLockElement !== cv && cv.requestPointerLock) { try { const pl = cv.requestPointerLock(); if (pl && pl.catch) pl.catch(() => {}); } catch (err) {} }
-      if (e.button === 0) { if (this.isTouch) return; this.mouseDown = true; p.fireHeld = true; }
-      // 第 24 批：右键「单击切换开镜」—— 按一下开镜、再按一下收镜（不再需要按住鼠标右键）；开火 / 切枪 / 重生 / 死亡会自动收镜
+      // M8.7：桌面端只有 Pointer Lock 已成功后才响应鼠标射击/右键 ADS；未锁定时不伪装成 FPS 输入
+      if (!this.isPointerLocked()) { e.preventDefault(); this.showLockPrompt(); return; }
+      if (e.button === 0) { this.mouseDown = true; p.fireHeld = true; }
+      // 第 24 批：右键「单击切换开镜」—— 按一下开镜、再按一下收镜；未锁定鼠标时绝不响应
       if (e.button === 2) {
         this.mouseRight = true;
         if (p.alive && !this.playerLocked && p.vehicle) {
@@ -2045,13 +2124,27 @@ const Game = G.Game = {
       // 第 24 批：右键松开不再收镜（改为 toggle）；仅释放「鼠标右键按住可转视角」标志
       if (e.button === 2) { this.mouseRight = false; }
     });
-    // 第 20 批：修复第一人称视角“往天上 / 背后甩” —— 指针锁定切换后的异常大位移帧直接忽略
-    document.addEventListener('pointerlockchange', () => { this._plChangeT = performance.now(); });
-    window.addEventListener('mousemove', e => {
-      if (this.state !== 'battle' || this.paused) return;
-      const p = this.player; if (!p || !p.alive || this.playerLocked) return;
+    // M8.7：Pointer Lock 变更立即停用鼠标视角；Esc/浏览器失锁进入暂停并显示恢复提示；与全屏状态互不假设
+    document.addEventListener('pointerlockchange', () => {
+      this._plChangeT = performance.now();
       const locked = document.pointerLockElement === cv;
-      if (!locked && !this.mouseDown && !this.mouseRight) return;
+      const was = this._plState;
+      this._plState = locked ? 'locked' : 'unlocked';
+      if (locked) { this._plErr = ''; this.hideLockPrompt(); return; }
+      this.mouseDown = false; this.mouseRight = false;
+      if (this.player) { this.player.fireHeld = false; this.player.adsHeld = false; }
+      if (this.state !== 'battle' || this.isTouch) { this.hideLockPrompt(); return; }
+      if (this._plIntentional) { this._plIntentional = false; if (!this.paused && !(G.UI && G.UI.modalOpen)) this.showLockPrompt(); return; }
+      if (this.paused || (G.UI && G.UI.modalOpen) || this.subState === 'ended' || !this.player || !this.player.alive) return;
+      if (G.UI && G.UI.pauseGame) G.UI.pauseGame('locklost'); else this.showLockPrompt();
+    });
+    document.addEventListener('pointerlockerror', () => { if (this._plState !== 'locked') this._onPointerLockFailed('event'); });
+    window.addEventListener('mousemove', e => {
+      if (this.state !== 'battle' || this.paused || this.isTouch) return;
+      const p = this.player; if (!p || !p.alive || this.playerLocked) return;
+      // M8.7：只有 Pointer Lock 已成功才允许桌面鼠标控制视角；普通右键/左键拖动不再伪装 FPS 鼠标
+      const locked = this.isPointerLocked();
+      if (!locked) return;
       // 刚锁定/解锁（如海克斯、设置关闭后重新锁定）浏览器可能合成一帧巨大 movementX/Y，直接丢弃避免镜头瞬间甩飞
       if (locked && this._plChangeT && performance.now() - this._plChangeT < 140) return;
       let mx = e.movementX || 0, my = e.movementY || 0;
@@ -5771,7 +5864,7 @@ const Game = G.Game = {
         if (mh && mh.visible) mh.visible = false;
       }
     }
-    // v96：旧程序化枪模/动作已从正式第一人称路径移除。这里只保留玩法驱动信号（冲刺/滑铲/翻墙/打针/贴墙），模型与动画全由 TaCZ 负责。
+    // v96：旧程序化枪模/动作已从正式第一人称路径移除。这里只保留玩法驱动信号（冲刺/滑铲/翻墙/打针），模型与动画全由 TaCZ 负责。
     {
       const holdG = !!(this.input && this.input.grenadeHold);
       const _wantSpF = (p.sprinting && p.speedNow > 1.4 && (p.slideT || 0) <= 0 && p.stance === 'stand' && (p._stVis || 0) < 0.35) ? 1 : 0;
@@ -5782,23 +5875,6 @@ const Game = G.Game = {
       const _s1 = clamp(p._sprintStyVis || 0, 0, 1);
       vm.userData._spOne = 0; vm.userData._spTwo = 0; vm.userData._sf = _sf * (1 - _s1) + _sf * _s1;
     }
-    // 第 56 批：枪模贴近墙体时收枪，避免穿墙 —— 仅采样并写入信号，TaCZ updateFirstPerson 应用姿态偏移
-    if (!w.melee && this.map && this.map.colliders && !this._wallTuckOff && this.subState === 'playing') {
-      const cp = this.camera.position;
-      p._wallRayT = (p._wallRayT || 0) - dt;
-      if (p._wallRayT <= 0) {
-        p._wallRayT = 0.055;
-        const _cp = Math.cos(p.pitch);
-        const fx = -Math.sin(p.yaw) * _cp, fy = Math.sin(p.pitch), fz = -Math.cos(p.yaw) * _cp;
-        const hitF = G.rayWorld(this.map.colliders, { x: cp.x, y: cp.y, z: cp.z }, { x: fx, y: fy, z: fz }, 1.7);
-        let bk = hitF ? clamp((1.7 - hitF.t) / 0.85, 0, 1) : 0;
-        const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
-        const hitR = G.rayWorld(this.map.colliders, { x: cp.x, y: cp.y - 0.1, z: cp.z }, { x: rx, y: 0, z: rz }, 0.5);
-        if (hitR) bk = Math.max(bk, clamp((0.5 - hitR.t) / 0.3, 0, 1) * 0.7);
-        p._wallBlockTgt = bk;
-      }
-      p._wallBlockVis = lerp(p._wallBlockVis || 0, p._wallBlockTgt || 0, Math.min(1, dt * 12));
-    } else if (p._wallBlockVis) { p._wallBlockVis = 0; p._wallBlockTgt = 0; p._wallRayT = 0; }
     vm.visible = false;
     let taczOn = false;
     if (G.TaczRuntime && G.TaczRuntime.active) {
@@ -6769,6 +6845,7 @@ const Game = G.Game = {
     };
     this.state = 'results';
     // 第 12 批：进入结算 / 退出战场时主动释放鼠标锁定，保证能直接点击结算按钮
+    this._plIntentional = true; this.hideLockPrompt();
     if (document.pointerLockElement && document.exitPointerLock) { try { document.exitPointerLock(); } catch (e) {} }
     // 第 51 批：对局结束先在游戏内战场画面（保留 HUD）弹出「胜利 / 失败 / 平局」大横幅，停留约 1.75 秒后再切到结算界面；
     // 排位段位晋级 / 变化同时显示在横幅副标题中，和玩家等级（经验 / 军衔）明确区分。
@@ -6784,6 +6861,7 @@ const Game = G.Game = {
   /* ============================ 退出 / 返回 ============================ */
   quitBattle(silent) {
     this.paused = false;
+    this._plIntentional = true; this._plState = 'unlocked'; this.hideLockPrompt();
     if (document.pointerLockElement && document.exitPointerLock) { try { document.exitPointerLock(); } catch (e) {} }
     if (this.state === 'battle' || this.state === 'results') {
       this.cleanupBattle();

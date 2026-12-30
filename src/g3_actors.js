@@ -1988,17 +1988,17 @@ class Actor {
         gN.position.y = gBY - up2 * 0.20; gN.position.z = gBZ + up2 * 0.05;
         gN.rotation.x = this.pitch * 0.55 + up2 * 0.35; gN.rotation.z = up2 * 0.55;
       }
-      // 第 56 批：贴墙收枪（第三人称）—— 前方探测到墙体 / 掩体时把枪口下压并收回胸前，避免枪管穿墙
-      if (this.isPlayer && gm && gm.map && gm.map.colliders && !gm._wallTuckOff && this.medT <= 0 && this.throwAnimT <= 0) {
-        if (this._wallChkT == null || this._wallChkT <= 0) {
-          this._wallChkT = 0.15;
+      // 第三人称角色持枪贴墙收枪（仅角色模型动画，与第一人称视模无关；第一人称墙体避让已按 M8.8 彻底删除）
+      if (this.isPlayer && gm && gm.map && gm.map.colliders && this.medT <= 0 && this.throwAnimT <= 0) {
+        if (this._tpGunTuckT == null || this._tpGunTuckT <= 0) {
+          this._tpGunTuckT = 0.15;
           const _wdx = -Math.sin(this.yaw), _wdz = -Math.cos(this.yaw);
           const _wo = { x: this.pos.x, y: this.pos.y + (this.eyeH || 1.25), z: this.pos.z };
           const _wh = G.rayWorld ? G.rayWorld(gm.map.colliders, _wo, { x: _wdx, y: 0, z: _wdz }, 1.2) : null;
-          this._wallBlockTgt = _wh ? clamp((1.2 - _wh.t) / 0.72, 0, 1) : 0;
-        } else this._wallChkT -= dt;
-        this._wallBlockVis = lerp(this._wallBlockVis || 0, this._wallBlockTgt || 0, Math.min(1, dt * 11));
-        const _wk = clamp(this._wallBlockVis || 0, 0, 1);
+          this._tpGunTuckTgt = _wh ? clamp((1.2 - _wh.t) / 0.72, 0, 1) : 0;
+        } else this._tpGunTuckT -= dt;
+        this._tpGunTuckVis = lerp(this._tpGunTuckVis || 0, this._tpGunTuckTgt || 0, Math.min(1, dt * 11));
+        const _wk = clamp(this._tpGunTuckVis || 0, 0, 1);
         if (_wk > 0.01) {
           gN.position.x = lerp(gN.position.x, 0.12, _wk);
           gN.position.y = lerp(gN.position.y, 1.24, _wk);

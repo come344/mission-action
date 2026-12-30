@@ -81,12 +81,15 @@ else {
       const mouse=(t)=>cv.dispatchEvent(new MouseEvent(t,{button:2,bubbles:true,cancelable:true}));
       const key=(t,code,key)=>window.dispatchEvent(new KeyboardEvent(t,{code,key,bubbles:true,cancelable:true}));
 
+      // M8.7：桌面端仅在 Pointer Lock 已锁定时响应鼠标开镜/射击；无头环境无法真实锁定，测试中模拟已锁定
+      const _origIsLocked=g.isPointerLocked; g.isPointerLocked=()=>true;
       // 右键开镜 / 收镜
       out.ads0=!!p.adsHeld;
       mouse('mousedown'); mouse('mouseup');
       out.ads1=!!p.adsHeld;
       mouse('mousedown'); mouse('mouseup');
       out.ads2=!!p.adsHeld;
+      g.isPointerLocked=_origIsLocked;
 
       // 双击 W 奔跑
       key('keydown','KeyW','w'); key('keyup','KeyW','w'); key('keydown','KeyW','w');

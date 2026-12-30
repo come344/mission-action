@@ -314,8 +314,11 @@
         const grp = new THREE.Group(); grp.name = b.name;
         const p = b.pivot || [0, 0, 0];
         grp.position.set(p[0] * S, p[1] * S, p[2] * S);
-        if (b.rotation) { grp.rotation.order = 'ZYX'; grp.rotation.set(b.rotation[0] * Math.PI / 180, b.rotation[1] * Math.PI / 180, b.rotation[2] * Math.PI / 180); }
-        grp.userData.taczBone = b.name; grp.userData.restPos = grp.position.clone(); grp.userData.restRot = grp.rotation.clone(); grp.userData.restScale = grp.scale.clone();
+        grp.rotation.order = 'ZYX';
+        const _rd = b.rotation ? [b.rotation[0] || 0, b.rotation[1] || 0, b.rotation[2] || 0] : [0, 0, 0];
+        // TaCZ Bedrock 旋转约定（与 _rotator 一致）：Rz(-z)·Ry(y)·Rx(-x)，对应 Three Euler('ZYX') 的 (-x, +y, -z)
+        if (b.rotation) grp.rotation.set(-_rd[0] * Math.PI / 180, _rd[1] * Math.PI / 180, -_rd[2] * Math.PI / 180);
+        grp.userData.taczBone = b.name; grp.userData.restPos = grp.position.clone(); grp.userData.restRotDeg = _rd; grp.userData.restRot = grp.rotation.clone(); grp.userData.restScale = grp.scale.clone();
         boneMap[b.name] = grp; boneList.push({ def: b, grp });
       }
       // 2) 父子关系
@@ -437,12 +440,13 @@
     /* 把采样姿态应用到几何骨骼（叠加式：position +，rotation +，scale ×；单位换算 1/16 与弧度） */
     applyPose(geo, pose, weight) {
       const w = weight == null ? 1 : weight, S = this.UNIT;
+      const RAD = Math.PI / 180;
       for (const item of geo.bones) {
         const g = item.grp, bn = item.def.name, b = pose && pose.bones ? pose.bones[bn] : null;
-        const rp = g.userData.restPos, rr = g.userData.restRot, rs = g.userData.restScale;
-        if (!b) { g.position.copy(rp); g.rotation.copy(rr); g.scale.copy(rs); continue; }
+        const rp = g.userData.restPos, rd = g.userData.restRotDeg || [0, 0, 0], rs = g.userData.restScale;
+        if (!b) { g.position.copy(rp); g.rotation.set(-rd[0] * RAD, rd[1] * RAD, -rd[2] * RAD); g.scale.copy(rs); continue; }
         if (b.position) g.position.set(rp.x + b.position[0] * S * w, rp.y + b.position[1] * S * w, rp.z + b.position[2] * S * w); else g.position.copy(rp);
-        if (b.rotation) g.rotation.set(rr.x + b.rotation[0] * Math.PI / 180 * w, rr.y + b.rotation[1] * Math.PI / 180 * w, rr.z + b.rotation[2] * Math.PI / 180 * w); else g.rotation.copy(rr);
+        if (b.rotation) g.rotation.set(-(rd[0] + b.rotation[0] * w) * RAD, (rd[1] + b.rotation[1] * w) * RAD, -(rd[2] + b.rotation[2] * w) * RAD); else g.rotation.set(-rd[0] * RAD, rd[1] * RAD, -rd[2] * RAD);
         if (b.scale) g.scale.set(rs.x * (1 + (b.scale[0] - 1) * w), rs.y * (1 + (b.scale[1] - 1) * w), rs.z * (1 + (b.scale[2] - 1) * w)); else g.scale.copy(rs);
       }
     },

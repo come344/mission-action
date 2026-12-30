@@ -1774,8 +1774,26 @@ const BOT_NAMES_BY_LANG = {
   ja: { pre: ['', '', '', '疾風·', '夜桜·', '軍曹·', '暁·'], pool: ['疾風', '夜桜', '蒼龍', '鉄拳', '暁', '紅蓮', '雷電', '雪月', '黒鷹', '烈火', '月光', '銀狼', '嵐', '鬼灯', '天狗', '桜花', '紫電', '白虎'], suf: ['', '', '', '77', '·零', '·参', '九', '·壱'], num: '·', fb: '兵士' },
   ru: { pre: ['', '', '', 'Серж. ', 'Кап. ', 'Ст. ', 'Лейт. '], pool: ['Волк', 'Тень', 'Гром', 'Сокол', 'Мороз', 'Змей', 'Буран', 'Клык', 'Феникс', 'Сталь', 'Вихрь', 'Кобра', 'Шторм', 'Титан', 'Призрак'], suf: ['', '', '', '77', '_RU', '99', '07', '_СССР'], num: '-', fb: 'Боец' }
 };
+// v96-M8.10：BF2 社区玩家 ID 固定昵称池（仅用于中文 Bot 显示昵称，保留原大小写/空格/标点；不是在线玩家档案）
+const BF2_BOT_NAMES = [
+  '=WXR=Alien', 'YOU', '律舞诗音', '=Al=星耀', '=Al=mmp', 'OrdinaryTEL', 'not', 'LM', '手冲人', '思至生灵灭',
+  '千鹤', 'NUMB', 'QLsang', '二五仔', '飞雪', 'aaaaaa', 'AAA联信家居全屋整装配套', 'AAA五行缺钱', 'ANGLER.',
+  'Anoldman', 'A林一', '埃尔·卢比奥El Rubio', 'xxx', '军火贩子', '喵酱的胖头鱼(大号炸了别踢)', '爷傲奈我何', '来日方长',
+  '去日苦多', '地狱火', '心机神', '阿巴巴巴', '不知道叫啥好', '好名字都让狗取了', '天蚕土豆', '唐家三少', '耳东水寿',
+  '南派三叔', '天下霸唱', '我吃西红柿', '爱潜水的乌贼', '天下飘火', '辰东', '梦入神机', '蔡徐坤', '优质战士', '金杰',
+  '张将军', '战地好基友', '把他们上市', '狗DICE', '烤迪克', '疯子', '最优质的战士', '田野打架', '占戈土也风云',
+  '男朋友2', '爹二'
+];
 function genBotName(used, lang) {
   const L = BOT_NAMES_BY_LANG[lang] || BOT_NAMES_BY_LANG.zh;
+  // 中文 Bot：合理概率从 BF2 ID 固定池抽取（保留原始大小写/标点/空格）；同局用 used 去重，不挤占其他语言池
+  if (L === BOT_NAMES_BY_LANG.zh && BF2_BOT_NAMES.length && Math.random() < 0.28) {
+    const start = Math.floor(Math.random() * BF2_BOT_NAMES.length);
+    for (let k = 0; k < BF2_BOT_NAMES.length; k++) {
+      const n = BF2_BOT_NAMES[(start + k) % BF2_BOT_NAMES.length];
+      if (!used || !used.has(n)) { if (used) used.add(n); return n; }
+    }
+  }
   // 先随机抽 80 次，抽到没被占用的就直接用
   for (let i = 0; i < 80; i++) {
     const n = choice(L.pre) + choice(L.pool) + choice(L.suf);
@@ -1792,6 +1810,7 @@ function genBotName(used, lang) {
   if (used) used.add(n);
   return n;
 }
+G.BF2_BOT_NAMES = BF2_BOT_NAMES;
 G.BOT_NAMES_BY_LANG = BOT_NAMES_BY_LANG;
 G.genBotName = genBotName;
 
@@ -3742,13 +3761,13 @@ function defaultSave() {
     settings: { sens: 1.0, quality: 'mid', sfx: true, fov: 76, smart: false, smartADS: false, smartFire: false, autoPath: false, autoBattle: false, autoLoot: false, smartPower: 0.55, invertY: false, music: true, thirdPerson: false, fpsCap: 'unlimited', res: 'auto', windowMode: 'window', autoLandscape: true, scorePop: true, nameCard: true, touchLayout: {}, touchSimple: true, hudAlpha: 1, hudScale: 1, fxEnh: true, powerSave: true, volume: 100, oneTapADS: false, vmDebug: false }
   };
 }
-/* 第 68 批：五档可调画质 —— 低 / 均衡 / 高 / 极致 / 电影。档位同时驱动渲染分辨率上限、实时阴影规格、SMAA 后处理（锐化/高光泛光/调色/暗角/胶片颗粒）、耀斑/脏镜强度与夜空星量 */
+/* 第 68 批：五档可调画质 —— 低 / 均衡 / 高 / 极致 / 电影。档位同时驱动渲染分辨率上限、实时阴影规格、SMAA 后处理（锐化/高光泛光/调色/暗角）、耀斑/脏镜强度与夜空星量 */
 G.GFX_PRESETS = {
-  low: { key: 'low', label: '低', tier: 0, baseDpr: 1.0, shadow: false, shadowSize: 512, shadowRange: 18, sat: 1.0, con: 1.0, bri: 0, temp: 0, vignette: 0, sharpen: 0, bloom: 0, grain: 0, dirt: 0.8, flare: 0.86, stars: 180, desc: '低：渲染上限 1.0× · 关闭阴影 · SMAA 省电模式 · 体积光 / 星空 / 耀斑精简，优先帧率' },
-  mid: { key: 'mid', label: '均衡', tier: 1, baseDpr: 1.4, shadow: true, shadowSize: 1024, shadowRange: 26, sat: 1.06, con: 1.04, bri: 0, temp: 0.004, vignette: 0.04, sharpen: 0.08, bloom: 0.06, grain: 0.002, dirt: 1.05, flare: 1.05, stars: 360, desc: '均衡：渲染上限 1.4× · 1024 实时阴影 · SMAA + 轻锐化 / 泛光 / 调色 · 夜图月亮与星空' },
-  high: { key: 'high', label: '高', tier: 2, baseDpr: 2.0, shadow: true, shadowSize: 2048, shadowRange: 32, sat: 1.13, con: 1.08, bri: 0.006, temp: 0.008, vignette: 0.14, sharpen: 0.26, bloom: 0.24, grain: 0.004, dirt: 1.22, flare: 1.22, stars: 560, desc: '高：渲染上限 2.0× · 2048 阴影 · SMAA + 锐化 / 高光泛光 / 暗角 · 强化耀斑与大范围星空' },
-  ultra: { key: 'ultra', label: '极致', tier: 3, baseDpr: 2.4, shadow: true, shadowSize: 3072, shadowRange: 38, sat: 1.18, con: 1.10, bri: 0.010, temp: 0.010, vignette: 0.22, sharpen: 0.38, bloom: 0.40, grain: 0.008, dirt: 1.38, flare: 1.38, stars: 800, desc: '极致：渲染上限 2.4× · 3072 阴影 · 锐化 + 泛光 + 电影调色 / 暗角 / 颗粒 · 多层耀斑与 800 星夜空' },
-  cinematic: { key: 'cinematic', label: '电影', tier: 4, baseDpr: 3.0, shadow: true, shadowSize: 4096, shadowRange: 44, sat: 1.23, con: 1.13, bri: 0.014, temp: 0.012, vignette: 0.30, sharpen: 0.50, bloom: 0.56, grain: 0.020, dirt: 1.56, flare: 1.56, stars: 1100, desc: '电影：渲染上限 3.0× · 4096 阴影 · 全特效拉满：锐化 / 强泛光 / 胶片颗粒 / 电影暗角 · 多层镜头耀斑 / 月晕与 1100 星' }
+  low: { key: 'low', label: '低', tier: 0, baseDpr: 1.0, shadow: false, shadowSize: 512, shadowRange: 18, sat: 1.0, con: 1.0, bri: 0, temp: 0, vignette: 0, sharpen: 0, bloom: 0, dirt: 0.8, flare: 0.86, stars: 180, desc: '低：渲染上限 1.0× · 关闭阴影 · SMAA 省电模式 · 体积光 / 星空 / 耀斑精简，优先帧率' },
+  mid: { key: 'mid', label: '均衡', tier: 1, baseDpr: 1.4, shadow: true, shadowSize: 1024, shadowRange: 26, sat: 1.06, con: 1.04, bri: 0, temp: 0.004, vignette: 0.04, sharpen: 0.08, bloom: 0.06, dirt: 1.05, flare: 1.05, stars: 360, desc: '均衡：渲染上限 1.4× · 1024 实时阴影 · SMAA + 轻锐化 / 泛光 / 调色 · 夜图月亮与星空' },
+  high: { key: 'high', label: '高', tier: 2, baseDpr: 2.0, shadow: true, shadowSize: 2048, shadowRange: 32, sat: 1.13, con: 1.08, bri: 0.006, temp: 0.008, vignette: 0.14, sharpen: 0.26, bloom: 0.24, dirt: 1.22, flare: 1.22, stars: 560, desc: '高：渲染上限 2.0× · 2048 阴影 · SMAA + 锐化 / 高光泛光 / 暗角 · 强化耀斑与大范围星空' },
+  ultra: { key: 'ultra', label: '极致', tier: 3, baseDpr: 2.4, shadow: true, shadowSize: 3072, shadowRange: 38, sat: 1.18, con: 1.10, bri: 0.010, temp: 0.010, vignette: 0.22, sharpen: 0.38, bloom: 0.40, dirt: 1.38, flare: 1.38, stars: 800, desc: '极致：渲染上限 2.4× · 3072 阴影 · 锐化 + 泛光 + 电影调色 / 暗角 · 多层耀斑与 800 星夜空' },
+  cinematic: { key: 'cinematic', label: '电影', tier: 4, baseDpr: 3.0, shadow: true, shadowSize: 4096, shadowRange: 44, sat: 1.23, con: 1.13, bri: 0.014, temp: 0.012, vignette: 0.30, sharpen: 0.50, bloom: 0.56, dirt: 1.56, flare: 1.56, stars: 1100, desc: '电影：渲染上限 3.0× · 4096 阴影 · 全特效拉满：锐化 / 强泛光 / 电影暗角 · 多层镜头耀斑 / 月晕与 1100 星' }
 };
 G.GFX_ORDER = ['low', 'mid', 'high', 'ultra', 'cinematic'];
 
