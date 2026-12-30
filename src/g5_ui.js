@@ -657,8 +657,8 @@ const UI = G.UI = {
     if (tab === 1) {
       const pt = tierOf(S.rp || 0);
       summary = `<span>我的排名：<b>第 ${b.meRank} 名</b></span><span>我的段位：<b>${pt.name} ${pt.div}</b></span><span>我的 RP：<b>${S.rp || 0}</b></span><span>周榜周期：<b>${b.week}</b></span>`;
-      note = '👆 点击任意卡片查看完整「个人档案」（名信片 · 战绩 · KD · 命中率 · 近期战绩）。<br>排位段位榜：100 名玩家（段位 / RP / 等级 / 军衔各不相同）+ 你本人，共 101 人按排位 RP 从高到低排序；每周一 0 点动态轮换。';
-      subtitle = '100 名玩家 + 你 · 按排位 RP 排序 · 每周一动态轮换';
+      note = '👆 点击任意卡片查看完整「个人档案」（名信片 · 战绩 · KD · 命中率 · 近期战绩）。<br>排位段位榜：100 名玩家（段位 / RP / 等级 / 军衔各不相同）+ 你本人，共 101 人按排位 RP 从高到低排序；<b>榜单数据动态变化</b>（每分钟刷新 RP / 段位 / 排名），每周一 0 点换榜。';
+      subtitle = '100 名玩家 + 你 · 按排位 RP 排序 · 榜单数据实时动态刷新';
     } else if (tab === 2) {
       const m = b.metric;
       summary = `<span>我的排名：<b>第 ${b.meRank} 名</b></span><span>本周主题：<b>${m.name}</b></span><span>我的${m.unit}：<b>${b.player.value}</b></span><span>周榜周期：<b>${b.week}</b></span>`;
@@ -732,7 +732,7 @@ const UI = G.UI = {
       </div>
       <div class="ladSec">最近天梯战绩</div>
       <div class="ladRecent">${histHtml}</div>
-      <div class="ladSec">天梯榜 · 前 100 名玩家 + 你（共 ${size} 人，按 RP 排序）</div>
+      <div class="ladSec">天梯榜 · 前 100 名玩家 + 你（共 ${size} 人，按 RP 排序 · 榜单数据每分钟动态刷新）</div>
       <div class="ladBoard">${rows || '<div class="miniNote">暂无天梯数据</div>'}</div>`;
     this.openModal('天梯', '段位天梯 · RP 晋级 · 赛季排名 · 点击榜上玩家查看档案', body, [
       { label: '🎯 开始天梯匹配', fn: () => { this.closeModal(); this.startRankedMatch({ ladder: true }); } },

@@ -3236,7 +3236,7 @@ const Game = G.Game = {
     grp.add(head);
     grp.position.set(px, 0, pz);
     this.fxGroup.add(grp);
-    this.turrets.push({ owner, x: px, z: pz, grp, head, eye, t: 0, life: owner.isBot ? 12 : 18, cd: 0.5, dmg: owner.isBot ? 7 : 11, interval: owner.isBot ? 0.34 : 0.2, range: owner.isBot ? 22 : 26 });
+    this.turrets.push({ owner, x: px, z: pz, grp, head, eye, t: 0, life: owner.isBot ? 12 : 18, cd: 0.5, dmg: owner.isBot ? 7 : 11, interval: owner.isBot ? 0.18 : 0.1, range: owner.isBot ? 22 : 26 });
   },
   updateTurrets(dt) {
     const tu = this.turrets; if (!tu || !tu.length) return;

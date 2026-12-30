@@ -438,7 +438,8 @@ Object.assign(Game, {
       const built = this.buildVehicleMesh(def, team);
       const grp = built.group;
       const padY = Number(pt.y) || 0;   // 第 98 批：航母甲板 / 高层停机坪高度（普通停机坪为 0）
-      grp.position.set(pt.x, def.fly ? def.alt : padY, pt.z); grp.rotation.y = pt.yaw;
+      const spawnY = (def.fly && !def.vtol) ? def.alt : padY;   // 第 123 批：vtol 直升机地面停放（padY），登机后才升空
+      grp.position.set(pt.x, spawnY, pt.z); grp.rotation.y = pt.yaw;
       this.scene.add(grp);
       const ring = new THREE.Mesh(new THREE.RingGeometry(def.radius + 0.65, def.radius + 1.05, 26),
         new THREE.MeshBasicMaterial({ color: team >= 0 ? G.teamHex(team) : 0xcfd6dd, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false }));
@@ -447,7 +448,8 @@ Object.assign(Game, {
       const v = {
         id: i, def, type: def.id, team, ownerTeam: team,
         spawnX: pt.x, spawnZ: pt.z, spawnYaw: pt.yaw, spawnY: padY, padY: padY,
-        pos: new THREE.Vector3(pt.x, def.fly ? def.alt : padY, pt.z),
+        pos: new THREE.Vector3(pt.x, spawnY, pt.z),
+        air: !!(def.fly && !def.vtol), liftT: 0, landY: null, spoolT: 0,   // 第 123 批：air=是否处于空中（vtol 起飞后 true，落地 false）
         yaw: pt.yaw, aimYaw: pt.yaw, aimPitch: 0, faceYaw: null,
         hp: def.hp, maxHp: def.hp, alive: true, driver: null,
         group: grp, parts: built, ring, vel: { x: 0, z: 0 }, speedNow: 0,
@@ -472,6 +474,7 @@ Object.assign(Game, {
       // 第 121 批：甲板上的舰载机必须站在飞行甲板上（同一高度）才能登机，不再能从甲板正下方隔空登机
       if (Math.abs(((actor.pos && actor.pos.y) || 0) - (v.padY || 0)) > 1.8) continue;
       const d = Math.hypot(v.pos.x - actor.pos.x, v.pos.z - actor.pos.z);
+      if (!G.vehBoardable(v)) continue;   // 第 123 批：升空中的直升机不能从地面隔空登机
       if (d < bd) { bd = d; best = v; }
     }
     return best;
@@ -490,6 +493,7 @@ Object.assign(Game, {
     if (!actor || !actor.alive || !v || !v.alive || v.driver) return false;
     if (actor.vehicle) this.exitVehicle(actor, false);
     v.driver = actor; actor.vehicle = v;
+    if (v.def && v.def.vtol) { v.spoolT = 0; v.liftT = 0; v.air = true; v.landY = null; }   // 第 123 批：登机 → 旋翼加速 → 升空
     /* 第 104 批：修复“反向开车” —— 上次车辆时把玩家视角/炮塔朝向对齐车头（-Z 前进），镜头立即追尾到车尾；
        原先沿用上车前人物朝向，会出现镜头看车头、按 W 却朝镜头方向开的反向错觉（PC / 触屏同源） */
     actor.yaw = v.yaw; actor.pitch = 0; v.aimYaw = v.yaw; v.aimPitch = 0; if (v.def && v.def.fly) v.faceYaw = v.yaw;
@@ -638,7 +642,8 @@ Object.assign(Game, {
 
   respawnVehicle(v) {
     v.alive = true; v.hp = v.maxHp; v.lastHitT = -99; v.driver = null; v.bound = false; v.team = v.ownerTeam;
-    v.pos.set(v.spawnX, v.def.fly ? v.def.alt : (v.spawnY || 0), v.spawnZ);
+    v.pos.set(v.spawnX, (v.def.fly && !v.def.vtol) ? v.def.alt : (v.spawnY || 0), v.spawnZ);
+    v.air = !!(v.def.fly && !v.def.vtol); v.liftT = 0; v.spoolT = 0; v.landY = null;
     v.yaw = v.aimYaw = v.spawnYaw; v.aimPitch = 0; v.faceYaw = null;
     v.vel.x = 0; v.vel.z = 0; v.speedNow = 0; v.fireCd = 0.7; v.mainCd = 1.4; v.burstLeft = 0; v.stuckT = 0;
     v.group.visible = true; v.group.position.copy(v.pos); v.group.rotation.set(0, v.yaw, 0);
@@ -751,7 +756,12 @@ Object.assign(Game, {
     if (def.fly) {
       const lim = map.size / 2 - 5;
       nx = clamp(nx, -lim, lim); nz = clamp(nz, -lim, lim);
-      v.pos.y = lerp(v.pos.y, def.alt || 10.5, Math.min(1, dt * 2.2));
+      if (def.vtol) {
+        // 第 123 批：垂直起降直升机 —— 登机后先原地旋翼起转 0.55 秒，再平滑爬升到 alt 空中飞行（玩家 / 人机通用）
+        v.spoolT = (v.spoolT || 0) + dt;
+        if (v.spoolT < 0.55) { nx = ox; nz = oz; v.vel.x = 0; v.vel.z = 0; sp = 0; }
+        else v.pos.y = lerp(v.pos.y, def.alt || 10.5, Math.min(1, dt * 0.85));
+      } else v.pos.y = lerp(v.pos.y, def.alt || 10.5, Math.min(1, dt * 2.2));
     } else {
       // 第 15 批：载具碾过可破坏树木 / 矮建筑 → 直接撞毁（碰撞体移除后再做碰撞推出）
       if (sp > 2.0 && map.destructibles && map.destructibles.length) {
@@ -771,6 +781,28 @@ Object.assign(Game, {
       const lim = map.size / 2 - 4;
       res.x = clamp(res.x, -lim, lim); res.z = clamp(res.z, -lim, lim);
       nx = res.x; nz = res.z;
+      // 第 123 批：载具实体碰撞 —— 地面载具之间也不能互相穿过（按车身 3 圆推出；升空的直升机 / 战机不挡地面载具）
+      const _allV = this.vehicles;
+      if (_allV && _allV.length) {
+        const _r1 = def.radius * 0.8;
+        for (let _it = 0; _it < 2; _it++) {
+          for (const ov of _allV) {
+            if (ov === v || !ov.alive || !ov.def || !G.vehGrounded(ov)) continue;
+            if (Math.abs((ov.pos.y || 0) - 0) > 1.8) continue;
+            const rad2 = Math.max(0.9, (ov.def.radius || 2) * 0.82);
+            const fx2 = -Math.sin(ov.yaw), fz2 = -Math.cos(ov.yaw);
+            for (let s2 = -1; s2 <= 1; s2++) {
+              const cx = ov.pos.x + fx2 * rad2 * 0.72 * s2, cz = ov.pos.z + fz2 * rad2 * 0.72 * s2, rr = rad2 + _r1 + 0.12;
+              const dx = nx - cx, dz = nz - cz, d2 = dx * dx + dz * dz;
+              if (d2 < rr * rr) {
+                const d = Math.sqrt(d2) || 0.001, push = rr - d;
+                nx += (dx / d) * push; nz += (dz / d) * push;
+              }
+            }
+          }
+          nx = clamp(nx, -lim, lim); nz = clamp(nz, -lim, lim);
+        }
+      }
       v.pos.y = 0;
     }
     v.pos.x = nx; v.pos.z = nz;
@@ -804,7 +836,7 @@ Object.assign(Game, {
     if ((p._vehAvoidT || 0) > this.time) { p._vehWant = null; return; }
     p._vehScanT = (p._vehScanT == null ? 0.35 : p._vehScanT) - dt;
     let v = p._vehWant;
-    if (v && (!v.alive || v.driver || (v.team !== -1 && v.team !== p.team) || Math.hypot(v.pos.x - p.pos.x, v.pos.z - p.pos.z) > 72)) { p._vehWant = null; v = null; }
+    if (v && (!v.alive || v.driver || !G.vehBoardable(v) || (v.team !== -1 && v.team !== p.team) || Math.hypot(v.pos.x - p.pos.x, v.pos.z - p.pos.z) > 72)) { p._vehWant = null; v = null; }
     if (v) {
       const dv = Math.hypot(v.pos.x - p.pos.x, v.pos.z - p.pos.z);
       if (dv < 3.6) {
@@ -817,7 +849,7 @@ Object.assign(Game, {
     if (v) return;
     let best = null, bsc = 46;
     for (const c of (this.vehicles || [])) {
-      if (!c.alive || c.driver) continue;
+      if (!c.alive || c.driver || !G.vehBoardable(c)) continue;   // 第 123 批：只抢地面/停放的载具，不追升空中的直升机
       if (c.team !== -1 && c.team !== p.team) continue;
       if (c.hp < c.maxHp * 0.32) continue;
       const d = Math.hypot(c.pos.x - p.pos.x, c.pos.z - p.pos.z);
@@ -1605,7 +1637,7 @@ Object.assign(Game, {
         if (!a.alive || a.vehicle) { a._climbBot = null; continue; }
         if (a.vehGoal && a.vehGoal.veh) {
           const gv = a.vehGoal.veh;
-          if (!gv.alive || gv.driver || (gv.team !== -1 && gv.team !== a.team) || this.time > a.vehGoal.until) { a.vehGoal = null; a._goal = null; a._climbBot = null; }
+          if (!gv.alive || gv.driver || !G.vehBoardable(gv) || (gv.team !== -1 && gv.team !== a.team) || this.time > a.vehGoal.until) { a.vehGoal = null; a._goal = null; a._climbBot = null; }
         }
         if (a.vehGoal && a.vehGoal.veh) {
           const gv = a.vehGoal.veh;
@@ -1630,13 +1662,13 @@ Object.assign(Game, {
             }
           }
           const d = Math.hypot(gv.pos.x - a.pos.x, gv.pos.z - a.pos.z);
-          if (d < 3.4 && Math.abs(a.pos.y - padY) < 1.8 && !inCombat && !this.frozenAI) { if (this.enterVehicle(a, gv)) { a.vehGoal = null; a._goal = null; } }
+          if (d < 3.4 && G.vehBoardable(gv) && Math.abs(a.pos.y - padY) < 1.8 && !inCombat && !this.frozenAI) { if (this.enterVehicle(a, gv)) { a.vehGoal = null; a._goal = null; } }
         } else if (this.time >= (a.vehCheckT || 0) && this.time >= (a.vehCd || 0) && !this.frozenAI) {
           a.vehCheckT = this.time + rnd(1.0, 2.0);
           if (Math.random() < 0.62) {
             let bv = null, bs = 1e9;
             for (const v of vs) {
-              if (!v.alive || v.driver) continue;
+              if (!v.alive || v.driver || !G.vehBoardable(v)) continue;   // 第 123 批：升空中的直升机不可被地面人机选中
               if (v.team !== -1 && v.team !== a.team) continue;
               const d = Math.hypot(v.pos.x - a.pos.x, v.pos.z - a.pos.z);
               if (d > 60) continue;
@@ -1703,7 +1735,14 @@ Object.assign(Game, {
       } else {
         v.vel.x = lerp(v.vel.x, 0, Math.min(1, dt * 2.2)); v.vel.z = lerp(v.vel.z, 0, Math.min(1, dt * 2.2));
         v.speedNow = 0; v.stuckT = Math.max(0, v.stuckT - dt);
-        if (def.fly) v.pos.y = lerp(v.pos.y, def.alt || 10.5, Math.min(1, dt * 1.2));
+        if (def.fly) {
+          if (def.vtol) {
+            // 第 123 批：无人驾驶的直升机自动降落并停回地面（航母甲板上的落回甲板 padY）
+            if (v.landY == null) v.landY = (v.padY > 1 && Math.hypot(v.pos.x - v.spawnX, v.pos.z - v.spawnZ) < 14) ? v.padY : 0;
+            v.pos.y = lerp(v.pos.y, v.landY, Math.min(1, dt * 1.6));
+            if (v.pos.y <= v.landY + 0.03) { v.pos.y = v.landY; v.air = false; v.landY = null; v.spoolT = 0; }
+          } else v.pos.y = lerp(v.pos.y, def.alt || 10.5, Math.min(1, dt * 1.2));
+        }
       }
       // MLRS 齐射逐发发射
       if (v.burstLeft > 0) {

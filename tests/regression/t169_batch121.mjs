@@ -26,7 +26,7 @@ chk('源码：连杀表 9 技能（新增 5 个：电磁脉冲/蜂群无人机/�
   && /G\.BOT_SKILL_CD_MIN = 9; G\.BOT_SKILL_CD_MAX = 15;/.test(HTML)
   && /G\.BOT_STREAK_POOL = \['sentry', 'heli', 'drones', 'emp', 'mortar', 'arty', 'airstrike'\]/.test(HTML));
 chk('源码：载具实体碰撞（G.vehicleResolve 接入 moveActorBody / updatePlayer，飞行载具不挡地面角色）',
-  /G\.vehicleResolve = function \(game, x, z, r, actor\)/.test(HTML) && /if \(!v\.alive \|\| !v\.def \|\| v\.def\.fly\) continue;/.test(HTML)
+  /G\.vehicleResolve = function \(game, x, z, r, actor\)/.test(HTML) && /if \(!v\.alive \|\| !v\.def \|\| !G\.vehGrounded\(v\)\) continue;/.test(HTML)
   && /out = G\.vehicleResolve\(actor\.game, out\.x, out\.z, rr, actor\)/.test(HTML)
   && /const vr = G\.vehicleResolve\(this, r\.x, r\.z, _br, p\)/.test(HTML));
 chk('源码：航母甲板平台 + 2 部登舰梯（B.platforms / B.ladders + 玩家与人机攀爬）',

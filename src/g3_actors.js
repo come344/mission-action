@@ -186,6 +186,19 @@ function moveActorBody(map, actor, nx, nz, r) {
   if (actor.game && G.vehicleResolve && !actor.vehicle) out = G.vehicleResolve(actor.game, out.x, out.z, rr, actor);
   return out;
 }
+/* 第 123 批：载具是否「贴地」（地面实体）—— 普通载具恒为 true；vtol 直升机仅在地面停放/起降阶段为 true，升空后 false；纯飞行载具（战机）恒 false */
+/* 第 123 批：载具是否可登机 —— 地面载具 / 甲板舰载机恒可；vtol 直升机升空后不可（需等落地） */
+G.vehBoardable = function (v) {
+  if (!v || !v.def) return false;
+  if (v.def.fly && v.def.vtol) return !v.air;
+  return true;
+};
+G.vehGrounded = function (v) {
+  if (!v || !v.def) return false;
+  if (!v.def.fly) return true;
+  if (v.def.vtol) return !v.air;
+  return false;
+};
 /* 第 121 批：载具实体碰撞 —— 角色（玩家 / 人机）不能穿过地面载具；把 2D 圆从车身（沿车头方向的 3 个圆）推出，飞行载具不挡地面角色 */
 G.vehicleResolve = function (game, x, z, r, actor) {
   const vs = game && game.vehicles;
@@ -194,8 +207,8 @@ G.vehicleResolve = function (game, x, z, r, actor) {
   for (let iter = 0; iter < 2; iter++) {
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i];
-      if (!v.alive || !v.def || v.def.fly) continue;
-      const py = v.padY || 0;
+      if (!v.alive || !v.def || !G.vehGrounded(v)) continue;
+      const py = v.pos.y || 0;
       if (Math.abs(py - ay) > 1.6) continue;
       const rad = Math.max(0.9, (v.def.radius || 2) * 0.82);
       const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);

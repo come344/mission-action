@@ -1828,7 +1828,7 @@ G.genBotName = genBotName;
 const STREAKS = [
   { id: 'uav',        name: '无人侦察机',      icon: '📡', kills: 3, key: 'F1', desc: '开启后持续 15 秒扫描小地图，全部敌人位置显示在小地图' },
   { id: 'counteruav', name: '反侦察机',        icon: '🛰', kills: 3, key: 'F1', desc: '开启后干扰敌方无人机侦察 15 秒，期间敌人无人侦察失效' },
-  { id: 'sentry',     name: '哨戒机枪',        icon: '🔫', kills: 5, key: 'F2', desc: '部署自动哨戒机枪，自动扫射敌人 18 秒' },
+  { id: 'sentry',     name: '哨戒机枪',        icon: '🔫', kills: 5, key: 'F2', desc: '部署自动哨戒机枪，高速扫射敌人 18 秒（第 123 批强化射速）' },
   { id: 'heli',       name: '空中直升机支援',  icon: '🚁', kills: 7, key: 'F3', desc: '空中直升机支援抵达战区，自动巡猎敌人 15 秒' },
   // 第 121 批：新增 5 个连杀技能（电磁脉冲 / 蜂群无人机 / 迫击炮齐射 / 炮火支援 / 战机空袭）
   { id: 'emp',        name: '电磁脉冲',        icon: '⚡', kills: 9,  key: 'F1', desc: '释放 EMP：致盲并伤害 16 米内敌人，全场敌人位置标记 10 秒' },
@@ -3597,7 +3597,7 @@ G.rouletteWeaponPool = function (def) {
  * ============================================================ */
 const VEHICLES = [
   { id: 'tank', name: 'M1 主战坦克', icon: '🛡', cls: '主战坦克', hp: 4800, speed: 6.6, turn: 2.3, accel: 6, radius: 2.35, weapon: 'cannon', wName: '120mm 主炮', dmg: 210, splash: 6.2, fireCd: 2.35, projSpeed: 54, mgName: '12.7mm 同轴机枪', mgDmg: 18, mgCd: 0.085, mgSpeed: 150, zoom: 1.35, camDist: 11.5, camH: 5.4, botRange: 58, desc: '重装甲主战坦克（第 92 批装甲 ×3）：120mm 主炮范围爆炸 + 同轴机枪，慢但硬，正面推进的核心。' },
-  { id: 'heli', name: 'AH-64 武装直升机', icon: '🚁', cls: '武装直升机', hp: 900, speed: 15.5, turn: 2.8, accel: 8, radius: 2.15, fly: false, weapon: 'heli', wName: '30mm 机炮 / 火箭弹 / 地狱火导弹', dmg: 22, splash: 0.9, fireCd: 0.11, rocketCd: 2.7, rocketDmg: 95, rocketSplash: 4.6, hellfireName: 'AGM-114 地狱火导弹', hellfireDmg: 340, hellfireSplash: 5.4, hellfireCd: 4.2, hellfireSpeed: 48, hellfireRange: 170, hellfireLockT: 0.55, projSpeed: 115, zoom: 1.25, camDist: 13.5, camH: 5.2, botRange: 52, desc: '地面机动武装直升机（第 122 批改为地面停放 / 行驶）：1 号 30mm 机炮 / 2 号火箭弹 / 3 号可锁定目标的 AGM-114 地狱火导弹，沿道路机动并压制步兵与载具。' },
+  { id: 'heli', name: 'AH-64 武装直升机', icon: '🚁', cls: '武装直升机', hp: 900, speed: 15.5, turn: 2.8, accel: 8, radius: 2.15, fly: true, alt: 10.5, vtol: true, weapon: 'heli', wName: '30mm 机炮 / 火箭弹 / 地狱火导弹', dmg: 22, splash: 0.9, fireCd: 0.11, rocketCd: 2.7, rocketDmg: 95, rocketSplash: 4.6, hellfireName: 'AGM-114 地狱火导弹', hellfireDmg: 340, hellfireSplash: 5.4, hellfireCd: 4.2, hellfireSpeed: 48, hellfireRange: 170, hellfireLockT: 0.55, projSpeed: 115, zoom: 1.25, camDist: 13.5, camH: 5.2, botRange: 52, desc: '垂直起降武装直升机（第 123 批）：停机坪地面登机 → 旋翼加速后升空至 10.5m 飞行打击（玩家 / 人机通用），落地后自动归位；1 号 30mm 机炮 / 2 号火箭弹 / 3 号可锁定目标的 AGM-114 地狱火导弹。' },
   { id: 'ifv', name: 'CV-90 步战车', icon: '⚔', cls: '步兵战车', hp: 3300, speed: 10.2, turn: 2.5, accel: 7, radius: 2.0, weapon: 'autocannon', wName: '40mm 主炮', dmg: 40, splash: 1.9, fireCd: 0.24, mgName: '7.62mm 同轴机枪', mgDmg: 15, mgCd: 0.075, mgSpeed: 160, projSpeed: 95, zoom: 1.4, camDist: 10.2, camH: 4.6, botRange: 46, desc: '40mm 主炮连发并带小范围爆炸 + 7.62mm 同轴机枪，攻守兼备的中型步战车（第 92 批装甲 ×3）。' },
   { id: 'jeep', name: '猛士突击车', icon: '🚙', cls: '突击车', hp: 900, speed: 17.8, turn: 3.0, accel: 10, radius: 1.75, weapon: 'mg', wName: '12.7mm 重机枪', dmg: 26, splash: 0, fireCd: 0.085, projSpeed: 135, zoom: 1.2, camDist: 8.8, camH: 3.9, botRange: 40, desc: '高速轻型突击车：12.7mm 重机枪弹雨压制步兵，机动性最强。' },
   { id: 'mlrs', name: 'M270 火箭炮车', icon: '🚀', cls: '火箭炮车', hp: 2550, speed: 8.6, turn: 1.9, accel: 5, radius: 2.25, weapon: 'rockets', wName: '多管火箭齐射', dmg: 125, splash: 5.2, fireCd: 2.2, salvo: 4, projSpeed: 38, zoom: 1.3, camDist: 11.2, camH: 5.0, botRange: 62, desc: '远程火箭炮：每轮齐射 4 发火箭弹覆盖大片区域，适合火力覆盖与拆楼（第 92 批装甲 ×3）。' },
@@ -4593,8 +4593,10 @@ function _boardBotName(used, rng, pick, langs, ri, L) {
 }
 function getTierBoard(force, now) {
   const S = G.S; syncWeek(S, now);
-  const w = weekKeyOf(now || Date.now()), wk = w.key;
-  const stamp = wk + '|' + S.name + '|' + (S.rp || 0) + '|' + S.totalXP + '|' + S.char.outfit + '|' + S.char.gender;
+  const nowMs = now || Date.now();
+  const w = weekKeyOf(nowMs), wk = w.key;
+  const tb = Math.floor(nowMs / 60000);   // 第 123 批：天梯人机数据动态化 —— 每 60 秒一个刷新桶，人机 RP 随真实时间平滑波动
+  const stamp = wk + '|' + S.name + '|' + (S.rp || 0) + '|' + S.totalXP + '|' + S.char.outfit + '|' + S.char.gender + '|' + tb;
   if (!force && _tierBoardCache && _tierBoardCache.stamp === stamp) return _tierBoardCache;
   const seed = (parseInt(wk.slice(1), 10) || 1) * 6151 + 31193;
   const rng = mulberry32(seed);
@@ -4606,7 +4608,14 @@ function getTierBoard(force, now) {
     const lang = pick(langs), L = BOT_NAMES_BY_LANG[lang] || BOT_NAMES_BY_LANG.zh;
     const name = _boardBotName(used, rng, pick, langs, ri, L);
     const hot = i < 10;
-    const rp = hot ? ri(4200, 9600) : Math.floor(rng() * rng() * 6200);
+    let rp = hot ? ri(4200, 9600) : Math.floor(rng() * rng() * 6200);
+    // 第 123 批：人机 RP 动态波动（双正弦平滑漂移 + 每分钟小幅噪声），段位也随之实时升降，排名不再是死数据
+    const ph = i * 1.73 + (seed % 997) * 0.017;
+    const tMin = nowMs / 60000;
+    const amp = hot ? 130 : 85;
+    const drift = Math.sin(tMin / 11 + ph) * amp + Math.sin(tMin / 29 + ph * 2.3) * amp * 0.55 + Math.sin(tMin / 4.3 + ph * 0.7) * amp * 0.22
+      + ((((Math.imul(tb, 1103515245) + Math.imul(i + 1, 12345)) >>> 8) % 1000) / 1000 - 0.5) * 24;
+    rp = Math.max(0, Math.min(9999, Math.round(rp + drift)));
     const t = tierOf(rp);
     const lv = hot ? ri(180, 460) : 1 + Math.floor(rng() * rng() * 160);
     const kd = Math.round((0.55 + rng() * rng() * 2.7) * 100) / 100;
@@ -4627,7 +4636,7 @@ function getTierBoard(force, now) {
   let idx = list.findIndex(x => x.rp < me.rp || (x.rp === me.rp && (x.kd || 0) < (me.kd || 0))); if (idx < 0) idx = list.length;
   list.splice(idx, 0, me);
   list.forEach((x, i) => { x.rankPos = i + 1; });
-  _tierBoardCache = { week: wk, stamp, list, meRank: idx + 1, size: list.length, player: me, metric: null, w };
+  _tierBoardCache = { week: wk, stamp, list, meRank: idx + 1, size: list.length, player: me, metric: null, w, dynamic: true, bucket: tb };
   return _tierBoardCache;
 }
 G.getTierBoard = getTierBoard;
