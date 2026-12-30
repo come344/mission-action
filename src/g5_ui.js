@@ -4267,7 +4267,12 @@ const UI = G.UI = {
           const ws = G_.vehicleWeapons ? G_.vehicleWeapons(mv) : [{ slot: 1, name: mv.def.wName, short: '主武器' }];
           let cd = '就绪';
           if (mv.def.id === 'mlrs') cd = mv.burstLeft > 0 ? '发射中 ' + mv.burstLeft : '齐射就绪';
-          else {
+          else if (sel === 2 && (mv.def.id === 'heli' || mv.def.id === 'jet')) {
+            // 第 124 批：武直 / 战机 2 号键火箭巢 —— 显示弹舱余弹 / 换弹倒计时（12 发 · 300 发/分 · 换弹 4s）
+            const pod = G_.ROCKET_POD || { mag: 12, reload: 4 };
+            const ammo = mv.rkAmmo == null ? pod.mag : mv.rkAmmo;
+            cd = (mv.rkReload || 0) > 0 ? '换弹 ' + mv.rkReload.toFixed(1) + 's' : ('火箭弹 ' + ammo + '/' + pod.mag + ' · 300 发/分');
+          } else {
             const cdv = sel === 2 && mv.def.mgCd ? (mv.mgCd || 0) : (sel === 3 ? (mv.hellfireCd || 0) : (mv.def.id === 'heli' && sel === 2 ? (mv.mainCd || 0) : (mv.fireCd || 0)));
             cd = cdv > 0.05 ? '装填 ' + cdv.toFixed(1) + 's' : '就绪';
           }

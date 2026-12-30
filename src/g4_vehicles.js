@@ -450,6 +450,7 @@ Object.assign(Game, {
         spawnX: pt.x, spawnZ: pt.z, spawnYaw: pt.yaw, spawnY: padY, padY: padY,
         pos: new THREE.Vector3(pt.x, spawnY, pt.z),
         air: !!(def.fly && !def.vtol), liftT: 0, landY: null, spoolT: 0,   // 第 123 批：air=是否处于空中（vtol 起飞后 true，落地 false）
+        rkAmmo: (G.ROCKET_POD ? G.ROCKET_POD.mag : 12), rkCd: 0, rkReload: 0,   // 第 124 批：2 号键火箭巢弹舱（12 发 / 300 发/分 / 换弹 4s）
         yaw: pt.yaw, aimYaw: pt.yaw, aimPitch: 0, faceYaw: null,
         hp: def.hp, maxHp: def.hp, alive: true, driver: null,
         group: grp, parts: built, ring, vel: { x: 0, z: 0 }, speedNow: 0,
@@ -494,6 +495,7 @@ Object.assign(Game, {
     if (actor.vehicle) this.exitVehicle(actor, false);
     v.driver = actor; actor.vehicle = v;
     if (v.def && v.def.vtol) { v.spoolT = 0; v.liftT = 0; v.air = true; v.landY = null; }   // 第 123 批：登机 → 旋翼加速 → 升空
+    v.rkAmmo = (G.ROCKET_POD ? G.ROCKET_POD.mag : 12); v.rkCd = 0; v.rkReload = 0;   // 第 124 批：登机即满弹舱
     /* 第 104 批：修复“反向开车” —— 上次车辆时把玩家视角/炮塔朝向对齐车头（-Z 前进），镜头立即追尾到车尾；
        原先沿用上车前人物朝向，会出现镜头看车头、按 W 却朝镜头方向开的反向错觉（PC / 触屏同源） */
     actor.yaw = v.yaw; actor.pitch = 0; v.aimYaw = v.yaw; v.aimPitch = 0; if (v.def && v.def.fly) v.faceYaw = v.yaw;
@@ -644,6 +646,7 @@ Object.assign(Game, {
     v.alive = true; v.hp = v.maxHp; v.lastHitT = -99; v.driver = null; v.bound = false; v.team = v.ownerTeam;
     v.pos.set(v.spawnX, (v.def.fly && !v.def.vtol) ? v.def.alt : (v.spawnY || 0), v.spawnZ);
     v.air = !!(v.def.fly && !v.def.vtol); v.liftT = 0; v.spoolT = 0; v.landY = null;
+    v.rkAmmo = (G.ROCKET_POD ? G.ROCKET_POD.mag : 12); v.rkCd = 0; v.rkReload = 0;
     v.yaw = v.aimYaw = v.spawnYaw; v.aimPitch = 0; v.faceYaw = null;
     v.vel.x = 0; v.vel.z = 0; v.speedNow = 0; v.fireCd = 0.7; v.mainCd = 1.4; v.burstLeft = 0; v.stuckT = 0;
     v.group.visible = true; v.group.position.copy(v.pos); v.group.rotation.set(0, v.yaw, 0);
@@ -839,7 +842,7 @@ Object.assign(Game, {
     if (v && (!v.alive || v.driver || !G.vehBoardable(v) || (v.team !== -1 && v.team !== p.team) || Math.hypot(v.pos.x - p.pos.x, v.pos.z - p.pos.z) > 72)) { p._vehWant = null; v = null; }
     if (v) {
       const dv = Math.hypot(v.pos.x - p.pos.x, v.pos.z - p.pos.z);
-      if (dv < 3.6) {
+      if (dv < 4.4) {   // 第 124 批：载具为实体后角色会被车身挡在 ~3.8m 外，登车判定放宽到 4.4m
         if (this.enterVehicle(p, v)) { p._vehWant = null; p._vehExitT = this.time + 2.0; p.path = null; p.autoGoal = null; p.goalT = 0; p._vehGoal = null; }
         return;
       }
@@ -1258,7 +1261,13 @@ Object.assign(Game, {
     // 每个槽位独立冷却；主炮 / 火箭弹 / 地狱火 / 同轴机枪互不阻塞
     if (slot === 1 && v.fireCd > 0) return false;
     if (slot === 2 && def.mgCd && v.mgCd > 0) return false;
-    if ((def.id === 'heli' || def.id === 'jet' || def.id === 'spaa') && slot === 2 && v.mainCd > 0) return false;
+    if (def.id === 'spaa' && slot === 2 && v.mainCd > 0) return false;
+    // 第 124 批：武直 / 战机 2 号键改为左键连发火箭巢（12 发弹舱 / 300 发/分 / 打空换弹 4 秒）
+    if ((def.id === 'heli' || def.id === 'jet') && slot === 2) {
+      if ((v.rkCd || 0) > 0 || (v.rkReload || 0) > 0) return false;
+      if (v.rkAmmo == null) v.rkAmmo = G.ROCKET_POD ? G.ROCKET_POD.mag : 12;
+      if (v.rkAmmo <= 0) { v.rkReload = (G.ROCKET_POD ? G.ROCKET_POD.reload : 4); return false; }
+    }
     if ((def.id === 'heli' || def.id === 'jet') && slot === 3 && (v.hellfireCd || 0) > 0) return false;
     let aimY = v.aimYaw, aimP = v.aimPitch;
     if (isBot) {
@@ -1326,14 +1335,16 @@ Object.assign(Game, {
         if (actor.isPlayer) this.shake = Math.max(this.shake, 0.04);
         fired = true;
       } else if (slot === 2) {
-        // 2 号：火箭弹（左右挂架交替；与机炮/地狱火独立冷却 mainCd）
+        // 2 号：火箭巢连发（第 124 批）—— 左键按住 300 发/分（0.2s/发）左右挂架交替，最多连射 12 发，打空换弹 4 秒
+        const pod = G.ROCKET_POD || { mag: 12, interval: 0.2, reload: 4 };
         const side = (v._rocketSide = -(v._rocketSide || 1));
         const o2 = org.clone(); o2.x += Math.cos(aimY) * 0.62 * side; o2.y -= 0.25; o2.z -= Math.sin(aimY) * 0.62 * side;
         const d2 = dirFromAngles(aimY + rnd(-0.02, 0.02), aimP - 0.035);
         this.spawnVehShot(v, 'rocket', o2, aimAt(o2, d2), def.rocketDmg || 95, def.rocketSplash || 4.6, actor, { speed: def.projSpeed, life: 5.2 });
-        v.mainCd = (def.rocketCd || 2.7) * (isBot ? rnd(1.2, 1.7) : 1);
+        v.rkAmmo = Math.max(0, (v.rkAmmo == null ? pod.mag : v.rkAmmo) - 1); v.rkCd = pod.interval;
+        if (v.rkAmmo <= 0) v.rkReload = pod.reload;
         if (audible) sfx(vfx && vfx.rocket ? vfx.rocket : 'vehRocket', actor.isPlayer ? undefined : spOpt);
-        if (actor.isPlayer) this.shake = Math.max(this.shake, 0.16);
+        if (actor.isPlayer) this.shake = Math.max(this.shake, 0.12);
         fired = true; big = true;
       } else if (slot === 3) {
         // 3 号：AGM-114 地狱火导弹（锁定后追踪；未锁定可直射）
@@ -1401,13 +1412,16 @@ Object.assign(Game, {
         if (actor.isPlayer) this.shake = Math.max(this.shake, 0.025);
         fired = true;
       } else if (slot === 2) {
+        // 2 号：火箭巢连发（第 124 批）—— 左键按住 300 发/分（0.2s/发）双翼交替，最多连射 12 发，打空换弹 4 秒
+        const pod = G.ROCKET_POD || { mag: 12, interval: 0.2, reload: 4 };
         const side = (v._rocketSide = -(v._rocketSide || 1));
         const o2 = org.clone(); o2.x += Math.cos(aimY) * 1.94 * side; o2.y -= 0.2; o2.z -= Math.sin(aimY) * 1.94 * side;
         const d2 = dirFromAngles(aimY + rnd(-0.015, 0.015), aimP - 0.025);
         this.spawnVehShot(v, 'rocket', o2, aimAt(o2, d2), def.rocketDmg || 150, def.rocketSplash || 5.6, actor, { speed: def.rocketSpeed || 150, life: 4.8 });
-        v.mainCd = (def.rocketCd || 1.2) * (isBot ? rnd(1.2, 1.7) : 1);
+        v.rkAmmo = Math.max(0, (v.rkAmmo == null ? pod.mag : v.rkAmmo) - 1); v.rkCd = pod.interval;
+        if (v.rkAmmo <= 0) v.rkReload = pod.reload;
         if (audible) sfx(vfx && vfx.rocket ? vfx.rocket : 'vehJetRocket', actor.isPlayer ? undefined : spOpt);
-        if (actor.isPlayer) this.shake = Math.max(this.shake, 0.11);
+        if (actor.isPlayer) this.shake = Math.max(this.shake, 0.09);
         fired = true; big = true;
       } else if (slot === 3) {
         let homing = null, homingKind = '';
@@ -1662,7 +1676,7 @@ Object.assign(Game, {
             }
           }
           const d = Math.hypot(gv.pos.x - a.pos.x, gv.pos.z - a.pos.z);
-          if (d < 3.4 && G.vehBoardable(gv) && Math.abs(a.pos.y - padY) < 1.8 && !inCombat && !this.frozenAI) { if (this.enterVehicle(a, gv)) { a.vehGoal = null; a._goal = null; } }
+          if (d < 4.4 && G.vehBoardable(gv) && Math.abs(a.pos.y - padY) < 1.8 && !inCombat && !this.frozenAI) { if (this.enterVehicle(a, gv)) { a.vehGoal = null; a._goal = null; } }   // 第 124 批：人机登车判定 3.4→4.4（实体车身阻挡半径）
         } else if (this.time >= (a.vehCheckT || 0) && this.time >= (a.vehCd || 0) && !this.frozenAI) {
           a.vehCheckT = this.time + rnd(1.0, 2.0);
           if (Math.random() < 0.62) {
@@ -1696,6 +1710,9 @@ Object.assign(Game, {
       v.mainCd = Math.max(0, (v.mainCd || 0) - dt);
       v.mgCd = Math.max(0, (v.mgCd || 0) - dt);
       v.hellfireCd = Math.max(0, (v.hellfireCd || 0) - dt);
+      // 第 124 批：火箭巢弹舱冷却 / 换弹计时（打空后 4 秒回满 12 发）
+      v.rkCd = Math.max(0, (v.rkCd || 0) - dt);
+      if (v.rkReload > 0) { v.rkReload -= dt; if (v.rkReload <= 0) { v.rkReload = 0; v.rkAmmo = G.ROCKET_POD ? G.ROCKET_POD.mag : 12; } }
       if (v.driver && (!v.driver.alive || v.driver.vehicle !== v)) v.driver = null;
       const drv = v.driver;
       const pd2 = p ? dist2(p.pos.x, p.pos.z, v.pos.x, v.pos.z) : 1e9;

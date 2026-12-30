@@ -196,7 +196,7 @@ async function run(tag, cfg) {
       clear(); v.fireCd=0; v.mainCd=0; v.hellfireCd=0;
       // 2 号火箭弹
       K('keydown','Digit2'); K('keyup','Digit2'); out.sel2=v.selWeapon; g.vehicleFire(v,p,false);
-      out.s2={n:g.vehShots.length, kind:g.vehShots[0]&&g.vehShots[0].kind, dmg:g.vehShots[0]&&g.vehShots[0].dmg, splash:g.vehShots[0]&&g.vehShots[0].splash, fcd:+v.fireCd.toFixed(2), main:+v.mainCd.toFixed(2), hf:+v.hellfireCd.toFixed(2)};
+      out.s2={n:g.vehShots.length, kind:g.vehShots[0]&&g.vehShots[0].kind, dmg:g.vehShots[0]&&g.vehShots[0].dmg, splash:g.vehShots[0]&&g.vehShots[0].splash, fcd:+v.fireCd.toFixed(2), main:+v.mainCd.toFixed(2), hf:+v.hellfireCd.toFixed(2), rk:+((v.rkCd||0)).toFixed(2), ammo:v.rkAmmo};
       clear(); v.fireCd=0; v.mainCd=0; v.hellfireCd=0;
       // 3 号地狱火：先瞄准
       K('keydown','Digit3'); K('keyup','Digit3'); out.sel3=v.selWeapon;
@@ -249,8 +249,8 @@ async function run(tag, cfg) {
     chk(tag + ' AH-64 武装直升机装甲保持 900 / 900（非地面载具不加倍），默认 1 号机炮', hl.entered && hl.hp0.hp === 900 && hl.hp0.max === 900 && hl.sel === 1, hl.hp0);
     chk(tag + ' 直升机 1 号机炮：racer / 22 伤害，只消耗机炮冷却（火箭/地狱火冷却保持 0）',
       hl.s1.n === 1 && hl.s1.kind === 'racer' && hl.s1.dmg === 22 && hl.s1.fcd > 0.09 && hl.s1.main === 0 && hl.s1.hf === 0, hl.s1);
-    chk(tag + ' 直升机 2 号键切换火箭弹：rocket / 95 伤害 / 4.6 溅射，只消耗火箭冷却 mainCd（机炮/地狱火不受影响）',
-      hl.sel2 === 2 && hl.s2.n === 1 && hl.s2.kind === 'rocket' && hl.s2.dmg === 95 && hl.s2.splash === 4.6 && hl.s2.main > 2.5 && hl.s2.fcd === 0 && hl.s2.hf === 0, hl.s2);
+    chk(tag + ' 直升机 2 号键切换火箭弹：rocket / 95 伤害 / 4.6 溅射，第 124 批改为火箭巢连发：消耗 rkCd 0.2s 且弹舱 12→11（机炮/地狱火不受影响）',
+      hl.sel2 === 2 && hl.s2.n === 1 && hl.s2.kind === 'rocket' && hl.s2.dmg === 95 && hl.s2.splash === 4.6 && hl.s2.rk > 0.15 && hl.s2.rk <= 0.2 && hl.s2.ammo === 11 && hl.s2.main === 0 && hl.s2.fcd === 0 && hl.s2.hf === 0, hl.s2);
     chk(tag + ' 直升机 3 号键切换地狱火导弹：对正前方敌方步战车自动锁定，0.2s 进度 36%、0.4s 未锁定、0.6s 锁定（目标=敌方 CV-90）',
       hl.sel3 === 3 && hl.l0.hasT && !hl.l0.locked && hl.l1.prog > 0.3 && hl.l1.prog < 0.5 && hl.l1.locked === false && hl.l2.locked === false && hl.l3.locked === true && hl.l3.type === 'veh' && hl.l3.isTv === true && Math.abs(hl.l3.prog - 1) < 1e-6, { l0: hl.l0, l1: hl.l1, l2: hl.l2, l3: hl.l3 });
     chk(tag + ' 锁定信息 heliLockInfo：名称「敌方 CV-90 步战车」、locked=true、kind=veh、active=true',

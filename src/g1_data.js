@@ -3616,13 +3616,15 @@ G.weaponCanDamageArmor = function (w) { return !!(w && (w.rocket || w.cls === '�
 G.VEH_WEAPONS = {
   tank: [{ slot: 1, name: '120mm 主炮', short: '主炮' }, { slot: 2, name: '12.7mm 同轴机枪', short: '机枪' }],
   ifv:  [{ slot: 1, name: '40mm 主炮', short: '主炮' }, { slot: 2, name: '7.62mm 同轴机枪', short: '机枪' }],
-  heli: [{ slot: 1, name: '30mm 机炮', short: '机炮' }, { slot: 2, name: '火箭弹', short: '火箭弹' }, { slot: 3, name: 'AGM-114 地狱火导弹', short: '地狱火', lock: true }],
+  heli: [{ slot: 1, name: '30mm 机炮', short: '机炮' }, { slot: 2, name: '火箭弹 · 连发 12 发（300发/分）', short: '火箭弹' }, { slot: 3, name: 'AGM-114 地狱火导弹', short: '地狱火', lock: true }],
   jeep: [{ slot: 1, name: '12.7mm 重机枪', short: '机枪' }],
   mlrs: [{ slot: 1, name: '多管火箭齐射', short: '火箭齐射' }],
   apc:  [{ slot: 1, name: '30mm 机关炮', short: '机关炮' }, { slot: 2, name: '7.62mm 并列机枪', short: '机枪' }],
   spaa: [{ slot: 1, name: '双联 35mm 高射炮', short: '高炮' }, { slot: 2, name: '近炸防空导弹', short: '防空弹' }],
-  jet:  [{ slot: 1, name: '30mm 转管机炮', short: '机炮' }, { slot: 2, name: '空对地火箭弹', short: '火箭弹' }, { slot: 3, name: '空射地狱火导弹', short: '地狱火', lock: true }]
+  jet:  [{ slot: 1, name: '30mm 转管机炮', short: '机炮' }, { slot: 2, name: '空对地火箭弹 · 连发 12 发（300发/分）', short: '火箭弹' }, { slot: 3, name: '空射地狱火导弹', short: '地狱火', lock: true }]
 };
+/* 第 124 批：直升机 / 战机 2 号键火箭巢 —— 左键按住连发，每舱 12 发、300 发/分（0.2s 一发）、打空换弹 4 秒 */
+G.ROCKET_POD = { mag: 12, interval: 0.2, reload: 4, rpm: 300 };
 /* 第 85 批：五类载具各自的引擎循环 / 开火 / 火箭音效表（每个载具的音效名互不相同，sfx 内为它们写了专属合成音色） */
 G.VEH_SFX = {
   tank: { engine: 'vehEngineTank', engineT: 0.34, fire: 'vehTankFire', mg: 'vehTankMg' },
