@@ -14,9 +14,9 @@ const J = s => JSON.parse(s);
 let pass = 0, fail = 0; const fails = [];
 const chk = (n, ok, info) => { console.log((ok ? '  PASS ' : '  FAIL ') + n + (ok ? '' : ' :: ' + JSON.stringify(info).slice(0, 1800))); if (ok) pass++; else { fail++; fails.push(n); } };
 
-chk('源码：大厅主按钮新增 btnLadder（位于训练场与排行榜之间），排行榜双列宽，天梯样式与 openLadder/天梯匹配齐全',
+chk('源码：大厅主按钮新增 btnLadder（位于训练场与排行榜之间），排行榜等宽，天梯样式与 openLadder/天梯匹配齐全',
   /id="btnQuick"[\s\S]*?id="btnRanked"[\s\S]*?id="btnTrain"[\s\S]*?id="btnLadder"[\s\S]*?id="btnBoards"[\s\S]*?id="btnDaily"/.test(HTML)
-  && /class="btn ghost wide2" id="btnBoards"/.test(HTML) && /\.mBtns \.wide2\{grid-column:span 2\}/.test(HTML)
+  && /class="btn ghost" id="btnBoards"/.test(HTML) && !/wide2/.test(HTML)
   && /\.ladHero\{/.test(HTML) && /\.ladBoard\{/.test(HTML) && /openLadder\(\)/.test(HTML) && /opts\.ladder/.test(HTML));
 
 async function run(tag, cfg) {
@@ -36,10 +36,10 @@ async function run(tag, cfg) {
       const ids=[...document.querySelectorAll('.mBtns .btn')].map(x=>x.id);
       const rs=Object.fromEntries(ids.map(id=>[id,rect(document.getElementById(id))]));
       const lb=document.getElementById('btnLadder'), small=(lb.querySelector('small')||{}).innerText||'';
-      return {ids, rs, vis:ids.every(id=>vis(document.getElementById(id))), inView:ids.every(id=>{const r=rs[id];return r.l>=0&&r.t>=0&&r.r<=innerWidth+1&&r.b<=innerHeight+1;}), small, title:lb.title, merged:Math.abs(rs.btnRanked.t-rs.btnTrain.t)<2&&Math.abs(rs.btnTrain.t-rs.btnLadder.t)<2&&Math.abs(rs.btnBoards.t-rs.btnDaily.t)<2&&rs.btnBoards.t>rs.btnRanked.t+10, boardsWide:rs.btnBoards.w>=rs.btnDaily.w*1.8-6, vw:innerWidth, vh:innerHeight};
+      return {ids, rs, vis:ids.every(id=>vis(document.getElementById(id))), inView:ids.every(id=>{const r=rs[id];return r.l>=0&&r.t>=0&&r.r<=innerWidth+1&&r.b<=innerHeight+1;}), small, title:lb.title, merged:Math.abs(rs.btnRanked.t-rs.btnTrain.t)<2&&Math.abs(rs.btnTrain.t-rs.btnLadder.t)<2&&Math.abs(rs.btnBoards.t-rs.btnDaily.t)<2&&rs.btnBoards.t>rs.btnRanked.t+10, boardsUniform:Math.abs(rs.btnBoards.w-rs.btnDaily.w)<=1 && Math.abs(rs.btnBoards.w-rs.btnRanked.w)<=1 && Math.abs(rs.btnBoards.w-rs.btnLadder.w)<=1, vw:innerWidth, vh:innerHeight};
     })())`));
-    chk(tag + ' 大厅主按钮顺序与双列布局：快速匹配 / 排位赛 / 训练场 / 天梯 / 排行榜 / 每日任务，全部可见无溢出（' + lob.vw + '×' + lob.vh + '）',
-      lob.ids.join(',') === 'btnQuick,btnRanked,btnTrain,btnLadder,btnBoards,btnDaily' && lob.vis && lob.inView && lob.merged && lob.boardsWide, lodFilter(lob));
+    chk(tag + ' 大厅主按钮顺序与等宽布局：快速匹配 / 排位赛 / 训练场 / 天梯 / 排行榜 / 每日任务，排行榜不再双列拉长，全部可见无溢出（' + lob.vw + '×' + lob.vh + '）',
+      lob.ids.join(',') === 'btnQuick,btnRanked,btnTrain,btnLadder,btnBoards,btnDaily' && lob.vis && lob.inView && lob.merged && lob.boardsUniform, lodFilter(lob));
     chk(tag + ' 天梯按钮徽标显示青铜 III（0 RP）', /青铜 III/.test(lob.small) && /天梯/.test(lob.title), lob);
 
     // 设置测试存档：黄金 I / 1860 RP，12 场 7 胜，含 2 条最近排位战绩
