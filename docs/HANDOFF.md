@@ -2,6 +2,17 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.20 / 第 114 批（随机强化养成彻底删除）— 2026-12-30
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.20 / 第 114 批（v94 经济/养成精简）/ package 94.20.0**（基于 v94.19 `dd93677`；分支 `feat/v94.20-remove-meta`，提交 `e7c5176`，tag `v94.20`） |
+| 删除范围 | `g1_data.js`：`META_UPS`/`BOT_META_POOL` 清空（长度 0）；`applyMetaToRaw` 恒等返回、`rollBotMeta` 返回 null、`metaAllMaxed` 恒真、`metaWeaponMul/metaDistMul/metaDistArmorMul/metaLowHpMul` 恒返回 1；默认存档移除 `meta`；旧档 `meta` 按每级 80 CP 折算后删除；`G.scrubMetaLogs` 清洗 `crateLog/crateLast/draw.log/draw.last/sign.log/daily.items` 中「强化养成/引擎调校」等旧条目；云存档合并 `mergeSaves` 丢弃 `meta/credits`，`applySave` 调用 `scrubMetaLogs`。`g3_actors.js`：`applyMeta/growBotMeta/tickBotMetaGrow` 置空，`calcRawMods` 不再读取 `S.meta/metaLv`。`g4_game.js`：人机不再 `rollBotMeta`，删除每 3 杀随机成长与爆炸强化倍率。`g5_ui.js`：删除 `buyMeta` 处理器与 76 项升级列表，`openMeta` 仅显示已删除提示；抽奖/军需箱/通行证/签到文案移除强化养成。 |
+| 奖励替换 | 通行证 5 级倍数 `gem` → CP；满级额外奖励 `gem` → CP；抽奖删除强化直升两档；军需箱删除 `metaP` 与满级加成，首项固定「CP 点数」；每月签到第 5/12/18/31 天改为 CP +58/+78/+108/+168（不重复图标）；`applyReward` 的 `meta` 项折算每级 80 CP。成就 `n_meta3` 改为「金库大亨：累计获得 5000 CP 点数」（保留 id 兼容旧档）。 |
+| 测试适配 | 重写 `t114_batch64.mjs` 为删除验证（6/0）；`t155_batch104.mjs` 强化块改断言删除/折算 CP（26/0）；`t115_batch65.mjs` 第 31 天改 CP +168 并修正 4 个不重复图标（26/0）；`check.sh` 通过。 |
+| 构建 / 发布 | 产物 **3,011,005 字节**，sha256 `9a45ec0014aa16bb13305ddf558b7116843dc4c4c3c8bfbe2205d3fb9371b940`；package `94.20.0`；tag `v94.20`；GitHub Release `v94.20`；线上 app `app_17mdm67kryn` release `7724910039694380008` finished（覆盖在 v94.19 之上）。 |
+| 交接注意 | 不要再恢复 `S.meta`、`META_UPS` 条目或 `kind:'meta'` 奖励；如新增旧档清理必须在 `loadSave` 与 `ACC.applySave` 同时走 `G.scrubMetaLogs`；`n_meta3` id 已改为 CP 成就不可复用旧含义。 |
+
 ## 0. v94.19 / 第 113 批（爆破组 1+5 双槽 + 彻底删除海克斯 + 雪地压暗 + 人机随机技能）— 2026-12-29
 
 | 项目 | 值 |
