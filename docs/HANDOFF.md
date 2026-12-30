@@ -2,6 +2,19 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.21 / 第 115 批（人机拟人随机路线 + 10 个新技能 + YSM 角色 / Polygon 场景 / 轻量 PBR）— 2026-12-30
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.21 / 第 115 批 / package 94.21.0**（基于 v94.20 `5e8a526`；分支 `feat/v94.21-batch115`，提交 `3d517a3`，tag `v94.21`） |
+| 人机拟人行为 | `g3_actors.js` 构造新增 `_route/_routeT/_holdT/_planT/_humanPlan`；非交战寻路时每 2.8~6.2 秒随机决定「直达 / 侧翼绕行（垂直偏移 3~8m 可达点）/ 停步观察（0.35~0.9s 左右扫视）/ 目标附近随机路点（`g.jitterNear` 4.5~9m）」，到达临时路点后自动回归主目标；原有压进/包抄/假撤退/残血脱战/打针/投掷决策保留。 |
+| 新增 10 技能 | `g1_data.js GS_SKILLS` 扩为 16 个：蓝 6（新增 `sprint` 疾跑强化冲刺 +15%、`scavenger` 弹药搜集备弹 +25%、`thrower` 投掷专家冷却 -35%、`medic` 战地急救打针 -35%）、绿 5（`blastarmor` 防爆装甲爆炸 -35%、`evade` 灵巧闪避近战 -40%、`resilient` 坚韧残血减伤 25%）、红 5（`headhunter` 爆头专家 +25%、`closerange` 近距 ≤10m +20%、`firerate` 急速连射射速 +12%）。`G.skillAmmoMul` 接入 setWeapon/equipSlot/respawnFull；`g3/g4` 接入移速/冷却/打针/减伤/伤害/射速/备弹；玩家与人机共用 `G.playerSkillOn`。 |
+| YSM 角色 | `g2_world.js buildOperator` 头部组 `scale 1.22 / y 1.74`（方块大头比例），主模型与低模 rig 均标 `userData.style='ysm'`；`G.ART_STYLE` 标记 ysm / polygon / lightweight-pbr。 |
+| Polygon + 轻量 PBR | `pixelSet` 4 张分区贴图材质改为 `MeshStandardMaterial`（metal/vehicle/panel roughness .50 metalness .18；其他 roughness .88 metalness .03，全部 `flatShading:true` 并标 `__pbr/__poly`）；地面 `gMat` 改 Standard（roughness .94 metalness .02）；灯光沿用原三路，无额外后处理/着色器开销。 |
+| 验证 | 新增 `t165_batch115.mjs` 8/0（风格标记/技能 16 个/新技能挂载/YSM 头比/PBR 材质 flatShading/人机路线运行/截图无错误）；回归 t162 27/0、t164 27/0、t155 26/0、t128 50/0、t159 8/0、t122 15/0、t114 6/0；`check.sh` 通过；未发现失败，无需回退。 |
+| 构建 / 发布 | 产物 **3,017,377 字节**，sha256 `ab233038b4951894ce1dfc614274941a5105b3b67a9796c08de3b676dcc8a995`；package `94.21.0`；tag `v94.21`；线上 app `app_17mdm67kryn` release `7724922124699192623` finished。 |
+| 交接注意 | 场景材质已是 StandardMaterial，`pixelizeGroup` 仍只扫描 Lambert 装饰件；若继续改材质注意 t159 霓虹计数/ t128 低模 Lambert 断言；人机路线 `_route` 只在非交战期生效，交战中仍用 `_tacMode`；新增技能必须同步 `GS_SKILLS` 并由 `playerSkillOn` 接入，t164 已改为动态读取全部技能 ID。 |
+
 ## 0. v94.20 / 第 114 批（随机强化养成彻底删除）— 2026-12-30
 
 | 项目 | 值 |
