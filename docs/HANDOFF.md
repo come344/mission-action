@@ -9,7 +9,7 @@
 | 批次 / 版本 | **v94.26 / 第 120 批 / package 94.26.0**（基于 v94.25 `196bcdb`；分支 `feat/v94.23-ladder`） |
 | 改动 | 部署页「对局难度」5 个横排按钮（新兵/老兵/精英/噩梦/混合）合并为一个下拉框 `#diffSelect`（`.dpDropWrap` + `.dpSelect` 深色样式，右侧 ▾ 箭头）；选项只有名称，**不显示经验倍率**；选择后 `deploy.diff` 0–4 / 经验倍率 / 混合逻辑不变；排位/天梯仍然隐藏整个下拉框与标题（`#diffDrop` / `#diffTitle`）；参战名单保持原样不显示单个 AI 难度。 |
 | 测试 | 更新 `t168_batch118_mix_diff.mjs`：源码检查 `#diffSelect` 与 `value="4">混合</option>`、选项文本为「新兵,老兵,精英,噩梦,混合」且不含「经验」、change 事件选混合后 `diff=4` 且标签「混合难度」；双端 **15/0**。更新 `t153_batch102.mjs` 排位隐藏断言改查 `#diffDrop`/`#diffTitle`，**14/0**；回归 `t146` 36/0、`t167` 25/0。 |
-| 构建 / 发布 | 产物 **3,033,718 字节**，sha256 `5c56854491aef82dc38d1006d6cf6cc78978a942f9e02f2967cce3673d1b55f2`；release 待回填。 |
+| 构建 / 发布 | 产物 **3,033,718 字节**，sha256 `5c56854491aef82dc38d1006d6cf6cc78978a942f9e02f2967cce3673d1b55f2`；release `7725004952519478214` 已 finished；线上地址 https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn。 |
 | 交接注意 | 难度下拉项不得再拼「经验 ×…」（用户明确要求经验倍率不显示）；`#diffChips` 已移除，改查 `#diffSelect` / `#diffDrop`。 |
 
 ## 0. v94.25 / 第 119 批（大厅排行榜按钮等宽）— 2026-12-30
