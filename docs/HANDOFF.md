@@ -2,6 +2,17 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.22 / 第 116 批（TaCZ 风格枪械 + 全面检查）— 2026-12-30
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.22 / 第 116 批 / package 94.22.0**（基于 v94.21 `1e0ce4a`；分支 `feat/v94.22-batch116`，提交 `a393497`，tag `v94.22`） |
+| TaCZ 枪械材质 | `g2_world.js skinMats` 改为 `MeshStandardMaterial`：body roughness .62 metalness .18；sec .74/.12；metal .26/.84；acc .38/.55 + 自发光；glow 保留 Basic；皮肤动态仍走原有 emissive 呼吸。 |
+| TaCZ 细节层 | `buildGun` 在 `applyWeaponVariant` 前追加：通用枪械顶部皮卡汀尼导轨齿（6~12 个）、机匣四角销钉、右侧拉机柄杆+柄头、侧导轨战术盒、枪托缓冲垫、快慢机旋钮；手枪 5 条套筒防滑纹 + 外露机柄；火箭筒前箍/导轨块。全部 `add()` 后由 `mergeGunParts` 按材质合批；`g.userData.style='tacz'`，`G.ART_STYLE.guns='tacz'`。 |
+| 全面检查 | 新增 `t166_batch116.mjs` 6/0（风格标记、PBR 材质、289 把非近战全构建、第一人称枪模）；t109 36/0、t110 24/0、t116 21/0、t165 8/0；更新 t106/t112 过期 7 标签断言为 10 标签（含 skillB/G/R）后 t106 37/0、t112 52/0；此前 t114/t122/t128/t155/t159/t162/t164 均通过；`check.sh` 通过。 |
+| 构建 / 发布 | 产物 **3,019,518 字节**，sha256 `32afac366abebb96786258a584d2be11a19a8d0df0ba61daf5fae0318a77ceca`；package `94.22.0`；tag `v94.22`；线上 app `app_17mdm67kryn` release `7724931337710374171` finished。 |
+| 交接注意 | 枪械现在全部为 `MeshStandardMaterial`，不要回退 Lambert；`t110` 依赖 `userData.variant/variantCode + tris` 唯一；新增枪械细节必须在 `applyWeaponVariant` 前用 `add()` 添加以保证合批；`t106/t112` 已同步 10 标签。 |
+
 ## 0. v94.21 / 第 115 批（人机拟人随机路线 + 10 个新技能 + YSM 角色 / Polygon 场景 / 轻量 PBR）— 2026-12-30
 
 | 项目 | 值 |
