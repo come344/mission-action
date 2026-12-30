@@ -49,8 +49,8 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
       G.S.rp = 3000;
       const ui = G.UI;
       ui.openDeploy(null, { ranked: true });
-      const chips = ui.$('diffChips');
-      const title = chips ? chips.previousElementSibling : null;
+      const chips = ui.$('diffDrop');
+      const title = ui.$('diffTitle');
       out.chipsHidden = chips ? chips.style.display === 'none' : false;
       out.titleHidden = title ? title.style.display === 'none' : false;
       out.tag = ui.$('dpDiffTag').textContent;

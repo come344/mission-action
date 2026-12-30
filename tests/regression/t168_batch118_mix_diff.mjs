@@ -16,7 +16,7 @@ const chk = (n, ok, info) => { console.log((ok ? '  PASS ' : '  FAIL ') + n + (o
 
 chk('源码：混合难度对象/平衡分配袋/部署页第 5 档「混合」齐全，参战名单 row 模板不输出难度标签',
   /const DIFF_MIX = \{ id: 'mixed', name: '混合'/.test(HTML) && /function mixDiffBag\(n\)/.test(HTML) && /G\.mixDiffBag = mixDiffBag/.test(HTML)
-  && /data-diff="4"/.test(HTML) && /<b>混合<\/b><span>经验 ×1\.2<\/span>/.test(HTML)
+  && /id="diffSelect"/.test(HTML) && /value="4">混合<\/option>/.test(HTML) && !/经验 ×\$\{f\.xp/.test(HTML)
   && /let mixDiff = \(this\.cfg\.diff === 4 && !this\.cfg\.ranked && G\.DIFF_MIX\)/.test(HTML)
   && /const _takeMix = team =>/.test(HTML) && /this\.mixDiff \? choice\(DIFFS\)/.test(HTML)
   && !/class="roster[\s\S]{0,600}skill\.name/.test(HTML));
@@ -34,21 +34,21 @@ async function run(tag, cfg) {
     // 打开快速匹配部署页
     await ev(`document.getElementById('btnQuick').click()`); await wait(260);
     const chips = J(await ev(`JSON.stringify((()=>{
-      const cs=[...document.querySelectorAll('#diffChips .chip')];
-      return {screen:G.UI.screen, n:cs.length, texts:cs.map(x=>x.innerText.replace(/\\s+/g,' ').trim()), vals:cs.map(x=>x.dataset.diff), on:cs.filter(x=>x.classList.contains('on')).map(x=>x.textContent)};
+      const sel=document.getElementById('diffSelect'); const os=sel?[...sel.options]:[];
+      return {screen:G.UI.screen, n:os.length, texts:os.map(x=>x.textContent.trim()), vals:os.map(x=>x.value), on:sel?sel.value:'', tag:'select'};
     })())`));
-    chk(tag + ' 部署页难度条 5 档：新兵 / 老兵 / 精英 / 噩梦 / 混合（经验 ×1.2）', chips.screen === 'deploy' && chips.n === 5 && chips.vals.join(',') === '0,1,2,3,4' && /混合/.test(chips.texts[4]) && /经验 ×1\.2/.test(chips.texts[4]), chips);
+    chk(tag + ' 部署页难度下拉框 5 档：新兵 / 老兵 / 精英 / 噩梦 / 混合，选项不显示经验倍率', chips.screen === 'deploy' && chips.n === 5 && chips.vals.join(',') === '0,1,2,3,4' && chips.texts.join(',') === '新兵,老兵,精英,噩梦,混合' && !/经验/.test(chips.texts.join('')) && chips.tag === 'select', chips);
 
     // 选混合 → 标签/名单不暴露单个 AI 难度
-    await ev(`document.querySelector('#diffChips .chip[data-diff="4"]').click()`); await wait(180);
+    await ev(`(()=>{const s=document.getElementById('diffSelect'); s.value='4'; s.dispatchEvent(new Event('change',{bubbles:true}));})()`); await wait(180);
     const dep = J(await ev(`JSON.stringify((()=>{
       const ally=document.getElementById('dpTeamsAlly'), foe=document.getElementById('dpTeamsFoe');
       const txt=(ally.innerText+'\\n'+foe.innerText), rows=ally.querySelectorAll('.roster').length+foe.querySelectorAll('.roster').length;
-      const on=[...document.querySelectorAll('#diffChips .chip.on')].map(x=>x.dataset.diff).join(',');
-      return {diff:G.UI.deploy.diff, on, tag:document.getElementById('dpDiffTag').innerText, rows, txt,
+      const sel=document.getElementById('diffSelect');
+      return {diff:G.UI.deploy.diff, on:sel?sel.value:'', tag:document.getElementById('dpDiffTag').innerText, rows, txt,
         leak:/新兵|老兵|精英|噩梦|BOT\\s*(I|II|III|IV)/.test(txt), ally:(ally.innerText||''), foe:(foe.innerText||'')};
     })())`));
-    chk(tag + ' 选「混合」：部署页难度标签显示「混合难度」，难度高亮仅第 5 档，参战名单 8 人不出现任何新兵/老兵/精英/噩梦/BOT 标签',
+    chk(tag + ' 选「混合」：部署页难度标签显示「混合难度」，下拉框选中第 5 档，参战名单 8 人不出现任何新兵/老兵/精英/噩梦/BOT 标签',
       dep.diff === 4 && dep.on === '4' && dep.tag === '混合难度' && dep.rows === 8 && !dep.leak, dep);
     await b.shot(DIR + 't168_mix_deploy_' + (cfg.m ? 'mobile' : 'desktop') + '.png');
 

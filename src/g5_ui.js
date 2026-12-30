@@ -911,13 +911,18 @@ const UI = G.UI = {
     this.$('modeChips').innerHTML = modes.map(m => `<button class="chip${m.id === d.mode ? ' on' : ''}" data-mode="${m.id}"><b>${m.name}</b><span>${m.short} · ${subOf(m)}</span></button>`).join('');
     const mapList = d.mode === 'armor' ? MAPS.filter(m => ARMOR_MAPS.includes(m.id)) : (d.mode === 'war' ? MAPS.filter(m => WAR_MAPS.includes(m.id)) : G.STD_MAPS);
     this.$('mapChips').innerHTML = mapList.map(m => `<button class="chip${m.id === d.mapId ? ' on' : ''}" data-map="${m.id}"><b>${m.name}</b><span>${m.sub.split(' · ')[0]}</span></button>`).join('');
-    this.$('diffChips').innerHTML = DIFFS.map((f, i) => `<button class="chip${i === d.diff ? ' on' : ''}" data-diff="${i}"><b>${f.name}</b><span>经验 ×${f.xp.toFixed(1)}</span></button>`).join('') + (d.ranked ? '' : `<button class="chip${d.diff === 4 ? ' on' : ''}" data-diff="4"><b>混合</b><span>经验 ×1.2</span></button>`);
+    // 第 120 批：难度档位合并为下拉框（新兵 / 老兵 / 精英 / 噩梦 / 混合），下拉项不显示经验倍率
+    const diffSel = this.$('diffSelect');
+    if (diffSel) {
+      diffSel.innerHTML = DIFFS.map((f, i) => `<option value="${i}">${f.name}</option>`).join('') + (d.ranked ? '' : `<option value="4">混合</option>`);
+      diffSel.value = String(d.diff);
+    }
     // 第 102 批：排位不展示可选择的难度档位，避免暴露内部对手强度
-    const diffChips = this.$('diffChips');
-    if (diffChips) {
-      const diffTitle = diffChips.previousElementSibling;
-      diffChips.style.display = d.ranked ? 'none' : '';
-      if (diffTitle && diffTitle.classList.contains('secTitle')) diffTitle.style.display = d.ranked ? 'none' : '';
+    const diffDrop = this.$('diffDrop');
+    if (diffDrop) {
+      const diffTitle = this.$('diffTitle');
+      diffDrop.style.display = d.ranked ? 'none' : '';
+      if (diffTitle) diffTitle.style.display = d.ranked ? 'none' : '';
     }
   },
   bindChips() {
@@ -935,9 +940,10 @@ const UI = G.UI = {
       const b = e.target.closest('.chip'); if (!b || b.dataset.map === self.deploy.mapId) return;
       sfx('ui'); self.deploy.mapId = b.dataset.map; Game.roster = null; self.buildDeployChips(); self.refreshDeploy();
     });
-    this.$('diffChips').addEventListener('click', e => {
-      const b = e.target.closest('.chip'); if (!b || self.deploy.ranked) return;
-      sfx('ui'); self.deploy.diff = parseInt(b.dataset.diff, 10); Game.roster = null; self.buildDeployChips(); self.refreshDeploy();
+    const diffSel = this.$('diffSelect');
+    if (diffSel) diffSel.addEventListener('change', () => {
+      if (self.deploy.ranked) return;
+      sfx('ui'); self.deploy.diff = parseInt(diffSel.value, 10); Game.roster = null; self.refreshDeploy();
     });
   },
   refreshDeploy() {

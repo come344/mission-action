@@ -146,6 +146,11 @@ h1,h2,h3,h4{font-weight:900;letter-spacing:.02em}
 .chip.on{background:linear-gradient(180deg,rgba(255,143,60,.92),rgba(224,110,32,.92));color:#0b0e11;border-color:var(--or)}
 .chip.on span{color:rgba(10,14,17,.72)}
 .chip.lock{opacity:.42}
+.dpDropWrap{position:relative;display:block;width:100%;max-width:320px;pointer-events:auto}
+.dpDropWrap::after{content:"▾";position:absolute;right:12px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--or2);font-size:12px;line-height:1}
+.dpSelect{width:100%;font-family:inherit;font-size:12px;font-weight:800;letter-spacing:.04em;color:#e8f1f9;background:linear-gradient(180deg,rgba(19,27,35,.96),rgba(11,17,23,.96));border:1px solid var(--line);border-left:3px solid var(--or);padding:9px 30px 9px 11px;cursor:pointer;appearance:none;-webkit-appearance:none;outline:none;touch-action:manipulation}
+.dpSelect:focus{border-color:var(--or)}
+.dpSelect option{background:#0e161d;color:#e8f1f9}
 .dpTeams{flex:1;min-height:0;display:flex;gap:8px}
 .teamCol{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0}
 .teamCol>h4{font-size:11px;letter-spacing:.12em;display:flex;justify-content:space-between}
