@@ -60,7 +60,7 @@ try {
     return out;
   })())`));
   chk('场景 Polygon + 轻量 PBR：地图结构材质为 MeshStandardMaterial 且开启 flatShading（含 __pbr 标记）',
-    battle.mat.std > 60 && battle.mat.flat >= battle.mat.std - 2 && battle.mat.pbr > 40, battle.mat);
+    battle.mat.std >= battle.mat.pbr && battle.mat.flat >= battle.mat.pbr - 2 && battle.mat.pbr > 40, battle.mat);
   await b.wait(1500);
   const rt = J(await ev(`JSON.stringify((()=>{
     const g = G.Game; const bots = g.actors.filter(a => a.isBot);

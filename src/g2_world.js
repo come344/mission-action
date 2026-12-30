@@ -23,7 +23,7 @@ function mat(color, opt) {
   return MATC[key];
 }
 G.mat = mat;
-G.ART_STYLE = { characters: 'ysm', scenes: 'polygon', lighting: 'lightweight-pbr', version: 'v95' };   // 第 115 批美术风格标记
+G.ART_STYLE = { characters: 'ysm', scenes: 'polygon', lighting: 'lightweight-pbr', guns: 'tacz', version: 'v96' };   // 第 115/116 批美术风格标记
 
 /* ============================================================
  * 第 13 批：像素方块风材质系统（参考《像素射击》《迷你世界》）
@@ -4011,13 +4011,14 @@ function skinTexture(sk) {
 const SKIN_ANIMS = [];   // 第 25 批：动态皮肤材质表（同一皮肤共享材质，全场同步流光 / 呼吸 / 脉冲）
 function skinMats(sk) {
   let m = SKIN_MATS.get(sk.id); if (m) return m;
-  const bodyMat = new THREE.MeshLambertMaterial({ map: skinTexture(sk) });
+  // 第 116 批：TaCZ 风格枪械 PBR 材质（哑光聚合物机匣 / 枪托、钢制枪管与导轨、阳极氧化点缀）
+  const bodyMat = new THREE.MeshStandardMaterial({ map: skinTexture(sk), roughness: 0.62, metalness: 0.18 });
   if (sk.dyn) { bodyMat.emissive = new THREE.Color(sk.d); bodyMat.emissiveIntensity = 0.16; }   // 动态皮肤：枪身自发光呼吸 + 贴图流动
   m = {
     body: bodyMat,
-    sec: new THREE.MeshLambertMaterial({ color: sk.b }),
-    metal: new THREE.MeshLambertMaterial({ color: sk.c }),
-    acc: new THREE.MeshLambertMaterial({ color: sk.d, emissive: sk.d, emissiveIntensity: sk.anime ? 0.5 : 0.24 }),
+    sec: new THREE.MeshStandardMaterial({ color: sk.b, roughness: 0.74, metalness: 0.12 }),
+    metal: new THREE.MeshStandardMaterial({ color: sk.c, roughness: 0.26, metalness: 0.84 }),
+    acc: new THREE.MeshStandardMaterial({ color: sk.d, emissive: sk.d, emissiveIntensity: sk.anime ? 0.5 : 0.24, roughness: 0.38, metalness: 0.55 }),
     glow: new THREE.MeshBasicMaterial({ color: sk.d })
   };
   if (sk.dyn) SKIN_ANIMS.push({ sk, m });
@@ -4596,6 +4597,25 @@ function buildGun(wid, skinArg, opticId, attsArg) {
   g.userData.optic = opId;
   g.userData.mag = mag;
   g.userData.skin = skin.id;
+  g.userData.style = 'tacz';   // 第 116 批：TaCZ 风格现代战术枪械
+  // 第 116 批：TaCZ 风格现代战术细节层（顶部导轨齿 / 机匣销钉 / 拉机柄 / 快慢机 / 枪托缓冲垫 / 侧导轨战术盒）
+  if (cls === '手枪') {
+    for (let i = 0; i < 5; i++) add(g, accM, 0.006, 0.012, 0.012, 0, 0.042, -len * 0.36 + i * 0.026);   // 套筒防滑纹
+    add(g, metal, 0.014, 0.014, 0.04, wide * 0.5 + 0.006, 0.022, -len * 0.12);                         // 外露击锤/机柄
+  } else if (cls === '火箭筒') {
+    add(g, metal, 0.03, 0.03, 0.12, 0, topY + 0.05, -len * 0.12);
+    add(g, accM, 0.04, 0.02, 0.04, 0, topY + 0.045, len * 0.22);                                       // 发射筒后箍
+  } else {
+    const rA = -len * 0.30, rB = len * 0.18, rn = Math.max(6, Math.min(12, Math.round((rB - rA) / 0.045)));
+    for (let i = 0; i < rn; i++) add(g, metal, 0.036, 0.007, 0.021, 0, topY + 0.014, rA + (rB - rA) * (i / (rn - 1)));   // 皮卡汀尼导轨齿
+    for (const zz of [-0.075, 0.055]) for (const sx of [-1, 1]) add(g, accM, 0.006, 0.011, 0.011, sx * (wide * 0.5 + 0.002), 0.006, zz * len);   // 机匣销钉
+    add(g, metal, 0.014, 0.014, 0.052, wide * 0.5 + 0.012, 0.016, -len * 0.15);                          // 拉机柄杆
+    add(g, accM, 0.022, 0.022, 0.018, wide * 0.5 + 0.038, 0.016, -len * 0.15);                           // 拉机柄头
+    add(g, secM, 0.02, 0.02, 0.062, wide * 0.5 + 0.012, -0.014, -len * 0.24);                           // 侧导轨战术盒
+    add(g, accM, 0.012, 0.012, 0.012, wide * 0.5 + 0.023, -0.014, -len * 0.24);
+    add(g, secM, wide * 1.02, thick * 0.86, 0.016, 0, -0.004, len * 0.515);                              // 枪托缓冲垫
+    add(g, accM, 0.012, 0.028, 0.03, -wide * 0.5 - 0.004, 0.012, len * 0.04);                            // 快慢机旋钮
+  }
   applyWeaponVariant(g, w, add, { bodyM, secM, metal, accM }, { len, wide, thick, muzzleY, muzzleZ, cls, mag });
   mergeGunParts(g);   // 第 19 批：枪身刚性部件按材质合批（保留 muzzle / mag 引用）
   try { if (G.anisoDeep) G.anisoDeep(g); } catch (e) { }
