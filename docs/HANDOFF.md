@@ -4,6 +4,9 @@
 
 ## v96.9（2026-12-30）—— M8.3–M8.11 第一人称系统收尾 + 正式发布
 
+> **2026-12-30 线上回滚**：按用户指令「切回 v94.19」，已将 GitHub Release `v94.19` 的 `mission-action-v94.19.html`（3,037,751 字节，SHA-256 `1d4cb90368e78360bcdb3a3f1aac946d86d0e03fdf870738805c09d7e37f0d5a`）重新部署到 `app_17mdm67kryn`，release `7724905927942327509` finished；v96.9 tag/Release 保留但线上当前为 v94.19。
+
+
 | 项目 | 值 |
 | --- | --- |
 | 分支 / 版本 | `feature/v96-core-modernization`（基于 M8.2 `eb3475b`）；package **96.9.0**；tag **`v96.9`** |
