@@ -3494,6 +3494,21 @@ const DIFFS = [
   { id: 'nightmare', name: '噩梦', short: 'BOT IV', acc: 0.62, react: 0.15, turn: 320, vision: 82, speed: 1.08, dmg: 1.15, xp: 1.8, desc: '锁头级枪法，走位如职业选手' }
 ];
 G.DIFFS = DIFFS;
+/* 第 118 批：混合难度 —— 非排位可选（部署页第 5 档，索引 4），每个 AI 独立分配且队伍内平衡；不暴露单个 AI 难度标签 */
+const DIFF_MIX = { id: 'mixed', name: '混合', short: 'MIX', acc: 1.4, react: 0.32, turn: 230, vision: 66, speed: 0.97, dmg: 0.95, xp: 1.2, desc: '每个 AI 随机混合新兵/老兵/精英/噩梦，队伍间平衡分配' };
+G.DIFF_MIX = DIFF_MIX;
+function mixDiffBag(n) {
+  n = Math.max(0, n | 0); if (!n) return [];
+  const w = [0.25, 0.30, 0.28, 0.17], counts = w.map(x => Math.floor(x * n));
+  let rem = n - counts.reduce((a, b) => a + b, 0);
+  const order = w.map((x, i) => ({ i, f: x * n - counts[i] })).sort((a, b) => b.f - a.f);
+  for (let k = 0; k < rem; k++) counts[order[k % 4].i]++;
+  const out = [];
+  counts.forEach((c, i) => { for (let j = 0; j < c; j++) out.push(Object.assign({}, DIFFS[i])); });
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)), t = out[i]; out[i] = out[j]; out[j] = t; }
+  return out;
+}
+G.mixDiffBag = mixDiffBag;
 
 /* ------------------------------ 模式 ------------------------------ */
 const MODES = [

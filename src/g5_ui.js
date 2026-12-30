@@ -911,7 +911,7 @@ const UI = G.UI = {
     this.$('modeChips').innerHTML = modes.map(m => `<button class="chip${m.id === d.mode ? ' on' : ''}" data-mode="${m.id}"><b>${m.name}</b><span>${m.short} · ${subOf(m)}</span></button>`).join('');
     const mapList = d.mode === 'armor' ? MAPS.filter(m => ARMOR_MAPS.includes(m.id)) : (d.mode === 'war' ? MAPS.filter(m => WAR_MAPS.includes(m.id)) : G.STD_MAPS);
     this.$('mapChips').innerHTML = mapList.map(m => `<button class="chip${m.id === d.mapId ? ' on' : ''}" data-map="${m.id}"><b>${m.name}</b><span>${m.sub.split(' · ')[0]}</span></button>`).join('');
-    this.$('diffChips').innerHTML = DIFFS.map((f, i) => `<button class="chip${i === d.diff ? ' on' : ''}" data-diff="${i}"><b>${f.name}</b><span>经验 ×${f.xp.toFixed(1)}</span></button>`).join('');
+    this.$('diffChips').innerHTML = DIFFS.map((f, i) => `<button class="chip${i === d.diff ? ' on' : ''}" data-diff="${i}"><b>${f.name}</b><span>经验 ×${f.xp.toFixed(1)}</span></button>`).join('') + (d.ranked ? '' : `<button class="chip${d.diff === 4 ? ' on' : ''}" data-diff="4"><b>混合</b><span>经验 ×1.2</span></button>`);
     // 第 102 批：排位不展示可选择的难度档位，避免暴露内部对手强度
     const diffChips = this.$('diffChips');
     if (diffChips) {
@@ -941,7 +941,7 @@ const UI = G.UI = {
     });
   },
   refreshDeploy() {
-    const d = this.deploy, map = Game.getMap(d.mapId, d.mode === 'war'), meta = map.meta, mdef = MMAP[d.mode], diff = DIFFS[d.diff];
+    const d = this.deploy, map = Game.getMap(d.mapId, d.mode === 'war'), meta = map.meta, mdef = MMAP[d.mode], diff = (d.diff === 4 && G.DIFF_MIX) ? G.DIFF_MIX : DIFFS[d.diff];
     this.setText('deployTitle', d.training ? '训练场' : d.ranked ? '排位赛' : mdef.name);
     const _rule = d.ranked ? G.rankedRule(G.S.rp) : null, _sea = G.seasonOf ? G.seasonOf() : null;
     this.setText('deploySub', d.training ? '新兵训练 · 熟悉地图与枪械（经验减半）' : d.ranked ? (_rule.label + ' · 胜利获得 RP · 统一生命 100 · 赛季 ' + _sea.id + '/' + (_sea.total || 6) + ' ' + (_sea.name || '') + ' 剩 ' + _sea.daysLeft + ' 天') : mdef.desc);

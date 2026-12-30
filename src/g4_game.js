@@ -1638,14 +1638,16 @@ const Game = G.Game = {
     const mode = this.cfg.mode, mdef = MMAP[mode];
     // 第 35 批：生存模式不支持排位，任何入口误传 ranked=true 也强制按普通娱乐模式结算（不计 RP / 不套用段位难度）
     if (this.cfg.ranked && !mdef.ranked) this.cfg.ranked = false;
-    let diffIdx = clamp(this.cfg.diff | 0, 0, 3);
+    let mixDiff = (this.cfg.diff === 4 && !this.cfg.ranked && G.DIFF_MIX);
+    let diffIdx = mixDiff ? 1 : clamp(this.cfg.diff | 0, 0, 3);
     // 第 14/102 批：排位内部强度随段位提升；公开界面不展示难度档位，传奇高段额外叠加「段位加成」
     this.rankBonus = 0; this.rankRule = null;
     if (this.cfg.ranked && G.rankedRule) {
       const rr = G.rankedRule(G.S.rp || 0);
-      diffIdx = rr.diff; this.cfg.diff = rr.diff; this.rankBonus = rr.bonus; this.rankRule = rr;
+      diffIdx = rr.diff; this.cfg.diff = rr.diff; this.rankBonus = rr.bonus; this.rankRule = rr; mixDiff = false;
     }
-    const diff = DIFFS[diffIdx];
+    const diff = mixDiff ? G.DIFF_MIX : DIFFS[diffIdx];
+    this.mixDiff = !!mixDiff;
     this.mode = mode; this.mdef = mdef; this.diff = diff; this.diffIdx = diffIdx;
     // 第 46 批：三组自定义配装 —— activeGroup 为本条命正在使用的组；pendingGroup 为按 ~ 选中、下次复活生效的组
     this.activeGroup = Math.max(0, Math.min(((G.S.loadouts && G.S.loadouts.length) || 4) - 1, parseInt(G.S.loadoutIdx, 10) || 0));
@@ -1803,8 +1805,11 @@ const Game = G.Game = {
     this.skillLockUntil = 0; this.globalSkillUntil = 0;
     // 名单 & 人机（每场重新随机昵称，同一场内绝不重名）
     const roster = this.rollRoster(this.cfg, true);
+    const _mixCounts = { 0: roster.allies ? roster.allies.length : 0, 1: roster.foes ? roster.foes.length : 0, 2: roster.third ? roster.third.length : 0 };
+    const _mixQ = {};
+    const _takeMix = team => { if (!_mixQ[team]) _mixQ[team] = (G.mixDiffBag ? G.mixDiffBag(_mixCounts[team] || 1) : DIFFS.map(x => Object.assign({}, x))); return _mixQ[team].pop() || choice(DIFFS); };
     const mk = (prof, team, skill) => {
-      let sk = skill || diff;
+      let sk = this.mixDiff ? _takeMix(team) : (skill || diff);
       // 第 14/102 批：排位「段位加成」—— 敌方（含大战场赤焰 / 沙暴）命中、反应、转向、视野随段位提升
       if (this.rankBonus > 0 && team !== 0) {
         const rb = this.rankBonus;
@@ -4629,7 +4634,7 @@ const Game = G.Game = {
     let wpool = wv <= 2 ? ['m4a1', 'mp5', 'uzi', 'ak47'] : wv <= 4 ? ['m4a1', 'mp5', 'ak47', 'm870', 'uzi', 'scarl'] : wv <= 7 ? ['m4a1', 'ak47', 'scarl', 'mp5', 'm870', 'm249', 'm24'] : ['ak47', 'scarl', 'm249', 'm24', 'awm', 'm870', 'm4a1', 'w59_ar07', 'w59_sr12', 'w59_lmg05'];
     if (wv >= 6 && Math.random() < 0.14) wpool = ['w59_rl03', 'w59_rl18', 'rpg7'].filter(id => WMAP[id]);
     prof.weapon = wpool[rndInt(0, wpool.length - 1)];
-    const skill = Object.assign({}, DIFFS[clamp(this.diffIdx, 0, 3)]);
+    const skill = Object.assign({}, this.mixDiff ? choice(DIFFS) : DIFFS[clamp(this.diffIdx, 0, 3)]);
     // 第 59 批：敌人默认枪皮肤（skin:null），不使用技能 / 养成强化 + 波次成长（越往后越耐打）
     const b = new Actor(this, { name: prof.name, team: 1, gender: prof.gender, outfit: prof.outfit, level: prof.level, rankIdx: prof.rankIdx, weapon: prof.weapon, skill, skin: null, feelPref: prof.feelPref });
     b.nadeSkill = false; b.tacSkill = false; b.botStreaks.length = 0;
