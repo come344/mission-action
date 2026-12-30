@@ -38,8 +38,8 @@ async function run(tag, cfg) {
       const lb=document.getElementById('btnLadder'), small=(lb.querySelector('small')||{}).innerText||'';
       return {ids, rs, vis:ids.every(id=>vis(document.getElementById(id))), inView:ids.every(id=>{const r=rs[id];return r.l>=0&&r.t>=0&&r.r<=innerWidth+1&&r.b<=innerHeight+1;}), small, title:lb.title, merged:Math.abs(rs.btnRanked.t-rs.btnTrain.t)<2&&Math.abs(rs.btnTrain.t-rs.btnLadder.t)<2&&Math.abs(rs.btnBoards.t-rs.btnDaily.t)<2&&rs.btnBoards.t>rs.btnRanked.t+10, boardsUniform:Math.abs(rs.btnBoards.w-rs.btnDaily.w)<=1 && Math.abs(rs.btnBoards.w-rs.btnRanked.w)<=1 && Math.abs(rs.btnBoards.w-rs.btnLadder.w)<=1, vw:innerWidth, vh:innerHeight};
     })())`));
-    chk(tag + ' 大厅主按钮顺序与等宽布局：快速匹配 / 排位赛 / 训练场 / 天梯 / 排行榜 / 每日任务，排行榜不再双列拉长，全部可见无溢出（' + lob.vw + '×' + lob.vh + '）',
-      lob.ids.join(',') === 'btnQuick,btnRanked,btnTrain,btnLadder,btnBoards,btnDaily' && lob.vis && lob.inView && lob.merged && lob.boardsUniform, lodFilter(lob));
+    chk(tag + ' 大厅主按钮顺序与等宽布局：快速匹配 / 排位赛 / 训练场 / 天梯 / 排行榜 / 每日任务 / 周常挑战，排行榜不再双列拉长，全部可见无溢出（' + lob.vw + '×' + lob.vh + '）',
+      lob.ids.join(',') === 'btnQuick,btnRanked,btnTrain,btnLadder,btnBoards,btnDaily,btnWeekly' && lob.vis && lob.inView && lob.merged && lob.boardsUniform, lodFilter(lob));
     chk(tag + ' 天梯按钮徽标显示青铜 III（0 RP）', /青铜 III/.test(lob.small) && /天梯/.test(lob.title), lob);
 
     // 设置测试存档：黄金 I / 1860 RP，12 场 7 胜，含 2 条最近排位战绩

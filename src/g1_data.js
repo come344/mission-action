@@ -3769,6 +3769,8 @@ function defaultSave() {
     bm: { week: '', prevWeek: '', offers: [], bought: [], owned: [], weapons: {}, log: [], refreshedAt: 0 }, bmWeapons: {},
     achNew: [], achQueue: [],
     daily: { date: '', items: [] },
+    /* 第 125 批：每周挑战（按自然周刷新，奖励 CP / 军需箱 / 双倍卡）+ 每日免费军需箱领取日期 */
+    weekly: { week: '', counters: {}, items: [] }, freeCrateDate: '',
     ach: {},
     stats: {
       weaponKills: {}, modePlays: {}, domCaptures: 0, bombPlants: 0, bombDefuses: 0,
@@ -4530,6 +4532,23 @@ function openCrate(useCp, now) {
 }
 G.openCrate = openCrate;
 
+/* ---- 第 125 批：每日免费军需箱（每天 0 点刷新，领取后 +1 个军需箱进背包） ---- */
+G.dailyFreeCrateInfo = function (now) {
+  now = (now === undefined) ? Date.now() : now;
+  const S = G.S; const d = new Date(now);
+  const today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0).getTime();
+  return { claimed: S.freeCrateDate === today, msLeft: Math.max(0, next - now), date: today };
+};
+G.claimDailyFreeCrate = function (now) {
+  now = (now === undefined) ? Date.now() : now;
+  const S = G.S; const info = G.dailyFreeCrateInfo(now);
+  if (info.claimed) return { ok: false, msg: '今日免费军需箱已领取，明天 0 点刷新' };
+  S.freeCrateDate = info.date; S.boxes = (S.boxes || 0) + 1;
+  persist();
+  return { ok: true, boxes: S.boxes };
+};
+
 /* ---- 大厅卡片式周榜：每周轮换 100 名人机 + 玩家本人（按本周击杀排序） ---- */
 let _weeklyBoardCache = null;
 function getWeeklyBoard(force, now) {
@@ -4888,8 +4907,60 @@ function addDaily(metric, amount) {
     if (it.metric !== metric) return;
     it.progress = Math.min(it.target, d.counters[metric]);
   });
+  /* 第 125 批：同一套计数同步累加到每周挑战 */
+  try { addWeekly(metric, amount); } catch (e) { }
 }
 G.addDaily = addDaily;
+/* ------------------------------ 第 125 批：每周挑战（周常任务） ------------------------------ */
+const WEEK_TASK_POOL = [
+  { key: 'wk_kills', label: '本周完成 150 次击杀', target: 150, metric: 'kills', cp: 160, tokens: 1 },
+  { key: 'wk_wins', label: '本周赢得 8 场战斗', target: 8, metric: 'wins', cp: 200, box: 1 },
+  { key: 'wk_matches', label: '本周完成 15 场战斗', target: 15, metric: 'matches', cp: 120, box: 1 },
+  { key: 'wk_headshots', label: '本周完成 40 次爆头击杀', target: 40, metric: 'headshots', cp: 160 },
+  { key: 'wk_dom', label: '本周占领 15 次据点', target: 15, metric: 'domCaptures', cp: 160, tokens: 1 },
+  { key: 'wk_sniper', label: '本周使用狙击枪击杀 25 人', target: 25, metric: 'sniperKills', cp: 150 },
+  { key: 'wk_pistol', label: '本周使用手枪击杀 20 人', target: 20, metric: 'pistolKills', cp: 140 },
+  { key: 'wk_surv', label: '本周生存模式撑过 20 波', target: 20, metric: 'survWave', cp: 150, box: 1 },
+  { key: 'wk_grenade', label: '本周用手雷击杀 6 人', target: 6, metric: 'grenadeKills', cp: 140 },
+  { key: 'wk_knife', label: '本周完成 30 次近战击杀', target: 30, metric: 'knifeKills', cp: 140 }
+];
+function ensureWeekly() {
+  const S = G.S; const wk = weekKeyOf().key;
+  if (!S.weekly || S.weekly.week !== wk || !Array.isArray(S.weekly.items) || S.weekly.items.length !== 3) {
+    // 用周编号做确定性种子：同一周内所有玩家拿到同一组 3 个周常任务
+    let seed = ((parseInt(String(wk).replace(/[^0-9]/g, ''), 10) || 1) * 7919 + 104729) & 0x7fffffff;
+    const rnd = () => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    const pool = WEEK_TASK_POOL.slice(); const picked = [];
+    for (let i = 0; i < 3 && pool.length; i++) { const k = Math.floor(rnd() * pool.length); picked.push(pool.splice(k, 1)[0]); }
+    S.weekly = { week: wk, counters: {},
+      items: picked.map(t => ({ key: t.key, label: t.label, target: t.target, metric: t.metric, cp: t.cp || 0, box: t.box || 0, tokens: t.tokens || 0, progress: 0, claimed: false })) };
+    persist();
+  }
+  if (!S.weekly.counters) S.weekly.counters = {};
+  return S.weekly;
+}
+function addWeekly(metric, amount) {
+  const w = ensureWeekly();
+  w.counters[metric] = (w.counters[metric] || 0) + amount;
+  w.items.forEach(it => { if (it.metric === metric) it.progress = Math.min(it.target, w.counters[metric]); });
+}
+G.ensureWeekly = ensureWeekly;
+G.claimWeekly = function (i) {
+  const w = ensureWeekly(); const it = w.items[parseInt(i, 10)];
+  if (!it || it.claimed || it.progress < it.target) return { ok: false, msg: '该周常任务尚未完成' };
+  it.claimed = true;
+  const items = [];
+  if (it.cp) items.push({ icon: '💎', label: 'CP 点数', kind: 'cp', amount: it.cp });
+  if (it.box) items.push({ icon: '📦', label: '军需箱', kind: 'box', amount: it.box });
+  if (it.tokens) items.push({ icon: '🔥', label: '双倍经验卡', kind: 'tokens', amount: it.tokens });
+  const texts = applyReward({ items });
+  persist();
+  return { ok: true, texts: texts.join(' · ') };
+};
+G.weeklyResetInfo = function (now) {
+  const w = weekKeyOf(now || Date.now());
+  return { week: w.key, daysLeft: w.daysLeft, end: w.end };
+};
 
 /* ------------------------------ 成就 ------------------------------ */
 const ACHS = [

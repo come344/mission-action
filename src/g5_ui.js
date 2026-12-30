@@ -262,6 +262,8 @@ const UI = G.UI = {
     on('btnGuide', () => this.openGuide(true));   // 第 89 批：新手指引（可随时在侧栏重看）
     on('btnAch', () => this.openAch());
     on('btnDaily', () => this.openDaily());
+    on('btnWeekly', () => this.openWeekly());   // 第 125 批：周常挑战
+    on('btnStats', () => this.openStats());     // 第 125 批：战绩统计面板
     on('btnBM', () => { audioInit(); sfx('ui'); this.openBlackMarket(); });
     on('btnSet', () => this.openSettings());
     // 第 28 批：竖屏提示层里的「立即横屏」按钮
@@ -496,9 +498,13 @@ const UI = G.UI = {
     this.setText('mEventText', (S.boostNext ? '🔥 双倍经验：已开启（下一场战斗生效）' : '双倍经验：未开启') + ' · 今日已战斗 ' + (S.matchesToday || 0) + ' 场 · 双倍卡 ×' + (S.tokens || 0) + ' · CP ' + Math.floor(S.cp || 0));
     const dl = this.$('drawBadge'); if (dl) dl.textContent = (S.draw ? S.draw.left : 5) + '/5';
     const _boxN = S.boxes || 0;
+    /* 第 125 批：每日免费军需箱——当天未领也算「有箱可拿」，徽标提示 */
+    let _freeReady = false; try { _freeReady = !!(G.dailyFreeCrateInfo && !G.dailyFreeCrateInfo().claimed); } catch (e) { }
+    const _hasAny = _boxN > 0 || _freeReady;
     const cb = this.$('crateBadge'); if (cb) cb.textContent = '×' + _boxN;
-    const cbtn = this.$('btnCrate'); if (cbtn) { cbtn.classList.toggle('noBox', _boxN <= 0); cbtn.classList.toggle('hasBox', _boxN > 0); cbtn.title = _boxN > 0 ? '有 ' + _boxN + ' 个免费军需箱可开启' : '暂无免费军需箱（可用 CP 开启）'; }
-    const ctop = this.$('btnCrateTop'); if (ctop) { ctop.classList.toggle('noBox', _boxN <= 0); ctop.classList.toggle('hasBox', _boxN > 0); ctop.title = _boxN > 0 ? '有 ' + _boxN + ' 个免费军需箱可开启' : '暂无免费军需箱（可用 CP 开启）'; }
+    const _ct = _boxN > 0 ? ('有 ' + _boxN + ' 个免费军需箱可开启') : (_freeReady ? '今日免费军需箱可领取' : '暂无免费军需箱（可用 CP 开启）');
+    const cbtn = this.$('btnCrate'); if (cbtn) { cbtn.classList.toggle('noBox', !_hasAny); cbtn.classList.toggle('hasBox', _hasAny); cbtn.title = _ct; }
+    const ctop = this.$('btnCrateTop'); if (ctop) { ctop.classList.toggle('noBox', !_hasAny); ctop.classList.toggle('hasBox', _hasAny); ctop.title = _ct; }
     if (S.seasonResetNotice) {
       const nr = S.seasonResetNotice; S.seasonResetNotice = null; G.persist();
       const _self = this; clearTimeout(this._seaNoticeT);
@@ -513,6 +519,7 @@ const UI = G.UI = {
     this.setText('boardBadge', '3 榜');
     this.syncMusicLabel(); this.syncViewBtn();
     this.ensureDailyChip();
+    this.ensureWeeklyChip();
     this.ensureSignChip();
     // 第 98 批：大厅自动提示队列（成就解锁弹窗 → 赛季通行证升级弹窗 → 每周排行榜弹窗）
     clearTimeout(this._popT);
@@ -788,7 +795,12 @@ const UI = G.UI = {
         <div class="crItems">${last.items.map((it, i) => `<div class="crItem pop" style="animation-delay:${i * 0.09}s;--ic:${it.color || '#ffc46b'}"><i>${it.icon}</i><b>${escapeHtml(it.label)}</b><span>×${it.amount}</span><em>${escapeHtml(it.text || '')}</em></div>`).join('')}</div>
       </div>` : `<div class="crateEmpty"><div class="crBox idle">📦</div><b>服役宝箱 · 每场结算必得</b><span>完成任意模式（含训练场）都会结算丰富奖励：CP 点数、军需箱与经验。开箱随机获得 CP、双倍经验卡、枪皮与角色等稀有收藏。</span></div>`;
     const log = (S.crateLog || []).slice(0, 6).map(r => `<div class="drawLogRow"><i>📦</i><b style="color:${r.color}">${r.rarityName}</b><span>${r.items.map(i => i.icon + i.label + ' +' + i.amount).join(' · ')}</span></div>`).join('');
+    /* 第 125 批：每日免费军需箱（每天 1 次，0 点刷新） */
+    const fc = G.dailyFreeCrateInfo ? G.dailyFreeCrateInfo() : { claimed: true, msLeft: 0 };
+    const _fh = Math.floor((fc.msLeft || 0) / 3600000), _fm = Math.floor(((fc.msLeft || 0) % 3600000) / 60000);
+    const freeBar = `<div class="crateTop" style="margin-top:2px"><span>🎁 每日免费军需箱</span><span>${fc.claimed ? ('已领取 · 距刷新 ' + _fh + ' 小时 ' + _fm + ' 分') : '今日可免费领取 1 次'}</span><button class="drawBtn${fc.claimed ? ' no' : ''}" style="min-width:auto;padding:7px 14px" data-act="claimDailyCrate"${fc.claimed ? ' disabled aria-disabled="true"' : ''}>${fc.claimed ? '已领取' : '领取免费箱 ×1'}</button></div>`;
     const body = `<div class="crateTop"><span>📦 我的军需箱 <b>${boxes}</b></span><span>💎 CP <b>${cp}</b></span><span>下次 CP 开启：<b>${G.CP_CRATE_COST} CP</b></span></div>
+      ${freeBar}
       ${reveal}
       <div class="drawBtns">
         <button class="drawBtn${boxes > 0 ? '' : ' no'}" data-act="openCrateFree"${boxes > 0 ? '' : ' disabled aria-disabled="true"'}>📦 开启军需箱${boxes > 0 ? '（免费 · 剩 ' + boxes + ' 个）' : '（暂无免费箱）'}</button>
@@ -807,6 +819,14 @@ const UI = G.UI = {
     this.openCrate();
     this.refreshMenu();
     this.toast('📦 ' + res.rec.rarityName + ' 开启成功！');
+  },
+  /* 第 125 批：领取每日免费军需箱 */
+  doClaimDailyCrate() {
+    const res = G.claimDailyFreeCrate ? G.claimDailyFreeCrate() : null;
+    if (!res || !res.ok) { this.toast((res && res.msg) || '领取失败'); return; }
+    audioInit(); sfx('rank');
+    this.openCrate(); this.refreshMenu();
+    this.toast('🎁 领取今日免费军需箱 ×1，已放入「我的军需箱」');
   },
 
   setPickupTip(d) {
@@ -853,6 +873,19 @@ const UI = G.UI = {
       b.classList.toggle('hasDailyReady', ready > 0);
       b.style.color = ready > 0 ? 'var(--or2)' : '';
       b.title = ready > 0 ? ('每日任务：有 ' + ready + ' 项奖励可领取') : '每日任务：每天 0 点刷新新任务';
+    }
+  },
+  /* 第 125 批：周常挑战入口徽标 */
+  ensureWeeklyChip() {
+    if (!G.ensureWeekly) return;
+    let w; try { w = G.ensureWeekly(); } catch (e) { return; }
+    const ready = w.items.filter(it => it.progress >= it.target && !it.claimed).length;
+    const b = this.$('btnWeekly'); if (b) {
+      const badge = b.querySelector('small') || b.querySelector('span');
+      if (badge) badge.textContent = ready > 0 ? ('🎁 ' + ready + ' 可领') : '每周刷新';
+      b.classList.toggle('hasDailyReady', ready > 0);
+      b.style.color = ready > 0 ? 'var(--or2)' : '';
+      b.title = ready > 0 ? ('周常挑战：有 ' + ready + ' 项奖励可领取') : '周常挑战：每周一 0 点刷新 3 个周常任务，奖励 CP / 军需箱 / 双倍卡';
     }
   },
   /* 第 65 批：大厅每月签到入口徽标（左上角状态芯片 + 右侧「每月签到」按钮；跨月自动重置并回写存档） */
@@ -1381,6 +1414,8 @@ const UI = G.UI = {
     if (act === 'doDraw') { this.doDraw(); return; }
     if (act === 'doMonthlySign') { this.doMonthlySign(); return; }
     if (act === 'openCrateFree') { this.doOpenCrate(false); return; }
+    if (act === 'claimDailyCrate') { this.doClaimDailyCrate(); return; }
+    if (act === 'claimWeekly') { this.doClaimWeekly(parseInt(val, 10)); return; }
     if (act === 'openCrateCp') { this.doOpenCrate(true); return; }
     if (act === 'pickGroup') {
       // 第 46 批：切换正在编辑的配装组（1/2/3）
@@ -2575,6 +2610,75 @@ const UI = G.UI = {
     const _sub = '今日日期 ' + d.date + ' · 累计完成 ' + (G.S.stats.tasksDone || 0) + ' 个 · ' + (_allDone ? '今日任务已全部领取 ✓' : (_left > 0 ? '还有 ' + _left + ' 个奖励可领取' : '进行中'));
     this.openModal('每日任务', _sub, body + `<div class="miniNote">${_allDone ? '今日全部任务奖励已领取完毕，明天 0 点刷新新任务。' : '完成全部任务或提升军衔可获得「双倍经验卡」，在首页点击「双倍经验」开启，下一场战斗经验 ×2。'}</div>`, [{ label: '关闭', fn: () => { this.ensureDailyChip(); this.closeModal(); } }]);
     this.ensureDailyChip();
+  },
+
+  /* ============================ 第 125 批：周常挑战（每周刷新 3 个，奖励 CP / 军需箱 / 双倍卡） ============================ */
+  openWeekly() {
+    if (!G.ensureWeekly) return;
+    const w = G.ensureWeekly();
+    const info = G.weeklyResetInfo ? G.weeklyResetInfo() : { daysLeft: 0, week: w.week };
+    const _left = w.items.filter(it => it.progress >= it.target && !it.claimed).length;
+    const _allDone = w.items.length > 0 && w.items.every(it => it.claimed);
+    const rwTxt = it => { const p = []; if (it.cp) p.push('CP +' + it.cp); if (it.box) p.push('军需箱 ×' + it.box); if (it.tokens) p.push('双倍卡 ×' + it.tokens); return p.join(' · ') || '奖励'; };
+    const body = w.items.map((it, i) => {
+      const pct = Math.min(100, Math.round(it.progress / it.target * 100));
+      const ready = it.progress >= it.target && !it.claimed;
+      let btn;
+      if (it.claimed) btn = `<button class="done" disabled>已领取</button>`;
+      else if (ready) btn = `<button class="reward" data-act="claimWeekly" data-val="${i}">领取 ${rwTxt(it)}</button>`;
+      else btn = `<button disabled style="opacity:.55">进行中</button>`;
+      return `<div class="taskItem"><div class="t"><b>${it.label}</b>${btn}</div><div class="bar ${it.claimed ? 'gr' : ''}"><i style="width:${pct}%"></i></div><span>${it.progress} / ${it.target} · 奖励 ${rwTxt(it)} · 每周一 0 点刷新</span></div>`;
+    }).join('');
+    const _sub = '本周 ' + w.week + ' · 剩余 ' + info.daysLeft + ' 天 · ' + (_allDone ? '本周挑战已全部领取 ✓' : (_left > 0 ? '还有 ' + _left + ' 个奖励可领取' : '进行中'));
+    this.openModal('周常挑战', _sub, body + `<div class="miniNote">${_allDone ? '本周挑战奖励已全部领取完毕，下周一 0 点刷新新的 3 个周常任务。' : '周常任务进度与每日任务同步累计（击杀 / 胜场 / 据点 / 爆头等），每周刷新 3 个，完成即可领取 CP 点数、军需箱与双倍经验卡。'}</div>`, [{ label: '关闭', fn: () => { this.ensureWeeklyChip(); this.closeModal(); } }]);
+    this.ensureWeeklyChip();
+  },
+  doClaimWeekly(i) {
+    const res = G.claimWeekly ? G.claimWeekly(i) : null;
+    if (!res || !res.ok) { this.toast((res && res.msg) || '该周常任务尚未完成'); return; }
+    audioInit(); sfx('rank');
+    try { G.checkAchs(); } catch (e) { }
+    this.refreshMenu(); this.openWeekly();
+    this.toast('周常奖励已领取：' + (res.texts || ''));
+  },
+
+  /* ============================ 第 125 批：战绩统计面板（生涯 / 模式分布 / 武器 TOP3 / 地图胜率 / 最近对局） ============================ */
+  openStats() {
+    const S = G.S, st = S.stats || {};
+    const matches = S.matches || 0, wins = S.wins || 0, kills = S.kills || 0, deaths = S.deaths || 0, hs = S.headshots || 0;
+    const wr = matches ? wins / matches * 100 : 0;
+    const kd = deaths ? kills / deaths : kills;
+    const hsR = kills ? hs / kills * 100 : 0;
+    const acc = (st.shotsFired || 0) > 0 ? (st.shotsHit || 0) / st.shotsFired * 100 : 0;
+    const rM = S.rankedMatches || 0, rW = S.rankedWins || 0;
+    const tp = Math.max(0, Math.round(st.timePlayed || 0)), tMin = Math.floor(tp / 60);
+    const timeStr = tMin >= 60 ? (Math.floor(tMin / 60) + ' 小时 ' + (tMin % 60) + ' 分') : (tMin + ' 分 ' + (tp % 60) + ' 秒');
+    const tier = tierOf(S.rp || 0);
+    const cell = (label, val) => `<div class="pfCard"><b>${val}</b><span>${label}</span></div>`;
+    const overHtml = [
+      cell('总场次', matches), cell('胜场 / 胜率', wins + ' · ' + wr.toFixed(1) + '%'), cell('K/D', kd.toFixed(2)), cell('总击杀 / 阵亡', kills + ' / ' + deaths),
+      cell('爆头 / 爆头率', hs + ' · ' + hsR.toFixed(1) + '%'), cell('命中率', acc.toFixed(1) + '%'), cell('助攻', st.assists || 0), cell('最高连杀', S.bestStreak || 0),
+      cell('最高连胜', S.bestWinStreak || 0), cell('排位场次 / 胜率', rM + ' 场 · ' + (rM ? (rW / rM * 100).toFixed(1) : '0.0') + '%'), cell('段位 / RP', tier.name + ' · ' + Math.round(S.rp || 0)), cell('游玩时长', timeStr),
+      cell('累计得分', Math.round(st.totalScore || 0)), cell('据点占领', st.domCaptures || 0), cell('安包 / 拆包', (st.bombPlants || 0) + ' / ' + (st.bombDefuses || 0)), cell('生存最高波', S.bestWave || 0)
+    ].join('');
+    const rowHtml = (name, pct, txt, wbar) => `<div style="display:flex;align-items:center;gap:8px;margin:5px 0;font-size:12px"><span style="flex:0 0 128px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(name)}</span><div style="flex:1;height:8px;background:rgba(255,255,255,.08);border-radius:4px;overflow:hidden"><i style="display:block;height:100%;width:${Math.max(0, Math.min(100, pct))}%;background:linear-gradient(90deg,#3a8fd0,#66d4ff)"></i></div><b style="flex:0 0 ${wbar || 118}px;text-align:right;font-size:11.5px;color:#cfe6ff">${escapeHtml(txt)}</b></div>`;
+    const mp = Object.entries(st.modePlays || {}).sort((a, b) => b[1] - a[1]);
+    const mpTot = mp.reduce((a, x) => a + x[1], 0) || 1;
+    const mpHtml = mp.length ? mp.slice(0, 8).map(([id, n]) => rowHtml((MMAP && MMAP[id] && MMAP[id].name) || id, n / mpTot * 100, n + ' 场 · ' + Math.round(n / mpTot * 100) + '%')).join('') : `<div class="miniNote">暂无模式统计：完成一场对战后自动记录。</div>`;
+    const wk = Object.entries(st.weaponKills || {}).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const wkHtml = wk.length ? wk.map(([id, n], i) => rowHtml('#' + (i + 1) + ' ' + ((WMAP[id] || {}).name || id), n / wk[0][1] * 100, n + ' 杀')).join('') : `<div class="miniNote">暂无武器击杀记录。</div>`;
+    const hist = Array.isArray(st.history) ? st.history.filter(x => x && typeof x === 'object') : [];
+    const mapAcc = {};
+    hist.forEach(r => { const k = r.mapName || '未知地图'; if (!mapAcc[k]) mapAcc[k] = { m: 0, w: 0 }; mapAcc[k].m++; if (r.win && !r.draw) mapAcc[k].w++; });
+    const mapHtml = Object.keys(mapAcc).length ? Object.entries(mapAcc).sort((a, b) => b[1].m - a[1].m).slice(0, 6).map(([k, v]) => rowHtml(k, v.w / v.m * 100, v.m + ' 场 · 胜率 ' + Math.round(v.w / v.m * 100) + '%', 136)).join('') : `<div class="miniNote">暂无地图记录：完成对战后自动统计（基于最近 8 场本地战绩）。</div>`;
+    const recHtml = hist.length ? hist.slice(0, 5).map(r => `<div style="display:flex;align-items:center;gap:8px;padding:5px 2px;font-size:12px;border-bottom:1px solid rgba(255,255,255,.06)"><b style="flex:0 0 34px;color:${r.draw ? '#b8c4d0' : (r.win ? '#6fe08a' : '#ff7b7b')}">${r.draw ? '平' : (r.win ? '胜' : '负')}</b><span style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml((r.modeName || '') + ' · ' + (r.mapName || ''))}${r.ranked ? ' · 排位' : ''}</span><span style="flex:0 0 auto;color:#cfe6ff">${r.k || 0} / ${r.d || 0} / ${r.hs || 0}</span></div>`).join('') : `<div class="miniNote">暂无对局记录。</div>`;
+    const body = `<div class="secTitle">生涯总览</div><div class="pfGrid">${overHtml}</div>
+      <div class="secTitle" style="margin-top:8px">模式分布</div>${mpHtml}
+      <div class="secTitle" style="margin-top:8px">常用武器 TOP3</div>${wkHtml}
+      <div class="secTitle" style="margin-top:8px">地图胜率（最近 8 场）</div>${mapHtml}
+      <div class="secTitle" style="margin-top:8px">最近对局 · 击杀 / 阵亡 / 爆头</div>${recHtml}
+      <div class="miniNote" style="margin-top:6px">以上数据来自本地存档的生涯累计与最近 8 场战绩记录，刷新或重开游戏后依然保留。</div>`;
+    this.openModal('战绩统计', '生涯场次 · 胜率 · K/D · 爆头率 · 模式分布 · 常用武器 TOP3 · 地图胜率', body, [{ label: '关闭', fn: () => this.closeModal() }]);
   },
 
   /* ============================ 第 65 批：大厅每月签到（31 天奖励各不相同 · 每天 1 次 · 跨月重置） ============================ */
