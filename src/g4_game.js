@@ -3455,7 +3455,7 @@ const Game = G.Game = {
     let px = x, pz = z;
     if (this.map && this.map.nav && this.map.nav.nearestOpen) { const pt = this.map.nav.nearestOpen(x, z, 2.5); px = pt.x; pz = pt.z; }
     const grp = new THREE.Group();
-    const base = new THREE.Mesh(UNIT_BOX, mat(0x2c2a22)); base.scale.set(0.5, 0.1, 0.42); base.position.y = 0.07; grp.add(base);
+    /* 第 127 批：去掉掉落武器脚下的黑色小方块底座，只保留枪械模型 + 光点 + 金色光圈 */
     const glow = new THREE.Mesh(UNIT_SPH, new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0.9 })); glow.scale.setScalar(0.16); glow.position.y = 0.86; grp.add(glow);
     const o = (optic && OPTICS[optic]) ? optic : (w.zoom > 2 ? 'sniper' : 'iron');
     try {
@@ -6178,8 +6178,11 @@ const Game = G.Game = {
     if (!this.loots) this.loots = [];
     const col = this.lootColor(kind);
     const grp = new THREE.Group();
-    const base = new THREE.Mesh(UNIT_BOX, mat({ weapon: 0x2c2a22, armor: 0x1f2a36, medkit: 0x1f3026, ammo: 0x262b31, lethal: 0x342318, tactical: 0x2a2236 }[kind] || 0x262b31));
-    base.scale.set(0.62, 0.3, 0.62); base.position.y = 0.18; grp.add(base);
+    /* 第 127 批：武器掉落不再放黑色方块底座（已有枪械模型）；其它补给（护甲/医疗/弹药等）仍保留自身方块外形 */
+    if (kind !== 'weapon') {
+      const base = new THREE.Mesh(UNIT_BOX, mat({ armor: 0x1f2a36, medkit: 0x1f3026, ammo: 0x262b31, lethal: 0x342318, tactical: 0x2a2236 }[kind] || 0x262b31));
+      base.scale.set(0.62, 0.3, 0.62); base.position.y = 0.18; grp.add(base);
+    }
     const glow = new THREE.Mesh(UNIT_SPH, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9 }));
     glow.scale.setScalar(0.19); glow.position.y = 0.62; grp.add(glow);
     const gy = (kind === 'weapon' ? 0.98 : 0.62);
