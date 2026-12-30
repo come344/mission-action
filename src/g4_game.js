@@ -1819,14 +1819,7 @@ const Game = G.Game = {
         b.perks = []; b.mods = G.baseMods(); b.metaLv = null; b.maxHp = 100; b.hp = 100; b.botSkills = null;
         b.atts = []; b.optic = this.ggOptic(prof.weapon); b.setWeapon(prof.weapon, [], this.ggOptic(prof.weapon));
       } else {
-        // 第 8 / 64 批：其他角色每局随机获得 8~14 项战斗类强化养成，数量与等级随难度 / 角色等级 / 排位段位动态浮动
-        try {
-          const _lv = Math.max(1, prof.level || 1);
-          const _lvlP = Math.min(0.14, Math.log2(1 + _lv / 8) * 0.035);
-          const _rkP = this.cfg.ranked ? Math.min(0.12, Math.max(0, prof.tierIdx || 0) * 0.02) : 0;
-          const _pow = clamp(0.24 + diffIdx * 0.17 + (team === 0 ? 0.04 : 0) + _lvlP + _rkP + rnd(-0.04, 0.04), 0.15, 0.95);
-          b.applyMeta(G.rollBotMeta(_pow));
-        } catch (e) { }
+        // 第 114 批：随机强化养成已删除，人机不再获得局外强化
         // 第 9 批：人机被动 4 件套的开局加成（军需官 +25 生命 / 弹匣 +15%）
         try { b.applyPerkInit(); } catch (e) { }
         // 第 113 批：人机每局随机枪械技能（botSkills 已在 Actor 构造时生成），所有模式统一 100 生命
@@ -3585,11 +3578,6 @@ const Game = G.Game = {
           if (killer.mag !== undefined) killer.mag = Math.max(killer.mag, killer.wdef.mag);
           if (killer.res !== undefined) killer.res = Math.min(killer.wdef.res, killer.res + Math.round(killer.wdef.mag * 1.2));
         }
-        // 第 64 批：人机随机强化养成 —— 每累计 3 次击杀额外随机成长 1 次（每局最多 4 次，与定时成长共用上限）
-        if (!this.ggFair && (this.mode !== 'surv' || killer.team === 0) && killer.metaLv) {
-          killer.metaKills = (killer.metaKills || 0) + 1;
-          if (killer.metaKills % 3 === 0) killer.growBotMeta(1);
-        }
       }
       if (this.mode === 'gg') this.ggAdvance(killer, victim);
       // 人机连杀技能：3 炮火 / 4 无人机 / 5 直升机 / 6 哨戒炮塔 / 7 EMP / 8 补给+炮火 / 9 迫击炮齐射 / 10 战机空袭
@@ -5189,13 +5177,7 @@ const Game = G.Game = {
   },
   explodeAt(x, y, z, radius, dmg, owner, wId, opts) {
     opts = opts || {};
-    // 第 8 批：强化养成「爆破专精 / 冲击波」接入爆炸伤害与范围（玩家与人机通用）
-    const _om = owner && owner.mods;
-    if (_om) {
-      dmg *= (_om.nadeDmg || 1); radius *= (_om.nadeRadius || 1);
-      if (wId && WMAP[wId] && WMAP[wId].rocket) dmg *= (_om.rocketDmg || 1);   // 第 104 批：火箭伤害强化
-      dmg *= G.metaLowHpMul(owner, 'lowHpDmg');   // 第 104 批：背水增伤
-    }
+    // 第 114 批：爆炸伤害不再包含局外强化倍率
     const _wt = (wId && WMAP[wId] && G.weaponTrait) ? G.weaponTrait(wId) : null;   // 第 43 批：火箭筒等武器的特性在爆炸中生效
     if (_wt && _wt.id === 'blast') radius *= 1.18;
     const f = opts.fx || 1;

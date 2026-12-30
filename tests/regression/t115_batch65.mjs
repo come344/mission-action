@@ -135,7 +135,7 @@ try {
     S.sign = { month: '', count: 0, last: '', total: 0, log: [] };
     S.unlockedOutfits = []; S.unlockedSkins = []; S.unlockAll = false;
     S.cp = 1000; S.cpTotal = 1000; S.tokens = 0; S.boxes = 0; S.stats.signIns = 0;
-    S.meta = {}; G.META_UPS.forEach(u => S.meta[u.id] = 0);
+    delete S.meta;
     S.totalXP = 0; S.rank = 1; S.bp = null;
     // 12 月 1 日首次签到 + 同日重复
     const r1 = G.claimMonthlySign(new Date(2026, 11, 1, 9));
@@ -147,18 +147,17 @@ try {
     out.r2 = { ok: r2.ok, day: r2.day, name: r2.rec && r2.rec.name, cp: S.cp, cnt: S.sign.count };
     // 12 月 3~31 日逐日签到，记录关键天数结果
     const names = [r1.rec.name, r2.rec.name]; const days = [1, 2]; let allOk = r1.ok && r2.ok;
-    let metaBeforeD30 = null, metaBeforeD31 = null, metaAfterD31 = null, cpBeforeD28 = 0, boxesBeforeD28 = 0, cpBeforeD31 = 0, creditsBeforeD31 = 0;
+    let cpBeforeD28 = 0, boxesBeforeD28 = 0, cpBeforeD31 = 0;
     for (let day = 3; day <= 31; day++) {
       if (day === 28) { cpBeforeD28 = S.cp; boxesBeforeD28 = S.boxes; out.outfitsBefore28 = [...S.unlockedOutfits]; out.skinsBefore28 = [...S.unlockedSkins]; }
-      if (day === 30) { metaBeforeD30 = Object.values(S.meta).reduce((a, b) => a + b, 0); window.__cp30 = S.cp; }
-      if (day === 31) { metaBeforeD31 = Object.values(S.meta).reduce((a, b) => a + b, 0); creditsBeforeD31 = S.credits; }
+      if (day === 30) { window.__cp30 = S.cp; }
+      if (day === 31) { cpBeforeD31 = S.cp; }
       const r = G.claimMonthlySign(new Date(2026, 11, day, 12));
       if (r.ok) { names.push(r.rec.name); days.push(r.day); } else { allOk = false; out.badDay = { day, res: r }; }
       if (day === 28) { out.d28 = { ok: r.ok, name: r.rec && r.rec.name, text: r.rec && r.rec.text, cpDelta: S.cp - cpBeforeD28, boxDelta: S.boxes - boxesBeforeD28, outfitUnlocked: G.outfitUnlocked(G.MONTH_SIGN_REWARDS[6].items[0].idx, S), skin14Unlocked: G.skinUnlocked(G.MONTH_SIGN_REWARDS[13].items[0].id, S), skin28Unlocked: G.skinUnlocked(G.MONTH_SIGN_REWARDS[27].items[0].id, S) }; }
-      if (day === 30) out.d30 = { name: r.rec && r.rec.name, cpDelta: S.cp - (window.__cp30 || 0), metaDelta: Object.values(S.meta).reduce((a, b) => a + b, 0) - metaBeforeD30 };
+      if (day === 30) out.d30 = { name: r.rec && r.rec.name, cpDelta: S.cp - (window.__cp30 || 0) };
     }
-    metaAfterD31 = Object.values(S.meta).reduce((a, b) => a + b, 0);
-    out.d31 = { name: G.MONTH_SIGN_REWARDS[30].name, metaDelta: metaAfterD31 - metaBeforeD31 };
+    out.d31 = { name: G.MONTH_SIGN_REWARDS[30].name, cpDelta: S.cp - cpBeforeD31 };
     out.flow = { allOk, days, names, uniqueNames: new Set(names).size, count: S.sign.count, total: S.sign.total, last: S.sign.last, month: S.sign.month, log0: S.sign.log[0] && S.sign.log[0].day, logLen: S.sign.log.length };
     // 月底已完成再次签到
     const afterDone = G.claimMonthlySign(new Date(2026, 11, 31, 23));
@@ -174,7 +173,7 @@ try {
   chk('次日可继续签到：第 2 天奖励 CP 点数 +28 到账（强化晶体已删除，改为 CP）', d2.r2.ok && d2.r2.day === 2 && d2.r2.name === '精炼补给' && d2.r2.cp === 1116, d2.r2);
   chk('12 月 31 天逐日签到全部成功，31 个奖励名称互不重复，累计签到 31 天', d2.flow.allOk && d2.flow.days.length === 31 && d2.flow.uniqueNames === 31 && d2.flow.count === 31 && d2.flow.total === 31 && d2.flow.last === '2026-12-31', { flow: d2.flow });
   chk('第 7 天解锁二次元角色、第 14 天解锁传说动态枪皮，第 28 天终极大奖（枪皮+CP500+军需箱×2）到账', d2.d28 && d2.d28.ok && d2.d28.name === '月度终极大奖' && d2.d28.boxDelta === 2 && d2.d28.cpDelta >= 500 && d2.d28.outfitUnlocked && d2.d28.skin14Unlocked && d2.d28.skin28Unlocked, d2.d28);
-  chk('第 30 天月度奖金 CP +488、第 31 天强化大师强化养成 +5 级实际生效', d2.d30 && d2.d30.name === '月度奖金' && d2.d30.cpDelta === 488 && d2.d31 && d2.d31.metaDelta === 5, { d30: d2.d30, d31: d2.d31 });
+  chk('第 30 天月度奖金 CP +488、第 31 天月度结算 CP +168 实际生效', d2.d30 && d2.d30.name === '月度奖金' && d2.d30.cpDelta === 488 && d2.d31 && d2.d31.cpDelta === 168, { d30: d2.d30, d31: d2.d31 });
   chk('本月全部签完后再次签到被拒绝（提示本月已全部完成）', d2.afterDone.ok === false && d2.afterDone.cnt === 31 && /本月签到已全部完成/.test(d2.afterDone.msg), d2.afterDone);
   chk('跨月自动重置：2027-01-01 进度清零、累计保留 31 天、记录清空并可重新领取第 1 天', d2.janInfo.month === '2027-01' && d2.janInfo.count === 0 && d2.janInfo.total === 31 && d2.janInfo.last === '' && d2.janInfo.canClaim && d2.janInfo.nextDay === 1 && d2.janInfo.logLen === 0 && d2.jan1.ok && d2.jan1.name === '开门红' && d2.jan1.total === 32 && d2.jan1.logLen === 1, { info: d2.janInfo, jan1: d2.jan1 });
 

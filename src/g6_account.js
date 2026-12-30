@@ -175,8 +175,8 @@
     ['unlockedOutfits', 'unlockedSkins', 'unlockedCards', 'outfits', 'skinsList'].forEach(k => { if (Array.isArray(a[k]) || Array.isArray(b[k])) unionArr(k); });
     // 第 93 批：已取消隐藏发现奖励，合并时清理旧存档遗留字段，避免双端继续携带
     delete out.hiddenFound; delete out.hiddenLog;
-    // 逐项最大值：meta / stats 数值 / ach 并集 / bpWeapons 并集
-    if (a.meta || b.meta) { out.meta = Object.assign({}, a.meta || {}); Object.keys(b.meta || {}).forEach(k => { out.meta[k] = Math.max(Number(out.meta[k]) || 0, Number(b.meta[k]) || 0); }); }
+    // 第 114 批：随机强化养成已删除，云存档合并丢弃旧 meta / credits 字段
+    delete out.meta; delete out.credits;
     if (a.bpWeapons || b.bpWeapons) { out.bpWeapons = Object.assign({}, a.bpWeapons || {}); Object.keys(b.bpWeapons || {}).forEach(k => { if (b.bpWeapons[k]) out.bpWeapons[k] = true; }); }
     // 第 98 批：黑市 — 已购历史/已拥有并集，当前周取较新周的商品与已购记录
     if (a.bmWeapons || b.bmWeapons) { out.bmWeapons = Object.assign({}, a.bmWeapons || {}); Object.keys(b.bmWeapons || {}).forEach(k => { if (b.bmWeapons[k]) out.bmWeapons[k] = true; }); }
@@ -294,6 +294,7 @@
     }
     if (!merged.skins || typeof merged.skins !== 'object') merged.skins = {};
     if (typeof G.migrateSave === 'function') { try { G.migrateSave(merged); } catch (e) { } }
+    if (typeof G.scrubMetaLogs === 'function') { try { G.scrubMetaLogs(merged); } catch (e) { } }
     if (typeof G.normalizeUnlockSave === 'function') G.normalizeUnlockSave(merged);
     // 第 46 批：云存档 / 旧备份同样规范化三组自定义配装，并恢复 loadout ↔ loadouts[loadoutIdx] 引用
     if (typeof G.normalizeLoadouts === 'function') G.normalizeLoadouts(merged);

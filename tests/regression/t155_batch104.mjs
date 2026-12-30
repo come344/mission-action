@@ -62,48 +62,34 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
     await ev(`document.getElementById('btnDeployBack').click()`); await wait(120);
 
     if (!cfg.m) {
-      // ① 强化养成
+      // ① 随机强化养成已彻底删除
       const meta = J(await ev(`JSON.stringify((()=>{
-        const ups = G.META_UPS, ids = ups.map(u => u.id), bm = G.baseMods(), o = {};
-        o.n = ups.length; o.newN = ids.length - 26; o.uniq = new Set(ids).size; o.missing = ids.filter(id => !(id in bm));
-        o.poolN = G.BOT_META_POOL.length; o.poolExclude = ['luck','drop','xp','credit'].every(id => !G.BOT_META_POOL.some(u => u.id === id));
-        o.costOk = ups.every(u => G.metaCost(u, 0) === Math.round(u.base * 1.6) && G.metaCost(u, 4) === Math.round((u.base + u.step * 4) * 1.6));
-        const seen = {}; for (let i = 0; i < 300; i++) { const m = G.rollBotMeta(0.9); for (const k in m) seen[k] = 1; }
-        o.botKinds = Object.keys(seen).length; o.botNew = ids.slice(26).filter(id => seen[id]).length; o.botBad = Object.keys(seen).filter(id => !G.BOT_META_POOL.some(u => u.id === id)).length;
-        o.mul = { ar: +G.metaWeaponMul({ arDmg: 1.4 }, G.WMAP.m4a1).toFixed(2), smgIgnored: +G.metaWeaponMul({ arDmg: 1.4 }, G.WMAP.mp5).toFixed(2), rocket: +G.metaWeaponMul({ rocketDmg: 1.1 }, G.WMAP.rpg7).toFixed(2) };
-        o.dist = { near: G.metaDistMul({ closeDmg: 1.3, longDmg: 1.2 }, 5), mid: G.metaDistMul({ closeDmg: 1.3, longDmg: 1.2 }, 20), far: G.metaDistMul({ closeDmg: 1.3, longDmg: 1.2 }, 35) };
-        o.low = { low: G.metaLowHpMul({ hp: 30, maxHp: 100, mods: { lowHpDmg: 1.2 } }, 'lowHpDmg'), hi: G.metaLowHpMul({ hp: 70, maxHp: 100, mods: { lowHpDmg: 1.2 } }, 'lowHpDmg') };
-        const all = {}; for (const u of ups) all[u.id] = u.max;
-        const raw = G.applyMetaToRaw(G.baseMods(), all);
-        o.raw = { arDmg: raw.arDmg, armorPen: raw.armorPen, critDmg: raw.critDmg, spawnShield: raw.spawnShield, vehicleTurn: raw.vehicleTurn, bulletArmor: raw.bulletArmor, flashResist: raw.flashResist };
-        o.rawOk = raw.arDmg > 1.1 && raw.armorPen > 0.2 && raw.critDmg > 1.5 && raw.spawnShield > 1 && raw.vehicleTurn > 1.3 && raw.bulletArmor <= 0.8 && raw.flashResist < 0.7;
-        const bak = JSON.stringify(G.S.meta || {});
-        G.S.meta = all; o.allMax = G.metaAllMaxed();
-        o.inactiveModeIgnored = false;
+        const o = {};
+        const base = G.baseMods(), raw = G.applyMetaToRaw(base, { dmg: 99, hp: 99, arDmg: 99, armorPen: 99 });
+        o.n = G.META_UPS.length; o.poolN = G.BOT_META_POOL.length;
+        o.rawIgnored = JSON.stringify(raw) === JSON.stringify(base);
+        o.rollNull = G.rollBotMeta(0.9) === null;
+        o.allMax = G.metaAllMaxed() === true;
+        o.defaultMeta = !('meta' in G.S);
         const cp0 = G.S.cp || 0, ct0 = G.S.cpTotal || 0;
         o.fb = G.applyReward({ items: [{ kind: 'meta', amount: 2 }] });
         o.cpDelta = (G.S.cp || 0) - cp0; o.cpTotalDelta = (G.S.cpTotal || 0) - ct0;
         G.S.boxes = (G.S.boxes || 0) + 1; const cr = G.openCrate(false);
-        o.crateMeta = cr.rec.items.some(it => /随机强化/.test(it.label)); o.crateBonus = /强化已满级加成/.test(cr.rec.items[0].label + cr.rec.items[0].text);
-        o.drawSrc = G.doDraw.toString().includes('allMaxedMeta') && G.openCrate.toString().includes('allMaxedMeta');
-        G.S.meta = JSON.parse(bak);
-        G.UI.openMeta(); o.ui = document.getElementById('modalBody').innerText; o.sub = document.getElementById('modalSub').innerText; o.rows = document.querySelectorAll('#modalBody .metaRow, #modalBody [data-act="buyMeta"]').length; G.UI.closeModal();
+        o.crateMeta = cr.rec.items.some(it => /强化|养成|引擎调校/.test(it.label + it.text));
+        o.crateLabel = cr.rec.items[0] && cr.rec.items[0].label;
+        o.drawSrc = !/kind: 'meta'|allMaxedMeta/.test(G.doDraw.toString()) && !/metaP|allMaxedMeta|kind: 'meta'/.test(G.openCrate.toString());
+        G.UI.openMeta(); o.ui = document.getElementById('modalBody').innerText; o.sub = document.getElementById('modalSub').innerText;
+        o.rows = document.querySelectorAll('#modalBody .metaRow, #modalBody [data-act="buyMeta"]').length; G.UI.closeModal();
         return o;
       })())`));
-      chk('强化养成：76 项（新增 50 项）全部接入基础属性、无重复、随机池 72 项排除 4 项玩家专属',
-        meta.n === 76 && meta.newN === 50 && meta.uniq === 76 && meta.missing.length === 0 && meta.poolN === 72 && meta.poolExclude, { n: meta.n, newN: meta.newN, uniq: meta.uniq, missing: meta.missing, poolN: meta.poolN });
-      chk('强化养成：新价格统一 ×1.6（0 级 / 4 级均按 base + step×lv 后 ×1.6 取整）',
-        meta.costOk === true, meta.costOk);
-      chk('强化养成：人机随机能抽到全部 50 项新强化且只来自 72 项实战池（无非法键）',
-        meta.botKinds === 72 && meta.botNew >= 48 && meta.botBad === 0, { kinds: meta.botKinds, botNew: meta.botNew, bad: meta.botBad });
-      chk('新增 50 项数值换算生效：步枪/火箭专精、近远距离、残血增伤、穿甲、暴击、出生保护、载具转向、子弹减伤、闪光抗性',
-        meta.mul.ar === 1.4 && meta.mul.smgIgnored === 1 && meta.mul.rocket === 1.1 && meta.dist.near === 1.3 && meta.dist.far === 1.2 && meta.dist.mid === 1
-        && meta.low.low === 1.2 && meta.low.hi === 1 && meta.rawOk, { mul: meta.mul, dist: meta.dist, low: meta.low, raw: meta.raw });
-      chk('全部 76 项满级后不再发强化：奖励折算 CP +120（2 次），军需箱不出强化且 CP 项带满级加成，抽奖/开箱源码均跳过强化奖',
-        meta.allMax === true && meta.fb.join('').includes('强化已全部满级') && meta.cpDelta === 120 && meta.cpTotalDelta === 120 && meta.crateMeta === false && meta.crateBonus === true && meta.drawSrc === true, { fb: meta.fb, cpD: meta.cpDelta, crateMeta: meta.crateMeta, crateBonus: meta.crateBonus });
-      chk('强化弹窗文案同步：76 项（满级停发）/ 72 项实战随机 / 满级折算 CP，并展示 76 项可升级条目',
-        /76 项强化（满级停发）/.test(meta.sub) && meta.ui.includes('72 项实战强化') && meta.ui.includes('全部 76 项满级后') && meta.rows >= 76, { sub: meta.sub, rows: meta.rows });
-
+      chk('随机强化养成已彻底删除：数据池空、人机随机返回空、旧强化不再换算属性、默认存档无 meta',
+        meta.n === 0 && meta.poolN === 0 && meta.rawIgnored && meta.rollNull && meta.allMax && meta.defaultMeta, meta);
+      chk('旧 meta 奖励统一折算为 CP（2 次 → CP +160）',
+        meta.fb.join('').includes('CP +160') && meta.cpDelta === 160 && meta.cpTotalDelta === 160, { fb: meta.fb, cpD: meta.cpDelta });
+      chk('军需箱/抽奖不再产出强化或引擎调校，军需箱 CP 项无强化加成',
+        meta.crateMeta === false && meta.crateLabel === 'CP 点数' && meta.drawSrc === true, meta);
+      chk('强化养成弹窗仅显示已删除提示，无升级按钮',
+        /已删除/.test(meta.ui) && meta.rows === 0, { ui: meta.ui, rows: meta.rows });
       // ④ 二次元鞋子
       const shoes = J(await ev(`JSON.stringify((()=>{
         const ai = G.OUTFITS.findIndex(o => o.anime), ni = G.OUTFITS.findIndex(o => !o.anime);
@@ -152,16 +138,16 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
         p.ensureMesh(); const pShoe = p.mesh && p.mesh.userData ? p.mesh.userData.shoes : null; const pAnime = p.mesh && p.mesh.userData ? !!p.mesh.userData.anime : false;
         const botAnime = g.actors.filter(a => a.isBot && a.mesh && a.mesh.userData && a.mesh.userData.anime);
         const botShoeOk = botAnime.length > 0 ? botAnime.every(a => !!(a.mesh.userData.shoes && a.mesh.userData.shoes.name && a.mesh.userData.shoes.style)) : true;
-        p.perks = []; p.mods = G.baseMods(); p.spawnProtect = 0; p.mods.armorPen = 0;
-        b.perks = []; b.botSkills = null; b.maxHp = 1000; b.hp = 1000; b.lootHp = 0; b.spawnProtect = 0; b.alive = true; b.mods = G.baseMods(); b.mods.bulletArmor = 0.5;
+        p.perks = []; p.mods = G.baseMods(); p.spawnProtect = 0;
+        b.perks = []; b.botSkills = null; b.maxHp = 1000; b.hp = 1000; b.lootHp = 0; b.spawnProtect = 0; b.alive = true; b.mods = G.baseMods();
         const h0 = b.hp; b.takeDamage(100, p, { weapon: 'm4a1', dist: 15 }); const d1 = h0 - b.hp;
-        p.mods.armorPen = 0.4; b.hp = 1000; b.takeDamage(100, p, { weapon: 'm4a1', dist: 15 }); const d2 = 1000 - b.hp;
-        p.mods.armorPen = 0; b.mods = G.baseMods(); b.mods.closeArmor = 0.8; b.mods.lowHpArmor = 0.5; b.hp = 300; b.takeDamage(100, p, { weapon: 'm4a1', dist: 5 }); const d3 = 300 - b.hp;
+        b.hp = 1000; b.takeDamage(100, p, { weapon: 'm4a1', dist: 15 }); const d2 = 1000 - b.hp;
+        b.hp = 300; b.takeDamage(100, p, { weapon: 'm4a1', dist: 5 }); const d3 = 300 - b.hp;
         G.S.char.outfit = oldOutfit;
-        return { pAnime, pShoe, botAnimeN: botAnime.length, botShoeOk, d1: +d1.toFixed(1), d2: +d2.toFixed(1), d3: +d3.toFixed(1), p100: p.maxHp, srcOnKill: g.onKill.toString().includes('ammoOnKill') && g.onKill.toString().includes('killHeal') };
+        return { pAnime, pShoe, botAnimeN: botAnime.length, botShoeOk, d1: +d1.toFixed(1), d2: +d2.toFixed(1), d3: +d3.toFixed(1), p100: p.maxHp };
       })())`));
-      chk('实测强化减伤 / 破甲穿透生效：子弹减伤 0.5 → 50；攻击方破甲 0.4 → 60；近距 0.8 × 残血 0.5 → 40',
-        battle.d1 === 50 && battle.d2 === 60 && battle.d3 === 40 && battle.srcOnKill, battle);
+      chk('随机强化删除后无局外减伤 / 破甲：基础弹药伤害恒为 100',
+        battle.d1 === 100 && battle.d2 === 100 && battle.d3 === 100, battle);
       chk('玩家 / 人机实际模型使用二次元鞋子（玩家强制动漫角色有鞋，人机动漫角色全部带鞋；非动漫画风不受影响）',
         battle.pAnime && !!battle.pShoe && /^(运动鞋|短靴|玛丽珍|毛绒便鞋|轻甲战靴|凉鞋)$/.test(battle.pShoe.name) && battle.botShoeOk, { anime: battle.pAnime, shoe: battle.pShoe, botAnimeN: battle.botAnimeN, botShoeOk: battle.botShoeOk });
 

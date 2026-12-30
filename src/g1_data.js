@@ -1831,119 +1831,20 @@ G.SKILL_GLOBAL_CD = 8;      // 全场技能公共节奏锁：任意玩家/人机
 G.BOT_SKILL_CD_MIN = 18; G.BOT_SKILL_CD_MAX = 28;   // 人机连续两次连杀技能的间隔（秒）
 G.baseMods = function () { return { dmg: 1, rpm: 1, reload: 1, speed: 1, head: 1, spread: 1, lethalCd: 1, drop: 1, mag: 1, regen: 0, lifesteal: 0, luck: 0, hp: 0,
   ads: 1, nadeDmg: 1, nadeRadius: 1, melee: 1, armor: 1, tough: 1, ammo: 1, xp: 1, credit: 1, crit: 0, tacticalCd: 1, headProtect: 1, startArmor: 0,
-  /* 第 104 批：新增 50 项强化养成（共 76 项，玩家永久升级 / 人机随机共用同一套换算） */
   arDmg: 1, smgDmg: 1, shotgunDmg: 1, lmgDmg: 1, sniperDmg: 1, pistolDmg: 1, rocketDmg: 1, closeDmg: 1, longDmg: 1, lowHpDmg: 1,
   armorPen: 0, critDmg: 1, recoilCtl: 1, adsSpread: 1, hipSpread: 1, shootMove: 1, burstCtl: 1, vehicleDmg: 1,
   bulletArmor: 1, meleeArmor: 1, closeArmor: 1, longArmor: 1, lowHpArmor: 1, vehicleResist: 1, spawnShield: 0, regenDelay: 0, healPower: 1, medSpeed: 1,
   killHeal: 0, killReload: 1, ammoOnKill: 0, sprintSpeed: 1, adsMove: 1, crouchSpeed: 1, slideBoost: 1, vaultSpeed: 1, reloadMove: 1, swapSpeed: 1, strafeSpeed: 1, lowHpSpeed: 1,
   slideCd: 1, vaultCd: 1, vehicleSpeed: 1, vehicleTurn: 1, killRush: 1, killGuard: 1, flashResist: 1, slowResist: 1, medArmor: 1, lowHpRegen: 0 }; };
 
-/* ============ 第 7 批：局外养成（强化晶体 upgrades，永久生效） ============ */
-const META_UPS = [
-  { id: 'dmg',    name: '火力增幅', icon: '⚔', per: '伤害 +5% / 级',     desc: '每级提升所有武器 5% 伤害',           max: 20, base: 50, step: 30 },
-  { id: 'hp',     name: '生命护甲', icon: '🛡', per: '最大生命 +10 / 级', desc: '每级提升 10 点最大生命',             max: 20, base: 50, step: 30 },
-  { id: 'reload', name: '快速换弹', icon: '⟳', per: '换弹时间 -4% / 级', desc: '每级缩短 4% 换弹时间（最低保留 60%）', max: 10, base: 60, step: 35 },
-  { id: 'speed',  name: '战术机动', icon: '⚡', per: '移动速度 +2.5% / 级', desc: '每级提升 2.5% 移动速度',           max: 12, base: 60, step: 35 },
-  { id: 'head',   name: '精准射击', icon: '◎', per: '爆头伤害 +6% / 级', desc: '每级提升 6% 爆头伤害',               max: 12, base: 60, step: 35 },
-  { id: 'luck',   name: '幸运星',   icon: '🍀', per: '战利品运气 +5% / 级', desc: '每级提升战斗掉落与奖励品质', max: 10, base: 70, step: 40 },
-  /* ---- 第 8 批：新增 20 项强化养成（玩家升级永久生效；人机每局也会随机获得） ---- */
-  { id: 'rpm',        name: '极速扳机', icon: '⚙', per: '射速 +2% / 级',      desc: '每级提升所有武器 2% 射速',                 max: 12, base: 60, step: 35 },
-  { id: 'mag',        name: '扩容弹匣', icon: '▮', per: '弹匣容量 +4% / 级', desc: '每级提升所有武器 4% 弹匣容量',             max: 10, base: 60, step: 35 },
-  { id: 'spread',     name: '稳定控枪', icon: '⌖', per: '散布 -3% / 级',     desc: '每级降低 3% 腰射与开镜散布',               max: 10, base: 65, step: 35 },
-  { id: 'regen',      name: '战地医疗', icon: '✚', per: '每秒回血 +0.2 / 级', desc: '脱战回复额外每秒 +0.2 生命',              max: 10, base: 60, step: 35 },
-  { id: 'lifesteal',  name: '嗜血装甲', icon: '♥', per: '击杀回血 +1.5 / 级', desc: '每次击杀回复 1.5 点生命',                 max: 10, base: 70, step: 40 },
-  { id: 'ads',        name: '快速瞄准', icon: '◎', per: '开镜速度 +4% / 级', desc: '每级提升 4% 开镜收镜速度',                 max: 10, base: 60, step: 35 },
-  { id: 'nadeDmg',    name: '爆破专精', icon: '✹', per: '爆炸伤害 +6% / 级', desc: '每级提升手雷 / 火箭 6% 爆炸伤害',          max: 12, base: 70, step: 40 },
-  { id: 'nadeRadius', name: '冲击波',   icon: '◉', per: '爆炸范围 +4% / 级', desc: '每级提升 4% 爆炸波及半径',                 max: 10, base: 70, step: 40 },
-  { id: 'melee',      name: '近战专精', icon: '🗡', per: '近战伤害 +10% / 级', desc: '每级提升 10% 匕首与枪托近战伤害',          max: 8,  base: 55, step: 35 },
-  { id: 'drop',       name: '弹药物资', icon: '▣', per: '弹药补给 +6% / 级', desc: '每级提升 6% 击杀掉落弹药补给量',           max: 8,  base: 55, step: 30 },
-  { id: 'lethalCd',   name: '投掷专家', icon: '✸', per: '致命投掷冷却 -3% / 级', desc: '每级缩短 3% 致命投掷物冷却',           max: 8,  base: 65, step: 35 },
-  { id: 'tacticalCd', name: '战术冷却', icon: '❖', per: '战术装备冷却 -4% / 级', desc: '每级缩短 4% 闪光 / 烟雾等战术装备冷却', max: 8, base: 65, step: 35 },
-  { id: 'armor',      name: '防爆护甲', icon: '⬢', per: '爆炸减伤 +5% / 级',  desc: '每级降低 5% 受到的爆炸伤害',               max: 10, base: 65, step: 35 },
-  { id: 'tough',      name: '铁血体魄', icon: '🛡', per: '全部减伤 +2% / 级',  desc: '每级降低 2% 受到的全部伤害',               max: 10, base: 75, step: 40 },
-  { id: 'headProtect',name: '钢盔内衬', icon: '⛑', per: '爆头减伤 +6% / 级',  desc: '每级降低 6% 被爆头时受到的额外伤害',       max: 8,  base: 65, step: 35 },
-  { id: 'ammo',       name: '弹药储备', icon: '▤', per: '备弹 +6% / 级',      desc: '每级提升 6% 武器初始备弹量',               max: 10, base: 55, step: 35 },
-  { id: 'crit',       name: '致命一击', icon: '✦', per: '暴击率 +4% / 级',    desc: '每级提升 4% 概率造成 1.6 倍暴击伤害（对局中同样生效）', max: 10, base: 75, step: 40 },
-  { id: 'startArmor', name: '战备护甲', icon: '◈', per: '开局护甲 +8 / 级',   desc: '每局出生额外获得 8 点护甲生命（可再叠加拾取插板）', max: 10, base: 70, step: 40 },
-  { id: 'xp',         name: '经验增幅', icon: '★', per: '经验获取 +5% / 级',  desc: '每级提升 5% 对局结算经验',                 max: 10, base: 70, step: 40 },
-  { id: 'credit',     name: '晶体增幅', icon: '💎', per: '强化晶体 +6% / 级', desc: '每级提升 6% 对局结算强化晶体',             max: 10, base: 70, step: 40 },
-  /* ---- 第 104 批：新增 50 项强化养成（总 76 项；更贵，全部满级后不再获得强化） ---- */
-  { id: 'arDmg',      name: '步枪精通', icon: '▰', per: '步枪伤害 +4% / 级', desc: '每级提升突击步枪 4% 伤害', max: 10, base: 85, step: 55 },
-  { id: 'smgDmg',     name: '冲锋枪精通', icon: '≋', per: '冲锋枪伤害 +4% / 级', desc: '每级提升冲锋枪 4% 伤害', max: 10, base: 80, step: 50 },
-  { id: 'shotgunDmg', name: '霰弹枪精通', icon: '✸', per: '霰弹枪伤害 +4% / 级', desc: '每级提升霰弹枪 4% 伤害', max: 10, base: 80, step: 50 },
-  { id: 'lmgDmg',     name: '机枪压制', icon: '▦', per: '机枪伤害 +4% / 级', desc: '每级提升轻机枪 4% 伤害', max: 10, base: 80, step: 50 },
-  { id: 'sniperDmg',  name: '狙击精通', icon: '◎', per: '狙击/射手伤害 +4% / 级', desc: '每级提升狙击枪 / 射手步枪 4% 伤害', max: 10, base: 90, step: 55 },
-  { id: 'pistolDmg',  name: '手枪精通', icon: '⌁', per: '手枪伤害 +5% / 级', desc: '每级提升手枪 5% 伤害', max: 10, base: 70, step: 45 },
-  { id: 'rocketDmg',  name: '火箭专精', icon: '🚀', per: '火箭伤害 +5% / 级', desc: '每级提升火箭筒伤害 5%', max: 8, base: 95, step: 60 },
-  { id: 'closeDmg',   name: '近距爆发', icon: '✦', per: '10米内伤害 +3% / 级', desc: '每级提升 10 米内造成的伤害 3%', max: 10, base: 80, step: 50 },
-  { id: 'longDmg',    name: '远距射手', icon: '➶', per: '30米外伤害 +3% / 级', desc: '每级提升 30 米外造成的伤害 3%', max: 10, base: 80, step: 50 },
-  { id: 'lowHpDmg',   name: '背水增伤', icon: '♨', per: '残血伤害 +5% / 级', desc: '生命低于 40% 时，每级提升 5% 伤害', max: 8, base: 85, step: 55 },
-  { id: 'armorPen',   name: '破甲穿透', icon: '⛏', per: '护甲穿透 +4% / 级', desc: '每级提升 4% 对带甲目标伤害（无甲目标效果减半）', max: 10, base: 95, step: 60 },
-  { id: 'critDmg',    name: '暴击强化', icon: '✹', per: '暴击伤害 +8% / 级', desc: '每级提升暴击伤害倍率 8%（基础 1.6 倍）', max: 8, base: 85, step: 55 },
-  { id: 'recoilCtl',  name: '后坐抑制', icon: '⌖', per: '后坐力 -4% / 级', desc: '每级降低 4% 开火后坐力上跳', max: 10, base: 80, step: 50 },
-  { id: 'adsSpread',  name: '镜内稳定', icon: '◉', per: '开镜散布 -4% / 级', desc: '每级降低 4% 开镜状态散布', max: 10, base: 80, step: 50 },
-  { id: 'hipSpread',  name: '腰射稳定', icon: '✧', per: '腰射散布 -4% / 级', desc: '每级降低 4% 腰射状态散布', max: 10, base: 80, step: 50 },
-  { id: 'shootMove',  name: '移动射击', icon: '⇥', per: '移动散布 -4% / 级', desc: '每级降低 4% 移动时的额外散布', max: 8, base: 85, step: 55 },
-  { id: 'burstCtl',   name: '连射控制', icon: '≣', per: '连射散布 -5% / 级', desc: '每级降低 5% 连续射击带来的散布增长', max: 8, base: 80, step: 55 },
-  { id: 'vehicleDmg', name: '载具猎手', icon: '🚙', per: '对载具伤害 +5% / 级', desc: '每级提升 5% 对敌方载具的伤害', max: 10, base: 85, step: 55 },
-  { id: 'bulletArmor',name: '防弹内衬', icon: '▣', per: '子弹减伤 +2% / 级', desc: '每级降低 2% 受到的子弹伤害', max: 10, base: 85, step: 50 },
-  { id: 'meleeArmor', name: '近战护具', icon: '🗡', per: '近战减伤 +4% / 级', desc: '每级降低 4% 受到的近战伤害', max: 8, base: 80, step: 50 },
-  { id: 'closeArmor', name: '近距护盾', icon: '▤', per: '10米内减伤 +2% / 级', desc: '每级降低 2% 10 米内受到的伤害', max: 10, base: 80, step: 50 },
-  { id: 'longArmor',  name: '远距掩体', icon: '▥', per: '30米外减伤 +2% / 级', desc: '每级降低 2% 30 米外受到的伤害', max: 10, base: 80, step: 50 },
-  { id: 'lowHpArmor', name: '残血铁壁', icon: '⬢', per: '残血减伤 +3% / 级', desc: '生命低于 40% 时，每级额外降低 3% 所受伤害', max: 8, base: 85, step: 55 },
-  { id: 'vehicleResist',name:'载具装甲', icon: '🛡', per: '载具受伤 -4% / 级', desc: '驾驶载具时每级降低 4% 载具受到的伤害', max: 10, base: 85, step: 55 },
-  { id: 'spawnShield',name: '快速部署', icon: '⚡', per: '出生保护 +0.3秒 / 级', desc: '每次复活额外获得 0.3 秒出生保护', max: 8, base: 80, step: 50 },
-  { id: 'regenDelay', name: '战地急救', icon: '✚', per: '脱战回血延迟 -0.3秒 / 级', desc: '每级缩短 0.3 秒脱战回血等待时间', max: 8, base: 80, step: 50 },
-  { id: 'healPower',  name: '治疗强化', icon: '♥', per: '打针回复量 +6% / 级', desc: '每级提升 6% 注射器回复生命量', max: 10, base: 75, step: 45 },
-  { id: 'medSpeed',   name: '快速注射', icon: '💉', per: '打针速度 +5% / 级', desc: '每级缩短 5% 注射器使用时间', max: 10, base: 75, step: 45 },
-  { id: 'killHeal',   name: '击杀回复', icon: '❤', per: '击杀回血 +1 / 级', desc: '每次击杀额外回复 1 点生命', max: 10, base: 80, step: 50 },
-  { id: 'killReload', name: '击杀换弹', icon: '⟳', per: '击杀后换弹 +8% / 级', desc: '击杀后 4 秒内换弹速度提升 8% / 级', max: 8, base: 85, step: 50 },
-  { id: 'ammoOnKill', name: '击杀补给', icon: '▤', per: '击杀补弹 +3% / 级', desc: '每次击杀补回弹匣容量 3% / 级的备弹', max: 8, base: 75, step: 45 },
-  { id: 'sprintSpeed',name: '冲刺强化', icon: '»', per: '冲刺速度 +3% / 级', desc: '每级提升 3% 冲刺移动速度', max: 10, base: 80, step: 50 },
-  { id: 'adsMove',    name: '镜内机动', icon: '⇄', per: '开镜移速 +4% / 级', desc: '每级提升 4% 开镜状态下的移动速度', max: 8, base: 80, step: 50 },
-  { id: 'crouchSpeed',name: '蹲行强化', icon: '⌄', per: '蹲行速度 +4% / 级', desc: '每级提升 4% 蹲姿 / 匍匐移动速度', max: 8, base: 75, step: 45 },
-  { id: 'slideBoost', name: '滑铲爆发', icon: '➤', per: '滑铲速度 +4% / 级', desc: '每级提升 4% 滑铲初速与距离', max: 8, base: 80, step: 50 },
-  { id: 'vaultSpeed', name: '翻越提速', icon: '⇡', per: '翻越速度 +6% / 级', desc: '每级缩短 6% 障碍翻越动作时间', max: 8, base: 75, step: 45 },
-  { id: 'reloadMove', name: '换弹机动', icon: '↻', per: '换弹移速 +5% / 级', desc: '每级减少 5% 换弹时的移动减速', max: 8, base: 70, step: 45 },
-  { id: 'swapSpeed',  name: '快速切枪', icon: '⇆', per: '切枪速度 +6% / 级', desc: '每级提升 6% 武器切换速度', max: 8, base: 75, step: 45 },
-  { id: 'strafeSpeed',name: '横移强化', icon: '↔', per: '横移速度 +4% / 级', desc: '每级提升 4% 横向移动速度', max: 8, base: 75, step: 45 },
-  { id: 'lowHpSpeed', name: '残血疾走', icon: '≫', per: '残血移速 +3% / 级', desc: '生命低于 40% 时，每级提升 3% 移动速度', max: 8, base: 80, step: 50 },
-  { id: 'slideCd',    name: '滑铲冷却', icon: '◷', per: '滑铲冷却 -5% / 级', desc: '每级缩短 5% 滑铲冷却时间', max: 8, base: 75, step: 45 },
-  { id: 'vaultCd',    name: '翻越冷却', icon: '◴', per: '翻越冷却 -6% / 级', desc: '每级缩短 6% 翻越冷却时间', max: 8, base: 75, step: 45 },
-  { id: 'vehicleSpeed',name:'引擎调校', icon: '⚙', per: '载具速度 +3% / 级', desc: '驾驶载具时每级提升 3% 移动速度', max: 10, base: 80, step: 50 },
-  { id: 'vehicleTurn',name: '转向调校', icon: '⟲', per: '载具转向 +5% / 级', desc: '驾驶载具时每级提升 5% 转向速度', max: 8, base: 75, step: 45 },
-  { id: 'killRush',   name: '击杀冲刺', icon: '⇶', per: '击杀后移速 +4% / 级', desc: '击杀后 3 秒内移动速度提升 4% / 级', max: 8, base: 80, step: 50 },
-  { id: 'killGuard',  name: '击杀护体', icon: '✜', per: '击杀后减伤 +3% / 级', desc: '击杀后 3 秒内减伤 3% / 级', max: 8, base: 85, step: 55 },
-  { id: 'flashResist',name: '闪光抗性', icon: '◐', per: '闪光时间 -6% / 级', desc: '每级缩短 6% 闪光 / 震慑持续时间', max: 8, base: 70, step: 45 },
-  { id: 'slowResist', name: '减速抗性', icon: '❄', per: '减速效果 -8% / 级', desc: '每级降低 8% 受到减速效果的影响', max: 8, base: 70, step: 45 },
-  { id: 'medArmor',   name: '注射护盾', icon: '✚', per: '打针时减伤 +5% / 级', desc: '注射治疗期间每级额外降低 5% 所受伤害', max: 8, base: 80, step: 50 },
-  { id: 'lowHpRegen', name: '残血恢复', icon: '❤', per: '残血回血 +0.3/秒 / 级', desc: '生命低于 40% 时，每级额外每秒回复 0.3 生命', max: 8, base: 80, step: 50 }
-];
+/* ============ 第 114 批：随机强化养成已彻底删除（仅保留空数据与兼容占位函数） ============ */
+const META_UPS = [];
 G.META_UPS = META_UPS;
-/* 第 104 批：其他角色的随机强化从 72 项战斗类里抽（经验 / 晶体 / 积攒 / 弹药补给 4 项为玩家专属）；总池 76 项 */
-G.BOT_META_GROW_MAX = 4;
-G.BOT_META_EXCLUDE = ['luck', 'drop', 'xp', 'credit'];
-G.BOT_META_POOL = META_UPS.filter(u => G.BOT_META_EXCLUDE.indexOf(u.id) < 0);
-/* 将强化养成等级换算为属性（玩家存档 + 人机随机强化共用同一套公式） */
-G.applyMetaToRaw = function (m, lv) {
-  if (!lv) return m;
-  const L = id => lv[id] || 0;
-  m.dmg += L('dmg') * 0.05; m.hp += L('hp') * 10; m.reload += L('reload') * -0.04; m.speed += L('speed') * 0.025; m.head += L('head') * 0.06; m.luck += L('luck');
-  m.rpm += L('rpm') * 0.02; m.mag += L('mag') * 0.04; m.spread += L('spread') * -0.03; m.regen += L('regen') * 0.2; m.lifesteal += L('lifesteal') * 1.5;
-  m.ads += L('ads') * 0.04; m.nadeDmg += L('nadeDmg') * 0.06; m.nadeRadius += L('nadeRadius') * 0.04; m.melee += L('melee') * 0.10; m.drop += L('drop') * 0.06;
-  m.lethalCd += L('lethalCd') * -0.03; m.tacticalCd += L('tacticalCd') * -0.04; m.armor += L('armor') * -0.05; m.tough += L('tough') * -0.02; m.headProtect += L('headProtect') * -0.06;
-  m.ammo += L('ammo') * 0.06; m.crit += L('crit') * 0.04; m.startArmor += L('startArmor') * 8; m.xp += L('xp') * 0.05; m.credit += L('credit') * 0.06;
-  /* 第 104 批：50 项新强化换算 */
-  m.arDmg += L('arDmg') * 0.04; m.smgDmg += L('smgDmg') * 0.04; m.shotgunDmg += L('shotgunDmg') * 0.04; m.lmgDmg += L('lmgDmg') * 0.04; m.sniperDmg += L('sniperDmg') * 0.04; m.pistolDmg += L('pistolDmg') * 0.05;
-  m.rocketDmg += L('rocketDmg') * 0.05; m.closeDmg += L('closeDmg') * 0.03; m.longDmg += L('longDmg') * 0.03; m.lowHpDmg += L('lowHpDmg') * 0.05; m.armorPen += L('armorPen') * 0.04; m.critDmg += L('critDmg') * 0.08;
-  m.recoilCtl += L('recoilCtl') * -0.04; m.adsSpread += L('adsSpread') * -0.04; m.hipSpread += L('hipSpread') * -0.04; m.shootMove += L('shootMove') * -0.04; m.burstCtl += L('burstCtl') * -0.05; m.vehicleDmg += L('vehicleDmg') * 0.05;
-  m.bulletArmor += L('bulletArmor') * -0.02; m.meleeArmor += L('meleeArmor') * -0.04; m.closeArmor += L('closeArmor') * -0.02; m.longArmor += L('longArmor') * -0.02; m.lowHpArmor += L('lowHpArmor') * -0.03; m.vehicleResist += L('vehicleResist') * -0.04;
-  m.spawnShield += L('spawnShield') * 0.3; m.regenDelay += L('regenDelay') * -0.3; m.healPower += L('healPower') * 0.06; m.medSpeed += L('medSpeed') * 0.05; m.killHeal += L('killHeal') * 1; m.killReload += L('killReload') * 0.08;
-  m.ammoOnKill += L('ammoOnKill') * 0.03; m.sprintSpeed += L('sprintSpeed') * 0.03; m.adsMove += L('adsMove') * 0.04; m.crouchSpeed += L('crouchSpeed') * 0.04; m.slideBoost += L('slideBoost') * 0.04; m.vaultSpeed += L('vaultSpeed') * 0.06;
-  m.reloadMove += L('reloadMove') * 0.05; m.swapSpeed += L('swapSpeed') * 0.06; m.strafeSpeed += L('strafeSpeed') * 0.04; m.lowHpSpeed += L('lowHpSpeed') * 0.03; m.slideCd += L('slideCd') * -0.05; m.vaultCd += L('vaultCd') * -0.06;
-  m.vehicleSpeed += L('vehicleSpeed') * 0.03; m.vehicleTurn += L('vehicleTurn') * 0.05; m.killRush += L('killRush') * 0.04; m.killGuard += L('killGuard') * -0.03; m.flashResist += L('flashResist') * -0.06; m.slowResist += L('slowResist') * -0.08; m.medArmor += L('medArmor') * -0.05; m.lowHpRegen += L('lowHpRegen') * 0.3;
-  return m;
-};
+G.BOT_META_GROW_MAX = 0;
+G.BOT_META_EXCLUDE = [];
+G.BOT_META_POOL = [];
+/* 第 114 批：强化养成删除后不再产生任何属性加成 */
+G.applyMetaToRaw = function (m) { return m; };
 G.normalizeMods = function (raw) {
   const mul = (v, lo, hi) => Math.min(hi, Math.max(lo, Number.isFinite(v) ? v : 1));
   return {
@@ -1968,43 +1869,16 @@ G.normalizeMods = function (raw) {
     killRush: mul(raw.killRush, 0.5, 2.5), killGuard: mul(raw.killGuard, 0.35, 1), flashResist: mul(raw.flashResist, 0.3, 1), slowResist: mul(raw.slowResist, 0.25, 1), medArmor: mul(raw.medArmor, 0.35, 1), lowHpRegen: Math.min(4, Math.max(0, raw.lowHpRegen || 0))
   };
 };
-/* 第 104 批：强化武器类型 / 距离 / 残血增伤与距离减伤辅助（玩家与人机共用） */
-G.metaWeaponMul = function (mods, w) {
-  if (!mods || !w) return 1;
-  let m = 1;
-  if (w.rocket) m *= (mods.rocketDmg || 1);
-  const cls = String(w.cls || '');
-  if (cls.indexOf('步枪') >= 0 && cls.indexOf('狙击') < 0 && cls.indexOf('霰弹') < 0) m *= (mods.arDmg || 1);
-  else if (cls.indexOf('冲锋') >= 0) m *= (mods.smgDmg || 1);
-  else if (cls.indexOf('霰弹') >= 0) m *= (mods.shotgunDmg || 1);
-  else if (cls.indexOf('机枪') >= 0) m *= (mods.lmgDmg || 1);
-  else if (cls.indexOf('狙击') >= 0 || cls.indexOf('射手') >= 0) m *= (mods.sniperDmg || 1);
-  else if (cls.indexOf('手枪') >= 0) m *= (mods.pistolDmg || 1);
-  return m;
-};
-G.metaDistMul = function (mods, d) { if (!mods) return 1; return d <= 10 ? (mods.closeDmg || 1) : (d >= 30 ? (mods.longDmg || 1) : 1); };
-G.metaDistArmorMul = function (mods, d) { if (!mods) return 1; return d <= 10 ? (mods.closeArmor || 1) : (d >= 30 ? (mods.longArmor || 1) : 1); };
-G.metaLowHpMul = (actor, key) => { const m = actor && actor.mods; if (!m) return 1; return (actor.hp <= actor.maxHp * 0.4) ? (m[key] || 1) : 1; };
-G.metaAllMaxed = function () { const mt = (G.S && G.S.meta) || {}; return META_UPS.every(u => (mt[u.id] || 0) >= u.max); };
-G.META_META_CP_FALLBACK = 60;   // 强化全满后，每次强化奖励折算 CP
-/* 第 104 批：人机随机强化养成 v2 —— 从 72 项战斗强化无放回随机 8~14 项，数量与等级随难度 / 等级 / 段位浮动 */
-G.rollBotMeta = function (power) {
-  power = clamp(power == null ? 0.4 : power, 0, 1);
-  // 无放回抽取，保证每名角色每局拥有 8~14 项不同强化，且数量本身也随机
-  const pool = G.BOT_META_POOL.slice();
-  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
-  const n = clamp(8 + Math.floor(power * 4) + Math.floor(Math.random() * 3), 8, Math.min(14, pool.length));
-  const lv = {};
-  for (let i = 0; i < n; i++) {
-    const u = pool[i];
-    const cap = Math.max(1, Math.round(u.max * (0.42 + power * 0.48)));
-    lv[u.id] = 1 + Math.floor(Math.random() * cap);
-  }
-  return lv;
-};
-/* 第 104 批：强化更贵（整体 ×1.6），并且全部 76 项满级后不再获得强化 */
-G.metaCost = function (def, lvl) { return Math.round((def.base + def.step * lvl) * 1.6); };
-G.metaLevel = function (id) { return ((G.S && G.S.meta && G.S.meta[id]) || 0); };
+/* 第 114 批：随机强化养成全部删除，以下仅保留兼容占位（恒不生效） */
+G.metaWeaponMul = function () { return 1; };
+G.metaDistMul = function () { return 1; };
+G.metaDistArmorMul = function () { return 1; };
+G.metaLowHpMul = function () { return 1; };
+G.metaAllMaxed = function () { return true; };
+G.META_META_CP_FALLBACK = 80;   // 旧档强化等级折算 CP（每级 80 CP）
+G.rollBotMeta = function () { return null; };
+G.metaCost = function () { return 0; };
+G.metaLevel = function () { return 0; };
 
 const CHAT_LINES = {
   start: {
@@ -3464,8 +3338,8 @@ function bpRewardAt(level, seasonIdx, seasonId) {
   }
   if (level % 5 === 0) {
     if (rr < 0.42) { const cd = bpRandCard(rng); return make('card', { icon: '🖼', rarity: 'rare', name: '个性名片 · ' + cd.name, desc: '名片图鉴 +1（' + (cd.static ? '静态' : '动态') + '）', id: cd.id, cname: cd.name }); }
-    if (rr < 0.72) return make('crate', { icon: '📦', rarity: 'rare', name: '军需箱 ×1', desc: '大厅军需箱 +1（可开出 CP / 强化养成 / 枪皮）', n: 1 });
-    return make('gem', { icon: '⚙', rarity: 'rare', name: '随机强化养成 +1 级', desc: '76 项局外养成随机一项 +1 级（全部满级后折算 CP）', n: 1 });
+    if (rr < 0.72) return make('crate', { icon: '📦', rarity: 'rare', name: '军需箱 ×1', desc: '大厅军需箱 +1（可开出 CP / 枪皮 / 角色）', n: 1 });
+    return make('cp', { icon: '💎', rarity: 'rare', name: 'CP +' + (cpN + 30), desc: '赛季通行证点数，可用于开箱 / 抽奖 / 购买赛季通行证', n: cpN + 30 });
   }
   if (rr < 0.46) return make('cp', { icon: '💎', rarity: 'common', name: 'CP +' + cpN, desc: '赛季通行证点数，可用于开箱 / 抽奖 / 购买赛季通行证', n: cpN });
   if (rr < 0.74) { const n = cpN + 10 + tier * 4 + Math.floor(rng() * 14); return make('cp', { icon: '💎', rarity: 'common', name: 'CP +' + n, desc: '赛季通行证点数，可用于开箱 / 抽奖 / 购买赛季通行证', n }); }
@@ -3495,7 +3369,6 @@ function bpRewardText(r) {
     case 'cp': return 'CP +' + r.n;
     case 'crate': return '军需箱 +' + r.n;
     case 'token': return '双倍经验卡 +' + r.n;
-    case 'gem': return '随机强化养成 +' + r.n + ' 级';
     case 'skin': return '稀有枪皮「' + r.sname + '」';
     case 'card': return '名片「' + r.cname + '」';
     case 'char': return '稀有角色「' + r.cname + '」';
@@ -3511,7 +3384,6 @@ function bpApply(s, r) {
     case 'cp': S.cp = (S.cp || 0) + (r.n || 0); S.cpTotal = (S.cpTotal || 0) + (r.n || 0); break;
     case 'crate': S.boxes = (S.boxes || 0) + (r.n || 0); S.cratesTotal = (S.cratesTotal || 0) + (r.n || 0); break;
     case 'token': S.tokens = (S.tokens || 0) + (r.n || 0); break;
-    case 'gem': { const m = addRandomMeta(r.n || 1); if (m && m.text) r._metaText = m.text; break; }
     case 'skin': if (r.id) { if (coll.skins.indexOf(r.id) < 0) coll.skins.push(r.id); S.unlockedSkins = Array.isArray(S.unlockedSkins) ? S.unlockedSkins : []; if (S.unlockedSkins.indexOf(r.id) < 0) S.unlockedSkins.push(r.id); } break;
     case 'card': if (r.id && coll.cards.indexOf(r.id) < 0) coll.cards.push(r.id); break;
     case 'char': if (r.idx != null) { if (coll.chars.indexOf(r.idx) < 0) coll.chars.push(r.idx); S.unlockedOutfits = Array.isArray(S.unlockedOutfits) ? S.unlockedOutfits : []; if (S.unlockedOutfits.indexOf(r.idx) < 0) S.unlockedOutfits.push(r.idx); } break;
@@ -3536,7 +3408,7 @@ function bpExtraRandomReward(rng) {
   if (rr < 0.78) { const sk = bpRareSkin(rng, null); return { type: 'skin', icon: '🎨', rarity: 'epic', name: '稀有枪皮 · ' + sk.name, id: sk.id, sname: sk.name, desc: '枪械皮肤图鉴 +1（满级随机奖励）' }; }
   if (rr < 0.86) { const ch = bpRandChar(rng); return { type: 'char', icon: '🎭', rarity: 'epic', name: '稀有角色 · ' + ch.name, idx: ch.idx, cname: ch.name, desc: '角色图鉴 +1（满级随机奖励）' }; }
   if (rr < 0.92) { const w = bpRandWeapon(rng); return { type: 'weapon', icon: '🔫', rarity: 'legend', name: '高级武器 · ' + w.name, id: w.id, wname: w.name, desc: '提前永久解锁（满级随机奖励）' }; }
-  if (rr < 0.97) return { type: 'gem', icon: '⚙', rarity: 'epic', name: '随机强化养成 +1 级', n: 1, desc: '满级随机奖励' };
+  if (rr < 0.97) { const n = 50 + Math.floor(rng() * 60); return { type: 'cp', icon: '💎', rarity: 'epic', name: 'CP +' + n, n, desc: '赛季通行证满级后随机奖励' }; }
   return { type: 'token', icon: '🔥', rarity: 'rare', name: '双倍经验卡 ×1', n: 1, desc: '满级随机奖励' };
 }
 function bpEnsure(s) {
@@ -3860,7 +3732,6 @@ function defaultSave() {
     /* 第 98 批：大厅黑市（每周一轮随机高价商品，不卖 CP / 不重复）+ 新成就未读提示 */
     bm: { week: '', prevWeek: '', offers: [], bought: [], owned: [], weapons: {}, log: [], refreshedAt: 0 }, bmWeapons: {},
     achNew: [], achQueue: [],
-    meta: { dmg: 0, hp: 0, reload: 0, speed: 0, head: 0, luck: 0, rpm: 0, mag: 0, spread: 0, regen: 0, lifesteal: 0, ads: 0, nadeDmg: 0, nadeRadius: 0, melee: 0, drop: 0, lethalCd: 0, tacticalCd: 0, armor: 0, tough: 0, headProtect: 0, ammo: 0, crit: 0, startArmor: 0, xp: 0, credit: 0 },
     daily: { date: '', items: [] },
     ach: {},
     stats: {
@@ -4124,6 +3995,20 @@ function loadSave() {
   // 第 14 批：旧存档迁移 —— CP 初始补足 1000 / 赛季与周榜初始化 / 跨赛季按最高段位软重置
   if (typeof s.cp !== 'number' || !isFinite(s.cp)) s.cp = 1000;
   if ('credits' in s) delete s.credits;   // 第 112 批：删除强化晶体道具（旧档清理）
+  // 第 114 批：删除随机强化养成 —— 旧档等级按每级 80 CP 一次性折算后删除，并清洗日志中的旧强化文案
+  if (s.meta && typeof s.meta === 'object') {
+    let _mlv = 0; for (const _k in s.meta) _mlv += Math.max(0, Math.floor(Number(s.meta[_k]) || 0));
+    if (_mlv > 0) { const _mcp = _mlv * 80; s.cp = (Number(s.cp) || 0) + _mcp; s.cpTotal = (Number(s.cpTotal) || 0) + _mcp; }
+  }
+  if ('meta' in s) delete s.meta;
+  const _metaBad = (o) => { try { const t = typeof o === 'string' ? o : JSON.stringify(o || ''); return /强化养成|引擎调校|局外养成|强化已全部满级|强化芯片|强化模组|超频核心|强化大师|强化先锋/.test(t); } catch (e) { return false; } };
+  if (Array.isArray(s.crateLog)) {
+    s.crateLog = s.crateLog.map(rec => { if (!rec || typeof rec !== 'object') return null; if (Array.isArray(rec.items)) { rec.items = rec.items.filter(it => !_metaBad(it)); if (!rec.items.length) return null; } return rec; }).filter(Boolean).slice(0, 12);
+  }
+  if (s.crateLast && typeof s.crateLast === 'object') { if (Array.isArray(s.crateLast.items)) s.crateLast.items = s.crateLast.items.filter(it => !_metaBad(it)); if (!s.crateLast.items || !s.crateLast.items.length) s.crateLast = null; }
+  if (s.draw) { if (s.draw.last && _metaBad(s.draw.last)) s.draw.last = null; if (Array.isArray(s.draw.log)) s.draw.log = s.draw.log.filter(x => !_metaBad(x)); }
+  if (s.sign && Array.isArray(s.sign.log)) s.sign.log = s.sign.log.filter(x => !_metaBad(x));
+  if (s.daily && Array.isArray(s.daily.items)) s.daily.items = s.daily.items.filter(x => !_metaBad(x));
   if (typeof s.cpTotal !== 'number') s.cpTotal = s.cp;
   if (typeof s.boxes !== 'number') s.boxes = 0;
   if (typeof s.weekKills !== 'number') s.weekKills = 0;
@@ -4150,6 +4035,17 @@ function persist() {
     }
   }
 }
+G.scrubMetaLogs = function (s) {
+  if (!s || typeof s !== 'object') return s;
+  const bad = (o) => { try { const t = typeof o === 'string' ? o : JSON.stringify(o || ''); return /强化养成|引擎调校|局外养成|强化已全部满级|强化芯片|强化模组|超频核心|强化大师|强化先锋/.test(t); } catch (e) { return false; } };
+  if (Array.isArray(s.crateLog)) s.crateLog = s.crateLog.map(rec => { if (!rec || typeof rec !== 'object') return null; if (Array.isArray(rec.items)) { rec.items = rec.items.filter(it => !bad(it)); if (!rec.items.length) return null; } return rec; }).filter(Boolean).slice(0, 12);
+  if (s.crateLast && typeof s.crateLast === 'object') { if (Array.isArray(s.crateLast.items)) s.crateLast.items = s.crateLast.items.filter(it => !bad(it)); if (!s.crateLast.items || !s.crateLast.items.length) s.crateLast = null; }
+  if (s.draw) { if (s.draw.last && bad(s.draw.last)) s.draw.last = null; if (Array.isArray(s.draw.log)) s.draw.log = s.draw.log.filter(x => !bad(x)); }
+  if (s.sign && Array.isArray(s.sign.log)) s.sign.log = s.sign.log.filter(x => !bad(x));
+  if (s.daily && Array.isArray(s.daily.items)) s.daily.items = s.daily.items.filter(x => !bad(x));
+  delete s.meta; delete s.credits;
+  return s;
+};
 G.defaultSave = defaultSave; G.persist = persist;
 G.S = loadSave();
 G.save = persist;
@@ -4375,24 +4271,11 @@ function bmBuy(s, uid) {
 G.bmEnsure = bmEnsure; G.bmBuy = bmBuy; G.bmOffersFor = bmOffersFor; G.bmIsOwned = bmIsOwned;
 G.bmWeekInfo = function (now) { const w = weekKeyOf(now || Date.now()); return { week: w.key, daysLeft: w.daysLeft, reset: w.end }; };
 
-/* 通用奖励发放（抽奖 / 开箱共用）· 第 104 批：全部 76 项强化满级后不再发放强化，折算 CP */
+/* 通用奖励发放（抽奖 / 开箱共用）· 第 114 批：随机强化养成已删除，旧奖励统一折算 CP */
 function addRandomMeta(times) {
-  const S = G.S; S.meta = S.meta || {};
-  if (G.metaAllMaxed()) {
-    const cp = (G.META_META_CP_FALLBACK || 60) * Math.max(1, times || 1);
-    S.cp = (S.cp || 0) + cp; S.cpTotal = (S.cpTotal || 0) + cp;
-    return { n: 0, cp, text: '强化已全部满级，改发 CP +' + cp };
-  }
-  const names = []; let n = 0, extra = 0;
-  for (let i = 0; i < times; i++) {
-    const pool = META_UPS.filter(u => (S.meta[u.id] || 0) < u.max);
-    if (!pool.length) { extra += 80; continue; }
-    const u = pool[Math.floor(Math.random() * pool.length)];
-    S.meta[u.id] = (S.meta[u.id] || 0) + 1; n++; names.push(u.name + ' Lv.' + S.meta[u.id]);
-  }
-  let text = names.join(' / ');
-  if (extra) { S.cp = (S.cp || 0) + extra; S.cpTotal = (S.cpTotal || 0) + extra; text += (text ? ' · ' : '') + '已满级折算 CP +' + extra; }
-  return { n, text };
+  const S = G.S; const cp = 80 * Math.max(1, times || 1);
+  S.cp = (S.cp || 0) + cp; S.cpTotal = (S.cpTotal || 0) + cp;
+  return { n: 0, cp, text: 'CP +' + cp };
 }
 function applyReward(p) {
   const S = G.S, out = [];
@@ -4400,7 +4283,7 @@ function applyReward(p) {
     if (it.kind === 'cp') { S.cp = (S.cp || 0) + it.amount; S.cpTotal = (S.cpTotal || 0) + it.amount; out.push('CP +' + it.amount); }
     else if (it.kind === 'tokens') { S.tokens = (S.tokens || 0) + it.amount; out.push('双倍经验卡 +' + it.amount); }
     else if (it.kind === 'xp') { const r = grantXP(it.amount); out.push('经验 +' + it.amount + (r.ups > 0 ? '（军衔晋升 → ' + G.rankNameOf(r.after) + '）' : '')); }
-    else if (it.kind === 'meta') { const m = addRandomMeta(it.amount); out.push(m.text); }
+    else if (it.kind === 'meta') { const m = addRandomMeta(it.amount); out.push('CP +' + m.cp); }
     else if (it.kind === 'box') { S.boxes = (S.boxes || 0) + it.amount; out.push('军需箱 +' + it.amount); }
     else if (it.kind === 'unlockChar') { const ch = it.char || G.unlockRandomChar(); out.push(ch ? '解锁角色「' + ch.name + '」' : '角色已全部解锁'); }
     else if (it.kind === 'unlockSkin') { const sk = it.skin || G.unlockRandomSkin(); out.push(sk ? '解锁枪皮「' + sk.name + '」' : '枪皮肤已全部解锁'); }
@@ -4437,20 +4320,20 @@ const MONTH_SIGN_REWARDS = [
   { icon: '💠', name: '精炼补给', desc: 'CP 点数 +28', tier: 'common', items: [{ kind: 'cp', amount: 28 }] },
   { icon: '🔥', name: '双倍补给', desc: '双倍经验卡 ×1', tier: 'common', items: [{ kind: 'tokens', amount: 1 }] },
   { icon: '📘', name: '战术笔记', desc: '作战经验 +280', tier: 'common', items: [{ kind: 'xp', amount: 280 }] },
-  { icon: '⚙️', name: '强化芯片', desc: '随机强化养成 +1 级', tier: 'rare', items: [{ kind: 'meta', amount: 1 }] },
+  { icon: '🛡️', name: '战术补给', desc: 'CP 点数 +58', tier: 'rare', items: [{ kind: 'cp', amount: 58 }] },
   { icon: '📦', name: '军需小箱', desc: '军需箱 ×1', tier: 'rare', items: [{ kind: 'box', amount: 1 }] },
   { icon: '🎭', name: '上杉·景', desc: '解锁二次元角色「上杉·景」', dup: '已拥有则折算 CP +120', tier: 'legend', items: [{ kind: 'outfit', idx: _msOutfitIdx('上杉·景'), fallbackCp: 120 }] },
   { icon: '💰', name: '战区津贴', desc: 'CP 点数 +128', tier: 'common', items: [{ kind: 'cp', amount: 128 }] },
   { icon: '💎', name: '战术补给包', desc: 'CP 点数 +48', tier: 'common', items: [{ kind: 'cp', amount: 48 }] },
   { icon: '⚡', name: '双倍指令', desc: '双倍经验卡 ×2', tier: 'rare', items: [{ kind: 'tokens', amount: 2 }] },
   { icon: '📗', name: '实战手记', desc: '作战经验 +480', tier: 'common', items: [{ kind: 'xp', amount: 480 }] },
-  { icon: '🛠️', name: '强化模组', desc: '随机强化养成 +2 级', tier: 'rare', items: [{ kind: 'meta', amount: 2 }] },
+  { icon: '🧾', name: '战备奖金', desc: 'CP 点数 +78', tier: 'rare', items: [{ kind: 'cp', amount: 78 }] },
   { icon: '🎁', name: '军需补给箱', desc: '军需箱 ×2', tier: 'rare', items: [{ kind: 'box', amount: 2 }] },
   { icon: '🎨', name: '青鸟信笺', desc: '解锁传说动态枪皮「青鸟信笺」', dup: '已拥有则折算 CP +140', tier: 'legend', items: [{ kind: 'skin', id: _msSkinId('青鸟信笺'), fallbackCp: 140 }] },
   { icon: '💵', name: '前线奖金', desc: 'CP 点数 +188', tier: 'rare', items: [{ kind: 'cp', amount: 188 }] },
   { icon: '🔷', name: '高额津贴', desc: 'CP 点数 +68', tier: 'common', items: [{ kind: 'cp', amount: 68 }] },
   { icon: '📙', name: '老兵教程', desc: '作战经验 +680', tier: 'rare', items: [{ kind: 'xp', amount: 680 }] },
-  { icon: '🧬', name: '超频核心', desc: '随机强化养成 +3 级', tier: 'epic', items: [{ kind: 'meta', amount: 3 }] },
+  { icon: '🧿', name: '超额津贴', desc: 'CP 点数 +108', tier: 'epic', items: [{ kind: 'cp', amount: 108 }] },
   { icon: '🎟️', name: '双倍特权', desc: '双倍经验卡 ×3', tier: 'rare', items: [{ kind: 'tokens', amount: 3 }] },
   { icon: '🗃️', name: '军需大箱', desc: '军需箱 ×3', tier: 'epic', items: [{ kind: 'box', amount: 3 }] },
   { icon: '🏅', name: '伊达·政', desc: '解锁二次元角色「伊达·政」', dup: '已拥有则折算 CP +160', tier: 'legend', items: [{ kind: 'outfit', idx: _msOutfitIdx('伊达·政'), fallbackCp: 160 }] },
@@ -4463,7 +4346,7 @@ const MONTH_SIGN_REWARDS = [
   { icon: '🏆', name: '月度终极大奖', desc: '传说动态枪皮「月光奏鸣」+ CP 500 + 军需箱 ×2', dup: '枪皮已拥有则折算 CP +240', tier: 'legend', items: [{ kind: 'skin', id: _msSkinId('月光奏鸣'), fallbackCp: 240 }, { kind: 'cp', amount: 500 }, { kind: 'box', amount: 2 }] },
   { icon: '🌟', name: '电玩少女', desc: '解锁传说动态枪皮「电玩少女」', dup: '已拥有则折算 CP +200', tier: 'legend', items: [{ kind: 'skin', id: _msSkinId('电玩少女'), fallbackCp: 200 }] },
   { icon: '👑', name: '月度奖金', desc: 'CP 点数 +488', tier: 'epic', items: [{ kind: 'cp', amount: 488 }] },
-  { icon: '🧠', name: '强化大师', desc: '随机强化养成 +5 级', tier: 'epic', items: [{ kind: 'meta', amount: 5 }] }
+  { icon: '🎖', name: '月度结算', desc: 'CP 点数 +168', tier: 'epic', items: [{ kind: 'cp', amount: 168 }] }
 ];
 G.MONTH_SIGN_REWARDS = MONTH_SIGN_REWARDS;
 G.MS_TIER = MS_TIER;
@@ -4540,11 +4423,8 @@ function doDraw(now) {
   if (free) S.draw.left--;
   else if ((S.cp || 0) >= DRAW_COST) S.cp -= DRAW_COST;
   else return { ok: false, msg: '本周 5 次免费抽奖已用完，CP 也不足 ' + DRAW_COST + '（打对局 / 开箱 / 抽奖都能获得 CP）' };
-  const allMaxedMeta = G.metaAllMaxed();
   const r = Math.random(); let prize = null;
-  if (!allMaxedMeta && r < 0.02) prize = { tier: 'legend', icon: '★', name: '传说 · 强化养成直升 ×3', c1: '#ff8f3c', c2: '#ffd24a', items: [{ kind: 'meta', amount: 3 }] };
-  else if (!allMaxedMeta && r < 0.09) prize = { tier: 'epic', icon: '◈', name: '史诗 · 强化养成直升 ×2', c1: '#8f5cff', c2: '#d7b8ff', items: [{ kind: 'meta', amount: 2 }] };
-  else if (r < 0.25) {
+  if (r < 0.25) {
     // 第 86 批：抽奖随机补发未拥有的名片 / 枪皮 / 角色 / 武器（收藏全满时回落下方常规奖池）
     const g = (G.grantRandomMissing ? G.grantRandomMissing(['card', 'skin', 'char', 'weapon']) : null);
     if (g) {
@@ -4572,10 +4452,10 @@ G.doDraw = doDraw;
 
 /* ---- 军需箱：每场模式结算必得；没有免费箱时可用 100 CP 开启 ---- */
 const CRATE_RARITY = {
-  common: { name: '普通军需箱', color: '#9fb2c4', cp: [30, 60], tokenP: 0.25, tokenMax: 1, metaP: 0.12, xpP: 0.5, xp: [100, 240] },
-  rare: { name: '精良军需箱', color: '#5fd6ff', cp: [60, 110], tokenP: 0.45, tokenMax: 1, metaP: 0.30, xpP: 0.6, xp: [200, 420] },
-  epic: { name: '史诗军需箱', color: '#c58bff', cp: [110, 190], tokenP: 0.7, tokenMax: 2, metaP: 0.55, xpP: 0.7, xp: [400, 700] },
-  legend: { name: '传说军需箱', color: '#ffc94e', cp: [200, 360], tokenP: 1, tokenMax: 2, metaP: 1, xpP: 1, xp: [700, 1200] }
+  common: { name: '普通军需箱', color: '#9fb2c4', cp: [30, 60], tokenP: 0.25, tokenMax: 1, xpP: 0.5, xp: [100, 240] },
+  rare: { name: '精良军需箱', color: '#5fd6ff', cp: [60, 110], tokenP: 0.45, tokenMax: 1, xpP: 0.6, xp: [200, 420] },
+  epic: { name: '史诗军需箱', color: '#c58bff', cp: [110, 190], tokenP: 0.7, tokenMax: 2, xpP: 0.7, xp: [400, 700] },
+  legend: { name: '传说军需箱', color: '#ffc94e', cp: [200, 360], tokenP: 1, tokenMax: 2, xpP: 1, xp: [700, 1200] }
 };
 G.CRATE_RARITY = CRATE_RARITY; G.CP_CRATE_COST = CP_CRATE_COST; G.DRAW_MAX = DRAW_MAX; G.DRAW_COST = DRAW_COST; G.DRAW_CP_MAX = DRAW_CP_MAX; G.DRAW_CREDITS_MAX = DRAW_CREDITS_MAX; G.MATCH_CREDITS_MAX = MATCH_CREDITS_MAX;
 function openCrate(useCp, now) {
@@ -4590,11 +4470,8 @@ function openCrate(useCp, now) {
   }
   const r = Math.random(), rarity = r < 0.04 ? 'legend' : r < 0.17 ? 'epic' : r < 0.45 ? 'rare' : 'common';
   const cfg = CRATE_RARITY[rarity], items = [];
-  const allMaxedMeta = G.metaAllMaxed && G.metaAllMaxed();
-  // 第 104 批：强化全满后，军需箱不再开出强化，对应概率折算为额外 CP
-  const cpN = rndInt(cfg.cp[0], cfg.cp[1]) + (allMaxedMeta ? 120 : 0); items.push({ icon: '💎', label: allMaxedMeta ? 'CP 点数（强化已满级加成）' : 'CP 点数', kind: 'cp', amount: cpN, color: '#8fe6ff' });
+  const cpN = rndInt(cfg.cp[0], cfg.cp[1]); items.push({ icon: '💎', label: 'CP 点数', kind: 'cp', amount: cpN, color: '#8fe6ff' });
   if (Math.random() < cfg.tokenP) items.push({ icon: '🔥', label: '双倍经验卡', kind: 'tokens', amount: rndInt(1, cfg.tokenMax), color: '#ffc46b' });
-  if (!allMaxedMeta && Math.random() < cfg.metaP) items.push({ icon: '⚙', label: '随机强化养成 +1 级', kind: 'meta', amount: 1, color: '#c58bff' });
   if (Math.random() < cfg.xpP) items.push({ icon: '✦', label: '作战经验', kind: 'xp', amount: rndInt(cfg.xp[0], cfg.xp[1]), color: '#b9d8f2' });
   if (rarity === 'legend' || (rarity === 'epic' && Math.random() < 0.35)) items.push({ icon: '🎁', label: '额外军需箱', kind: 'box', amount: 1, color: '#ffc94e' });
   // 第 86 批：军需箱随机开出「未拥有」的名片 / 枪皮 / 角色 / 武器（全部集齐则折算 CP）
@@ -4997,7 +4874,7 @@ const ACHS = [
   { id: 'n_assist5', name: '最佳拍档', icon: '✋', desc: '累计助攻 5 次', check: s => (s.stats.assists || 0) >= 5 },
   { id: 'n_score', name: '战场之星', icon: '✪', desc: '累计得分达到 3000', check: s => (s.stats.totalScore || 0) >= 3000 },
   { id: 'n_stance3', name: '伏击专家', icon: '▽', desc: '在蹲下 / 匍匐姿态下累计击杀 3 人', check: s => (s.stats.stanceKills || 0) >= 3 },
-  { id: 'n_meta3', name: '强化先锋', icon: '⛨', desc: '任意一项局外养成升到 3 级', check: s => Object.keys(s.meta || {}).some(k => (s.meta[k] || 0) >= 3) },
+  { id: 'n_meta3', name: '金库大亨', icon: '💰', desc: '累计获得 5000 CP 点数', check: s => (s.cpTotal || 0) >= 5000 },
   { id: 'n_stance', name: '战术卧倒', icon: '▽', desc: '在蹲下 / 匍匐姿态下完成 1 次击杀', check: s => (s.stats.stanceKills || 0) >= 1 },
   { id: 'n_credit', name: '百战老兵', icon: '⚔', desc: '累计完成 20 场对局', check: s => (s.matches || 0) >= 20 },
   { id: 'n_war10', name: '大战场勇士', icon: '⛺', desc: '在大战场模式累计击杀 10 人', check: s => (s.stats.warKills || 0) >= 10 },

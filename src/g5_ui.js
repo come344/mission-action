@@ -669,7 +669,7 @@ const UI = G.UI = {
     const lastHtml = last ? `<div class="drawResult pop" style="--c1:${last.c1};--c2:${last.c2}">
         <div class="drIcon">${last.icon}</div>
         <div class="drTxt"><b>${escapeHtml(last.name)}</b><span>${escapeHtml(last.text || '')}</span><em>${last.free ? '免费抽奖' : 'CP 追加抽奖'} · ${last.tier === 'legend' ? '传说' : last.tier === 'epic' ? '史诗' : last.tier === 'rare' ? '稀有' : '普通'}奖励</em></div>
-      </div>` : `<div class="drawStage"><div class="drawRing"><b>🎁</b><span>奖池：CP 点数 / 强化养成直升 / 双倍经验卡 / 作战经验</span></div></div>`;
+      </div>` : `<div class="drawStage"><div class="drawRing"><b>🎁</b><span>奖池：CP 点数 / 稀有收藏 / 双倍经验卡 / 作战经验</span></div></div>`;
     const log = (d.log || []).slice(0, 6).map(r => `<div class="drawLogRow"><i>${r.icon}</i><b>${escapeHtml(r.name)}</b><span>${escapeHtml(r.text || '')}</span></div>`).join('') || `<div class="miniNote">本周还没有抽奖记录，点下方按钮试试手气！</div>`;
     const canFree = left > 0, canCp = (S.cp || 0) >= G.DRAW_COST;
     const body = `<div class="drawTop">
@@ -679,11 +679,11 @@ const UI = G.UI = {
       ${lastHtml}
       <div class="drawBtns">
         <button class="drawBtn${(canFree || canCp) ? '' : ' no'}" data-act="doDraw">🎰 抽 奖（${canFree ? '免费 · 剩 ' + left + ' 次' : '追加 · ' + G.DRAW_COST + ' CP'}）</button>
-        <span class="miniNote" style="margin:0">${canFree || canCp ? '每次必得奖励，抽到传说直接随机 3 项强化养成各 +1 级！' : '本周次数已用完且 CP 不足：去完成对局 / 开军需箱获取 CP'}</span>
+        <span class="miniNote" style="margin:0">${canFree || canCp ? '每次必得奖励，有机会直接抽中未拥有的稀有收藏！' : '本周次数已用完且 CP 不足：去完成对局 / 开军需箱获取 CP'}</span>
       </div>
       <div class="secTitle" style="margin-top:6px">本周抽奖记录（累计 ${d.total || 0} 次）</div>
       <div class="drawLog">${log}</div>`;
-    this.openModal('幸运抽奖 · 每周 5 次', '活动奖励：CP / 强化养成直升 / 双倍经验卡 / 经验', body, [{ label: '关闭', fn: () => this.closeModal() }]);
+    this.openModal('幸运抽奖 · 每周 5 次', '活动奖励：CP / 稀有收藏 / 双倍经验卡 / 经验', body, [{ label: '关闭', fn: () => this.closeModal() }]);
     ['btnLottery', 'btnLotteryTop'].forEach(id => { const el = this.$(id); if (el) el.classList.add('sideOn'); });
   },
   doDraw() {
@@ -704,7 +704,7 @@ const UI = G.UI = {
         <div class="crHead"><b style="color:${last.color}">${last.rarityName}</b><span>${last.free ? '免费军需箱' : 'CP 开启'} · 共 ${last.items.length} 件奖励</span></div>
         <div class="crGlow"></div><div class="crBox">📦</div>
         <div class="crItems">${last.items.map((it, i) => `<div class="crItem pop" style="animation-delay:${i * 0.09}s;--ic:${it.color || '#ffc46b'}"><i>${it.icon}</i><b>${escapeHtml(it.label)}</b><span>×${it.amount}</span><em>${escapeHtml(it.text || '')}</em></div>`).join('')}</div>
-      </div>` : `<div class="crateEmpty"><div class="crBox idle">📦</div><b>服役宝箱 · 每场结算必得</b><span>完成任意模式（含训练场）都会结算丰富奖励：CP 点数、军需箱与经验。开箱随机获得 CP、双倍经验卡、强化养成 +1 级等。</span></div>`;
+      </div>` : `<div class="crateEmpty"><div class="crBox idle">📦</div><b>服役宝箱 · 每场结算必得</b><span>完成任意模式（含训练场）都会结算丰富奖励：CP 点数、军需箱与经验。开箱随机获得 CP、双倍经验卡、枪皮与角色等稀有收藏。</span></div>`;
     const log = (S.crateLog || []).slice(0, 6).map(r => `<div class="drawLogRow"><i>📦</i><b style="color:${r.color}">${r.rarityName}</b><span>${r.items.map(i => i.icon + i.label + ' +' + i.amount).join(' · ')}</span></div>`).join('');
     const body = `<div class="crateTop"><span>📦 我的军需箱 <b>${boxes}</b></span><span>💎 CP <b>${cp}</b></span><span>下次 CP 开启：<b>${G.CP_CRATE_COST} CP</b></span></div>
       ${reveal}
@@ -712,9 +712,9 @@ const UI = G.UI = {
         <button class="drawBtn${boxes > 0 ? '' : ' no'}" data-act="openCrateFree"${boxes > 0 ? '' : ' disabled aria-disabled="true"'}>📦 开启军需箱${boxes > 0 ? '（免费 · 剩 ' + boxes + ' 个）' : '（暂无免费箱）'}</button>
         <button class="drawBtn alt${cp >= G.CP_CRATE_COST ? '' : ' no'}" data-act="openCrateCp"${cp >= G.CP_CRATE_COST ? '' : ' disabled aria-disabled="true"'}>💎 用 ${G.CP_CRATE_COST} CP 开启</button>
       </div>
-      <div class="miniNote">开箱概率：普通 55% / 精良 28% / 史诗 13% / 传说 4%（传说必出额外军需箱 + 强化养成直升）。每局结算（胜利 / 失败 / 平局 / 生存 / 排位）都送军需箱，MVP 与排位 / 大战场再额外多送。</div>
+      <div class="miniNote">开箱概率：普通 55% / 精良 28% / 史诗 13% / 传说 4%（传说必出额外军需箱 + 高概率未拥有收藏）。每局结算（胜利 / 失败 / 平局 / 生存 / 排位）都送军需箱，MVP 与排位 / 大战场再额外多送。</div>
       ${log ? `<div class="secTitle" style="margin-top:6px">最近开箱记录</div><div class="drawLog">${log}</div>` : ''}`;
-    this.openModal('军需箱', '每模式结算奖励 · 开箱得 CP / 养成 / 双倍卡', body, [{ label: '关闭', fn: () => this.closeModal() }]);
+    this.openModal('军需箱', '每模式结算奖励 · 开箱得 CP / 双倍卡 / 稀有收藏', body, [{ label: '关闭', fn: () => this.closeModal() }]);
     ['btnCrate', 'btnCrateTop'].forEach(id => { const el = this.$(id); if (el) el.classList.add('sideOn'); });
   },
   doOpenCrate(useCp) {
@@ -1322,18 +1322,6 @@ const UI = G.UI = {
       this.keepScroll(() => this.openLoadout());
     } else if (act === 'pickCat') { this.loadoutCat = val || 'all'; this.keepScroll(() => this.openLoadout()); }
     else if (act === 'boardTab') { this.boardTab = parseInt(val, 10) || 0; this.keepScroll(() => this.openBoards(this.boardTab)); }
-    else if (act === 'buyMeta') {
-      const u = G.META_UPS.find(x => x.id === val); if (!u) return;
-      S.meta = S.meta || {}; const lvl = S.meta[val] || 0;
-      if (lvl >= u.max) return;
-      const cost = G.metaCost(u, lvl);
-      if ((S.credits || 0) < cost) { this.toast('强化晶体不足：需要 ◈' + cost + '（当前 ◈' + (S.credits || 0) + '，打对局可获得）'); return; }
-      S.credits -= cost; S.meta[val] = lvl + 1; G.persist(); sfx('rank');
-      this.toast('强化成功：' + u.name + ' → Lv.' + (lvl + 1) + ' · ' + u.per);
-      const na = G.checkAchs(); G.persist(); na.forEach(a => this.toast('成就解锁：' + a.name + ' ' + a.icon));
-      if (Game.state === 'battle' && Game.player) Game.player.recalcMods();
-      this.keepScroll(() => this.openMeta());
-    }
     else if (act === 'gsSlot') { this.gsSlot = val || 'optic'; this.keepScroll(() => this.openGunsmith(this.gsWid)); }
     else if (act === 'gsMore') { this.gsLimit = (this.gsLimit || 90) + 120; this.keepScroll(() => this.openGunsmith(this.gsWid)); }
     else if (act === 'gsScroll') {
@@ -2377,29 +2365,10 @@ const UI = G.UI = {
     this.openModal('名片', '静态 + 动态个性名片 · 共 ' + CARDS.length + ' 张 · ' + (S.unlockAll ? '🔓 已一键解锁全部' : '已解锁 ' + un.length + '/' + CARDS.length) + ' · 展示你的称号与签名', body, [{ label: '完成', fn: () => this.closeModal() }]);
   },
 
-  /* ============================ 局外养成：强化养成（强化晶体） ============================ */
+  /* 第 114 批：随机强化养成已彻底删除 */
   openMeta() {
-    const S = G.S, mt = S.meta || {};
-    const rows = G.META_UPS.map(u => {
-      const lvl = mt[u.id] || 0, maxed = lvl >= u.max, cost = G.metaCost(u, lvl);
-      const steps = Math.min(u.max, 10);
-      let pips = '';
-      for (let i = 0; i < steps; i++) { const k = Math.round((i + 1) / steps * u.max); pips += `<i class="${lvl >= k ? 'on' : ''}"></i>`; }
-      const can = !maxed && (S.credits || 0) >= cost;
-      return `<div class="metaItem${maxed ? ' maxed' : ''}">
-        <div class="miHead"><b>${u.icon} ${u.name}</b><span>Lv.${lvl} / ${u.max}</span></div>
-        <div class="miPer">${u.per}</div><div class="miDesc">${u.desc}</div>
-        <div class="miBar">${pips}</div>
-        <button class="metaBuy${can ? '' : ' no'}" data-act="buyMeta" data-val="${u.id}" ${maxed || !can ? 'disabled' : ''}>${maxed ? '已满级' : '升级 ◈ ' + cost}</button>
-      </div>`;
-    }).join('');
-    const raw = G.applyMetaToRaw(G.baseMods(), mt);
-    const bonus = `伤害 +${Math.round((raw.dmg - 1) * 100)}% · 生命 +${Math.round(raw.hp)} · 换弹 ${Math.round((raw.reload - 1) * 100)}% · 移速 +${((raw.speed - 1) * 100).toFixed(1)}% · 爆头 +${Math.round((raw.head - 1) * 100)}% · 掉落幸运 +${Math.round(raw.luck)}% · 射速 +${Math.round((raw.rpm - 1) * 100)}% · 弹匣 +${Math.round((raw.mag - 1) * 100)}% · 备弹 +${Math.round((raw.ammo - 1) * 100)}% · 回血 +${raw.regen.toFixed(1)}/s · 击杀回血 +${raw.lifesteal.toFixed(1)} · 开镜 +${Math.round((raw.ads - 1) * 100)}% · 爆炸伤害 +${Math.round((raw.nadeDmg - 1) * 100)}% · 爆炸范围 +${Math.round((raw.nadeRadius - 1) * 100)}% · 近战 +${Math.round((raw.melee - 1) * 100)}% · 暴击 ${Math.round(raw.crit * 100)}% · 全减伤 ${Math.round((1 - raw.tough) * 100)}% · 爆炸减伤 ${Math.round((1 - raw.armor) * 100)}% · 爆头减伤 ${Math.round((1 - raw.headProtect) * 100)}% · 吸弹 ${Math.round((raw.drop - 1) * 100)}% · 致命冷却 ${Math.round((raw.lethalCd - 1) * 100)}% · 战术冷却 ${Math.round((raw.tacticalCd - 1) * 100)}% · 开局护甲 +${Math.round(raw.startArmor)} · 经验 +${Math.round((raw.xp - 1) * 100)}% · 晶体 +${Math.round((raw.credit - 1) * 100)}%`;
-    const body = `<div class="miniNote">强化晶体 ◈ <b style="color:#ffd24a">${S.credits || 0}</b> · 每场战斗结算按击杀 / 得分 / 胜负自动获得，永久生效。局内不再提供随机强化机制。</div>
-      <div class="miniNote" style="color:#ffb98a">当前永久加成：${bonus}</div>
-      <div class="miniNote" style="color:#9fe4ff">对局中的其他角色每局随机获得 8~14 项战斗类强化养成（从 72 项实战强化中随机抽取，数量与等级随难度 / 等级 / 段位浮动）；对局中每累计 3 次击杀还会再随机成长 1 次，每局最多成长 4 次（随机补新强化或升级已有强化）—— 同样会暴击、回血、减伤、开局护甲、扩容弹匣与常规换弹提速。军备竞赛等统一规则模式保持不叠加随机强化。全部 76 项满级后将不再获得强化，对应奖励自动折算为 CP。</div>
-      <div class="metaGrid">${rows}</div>`;
-    this.openModal('强化养成', '局外永久成长 · 76 项强化（满级停发）· 玩家升级 / 其他角色每局随机养成', body, [{ label: '关闭', fn: () => this.closeModal() }]);
+    const body = `<div class="miniNote">随机强化养成已删除，不再提供升级、随机成长或任何属性加成；旧存档中的强化等级已按每级 80 CP 折算发放。</div>`;
+    this.openModal('强化养成已下线', '该功能已删除', body, [{ label: '关闭', fn: () => this.closeModal() }]);
   },
 
   syncStanceBtns() {
@@ -2460,7 +2429,7 @@ const UI = G.UI = {
         ? `<span class="bpOwned">✅ 已解锁</span><small>奖励已发放至 Lv.${Math.min(b.granted, G.BP_MAX_LV)}${b.extraGranted ? ' · 额外 ' + b.extraGranted + ' 份' : ''}</small>`
         : `<span class="bpOwned no">🔒 未解锁</span><button class="btn bpBuyBtn" data-act="bpBuy">💎 100 CP 购买赛季通行证</button><small>当前 CP ${Math.floor(S.cp || 0)} · 购买后立即补发 1–${b.lv} 级全部奖励</small>`}</div>
     </div>
-    <div class="bpTip">🎫 打「快速匹配 / 排位赛」（非训练场）获得赛季通行证经验：胜利 +60 起 · 击杀 +3 / 个 · 排位再 +35 · MVP +25 · 生存每波 +4；150 级满级后继续升级每次给随机奖励（稀有角色 / 高级武器 / 枪皮 / 名片 / CP / 军需箱 / 强化养成）。每季 90 天，只显示当前赛季；S6 结束后赛季继续轮换，新赛季的名称与奖励表都会随机重新生成、各不相同；换季自动重置：上赛季等级归档、新赛季重新从 Lv.1 开始。</div>
+    <div class="bpTip">🎫 打「快速匹配 / 排位赛」（非训练场）获得赛季通行证经验：胜利 +60 起 · 击杀 +3 / 个 · 排位再 +35 · MVP +25 · 生存每波 +4；150 级满级后继续升级每次给随机奖励（稀有角色 / 高级武器 / 枪皮 / 名片 / CP / 军需箱）。每季 90 天，只显示当前赛季；S6 结束后赛季继续轮换，新赛季的名称与奖励表都会随机重新生成、各不相同；换季自动重置：上赛季等级归档、新赛季重新从 Lv.1 开始。</div>
     <div class="bpColl">
       <span>🎭 角色图鉴 <b>${col.chars.length}</b></span><span>🎨 枪皮图鉴 <b>${col.skins.length}</b></span><span>🖼 名片图鉴 <b>${col.cards.length}</b></span><span>🔫 提前解锁武器 <b>${col.weapons.length}</b></span>
       ${(col.weapons || []).length ? `<span class="bpWlist">本季提前解锁：${col.weapons.map(id => WMAP[id] ? WMAP[id].name : id).join(' / ')}（背包可直接装备）</span>` : ''}
@@ -2576,7 +2545,7 @@ const UI = G.UI = {
         <span class="miniNote" style="margin:0">${hintTxt}</span>
       </div>
       <div class="msGrid">${cells}</div>
-      <div class="miniNote">🎁 每月签到 31 天奖励各不相同：CP / 双倍经验卡 / 作战经验 / 军需箱 / 随机强化养成 / 限定角色 / 动态枪皮。已拥有的角色或枪皮自动折算为 CP，不会落空；每月 1 日自动重置。</div>
+      <div class="miniNote">🎁 每月签到 31 天奖励各不相同：CP / 双倍经验卡 / 作战经验 / 军需箱 / 限定角色 / 动态枪皮。已拥有的角色或枪皮自动折算为 CP，不会落空；每月 1 日自动重置。</div>
       <div class="secTitle" style="margin-top:6px">本月签到记录（${info.count} 天）</div>
       <div class="drawLog">${logHtml}</div>`;
     this.openModal('📅 每月签到', `${info.y}年${info.m + 1}月 · 每日奖励各不相同 · 累计签到 ${info.total} 天`, body, [{ label: '关闭', fn: () => { this.ensureSignChip(); this.closeModal(); } }]);

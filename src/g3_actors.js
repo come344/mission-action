@@ -638,7 +638,7 @@ class Actor {
     this.wdef = (this.isBot ? G.attWdef(this.weapon, this.atts, this.optic) : null) || WMAP[this.weapon] || WMAP.m4a1;
     this._ownWeapon = null; this._pickedWeapon = false;   // 第 43 批：阵亡恢复自有武器
     this.mag = this.wdef.mag; this.res = this.wdef.res;
-    // 第 8 批：强化养成属性（玩家走 Player.recalcMods，人机由 applyMeta 随机获得若干项）
+    // 第 114 批：随机强化养成已删除，角色只保留基础属性
     this.mods = G.baseMods(); this.metaLv = null; this.metaGrows = 0; this.metaKills = 0; this._metaGrowT = 0;
     this.rankName = (G.rankNameOf ? G.rankNameOf(this.rankIdx) : RANK_NAMES[clamp(this.rankIdx, 1, MAX_RANK) - 1]);   // 第 14 批：军衔无上限
     this.color = this.isPlayer ? '#ffc46b' : (this.team === 0 ? '#3ad7ff' : this.team === 2 ? '#ffd24a' : '#ff5560');
@@ -711,74 +711,10 @@ class Actor {
     mesh.visible = false;
     this.game.scene.add(mesh);
   }
-  /* 第 8 / 64 批：人机随机强化养成 —— 与玩家同一套换算公式，影响生命 / 伤害 / 射速 / 弹匣 / 移速 / 散布 / 减伤 / 开局护甲等 */
-  applyMeta(lv, opts) {
-    this.metaLv = lv || this.metaLv || {};
-    const raw = G.applyMetaToRaw(G.baseMods(), this.metaLv);
-    const ranked = !!(this.game && this.game.cfg && this.game.cfg.ranked);
-    this.mods = G.normalizeMods(raw);
-    if (!this.isPlayer) {
-      const oldMax = this.maxHp || 0;
-      const oldHp = this.hp, oldMag = this.mag, oldRes = this.res, oldRel = this.reloading, oldRelT = this.reloadT;
-      // 第 64 批：开局护甲强化对人机同样生效；排位统一 100 生命不吃护甲
-      this.lootHp = ranked ? 0 : Math.round(raw.startArmor || 0);
-      this.maxHp = ranked ? 100 : (100 + Math.round(raw.hp) + this.lootHp);
-      if (!this._metaGrowT) this._metaGrowT = rnd(34, 48);
-      if (opts && opts.keepHp) {
-        // 对局中成长：只增加上限差值，不白送满血 / 不白送满弹匣，也不重置正在进行的换弹
-        this.hp = Math.min(this.maxHp, Math.max(1, oldHp || this.maxHp) + Math.max(0, this.maxHp - oldMax));
-        if (this.weapon && WMAP[this.weapon]) {
-          this.setWeapon(this.weapon, this.atts, this.optic, this.skin);
-          if (oldMag != null) this.mag = Math.min(this.wdef.mag, oldMag);
-          if (oldRes != null) this.res = Math.min(this.wdef.res, oldRes);
-          if (oldRel) { this.reloading = true; this.reloadT = oldRelT; }
-        }
-      } else {
-        this.hp = this.maxHp;
-        if (this.weapon && WMAP[this.weapon]) this.setWeapon(this.weapon, this.atts, this.optic, this.skin);
-      }
-    }
-  }
-  /* 第 64 批：对局中随机强化养成 —— 每触发一次随机补 1 项新强化，满 14 项后随机升级 1 项已有强化（每局最多 4 次） */
-  growBotMeta(times) {
-    if (this.isPlayer || !this.metaLv) return 0;
-    const g = this.game;
-    if (g && (g.ggFair || (g.mode === 'surv' && this.team !== 0))) return 0;
-    const maxGrow = G.BOT_META_GROW_MAX || 4;
-    const pool = G.BOT_META_POOL || G.META_UPS;
-    let changed = 0;
-    for (let k = 0; k < (times || 1); k++) {
-      if ((this.metaGrows || 0) >= maxGrow) break;
-      let u = null, nextLv = 1;
-      if (Object.keys(this.metaLv).length < 14) {
-        const un = pool.filter(x => !this.metaLv[x.id]);
-        if (un.length) {
-          u = un[Math.floor(Math.random() * un.length)];
-          nextLv = 1 + Math.floor(Math.random() * Math.max(1, Math.min(3, Math.round(u.max * 0.7))));
-        }
-      }
-      if (!u) {
-        const cand = pool.filter(x => (this.metaLv[x.id] || 0) > 0 && (this.metaLv[x.id] || 0) < x.max);
-        if (!cand.length) break;
-        u = cand[Math.floor(Math.random() * cand.length)];
-        nextLv = (this.metaLv[u.id] || 0) + 1;
-      }
-      this.metaLv[u.id] = Math.min(u.max, nextLv);
-      this.metaGrows = (this.metaGrows || 0) + 1;
-      changed++;
-    }
-    if (changed) this.applyMeta(this.metaLv, { keepHp: true });
-    return changed;
-  }
-  tickBotMetaGrow(dt) {
-    if (this.isPlayer || !this.metaLv) return;
-    const g = this.game;
-    if (!g || g.ggFair || g.state !== 'battle') return;
-    if (g.mode === 'surv' && this.team !== 0) return;
-    if ((this.metaGrows || 0) >= (G.BOT_META_GROW_MAX || 4)) return;
-    this._metaGrowT = (this._metaGrowT || rnd(34, 48)) - dt;
-    if (this._metaGrowT <= 0) { this._metaGrowT = rnd(34, 48); this.growBotMeta(1); }
-  }
+  /* 第 114 批：随机强化养成已彻底删除（保留空方法兼容旧调用） */
+  applyMeta() { this.metaLv = null; }
+  growBotMeta() { return 0; }
+  tickBotMetaGrow() { }
   /* 第 9 批：被动「军需官」开局加成（人机：生命 +25、弹匣 +15%；玩家在 startBattle 中处理护甲） */
   applyPerkInit() {
     if (!this.isBot || !this.perks) return;
@@ -1335,8 +1271,6 @@ class Actor {
       }
       return;
     }
-    // 第 64 批：存活期间随机强化养成的定时成长（约每 34~48 秒 1 次，每局最多 4 次）
-    this.tickBotMetaGrow(dt);
     // 第 15 批：坐在载具里的人机由 updateVehicles 统一驱动（隐藏自身模型、与载具同步位置）
     if (this.vehicle) {
       this.spawnProtect = Math.max(0, this.spawnProtect - dt);
@@ -2218,11 +2152,9 @@ class Player extends Actor {
     this._tacT = 0; this._tacCd = 0; this._tacSprinting = false; this.uavT = 0; this.counterUavT = 0;
     this.path = null; this.repathT = 0; this.smartTarget = null;
   }
-  /* ============ 第 7 批：属性修正（局外养成 + 旧机制强化 + 击杀永久叠加 → 数值膨胀） ============ */
+  /* 第 114 批：局外强化养成已删除，仅保留被动技能加成 */
   calcRawMods() {
     const m = G.baseMods();
-    const mt = (this.isPlayer ? (G.S && G.S.meta) : this.metaLv) || {};
-    G.applyMetaToRaw(m, mt);   // 第 8 批：26 项局外养成统一换算（人机走同一函数）
     // 第 9 批：被动「军需官」—— 玩家主武器弹匣 +15%、备弹 +10%
     if (this.isPlayer && this.perks && this.perks.indexOf('armorer') >= 0) { m.mag += 0.15; m.ammo += 0.10; }
     // 第 59 批：新被动「壁垒 / 弹药补给」（玩家与其他角色同一计算）
