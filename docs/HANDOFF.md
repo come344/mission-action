@@ -14,7 +14,7 @@
 | M8.8–M8.10 | 删除第一人称贴墙收枪（`syncViewmodel` 不再传 `_wallBlockVis`，TP 收枪改名 `_tpGunTuck*` 仅角色动画）；删除胶片颗粒（`grain/uGrain/uTime` 及文案）；新增 `BF2_BOT_NAMES` 中文 Bot 昵称池（28% 概率、不重复） |
 | 测试 | `t162` M8.0 **3/3**、M8.1 **5/5**、M8.2 **9/9**；`t163_v96_m8_fixes.mjs` M8.3–M8.6 **13/13**（`tests/logs/t163_v96_m8_fixes.log`）；`t157` 31 枪双端 **35/35**；`t160` PC 提示/输入 **18/18**（指针锁定桩适配）；其余核心回归复跑全部通过：t153 **38/38**、t154 **40/40**、t155 **27/27**、t158 **18/18**、t159 **8/8**、t161 **51/51**（t156 WebGPU 原型本次未复跑，改动不涉及该模块） |
 | 构建 | 公开 `使命行动.html` **2,931,369 字节** SHA-256 `c46a959e0911b20c0477a91d5d721f8570e92c2d5a952d8a140c995ef82525e5`；本地 31 枪完整版 `dist-local/mission-action-v96-m6.html` 48,170,221 字节 SHA-256 `f313886dea1718d40f9a7a1af763cfc65819e4cc2854a3b5834bab45a94a501c`（私有，gitignore 不入库/不线上） |
-| 发布 | 待本次提交推送后执行 GitHub Release 与 `scripts/deploy.sh`（`app_17mdm67kryn`）；release_id/状态发布后回填 |
+| 发布 | commit `2dc62be`（tag `v96.9`，已 push feature 分支与 tag）；GitHub Release `v96.9`：`https://github.com/come344/mission-action/releases/tag/v96.9`（资产 mission-action-v96.9.html + .sha256）；线上 `app_17mdm67kryn` release **`7724892849854385434` finished**（`https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn`，公开构建 2,931,369 字节） |
 | 交接注意 | 桌面鼠标输入必须经 Pointer Lock（`isPointerLocked()`），headless 测试需桩 `isPointerLocked`；`t162` 分 `M8_SECTION=m80/m81/m82` 单跑（m83–m85 为旧版断言，已由 t163 取代）；不要恢复 `_wallBlockVis`/`uGrain`；`BF2_BOT_NAMES` 仅中文 Bot 28% 池，不进玩家档案 |
 
 ## v96 主线（2026-12-28）—— M8 专项修复（M8.0 诊断 / M8.1 生命周期 / M8.2 抖动）
