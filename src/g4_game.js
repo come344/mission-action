@@ -41,7 +41,7 @@ const Game = G.Game = {
   actors: [], player: null, time: 0, paused: false, frozenAI: false, playerLocked: true,
   projectiles: [], helis: [], artillery: [], fxZones: [],
   rockets: [], drones: [], turrets: [], jets: [], ammoDrops: [], gunDrops: [], nearGunDrop: null, empRings: [], clusterBombs: [], playerMesh: null,
-  isTouch: false, keys: {}, input: { joyX: 0, joyY: 0, jump: false, slide: false, sprintHeld: false, sprintStyle: null, sprintShift: false, sprintCtrl: false, sprintTouch: false, sprintLatch: false, wTapT: 0, grenadeHold: false },
+  isTouch: false, keys: {}, input: { joyX: 0, joyY: 0, jump: false, slide: false, sprintHeld: false, sprintStyle: null, sprintShift: false, sprintCtrl: false, sprintTouch: false, sprintLatch: false, wTapT: 0, sprintTapT: 0, grenadeHold: false },
   _spawnRecent: [],
   _nextFrameT: null,
   lastT: 0, shake: 0, camSnap: true, rankUps: [],
@@ -1691,7 +1691,7 @@ const Game = G.Game = {
     // 第 19 批：进入战斗重置动态分辨率（1.0 起步，按帧时间自动升降）
     this._perf = { scale: 1, ema: 16.7, acc: 0, cool: 0, good: 0, lodK: 1 };
     this.lodDist2Base = 784; this.lodDist2 = 784;
-    this.input.sprintHeld = false; this.input.sprintStyle = null; this.input.sprintShift = false; this.input.sprintCtrl = false; this.input.sprintTouch = false; this.input.sprintLatch = false; this.input.wTapT = 0; this.input.grenadeHold = false; this._spawnRecent = [];
+    this.input.sprintHeld = false; this.input.sprintStyle = null; this.input.sprintShift = false; this.input.sprintCtrl = false; this.input.sprintTouch = false; this.input.sprintLatch = false; this.input.wTapT = 0; this.input.sprintTapT = 0; this.input.grenadeHold = false; this._spawnRecent = [];
     this.applyDpr();
     this.cleanupBattle();
     if (G.UI && G.UI.setSpectate) G.UI.setSpectate(null);   // 第 44 批：重开一局时清理上一局遗留的爆破观战条
@@ -2152,9 +2152,23 @@ const Game = G.Game = {
         p.setStance(p.stance === 'crouch' ? 'stand' : 'crouch'); sfx('step');
       }
       if (e.code === 'KeyZ' && !this.playerLocked && p.alive && !p.vehicle) { p.setStance(p.stance === 'prone' ? 'stand' : 'prone'); sfx('step'); }
-      // 第 91 批：左 Shift = 双手抱枪冲刺（sprintStyle=1），左 Ctrl = 单手举枪冲刺（sprintStyle=0）；滑铲改由冲刺键 + C 触发
-      if (e.code === 'ShiftLeft' && !this.playerLocked && p.alive && !p.vehicle) { this.input.sprintShift = true; this.input.sprintHeld = true; this.input.sprintStyle = 1; return; }
-      if (e.code === 'ControlLeft' && !this.playerLocked && p.alive && !p.vehicle) { e.preventDefault(); this.input.sprintCtrl = true; this.input.sprintHeld = true; this.input.sprintStyle = 0; return; }
+      // 第 126 批：左 Shift 普通冲刺 = 双手抱枪（sprintStyle=1）；双击左 Shift（第一次松开后 2 秒内再按）= 单手举枪战术冲刺（sprintStyle=0）
+      // 左 Ctrl 不再绑定战术冲刺（旧键位改为 Shift 双击）
+      if (e.code === 'ShiftLeft' && !this.playerLocked && p.alive && !p.vehicle) {
+        if (e.repeat) return;   // 长按自动重复的 keydown 不算第二次按下
+        const _nw = performance.now();
+        let _tacGo = false;
+        if (this.input.sprintTapT && (_nw - this.input.sprintTapT) <= 2000) {
+          this.input.sprintTapT = 0;
+          if (!(p._tacCd > 0) && !p._tacSprinting) { p._tacSprinting = true; p._tacT = 0; p._tacExhausted = false; _tacGo = true; }
+        } else {
+          this.input.sprintTapT = 0;   // 松开超过 2 秒：视为新的第一次按下，不触发
+        }
+        this.input.sprintShift = true; this.input.sprintHeld = true;
+        this.input.sprintStyle = _tacGo ? 0 : 1;
+        return;
+      }
+      if (e.code === 'ControlLeft' && !this.playerLocked && p.alive && !p.vehicle) { e.preventDefault(); return; }
       if (e.code === 'KeyV') this.toggleView();
       if (e.code === 'KeyF') {
         // 第 100 批：阵亡等待复活（3 秒）期间按 F 立即复活；不影响观战切人 / 正常拾取 / 上下车
@@ -2176,14 +2190,22 @@ const Game = G.Game = {
       if (G.UI && G.UI.chatTyping) { this.keys[e.code] = false; return; }
       this.keys[e.code] = false;
       if (e.code === 'ShiftLeft') {
+        const _p = this.player;
+        /* 第 126 批：冷却只在「停止按冲刺键」时开始 —— 战术冲刺中松开 / 5 秒耗尽后松开，均在此启动 3 秒冷却 */
+        if (_p) {
+          if (_p._tacSprinting) { _p._tacSprinting = false; _p._tacT = 0; if (!(_p._tacCd > 0)) _p._tacCd = 3.0; }
+          else if (_p._tacExhausted) { _p._tacExhausted = false; if (!(_p._tacCd > 0)) _p._tacCd = 3.0; }
+        }
+        const _wasShift = this.input.sprintShift;
         this.input.sprintShift = false;
-        this.input.sprintHeld = !!(this.input.sprintShift || this.input.sprintCtrl);
-        this.input.sprintStyle = this.input.sprintCtrl ? 0 : (this.input.sprintShift ? 1 : null);
+        this.input.sprintHeld = false;
+        this.input.sprintStyle = null;
+        this.input.sprintTapT = _wasShift ? performance.now() : 0;   // 记录松开时刻：2 秒内再按 Shift 触发战术冲刺
       }
       if (e.code === 'ControlLeft') {
         this.input.sprintCtrl = false;
         this.input.sprintHeld = !!(this.input.sprintShift || this.input.sprintCtrl);
-        this.input.sprintStyle = this.input.sprintShift ? 1 : (this.input.sprintCtrl ? 0 : null);
+        this.input.sprintStyle = this.input.sprintShift ? 1 : null;
       }
       // 第 24 批：松开 W → 退出双击奔跑（不清 wTapT，保证第一次 W 松开后再按也能在 320ms 内触发双击）
       if (e.code === 'KeyW') { this.input.sprintLatch = false; }
@@ -2251,7 +2273,7 @@ const Game = G.Game = {
       const rd = this.rotDelta(mx, my);
       this.lookBy(rd.dx, rd.dy, locked ? 1 : 1.2);
     });
-    window.addEventListener('blur', () => { this.keys = {}; this.input.sprintHeld = false; this.input.sprintStyle = null; this.input.sprintShift = false; this.input.sprintCtrl = false; this.input.sprintLatch = false; this.input.wTapT = 0; this.input.grenadeHold = false; if (this.player) { this.player.fireHeld = false; this.player.adsHeld = false; this.player.sprinting = false; if (this.player.sprinting != null) this.player.sprinting = false; } if (G.UI && G.UI.boardUp) G.UI.boardUp(true); });
+    window.addEventListener('blur', () => { this.keys = {}; this.input.sprintHeld = false; this.input.sprintStyle = null; this.input.sprintShift = false; this.input.sprintCtrl = false; this.input.sprintLatch = false; this.input.wTapT = 0; this.input.sprintTapT = 0; this.input.grenadeHold = false; if (this.player) { this.player.fireHeld = false; this.player.adsHeld = false; this.player.sprinting = false; if (this.player.sprinting != null) this.player.sprinting = false; } if (G.UI && G.UI.boardUp) G.UI.boardUp(true); });
   },
   lookBy(dx, dy, mul) {
     const p = this.player; if (!p) return;
@@ -2548,18 +2570,21 @@ const Game = G.Game = {
       // 双击 W 奔跑的自动解除：停步 / 后退 / 开火 / 开镜 / 换弹 / 蹲趴 / 滑铲 / 上载具 / 死亡
       if (this.input.sprintLatch && !canSprint) this.input.sprintLatch = false;
       p.sprinting = !!canSprint;
-      const ctrlHold = !!(this.input.sprintCtrl || (this.input.sprintStyle === 0 && this.input.sprintHeld));
-      if (canSprint && ctrlHold && p._tacCd <= 0) {
+      /* 第 126 批：战术冲刺状态机 —— 双击 Shift 启动（5 秒），耗尽自动切回普通冲刺（双手抱枪），
+         冷却 3 秒只在松开 Shift 时才开始计时；期间仍按住 Shift = 普通冲刺，不冷却 */
+      if (p._tacSprinting && canSprint && p._tacCd <= 0) {
         p._tacT = (p._tacT || 0) + dt;
-        p._tacSprinting = true;
-        if (p._tacT >= 5.0) { p._tacT = 0; p._tacCd = 3.0; p._tacSprinting = false; }   // 5 秒耗尽 → 3 秒冷却，期间自动普通冲刺
-      } else {
-        p._tacSprinting = false;
-        if (!canSprint || !ctrlHold) { if ((p._tacT || 0) > 0) { p._tacT = 0; p._tacCd = 3.0; } }   // 提前松开 / 中断同样进入冷却
+        if (p._tacT >= 5.0) {
+          p._tacT = 0; p._tacSprinting = false; p._tacExhausted = true;
+          if (this.input.sprintStyle === 0) this.input.sprintStyle = 1;   // 自动切换为「双手抱枪」普通冲刺
+        }
+      } else if (p._tacSprinting && (!canSprint || !this.input.sprintShift)) {
+        // 中途被中断（停步 / 开火 / 开镜等）：结束战术冲刺并立即进入 3 秒冷却
+        p._tacT = 0; p._tacSprinting = false;
+        if (!(p._tacCd > 0)) p._tacCd = 3.0;
       }
       const _tacOn = !!p._tacSprinting && canSprint;
-      // 左 Ctrl 战术冲刺耗尽后仍按住 Ctrl：自动切换回「双手抱枪」普通冲刺；其余保持原键位动作
-      p._sprintFixedStyle = (ctrlHold && p._tacCd > 0) ? 1 : ((this.input.sprintStyle === 0 || this.input.sprintStyle === 1) ? this.input.sprintStyle : null);
+      p._sprintFixedStyle = (p._tacExhausted && p._tacCd <= 0 && this.input.sprintShift) ? 1 : ((this.input.sprintStyle === 0 || this.input.sprintStyle === 1) ? this.input.sprintStyle : null);
       if (p.syncSprintStyle) p.syncSprintStyle();
       if (canSprint) spd *= (_tacOn ? 1.50 : 1.30) * (_pm.sprintSpeed || 1) * ((G.playerSkillOn && G.playerSkillOn(p, 'sprint')) ? 1.15 : 1);
     }
@@ -4104,7 +4129,7 @@ const Game = G.Game = {
     const _grpSw = this.applyPendingGroup();   // 第 46 批：阵亡后下一次复活生效（先换装再重生）
     const p = this.player, sp = this.pickSpawn();
     p.respawnFull(sp.x, sp.z, dirToYaw(-sp.x + rnd(-3, 3), -sp.z + rnd(-3, 3)));
-    p.sprinting = false; this.input.sprintTouch = false; this.input.sprintLatch = false; this.input.wTapT = 0; this.input.grenadeHold = false;   // 第 23/24 批：重生后取消奔跑锁定与投掷蓄力
+    p.sprinting = false; this.input.sprintTouch = false; this.input.sprintLatch = false; this.input.wTapT = 0; this.input.sprintTapT = 0; this.input.grenadeHold = false;   // 第 23/24 批：重生后取消奔跑锁定与投掷蓄力
     if (this.mode === 'gg') this.applyGGWeapon(p);
     else if (this.mode === 'melee') this.applyMeleeWeapon(p);   // 第 87 批：近战对决每次复活重新随机近战武器
     else if (this.mode === 'shotgun') this.applyShotgunWeapon(p);   // 第 94 批：霰弹对决复活统一霰弹枪（优先背包霰弹，否则本局随机霰弹）

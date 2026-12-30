@@ -19,12 +19,12 @@ chk('源码：强化晶体已删除（结算字段恒 0，抽奖/军需箱/通�
   /const creditsGain = 0;/.test(HTML) && /Math\.min\(DRAW_CP_MAX, rndInt\(30, 80\)\)/.test(HTML) && !/kind: 'credits'/.test(HTML));
 chk('源码：枪械改装已改用 gsSlotTabs/gsOptList/gsSlot，不再输出选择枪械列表（data-act="gsCat"/"gsGun" 模板已移除）',
   /gsSlotTabs/.test(HTML) && /data-act="gsSlot"/.test(HTML) && /gsOptList/.test(HTML) && !/data-act="gsCat"/.test(HTML) && !/class="catTab gsGunBtn/.test(HTML) && !/🔫 选择枪械/.test(HTML));
-chk('源码：冲刺键映射（Shift=1 双手抱枪，Ctrl=0 单手举枪）与 冲刺键+C 滑铲已写入输入处理',
-  /sprintShift = true; this\.input\.sprintHeld = true; this\.input\.sprintStyle = 1/.test(HTML) &&
-  /sprintCtrl = true; this\.input\.sprintHeld = true; this\.input\.sprintStyle = 0/.test(HTML) &&
+chk('源码：冲刺键映射（第 126 批：左 Shift 单击=1 双手抱枪，第一次松开后 2 秒内双击=0 单手战术冲刺）与 冲刺键+C 滑铲已写入输入处理',
+  /sprintShift = true; this\.input\.sprintHeld = true;\s*this\.input\.sprintStyle = _tacGo \? 0 : 1/.test(HTML) &&
+  /\(_nw - this\.input\.sprintTapT\) <= 2000/.test(HTML) && /if \(e\.repeat\) return;/.test(HTML) &&
   /if \(this\.input\.sprintHeld\) \{\s*e\.preventDefault\(\);/.test(HTML) && /p\._sprintFixedStyle/.test(HTML) && /p\._tacCd/.test(HTML));
-chk('源码：历史按键帮助文案已同步新键位（左 Shift 双手抱枪冲刺 / 左 Ctrl 单手举枪冲刺 / 按住任一冲刺键 + C 滑铲）',
-  /左 Shift 双手抱枪冲刺 \/ 左 Ctrl 单手举枪冲刺/.test(HTML) && /按住任一冲刺键 \+ C 滑铲/.test(HTML) && !/左 Ctrl 滑铲（滑铲中按空格可滑铲跳）/.test(HTML));
+chk('源码：历史按键帮助文案已同步新键位（双击左 Shift 单手举枪战术冲刺 / 按住冲刺键 + C 滑铲）',
+  /双击左 Shift/.test(HTML) && /单手举枪战术冲刺/.test(HTML) && /按住冲刺键 \+ C 滑铲|按住任一冲刺键 \+ C 滑铲/.test(HTML) && !/左 Ctrl 单手举枪冲刺/.test(HTML));
 
 async function run(tag, cfg) {
   console.log('==== ' + tag + ' ====');
@@ -125,17 +125,17 @@ async function run(tag, cfg) {
       g.frozenAI=false; g.playerLocked=false; g.paused=false; g.subState='playing'; g.countdown=0; g.isTouch=false;
       for(const a of g.actors) if(a.isBot) a.alive=false;
       const K=(type,code,extra)=>window.dispatchEvent(new KeyboardEvent(type,Object.assign({code,key:code,bubbles:true,cancelable:true},extra||{})));
-      const reset=()=>{ p.pos.set(-12,0,-18); p.yaw=0; p.pitch=0; p.vel.x=0; p.vel.z=0; p.pitch=0; p.stance='stand'; p.slideT=0; p.slideCd=0; p.slideDX=0; p.slideDZ=-1; p.onGround=true; p.alive=true; p.hp=p.maxHp; p.sprinting=false; p._sprintWas=false; p._sprintFixedStyle=null; g.keys={}; g.input.sprintHeld=false; g.input.sprintShift=false; g.input.sprintCtrl=false; g.input.sprintStyle=null; g.input.slide=false; p.adsHeld=false; p.fireHeld=false; p.reloading=false; p.switchT=0; p.medT=0; p.vaultT=0; };
+      const reset=()=>{ p.pos.set(-12,0,-18); p.yaw=0; p.pitch=0; p.vel.x=0; p.vel.z=0; p.pitch=0; p.stance='stand'; p.slideT=0; p.slideCd=0; p.slideDX=0; p.slideDZ=-1; p.onGround=true; p.alive=true; p.hp=p.maxHp; p.sprinting=false; p._sprintWas=false; p._sprintFixedStyle=null; g.keys={}; g.input.sprintHeld=false; g.input.sprintShift=false; g.input.sprintCtrl=false; g.input.sprintStyle=null; g.input.slide=false; g.input.sprintTapT=0; p.adsHeld=false; p.fireHeld=false; p.reloading=false; p.switchT=0; p.medT=0; p.vaultT=0; };
       const step=(n)=>{ for(let i=0;i<n;i++){ g.time+=0.05; g.updatePlayer(0.05); if(g.syncViewmodel) g.syncViewmodel(0.05,false); } };
       const snap=()=>({sprint:!!p.sprinting, style:p._sprintStyle, sty:+((p._sprintStyVis||0)).toFixed(2), one:+((g.viewRoot&&g.viewRoot.userData._spOne)||0).toFixed(2), two:+((g.viewRoot&&g.viewRoot.userData._spTwo)||0).toFixed(2), inputStyle:g.input.sprintStyle, held:!!g.input.sprintHeld, shift:!!g.input.sprintShift, ctrl:!!g.input.sprintCtrl, slideT:+(p.slideT||0).toFixed(2), slideCd:+(p.slideCd||0).toFixed(2), stance:p.stance, alive:p.alive });
       // 1) Shift + W：双手抱枪冲刺（style=1，two 权重）
       reset(); g.keys={KeyW:true}; K('keydown','ShiftLeft'); step(24); out.shift=snap();
-      // 2) 松开 Shift → 按 Ctrl + W：单手举枪冲刺（style=0，one 权重）
-      K('keyup','ShiftLeft'); reset(); g.keys={KeyW:true}; K('keydown','ControlLeft'); step(24); out.ctrl=snap();
-      // 3) 仅按 Ctrl（未按 C）不触发滑铲；Ctrl + C 触发滑铲
-      step(8); out.ctrlNoSlide=snap();
-      K('keydown','KeyC',{ctrlKey:true}); step(1); out.ctrlC=snap();
-      // 4) 松开 Ctrl/C 后重置；Shift + W + C 也触发滑铲
+      // 2) 双击 Shift（第一次松开后 2 秒内再按）→ 单手举枪战术冲刺（style=0，one 权重）；左 Ctrl 不再绑定冲刺
+      K('keyup','ShiftLeft'); reset(); g.keys={KeyW:true}; K('keydown','ShiftLeft'); K('keyup','ShiftLeft'); K('keydown','ShiftLeft'); step(24); out.ctrl=snap();
+      // 3) 左 Ctrl 不再触发冲刺 / 不触发滑铲；按 C 仅蹲下
+      K('keyup','ShiftLeft'); reset(); g.keys={KeyW:true}; K('keydown','ControlLeft'); step(8); out.ctrlNoSlide=snap();
+      K('keydown','KeyC',{ctrlKey:true}); step(1); K('keyup','KeyC'); out.ctrlC=snap();
+      // 4) 松开 Ctrl 后重置；Shift + W + C 触发滑铲
       K('keyup','ControlLeft'); K('keyup','KeyC'); reset(); g.keys={KeyW:true}; K('keydown','ShiftLeft'); step(20); const preShift=snap(); K('keydown','KeyC',{shiftKey:true}); step(1); out.shiftC=Object.assign({preStyle:preShift.style,preSprint:preShift.sprint},snap());
       // 5) 单独按 C（不按冲刺键）：仍为蹲下/起身切换，不滑铲
       K('keyup','ShiftLeft'); K('keyup','KeyC'); reset(); K('keydown','KeyC'); step(1); out.cCrouch=snap(); K('keyup','KeyC'); K('keydown','KeyC'); step(1); out.cStand=snap(); K('keyup','KeyC');
@@ -146,10 +146,10 @@ async function run(tag, cfg) {
     })())`));
     chk(tag + ' 左 Shift + W：进入冲刺且固定「双手抱枪」动作（style=1，第一人称 two 权重高 / one≈0，输入标记 sprintStyle=1）',
       sp2.shift.sprint === true && sp2.shift.style === 1 && sp2.shift.sty > 0.8 && sp2.shift.two > 0.7 && sp2.shift.one < 0.2 && sp2.shift.inputStyle === 1 && sp2.shift.shift === true && sp2.shift.held === true, sp2.shift);
-    chk(tag + ' 左 Ctrl + W：进入冲刺且固定「单手举枪」动作（style=0，第一人称 one 权重高 / two≈0，输入标记 sprintStyle=0）',
-      sp2.ctrl.sprint === true && sp2.ctrl.style === 0 && sp2.ctrl.sty < 0.1 && sp2.ctrl.one > 0.7 && sp2.ctrl.two < 0.2 && sp2.ctrl.inputStyle === 0 && sp2.ctrl.ctrl === true && sp2.ctrl.held === true, sp2.ctrl);
-    chk(tag + ' 左 Ctrl 不再直接触发滑铲；按住左 Ctrl 时按 C 触发滑铲（slideT>0.5，冷却启动）',
-      sp2.ctrlNoSlide.slideT === 0 && sp2.ctrlC.slideT > 0.5 && sp2.ctrlC.slideCd > 1, { noSlide: sp2.ctrlNoSlide, withC: sp2.ctrlC });
+    chk(tag + ' 双击左 Shift（2 秒内二次按下）：进入冲刺且固定「单手举枪」战术动作（style=0，第一人称 one 权重高 / two≈0，输入标记 sprintStyle=0）',
+      sp2.ctrl.sprint === true && sp2.ctrl.style === 0 && sp2.ctrl.sty < 0.1 && sp2.ctrl.one > 0.7 && sp2.ctrl.two < 0.2 && sp2.ctrl.inputStyle === 0 && sp2.ctrl.held === true, sp2.ctrl);
+    chk(tag + ' 左 Ctrl 已解除冲刺绑定：按住 Ctrl + W 不进入冲刺；Ctrl + C 仅蹲下不滑铲',
+      sp2.ctrlNoSlide.sprint === false && sp2.ctrlNoSlide.inputStyle === null && sp2.ctrlNoSlide.held === false && sp2.ctrlNoSlide.slideT === 0 && sp2.ctrlC.slideT === 0 && sp2.ctrlC.stance === 'crouch', { ctrl: sp2.ctrlNoSlide, c: sp2.ctrlC });
     chk(tag + ' 按住左 Shift 冲刺时按 C 同样触发滑铲（并保留冲刺前的双手抱枪 style=1）',
       sp2.shiftC.preSprint === true && sp2.shiftC.preStyle === 1 && sp2.shiftC.slideT > 0.5 && sp2.shiftC.slideCd > 1, sp2.shiftC);
     chk(tag + ' 单独按 C（未按住冲刺键）仍是蹲下/起身切换，不触发滑铲',

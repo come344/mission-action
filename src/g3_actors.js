@@ -2108,7 +2108,7 @@ class Player extends Actor {
     this.lethalCd = 0; this.tacCd = 0; this.perks = [];
     this.jumpReq = false; this.bobT = 0; this.bobAmt = 0;
     // 第 111 批：左 Ctrl 单手战术冲刺（5 秒持续 / 3 秒冷却）与连杀无人机计时
-    this._tacT = 0; this._tacCd = 0; this._tacSprinting = false; this.uavT = 0; this.counterUavT = 0;
+    this._tacT = 0; this._tacCd = 0; this._tacSprinting = false; this._tacExhausted = false; this.uavT = 0; this.counterUavT = 0;
     this.stepT = 0; this.fovNow = G.S.settings.fov || 76; this.adsK = 0;
     this.autoPath = !!G.S.settings.autoPath; this.autoBattle = !!G.S.settings.autoBattle; this.smart = !!G.S.settings.smart;
     // 第 6 批：智能开镜 / 自动射击独立使能（关闭后即使智能战斗/自动战斗开着也不会自动开镜或开火，可纯手动）
@@ -2249,7 +2249,7 @@ class Player extends Actor {
     this.pendingSlot = -1; this.switchT = 0; this.applySlot(0);
     this.respawnAt(x, z, yaw);
     this.lethalCd = 0; this.tacCd = 0; this.kick = 0; this.recoilAccum = 0; this.shotsHeat = 0; this.scanCd = 0; this.scanT = 0;
-    this._tacT = 0; this._tacCd = 0; this._tacSprinting = false; this.uavT = 0; this.counterUavT = 0;
+    this._tacT = 0; this._tacCd = 0; this._tacSprinting = false; this._tacExhausted = false; this.uavT = 0; this.counterUavT = 0;
     this.path = null; this.repathT = 0; this.smartTarget = null;
   }
   /* 第 114 批：局外强化养成已删除，仅保留被动技能加成 */

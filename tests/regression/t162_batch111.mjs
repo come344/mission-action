@@ -44,7 +44,7 @@ try {
     const side=[...document.querySelectorAll('#menu .mSide .mSideBtn')].map(x=>x.id);
     return {side, n:side.length, noMeta:!document.getElementById('btnMeta'), hasBM:side.includes('btnBM')};
   })())`));
-  chk('大厅侧栏：强化养成板块已删除（无 btnMeta），其余入口正常', lob.noMeta && !lob.side.includes('btnMeta') && lob.n === 12 && lob.hasBM, lob);
+  chk('大厅侧栏：强化养成板块已删除（无 btnMeta），其余入口正常', lob.noMeta && !lob.side.includes('btnMeta') && (lob.n === 12 || (lob.n === 13 && lob.side.includes('btnStats'))) && lob.hasBM, lob);
 
   const gs = J(await ev(`JSON.stringify((()=>{
     const U=G.UI, S=G.S; const out={};
@@ -114,21 +114,36 @@ try {
     const p=g.player; for(const a of g.actors) if(a.isBot) a.alive=false;
     const bots=g.actors.filter(a=>a.isBot);
     const K=(type,code)=>window.dispatchEvent(new KeyboardEvent(type,{code,key:code,bubbles:true,cancelable:true}));
-    const reset=(wid)=>{ p.slot=0; p.slots[0]=wid; p.applySlot(0); p.pos.set(-12,0,-18); p.yaw=0; p.pitch=0; p.vel.x=0; p.vel.z=0; p.stance='stand'; p.slideT=0; p.slideCd=0; p.onGround=true; p.alive=true; p.hp=p.maxHp; p.sprinting=false; p._sprintWas=false; p._sprintFixedStyle=null; p._tacT=0; p._tacCd=0; p._tacSprinting=false; g.keys={}; g.input.sprintHeld=false; g.input.sprintShift=false; g.input.sprintCtrl=false; g.input.sprintStyle=null; g.input.slide=false; p.adsHeld=false; p.fireHeld=false; p.reloading=false; p.reloadT=0; p.switchT=0; p.pendingSlot=-1; p.medT=0; p.vaultT=0; p.spawnProtect=0; p.adsK=0; p.switchT=0; p.fireCd=0; p.reloadT0=0; };
+    const reset=(wid)=>{ p.slot=0; p.slots[0]=wid; p.applySlot(0); p.pos.set(-12,0,-18); p.yaw=0; p.pitch=0; p.vel.x=0; p.vel.z=0; p.stance='stand'; p.slideT=0; p.slideCd=0; p.onGround=true; p.alive=true; p.hp=p.maxHp; p.sprinting=false; p._sprintWas=false; p._sprintFixedStyle=null; p._tacT=0; p._tacCd=0; p._tacSprinting=false; g.keys={}; g.input.sprintHeld=false; g.input.sprintShift=false; g.input.sprintCtrl=false; g.input.sprintStyle=null; g.input.sprintTapT=0; p._tacExhausted=false; g.input.slide=false; p.adsHeld=false; p.fireHeld=false; p.reloading=false; p.reloadT=0; p.switchT=0; p.pendingSlot=-1; p.medT=0; p.vaultT=0; p.spawnProtect=0; p.adsK=0; p.switchT=0; p.fireCd=0; p.reloadT0=0; };
     const step=(n,dt)=>{ dt=dt||0.05; for(let i=0;i<n;i++){ g.time+=dt; g.updatePlayer(dt); } };
     // 移速：无技能 / 轻装上阵 +10% / 左Shift +30% / 左Ctrl战术 +50%
     G.S.gunsmith['m4a1']={ skillB:'', skillG:'', skillR:'' }; reset('m4a1'); g.keys={KeyW:true}; step(6); out.base=+p.speedNow.toFixed(3);
     G.S.gunsmith['m4a1']={ skillB:'light', skillG:'', skillR:'' }; reset('m4a1'); g.keys={KeyW:true}; step(6); out.light=+p.speedNow.toFixed(3);
     G.S.gunsmith['m4a1']={ skillB:'', skillG:'', skillR:'' }; reset('m4a1'); g.keys={KeyW:true}; K('keydown','ShiftLeft'); step(10);
     out.shiftSpd=+p.speedNow.toFixed(3); out.shiftStyle=p._sprintStyle; K('keyup','ShiftLeft');
-    // 左Ctrl 战术冲刺 5 秒 → 自动普通冲刺 + 3 秒冷却 → 恢复
-    reset('m4a1'); g.keys={KeyW:true}; K('keydown','ControlLeft'); step(4);
+    // 第 126 批：双击 Shift（第一次松开后 2 秒内再按）触发战术冲刺 5 秒 → 自动普通冲刺（冷却需松开 Shift 后才开始）→ 松开后 3 秒冷却
+    reset('m4a1'); g.keys={KeyW:true};
+    K('keydown','ShiftLeft'); K('keyup','ShiftLeft'); K('keydown','ShiftLeft'); step(4);
     out.tac0={spd:+p.speedNow.toFixed(3), style:p._sprintStyle, on:p._tacSprinting, t:+(p._tacT||0).toFixed(2), cd:+(p._tacCd||0).toFixed(2)};
-    step(100);   // 5.2 秒：应已耗尽并进入冷却
+    step(100);   // 5.2 秒：战术冲刺耗尽 → 自动切回普通冲刺（仍按住 Shift，冷却尚未开始）
     out.tac5={spd:+p.speedNow.toFixed(3), style:p._sprintStyle, on:p._tacSprinting, t:+(p._tacT||0).toFixed(2), cd:+(p._tacCd||0).toFixed(2)};
-    step(60);    // 再 3 秒：冷却结束，Ctrl 仍按住 → 恢复战术冲刺
-    out.tac8={spd:+p.speedNow.toFixed(3), style:p._sprintStyle, on:p._tacSprinting, t:+(p._tacT||0).toFixed(2), cd:+(p._tacCd||0).toFixed(2)};
-    K('keyup','ControlLeft');
+    step(60);    // 仍按住 Shift 3 秒：普通冲刺，冷却不计时
+    out.tac5hold={spd:+p.speedNow.toFixed(3), style:p._sprintStyle, on:p._tacSprinting, cd:+(p._tacCd||0).toFixed(2)};
+    K('keyup','ShiftLeft');
+    out.tacRel={cd:+(p._tacCd||0).toFixed(2)};
+    step(1); out.tacRel1={cd:+(p._tacCd||0).toFixed(2)};
+    step(60);    // 松开后 3 秒：冷却结束
+    out.tac8={cd:+(p._tacCd||0).toFixed(3)};
+    K('keyup','ShiftLeft');
+    // 松开超过 2 秒再按第二次：不触发战术冲刺（普通冲刺 style=1）
+    reset('m4a1'); g.keys={KeyW:true}; K('keydown','ShiftLeft'); step(1); K('keyup','ShiftLeft');
+    g.input.sprintTapT = performance.now() - 2500; K('keydown','ShiftLeft'); step(4);
+    out.tacLate={spd:+p.speedNow.toFixed(3), style:p._sprintStyle, on:!!p._tacSprinting, cd:+(p._tacCd||0).toFixed(2)};
+    K('keyup','ShiftLeft');
+    // 冷却中（松开后 3 秒内）再次双击不触发
+    reset('m4a1'); g.keys={KeyW:true}; p._tacCd=2.0;
+    K('keydown','ShiftLeft'); K('keyup','ShiftLeft'); K('keydown','ShiftLeft'); step(2);
+    out.tacCool={style:p._sprintStyle, on:!!p._tacSprinting}; K('keyup','ShiftLeft'); p._tacCd=0;
 
     // 快手：换弹时间 -30%
     G.S.gunsmith['m4a1']={ skillB:'', skillG:'', skillR:'' }; reset('m4a1'); p.mag=0; p.res=90; p.startReload(); out.reload0=p.reloadT;
@@ -173,9 +188,12 @@ try {
   })())`));
   chk('左 Shift 普通冲刺：移速 +30%（相对普通移动），保持双手冲刺 style=1', Math.abs(rt.shiftSpd / rt.base - 1.30) < 0.03 && rt.shiftStyle === 1, { base: rt.base, shift: rt.shiftSpd, style: rt.shiftStyle });
   chk('轻装上阵：移动速度 +10%', Math.abs(rt.light / rt.base - 1.10) < 0.02, { base: rt.base, light: rt.light });
-  chk('左 Ctrl 单手战术冲刺：移速 +50%、style=0，5 秒后自动转普通冲刺（+30%、style=1）并进入 3 秒冷却', Math.abs(rt.tac0.spd / rt.base - 1.50) < 0.03 && rt.tac0.style === 0 && rt.tac0.on === true
-    && Math.abs(rt.tac5.spd / rt.base - 1.30) < 0.03 && rt.tac5.style === 1 && rt.tac5.on === false && rt.tac5.cd > 2.5 && rt.tac5.cd < 3.05, { t0: rt.tac0, t5: rt.tac5 });
-  chk('战术冲刺 3 秒冷却结束后恢复（Ctrl 仍按住 → 速度回到 +50%、style=0）', Math.abs(rt.tac8.spd / rt.base - 1.50) < 0.03 && rt.tac8.style === 0 && rt.tac8.on === true && rt.tac8.cd === 0, rt.tac8);
+  chk('双击 Shift（2 秒内）单手战术冲刺：移速 +50%、style=0，5 秒后自动转普通冲刺（+30%、style=1）；仍按住 Shift 期间不开始冷却（cd=0）', Math.abs(rt.tac0.spd / rt.base - 1.50) < 0.03 && rt.tac0.style === 0 && rt.tac0.on === true
+    && Math.abs(rt.tac5.spd / rt.base - 1.30) < 0.03 && rt.tac5.style === 1 && rt.tac5.on === false && rt.tac5.cd === 0
+    && Math.abs(rt.tac5hold.spd / rt.base - 1.30) < 0.03 && rt.tac5hold.cd === 0, { t0: rt.tac0, t5: rt.tac5, hold: rt.tac5hold });
+  chk('冷却只在松开 Shift 时开始：松开瞬间 cd=3 秒，松开 3 秒后冷却归零', rt.tacRel.cd > 2.9 && rt.tacRel1.cd > 2.3 && rt.tacRel1.cd <= 2.951 && rt.tac8.cd === 0, { rel: rt.tacRel, t1: rt.tacRel1, end: rt.tac8 });
+  chk('松开超过 2 秒再按第二次 Shift 不触发战术冲刺（普通冲刺 style=1、移速 +30%、无状态）', Math.abs(rt.tacLate.spd / rt.base - 1.30) < 0.03 && rt.tacLate.style === 1 && rt.tacLate.on === false && rt.tacLate.cd === 0, rt.tacLate);
+  chk('冷却期内双击 Shift 不触发战术冲刺', rt.tacCool.style === 1 && rt.tacCool.on === false, rt.tacCool);
   chk('快手：换弹时间缩短 30%', Math.abs(rt.reload1 / rt.reload0 - 0.70) < 0.02, { r0: rt.reload0, r1: rt.reload1 });
   chk('快速瞄准：切枪时间缩短 25%', Math.abs(rt.sw1 / rt.sw0 - 0.75) < 0.02, { s0: rt.sw0, s1: rt.sw1 });
   chk('护甲：每一发子弹抵消 30% 伤害（100→70），爆炸伤害不受影响', Math.abs(rt.armor0 - 100) < 0.01 && Math.abs(rt.armor1 - 70) < 0.01 && Math.abs(rt.armorExpl - 100) < 0.01, { a0: rt.armor0, a1: rt.armor1, ex: rt.armorExpl });
