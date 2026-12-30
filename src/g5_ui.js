@@ -1,3 +1,18 @@
+/* 第 121 批：小地图敌方目标可见规则 —— 未开枪不显示；开火瞬间短暂闪现（0.45 秒后立刻消失；侦察兵被动 5 秒）；雷达扫描（脉冲扫描 / 无人侦察机）后全部显示；声呐 / 照明弹 / 动作感应区域照旧 */
+G.minimapEnemyShow = function (p, a) {
+  if (!a || !a.alive) return false;
+  const gm = G.Game || {};
+  let show = false;
+  const t = gm.time || 0, lf = (a.lastFireT == null ? -99 : a.lastFireT);
+  const sinceFire = t - lf;
+  const win = (gm.hasPerk && gm.hasPerk('scout')) ? 5 : 0.45;
+  if (lf > 0 && sinceFire >= 0 && sinceFire < win) show = true;
+  if (p.scanT > 0 || p.uavT > 0) show = true;
+  if (!show) for (const rz of (gm.revealZones || [])) { if (rz.t > 0 && rz.team !== a.team && dist2(a.pos.x, a.pos.z, rz.x, rz.z) <= rz.r) { show = true; break; } }
+  if (!show && gm.fxZones) for (const fz of gm.fxZones) { if (fz.kind === 'motion' && fz.team !== a.team && a.speedNow > 0.4 && dist2(a.pos.x, a.pos.z, fz.x, fz.z) <= fz.r) { show = true; break; } }
+  return show;
+};
+
 const UI = G.UI = {
   modalOpen: false, screen: '', _els: {}, mmT: 0, hitT: 0, hurtT: 0, animT: 0,
   mapPre: {}, hitmarkerT: 0, bannerTO: 0, cdShown: -1,
@@ -4479,22 +4494,12 @@ const UI = G.UI = {
       }
       ctx.globalAlpha = 1;
     }
-    const scout = G_.hasPerk('scout');
     for (const a of G_.actors) {
       if (a.vehicle) continue;   // 车内乘员的位置由载具方块表示
       if (!a.alive || a === p) continue;
       const enemy = G_.isEnemy(p, a);
-      let show = !enemy;
-      if (enemy) {
-        const d = dist2(a.pos.x, a.pos.z, p.pos.x, p.pos.z);
-        if (G_.ffa) show = true;
-        if (d < 24) show = true;
-        if (G_.time - a.lastFireT < 2.6) show = true;
-        if (scout && G_.time - a.lastFireT < 5) show = true;
-        if (p.scanT > 0 || p.uavT > 0) show = true;   // 第 111 批：无人侦察机 15 秒扫描小地图，全部敌人显示
-        if (!show) for (const rz of _reveals) { if (rz.team !== a.team && dist2(a.pos.x, a.pos.z, rz.x, rz.z) <= rz.r) { show = true; break; } }
-        if (!show && G_.fxZones) for (const fz of G_.fxZones) { if (fz.kind === 'motion' && fz.team !== a.team && a.speedNow > 0.4 && dist2(a.pos.x, a.pos.z, fz.x, fz.z) <= fz.r) { show = true; break; } }
-      }
+      // 第 121 批：未开枪不显示敌方目标；开火瞬间短暂显示后立刻消失；雷达扫描后全部显示（G.minimapEnemyShow）
+      const show = enemy ? G.minimapEnemyShow(p, a) : true;
       if (!show) continue;
       const ex = X(a.pos.x), ey = Y(a.pos.z);
       ctx.save(); ctx.translate(ex, ey); ctx.rotate(-a.yaw);

@@ -20,11 +20,15 @@ chk('源码：改装技能 3 色 × 2 个 + 每色单一字段 + 技能效果接
   && /playerSkillOn\(this, 'armor'\)/.test(HTML) && /playerSkillOn\(p, 'quickaim'\)/.test(HTML)
   && /playerSkillOn\(this, 'steadyshot'\)/.test(HTML) && /playerSkillOn\(p, 'lethal'\)/.test(HTML)
   && /_tacCd = 3\.0/.test(HTML) && /_tacOn \? 1\.50 : 1\.30/.test(HTML));
-chk('源码：连杀表 4 技能（3杀无人侦察机/反侦察机 F1、5杀哨戒机枪 F2、7杀空中直升机 F3）+ F1/F2/F3 键位 + UAV 小地图 + 反侦察干扰',
+chk('源码：连杀表 9 技能（3杀无人侦察机/反侦察机 F1、5杀哨戒机枪 F2、7杀空中直升机 F3；第121批新增 电磁脉冲/蜂群无人机/迫击炮齐射/炮火支援/战机空袭）+ F1/F2/F3 键位 + UAV 小地图 + 反侦察干扰',
   /id: 'uav'[^\n]*kills: 3[^\n]*key: 'F1'/.test(HTML) && /id: 'counteruav'[^\n]*kills: 3[^\n]*key: 'F1'/.test(HTML)
   && /id: 'sentry'[^\n]*kills: 5[^\n]*key: 'F2'/.test(HTML) && /id: 'heli'[^\n]*kills: 7[^\n]*key: 'F3'/.test(HTML)
+  && /id: 'emp'[^\n]*kills: 9[^\n]*key: 'F1'/.test(HTML) && /id: 'drones'[^\n]*kills: 11[^\n]*key: 'F2'/.test(HTML)
+  && /id: 'mortar'[^\n]*kills: 13[^\n]*key: 'F3'/.test(HTML) && /id: 'arty'[^\n]*kills: 15[^\n]*key: 'F3'/.test(HTML)
+  && /id: 'airstrike'[^\n]*kills: 17[^\n]*key: 'F3'/.test(HTML)
   && /e\.code === 'F1' \|\| e\.code === 'F2' \|\| e\.code === 'F3'/.test(HTML)
-  && /p\.scanT > 0 \|\| p\.uavT > 0/.test(HTML) && /g\.player\.counterUavT > 0/.test(HTML));
+  && /p\.scanT > 0 \|\| p\.uavT > 0/.test(HTML) && /g\.player\.counterUavT > 0/.test(HTML)
+  && /G\.SKILL_CD = 5/.test(HTML) && /G\.BOT_SKILL_CD_MIN = 9/.test(HTML));
 chk('源码：改装弹窗滚轮路由到 .gsOptList / .gsSkGrid（含弹窗 header 区域）',
   (HTML.match(/gsBoxW\.querySelector\('\.gsOptList'\) \|\| gsBoxW\.querySelector\('\.gsSkGrid'\)/g) || []).length >= 2);
 
@@ -153,15 +157,15 @@ try {
     g.time+=1; K('keydown','F1'); out.f1a={uav:p.uavT, counter:p.counterUavT, ready:p.streaksReady.slice(), toast:(document.getElementById('toast')||{}).textContent||''};
     // 反侦察：先给两个敌人开启 scanT，再按 F1（第二次）→ 反侦察激活、敌方无人机被清空且无法再扫描
     b.alive=true; b.team=1; b.scanT=7; b.scanCd=0;
-    g.time+=0.5; K('keydown','F1'); out.f1b={uav:p.uavT, counter:p.counterUavT, botScan:b.scanT, ready:p.streaksReady.slice()};
+    g.time+=5.1; K('keydown','F1'); out.f1b={uav:p.uavT, counter:p.counterUavT, botScan:b.scanT, ready:p.streaksReady.slice()};
     const _R=Math.random; Math.random=()=>0; b.scanCd=0; b.scanT=0; b.pos.set(p.pos.x+12,0,p.pos.z); b.updateBotSkills(0.5,true,p); Math.random=_R;
     out.f1b.scanBlocked=b.scanT===0 && b.scanCd===0;
     // F2 → 哨戒机枪
-    g.time+=0.5; const t0=(g.turrets||[]).length; K('keydown','F2'); out.f2={n:(g.turrets||[]).length, added:(g.turrets||[]).length-t0, ready:p.streaksReady.slice()};
+    g.time+=5.1; const t0=(g.turrets||[]).length; K('keydown','F2'); out.f2={n:(g.turrets||[]).length, added:(g.turrets||[]).length-t0, ready:p.streaksReady.slice()};
     // F3 → 空中直升机支援
-    g.time+=0.5; const h0=(g.helis||[]).length; K('keydown','F3'); out.f3={n:(g.helis||[]).length, added:(g.helis||[]).length-h0, ready:p.streaksReady.slice()};
+    g.time+=5.1; const h0=(g.helis||[]).length; K('keydown','F3'); out.f3={n:(g.helis||[]).length, added:(g.helis||[]).length-h0, ready:p.streaksReady.slice()};
     // 未解锁时按 F2 不会释放
-    p.streaksReady=[]; g.time+=0.5; const t1=(g.turrets||[]).length; K('keydown','F2'); out.f2none={added:(g.turrets||[]).length-t1, toast:(document.getElementById('toast')||{}).textContent||''};
+    p.streaksReady=[]; g.time+=5.1; const t1=(g.turrets||[]).length; K('keydown','F2'); out.f2none={added:(g.turrets||[]).length-t1, toast:(document.getElementById('toast')||{}).textContent||''};
     // 小地图 UAV：uavT>0 时所有敌人显示、到期恢复
     out.uavDecrement = (()=>{ p.uavT=0.06; g.updatePlayer(0.05); const a=p.uavT; p.uavT=0; return a; })();
     g.frozenAI=true;
@@ -177,9 +181,11 @@ try {
   chk('护甲：每一发子弹抵消 30% 伤害（100→70），爆炸伤害不受影响', Math.abs(rt.armor0 - 100) < 0.01 && Math.abs(rt.armor1 - 70) < 0.01 && Math.abs(rt.armorExpl - 100) < 0.01, { a0: rt.armor0, a1: rt.armor1, ex: rt.armorExpl });
   chk('固定射击：腰射散布降低 35%', Math.abs(rt.spread1 / rt.spread0 - 0.65) < 0.02, { s0: rt.spread0, s1: rt.spread1 });
   chk('致命一击：技能识别生效，源码 30% 概率伤害 ×2 已接入实弹结算', rt.skillOn === true && rt.srcLethal === true, { on: rt.skillOn, src: rt.srcLethal });
-  chk('连杀奖励表：3 杀 无人侦察机/反侦察机(F1)、5 杀 哨戒机枪(F2)、7 杀 空中直升机支援(F3)',
-    rt.streaks.length === 4 && rt.streaks[0].id === 'uav' && rt.streaks[0].k === 3 && rt.streaks[0].key === 'F1' && rt.streaks[1].id === 'counteruav' && rt.streaks[1].k === 3 && rt.streaks[1].key === 'F1'
-    && rt.streaks[2].id === 'sentry' && rt.streaks[2].k === 5 && rt.streaks[2].key === 'F2' && rt.streaks[3].id === 'heli' && rt.streaks[3].k === 7 && rt.streaks[3].key === 'F3', rt.streaks);
+  chk('连杀奖励表 9 技能：3 杀 无人侦察机/反侦察机(F1)、5 杀 哨戒机枪(F2)、7 杀 空中直升机支援(F3)、9/11/13/15/17 杀新增电磁脉冲/蜂群无人机/迫击炮/炮火/空袭',
+    rt.streaks.length === 9 && rt.streaks[0].id === 'uav' && rt.streaks[0].k === 3 && rt.streaks[0].key === 'F1' && rt.streaks[1].id === 'counteruav' && rt.streaks[1].k === 3 && rt.streaks[1].key === 'F1'
+    && rt.streaks[2].id === 'sentry' && rt.streaks[2].k === 5 && rt.streaks[2].key === 'F2' && rt.streaks[3].id === 'heli' && rt.streaks[3].k === 7 && rt.streaks[3].key === 'F3'
+    && rt.streaks[4].id === 'emp' && rt.streaks[4].k === 9 && rt.streaks[5].id === 'drones' && rt.streaks[5].k === 11 && rt.streaks[6].id === 'mortar' && rt.streaks[6].k === 13
+    && rt.streaks[7].id === 'arty' && rt.streaks[7].k === 15 && rt.streaks[8].id === 'airstrike' && rt.streaks[8].k === 17, rt.streaks);
   chk('连杀解锁：3 杀同时获得无人侦察机+反侦察机，5 杀哨戒机枪，7 杀空中直升机支援', rt.ready3.join(',') === 'uav,counteruav' && rt.ready5.join(',') === 'uav,counteruav,sentry' && rt.ready7.join(',') === 'uav,counteruav,sentry,heli', { r3: rt.ready3, r5: rt.ready5, r7: rt.ready7 });
   chk('F1 释放无人侦察机（uavT=15s，消耗对应技能，不消耗反侦察机）', rt.f1a.uav > 14.5 && rt.f1a.counter === 0 && !rt.f1a.ready.includes('uav') && rt.f1a.ready.includes('counteruav'), rt.f1a);
   chk('F1 再次释放反侦察机（counterUavT=15s，清空敌方无人机 scanT，并阻止敌方再启动无人机侦察）', rt.f1b.counter > 14.5 && rt.f1b.botScan === 0 && rt.f1b.scanBlocked === true && !rt.f1b.ready.includes('counteruav'), rt.f1b);

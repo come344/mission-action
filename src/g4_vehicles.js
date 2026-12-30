@@ -469,8 +469,9 @@ Object.assign(Game, {
     for (const v of (this.vehicles || [])) {
       if (!v.alive || v.driver) continue;
       if (actor.isBot && v.team !== -1 && v.team !== actor.team) continue;
+      // 第 121 批：甲板上的舰载机必须站在飞行甲板上（同一高度）才能登机，不再能从甲板正下方隔空登机
+      if (Math.abs(((actor.pos && actor.pos.y) || 0) - (v.padY || 0)) > 1.8) continue;
       const d = Math.hypot(v.pos.x - actor.pos.x, v.pos.z - actor.pos.z);
-      // 直升机悬停高度也算可登机（站在停机坪下方即可）
       if (d < bd) { bd = d; best = v; }
     }
     return best;
@@ -540,18 +541,19 @@ Object.assign(Game, {
         const c = nav && nav.nearestOpen ? nav.nearestOpen(tx, tz, 6) : { x: tx, z: tz };
         if (nav && nav.clearXZ && nav.clearXZ(v.pos.x, v.pos.z, c.x, c.z)) { ox = c.x; oz = c.z; break; }
       }
-      actor.pos.set(ox, 0, oz); actor.yaw = v.yaw; actor.pitch = 0;
+      const _ey = (v.padY > 1) ? v.padY : 0;   // 第 121 批：从航母甲板上的舰载机下车时落回甲板高度，不掉到地面
+      actor.pos.set(ox, _ey, oz); actor.yaw = v.yaw; actor.pitch = 0;
       actor.vy = 0; actor.onGround = true; actor.speedNow = 0;
       if (actor.isBot) {
         actor.mesh && (actor.mesh.visible = true); actor.plate && (actor.plate.visible = true);
-        if (actor.mesh) { actor.mesh.rotation.set(0, actor.yaw, 0); actor.mesh.position.set(ox, 0, oz); }
+        if (actor.mesh) { actor.mesh.rotation.set(0, actor.yaw, 0); actor.mesh.position.set(ox, _ey, oz); }
         actor.thinkT = 0; actor.repathT = 0; actor.path = null; actor._goal = null; actor.stuckT = 0;
         actor.vehCd = this.time + (smart ? 7 : 4); actor.vehGoal = null; actor.vehCheckT = this.time + rnd(1.5, 3.5);
         actor.mesh && (actor.mesh.visible = true);
         // 跳车后短暂加速逃跑，更接近真人反应
         if (smart) actor.adrenalineT = Math.max(actor.adrenalineT || 0, 1.2);
       } else {
-        if (actor.mesh) { actor.mesh.position.set(ox, 0, oz); actor.mesh.rotation.set(0, actor.yaw, 0); actor.mesh.visible = !!G.S.settings.thirdPerson; }
+        if (actor.mesh) { actor.mesh.position.set(ox, _ey, oz); actor.mesh.rotation.set(0, actor.yaw, 0); actor.mesh.visible = !!G.S.settings.thirdPerson; }
         if (this.viewRoot) this.viewRoot.visible = !G.S.settings.thirdPerson;
         this.camSnap = true;
         actor.fireHeld = false; actor.adsHeld = false;
@@ -1599,16 +1601,36 @@ Object.assign(Game, {
     // 人机寻车 / 上车调度（装甲模式）
     if (this.actors && this.subState === 'playing') {
       for (const a of this.actors) {
-        if (!a.isBot || !a.alive || a.vehicle) continue;
+        if (!a.isBot) continue;
+        if (!a.alive || a.vehicle) { a._climbBot = null; continue; }
         if (a.vehGoal && a.vehGoal.veh) {
           const gv = a.vehGoal.veh;
-          if (!gv.alive || gv.driver || (gv.team !== -1 && gv.team !== a.team) || this.time > a.vehGoal.until) { a.vehGoal = null; a._goal = null; }
+          if (!gv.alive || gv.driver || (gv.team !== -1 && gv.team !== a.team) || this.time > a.vehGoal.until) { a.vehGoal = null; a._goal = null; a._climbBot = null; }
         }
         if (a.vehGoal && a.vehGoal.veh) {
           const gv = a.vehGoal.veh;
-          const d = Math.hypot(gv.pos.x - a.pos.x, gv.pos.z - a.pos.z);
+          const padY = gv.padY || 0;
           const inCombat = a.target && a.target.alive && a.seesTarget && Math.hypot(a.target.pos.x - a.pos.x, a.target.pos.z - a.pos.z) < 24;
-          if (d < 3.4 && !inCombat && !this.frozenAI) { if (this.enterVehicle(a, gv)) { a.vehGoal = null; a._goal = null; } }
+          // 第 121 批：目标舰载机在航母甲板（padY>1）—— 人机先走到最近登舰梯，攀爬梯子上到甲板后再去登机
+          if (padY > 1 && (a._climbBot != null || a.pos.y < padY - 0.05)) {
+            const ladders = this.map.ladders || [];
+            let li = -1, ld = 1e9;
+            for (let k = 0; k < ladders.length; k++) { const dd = Math.hypot(ladders[k].x - a.pos.x, ladders[k].z - a.pos.z); if (dd < ld) { ld = dd; li = k; } }
+            if (li >= 0) {
+              const lad = ladders[li];
+              if (a._climbBot == null && ld < 1.3) a._climbBot = { i: li };
+              if (a._climbBot != null) {
+                const l2 = ladders[a._climbBot.i] || lad;
+                a.pos.x = l2.x; a.pos.z = l2.z; a.vel.x = 0; a.vel.z = 0; a.speedNow = 0; a.sprinting = false;
+                a.pos.y = Math.min(l2.y1, a.pos.y + 4.8 * dt);
+                a.onGround = false;
+                if (a.pos.y >= l2.y1 - 0.02) { a.pos.set(l2.topX, l2.y1, l2.topZ); a.onGround = true; a._climbBot = null; a.vehGoal.x = gv.spawnX; a.vehGoal.z = gv.spawnZ; a._goal = null; }
+                continue;
+              } else { a.vehGoal.x = lad.x; a.vehGoal.z = lad.z; a._goal = null; }
+            }
+          }
+          const d = Math.hypot(gv.pos.x - a.pos.x, gv.pos.z - a.pos.z);
+          if (d < 3.4 && Math.abs(a.pos.y - padY) < 1.8 && !inCombat && !this.frozenAI) { if (this.enterVehicle(a, gv)) { a.vehGoal = null; a._goal = null; } }
         } else if (this.time >= (a.vehCheckT || 0) && this.time >= (a.vehCd || 0) && !this.frozenAI) {
           a.vehCheckT = this.time + rnd(1.0, 2.0);
           if (Math.random() < 0.62) {
@@ -1750,6 +1772,14 @@ Object.assign(Game, {
         v.ring.material.opacity = lerp(v.ring.material.opacity, want, Math.min(1, dt * 6));
         const col = v.team >= 0 ? G.teamHex(v.team) : 0xcfd6dd;
         if (v.ring.userData.col !== col) { v.ring.userData.col = col; v.ring.material.color.setHex(col); }
+      }
+    }
+    // 第 121 批：载具是实体 —— 行驶中的载具把重叠的步行角色（玩家 / 人机）推到车身外
+    if (this.actors && G.vehicleResolve) {
+      for (const a of this.actors) {
+        if (!a.alive || a.vehicle) continue;
+        const q = G.vehicleResolve(this, a.pos.x, a.pos.z, 0.45, a);
+        if (q.x !== a.pos.x || q.z !== a.pos.z) { a.pos.x = q.x; a.pos.z = q.z; }
       }
     }
   }

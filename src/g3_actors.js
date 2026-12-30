@@ -108,11 +108,12 @@ const SLIDE_HALF = 0.46, SLIDE_R = 0.42;
 const PRONE_HALF = 0.56, PRONE_R = 0.44;
 const PRONE_BODY_CENTER = 0.82;   // 匍匐可视化：模型原点后移，让头/脚以逻辑坐标为中心
 /* 单次 2D 圆 vs AABB / 圆柱推出（供 collideStep 与胶囊解算共用） */
-function circleResolveOnce(map, r, nx, nz) {
+function circleResolveOnce(map, r, nx, nz, y) {
   const cols = map.colliders;
   for (let k = 0; k < cols.length; k++) {
     const c = cols[k];
     if (c.top < 0.45 || (c.miny || 0) >= 1.9) continue;   // 第 22 批：门楣 / 窗楣 / 屋顶 / 高架连廊属头顶体积，不挡地面移动（可从门洞 / 桥下穿行）
+    if (y != null && y > 1.2 && (c.top || 0) <= y + 0.35) continue;   // 第 121 批：站在航母甲板等高处平台（y=8.4）时不再被脚下高度以内的墙体碰撞体挡住
     // 第 21 批：圆柱类障碍按「圆 vs 圆」推出（此前按外接正方形，四角空气也会挡路）
     if (c.shape === 'cyl') {
       const dx = nx - c.x, dz = nz - c.z, rr = r + c.r, d2 = dx * dx + dz * dz;
@@ -137,13 +138,13 @@ function circleResolveOnce(map, r, nx, nz) {
   return { x: nx, z: nz };
 }
 /* 2D 圆 vs AABB 碰撞推出 */
-function collideStep(map, x, z, r, nx, nz) {
-  for (let iter = 0; iter < 2; iter++) { const q = circleResolveOnce(map, r, nx, nz); nx = q.x; nz = q.z; }
+function collideStep(map, x, z, r, nx, nz, y) {
+  for (let iter = 0; iter < 2; iter++) { const q = circleResolveOnce(map, r, nx, nz, y); nx = q.x; nz = q.z; }
   return { x: nx, z: nz };
 }
 /* 第 57 批：匍匐胶囊（沿人物朝向 [-half, 0, +half] 三点圆扫掠，刚体平移解算）
  * 不旋转刚体、只平移中心：歪头/转身扫到墙时把整个人轻轻推出，避免头/脚/肩插墙。 */
-function capsuleResolve(map, x, z, yaw, half, r) {
+function capsuleResolve(map, x, z, yaw, half, r, y) {
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
   let nx = x, nz = z;
   const offs = [-half, 0, half];
@@ -151,7 +152,7 @@ function capsuleResolve(map, x, z, yaw, half, r) {
     let moved = false;
     for (let s = 0; s < 3; s++) {
       const off = offs[s], px = nx + fx * off, pz = nz + fz * off;
-      const q = circleResolveOnce(map, r, px, pz);
+      const q = circleResolveOnce(map, r, px, pz, y);
       const dx = q.x - px, dz = q.z - pz;
       if (dx * dx + dz * dz > 1e-8) { nx += dx; nz += dz; moved = true; }
     }
@@ -172,15 +173,56 @@ function capsuleClear(map, x, z, yaw, half, r) {
   }
   return true;
 }
-/* 按姿态选择人物碰撞体：匍匐胶囊 / 站立半蹲圆（2 次迭代） */
+/* 按姿态选择人物碰撞体：匍匐胶囊 / 站立半蹲圆（2 次迭代）；第 121 批：行走/匍匐/滑铲都以圆形碰撞体挡在载具车身外，不能穿过载具 */
 function moveActorBody(map, actor, nx, nz, r) {
-  if (actor.stance === 'prone') return capsuleResolve(map, nx, nz, actor.yaw, PRONE_HALF, PRONE_R);
+  const ay = (actor.pos && actor.pos.y) || 0;
   const rr = r || BODY_R;
-  for (let iter = 0; iter < 2; iter++) { const q = circleResolveOnce(map, rr, nx, nz); nx = q.x; nz = q.z; }
-  return { x: nx, z: nz };
+  let out;
+  if (actor.stance === 'prone') out = capsuleResolve(map, nx, nz, actor.yaw, PRONE_HALF, PRONE_R, ay);
+  else {
+    for (let iter = 0; iter < 2; iter++) { const q = circleResolveOnce(map, rr, nx, nz, ay); nx = q.x; nz = q.z; }
+    out = { x: nx, z: nz };
+  }
+  if (actor.game && G.vehicleResolve && !actor.vehicle) out = G.vehicleResolve(actor.game, out.x, out.z, rr, actor);
+  return out;
 }
+/* 第 121 批：载具实体碰撞 —— 角色（玩家 / 人机）不能穿过地面载具；把 2D 圆从车身（沿车头方向的 3 个圆）推出，飞行载具不挡地面角色 */
+G.vehicleResolve = function (game, x, z, r, actor) {
+  const vs = game && game.vehicles;
+  if (!vs || !vs.length) return { x, z };
+  const ay = (actor && actor.pos && actor.pos.y) || 0;
+  for (let iter = 0; iter < 2; iter++) {
+    for (let i = 0; i < vs.length; i++) {
+      const v = vs[i];
+      if (!v.alive || !v.def || v.def.fly) continue;
+      const py = v.padY || 0;
+      if (Math.abs(py - ay) > 1.6) continue;
+      const rad = Math.max(0.9, (v.def.radius || 2) * 0.82);
+      const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+      for (let s = -1; s <= 1; s++) {
+        const cx = v.pos.x + fx * rad * 0.72 * s, cz = v.pos.z + fz * rad * 0.72 * s, rr = rad + r;
+        const dx = x - cx, dz = z - cz, d2 = dx * dx + dz * dz;
+        if (d2 < rr * rr) {
+          const d = Math.sqrt(d2) || 0.001, push = rr - d;
+          x += (dx / d) * push; z += (dz / d) * push;
+        }
+      }
+    }
+  }
+  return { x, z };
+};
 G.BODY_R = BODY_R; G.SLIDE_HALF = SLIDE_HALF; G.SLIDE_R = SLIDE_R;
 G.PRONE_HALF = PRONE_HALF; G.PRONE_R = PRONE_R; G.PRONE_BODY_CENTER = PRONE_BODY_CENTER;
+/* 第 121 批：高处平台地面高度（航母飞行甲板 y=8.4）—— 只有当角色已在平台高度附近时才把平台视为地面，避免地面角色被吸上去 */
+G.groundY = function (map, x, z, y) {
+  let gy = 0;
+  const pl = map && map.platforms;
+  if (pl) for (let i = 0; i < pl.length; i++) {
+    const q = pl[i];
+    if (x >= q.minx && x <= q.maxx && z >= q.minz && z <= q.maxz && (y == null || y >= q.y - 1.0) && q.y > gy) gy = q.y;
+  }
+  return gy;
+};
 G.circleResolveOnce = circleResolveOnce; G.capsuleResolve = capsuleResolve; G.capsuleClear = capsuleClear; G.moveActorBody = moveActorBody;
 G.collideStep = collideStep;
 
@@ -1707,12 +1749,16 @@ class Actor {
       const rp = capsuleResolve(g.map, this.pos.x, this.pos.z, this.yaw, PRONE_HALF, PRONE_R);
       this.pos.x = rp.x; this.pos.z = rp.z;
     }
-    // 第 73 批：人机小跳的垂直物理（着地即恢复；翻越/滑铲走各自轨迹）
-    if (!this.onGround && this.vaultT <= 0 && this.slideT <= 0) {
-      this.vy -= 16.5 * dt; this.pos.y += this.vy * dt;
-      if (this.pos.y <= 0) {
-        this.pos.y = 0; this.vy = 0; this.onGround = true;
-        if (this.speedNow > 1.2) FX.burst(this.pos.x, 0.08, this.pos.z, 3, 0xd9cfbb, 1.1, 0.08, 0.3, { up: 0.6 });
+    // 第 73 批：人机小跳的垂直物理（着地即恢复；翻越/滑铲走各自轨迹）；第 121 批：支持航母甲板高处平台（G.groundY）
+    if (this.vaultT <= 0 && this.slideT <= 0 && !(this._climbBot != null)) {
+      const _gy = G.groundY ? G.groundY(g.map, this.pos.x, this.pos.z, this.pos.y) : 0;
+      if (this.onGround && this.pos.y > _gy + 0.05) this.onGround = false;
+      if (!this.onGround) {
+        this.vy -= 16.5 * dt; this.pos.y += this.vy * dt;
+        if (this.pos.y <= _gy) {
+          this.pos.y = _gy; this.vy = 0; this.onGround = true;
+          if (this.speedNow > 1.2) FX.burst(this.pos.x, 0.08, this.pos.z, 3, 0xd9cfbb, 1.1, 0.08, 0.3, { up: 0.6 });
+        }
       }
     }
     this.animate(dt);

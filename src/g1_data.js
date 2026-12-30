@@ -1829,17 +1829,25 @@ const STREAKS = [
   { id: 'uav',        name: '无人侦察机',      icon: '📡', kills: 3, key: 'F1', desc: '开启后持续 15 秒扫描小地图，全部敌人位置显示在小地图' },
   { id: 'counteruav', name: '反侦察机',        icon: '🛰', kills: 3, key: 'F1', desc: '开启后干扰敌方无人机侦察 15 秒，期间敌人无人侦察失效' },
   { id: 'sentry',     name: '哨戒机枪',        icon: '🔫', kills: 5, key: 'F2', desc: '部署自动哨戒机枪，自动扫射敌人 18 秒' },
-  { id: 'heli',       name: '空中直升机支援',  icon: '🚁', kills: 7, key: 'F3', desc: '空中直升机支援抵达战区，自动巡猎敌人 15 秒' }
+  { id: 'heli',       name: '空中直升机支援',  icon: '🚁', kills: 7, key: 'F3', desc: '空中直升机支援抵达战区，自动巡猎敌人 15 秒' },
+  // 第 121 批：新增 5 个连杀技能（电磁脉冲 / 蜂群无人机 / 迫击炮齐射 / 炮火支援 / 战机空袭）
+  { id: 'emp',        name: '电磁脉冲',        icon: '⚡', kills: 9,  key: 'F1', desc: '释放 EMP：致盲并伤害 16 米内敌人，全场敌人位置标记 10 秒' },
+  { id: 'drones',     name: '蜂群无人机',      icon: '✦', kills: 11, key: 'F2', desc: '释放 6 架追踪无人机，自动电击附近敌人 8 秒' },
+  { id: 'mortar',     name: '迫击炮齐射',      icon: '▲', kills: 13, key: 'F3', desc: '对敌人聚集处进行 10 发迫击炮齐射' },
+  { id: 'arty',       name: '炮火支援',        icon: '✹', kills: 15, key: 'F3', desc: '对多名敌人所在位置进行 8 发炮火覆盖' },
+  { id: 'airstrike',  name: '战机空袭',        icon: '✈', kills: 17, key: 'F3', desc: '三架战机编队掠场，投下 12 枚航弹' }
 ];
 G.STREAKS = STREAKS;
+/* 第 121 批：人机连杀奖励随机池（人机达成连杀后从该池随机抽取） */
+G.BOT_STREAK_POOL = ['sentry', 'heli', 'drones', 'emp', 'mortar', 'arty', 'airstrike'];
 /* 爆破 / 军备 / 狙击 三类竞技模式禁用全部主动技能（连杀奖励 / 脉冲扫描 / 投掷物） */
 G.NO_SKILL_MODES = ['sd', 'gg', 'sniper', 'melee', 'pistol', 'shotgun', 'roulette'];   // 第 104 批：轮盘大乱斗同样禁用全部技能 / 投掷物 / 连杀
 G.skillsOff = function (mode) { return G.NO_SKILL_MODES.indexOf(mode) >= 0; };
 
-/* 第 113 批：系统彻底删除（保留连杀技能节奏常量） */
-G.SKILL_CD = 18;            // 玩家每次释放连杀技能后的个人冷却（秒）
-G.SKILL_GLOBAL_CD = 8;      // 全场技能公共节奏锁：任意玩家/人机释放技能后 8 秒内不可再放
-G.BOT_SKILL_CD_MIN = 18; G.BOT_SKILL_CD_MAX = 28;   // 人机连续两次连杀技能的间隔（秒）
+/* 第 113 批：系统彻底删除（保留连杀技能节奏常量）；第 121 批：连杀冷却平衡（玩家/人机统一节奏） */
+G.SKILL_CD = 5;             // 玩家每次释放连杀技能后的个人冷却（秒）
+G.SKILL_GLOBAL_CD = 2.5;    // 全场技能公共节奏锁：任意玩家/人机释放技能后 2.5 秒内不可再放
+G.BOT_SKILL_CD_MIN = 9; G.BOT_SKILL_CD_MAX = 15;    // 人机连续两次连杀技能的间隔（秒）
 G.baseMods = function () { return { dmg: 1, rpm: 1, reload: 1, speed: 1, head: 1, spread: 1, lethalCd: 1, drop: 1, mag: 1, regen: 0, lifesteal: 0, luck: 0, hp: 0,
   ads: 1, nadeDmg: 1, nadeRadius: 1, melee: 1, armor: 1, tough: 1, ammo: 1, xp: 1, credit: 1, crit: 0, tacticalCd: 1, headProtect: 1, startArmor: 0,
   arDmg: 1, smgDmg: 1, shotgunDmg: 1, lmgDmg: 1, sniperDmg: 1, pistolDmg: 1, rocketDmg: 1, closeDmg: 1, longDmg: 1, lowHpDmg: 1,

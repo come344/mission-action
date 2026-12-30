@@ -2,6 +2,20 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.27 / 第 121 批（载具实体 / 连杀扩展 / 航母梯子 / 小地图）— 2026-12-30
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.27 / 第 121 批 / package 94.27.0**（基于 v94.26 `40fe6df`；分支 `feat/v94.23-ladder`） |
+| ① 载具实体 | `g3_actors.js` 新增 `G.vehicleResolve(game, x, z, r, actor)`：把角色 2D 圆从地面载具车身（沿车头 3 个圆，半径 `radius×0.82`，间距 `0.72×rad`）推出，飞行载具（heli/jet，`def.fly`）不挡地面角色；`moveActorBody`、玩家 `updatePlayer`（站立/半蹲/匍匐/滑铲）、`updateVehicles` 帧末推挤均已接入，角色不能穿过载具。 |
+| ② 连杀冷却平衡 + 人机随机 | `g1_data.js`：`G.SKILL_CD=5`（玩家每次释放连杀技能后 5 秒个人冷却）、`G.SKILL_GLOBAL_CD=2.5`（玩家/人机共用全局节奏锁）、`G.BOT_SKILL_CD_MIN=9 / MAX=15`（人机个人冷却）。`useStreak` 设置 `skillLockUntil=time+5`、`globalSkillUntil=time+2.5`，冷却中提示「技能冷却中（N 秒）」。人机连杀奖励改为随机：`G.botStreakReward(killer, ks)` 在人机达到 3/6/9/12… 连杀时从 `G.BOT_STREAK_POOL=['sentry','heli','drones','emp','mortar','arty','airstrike']` 随机抽 1 个（不再是固定表 8/12/16…）；`botUseStreak` 支持 `sentry` 别名，`arty` 改走 `callArty`。 |
+| ③ 新增 5 个连杀技能 | `STREAKS` 扩到 9 个：emp 电磁脉冲（9 杀 F1）、drones 蜂群无人机（11 杀 F2）、mortar 迫击炮齐射（13 杀 F3）、arty 炮火支援（15 杀 F3）、airstrike 战机空袭（17 杀 F3）。`useStreak` 的 KMAP 改为 F1:[uav,counteruav,emp] / F2:[sentry,drones] / F3:[heli,mortar,arty,airstrike]；新增 `Game.callArty(owner)`（玩家 8 发 / 人机 6 发）；emp 复用 `doEmp`（16m 致盲+26 伤害+全场标记 10s）、drones 复用 `spawnDrones`（玩家 6 架 8s）、mortar 复用 `callMortar`（玩家 10 发）、airstrike 复用 `callAirstrike`（玩家 12 弹+3 机）；均带 `G.UI.banner` 启动提示。 |
+| ④ 航母登舰梯 | `g2_world.js`：`MapBuilder` 新增 `ladders/platforms` 并写入 `map.ladders/map.platforms`；`layArmornaval` 登记飞行甲板平台 `{minx:-31.3,maxx:29.7,minz:-88,maxz:-46,y:8.4}`，南舷 x=±19.5、z=-45 加 2 部登舰梯（钢轨+15 横档+梯口扶手，`topZ=-46.8`）。`G.groundY(map,x,z,y)`（y 在平台附近才视为地面）；`G.playerLadder`（玩家朝梯脚/梯口移动自动上下爬梯，攀爬中跳过水平移动与重力，velocity 4.9m/s）；`updatePlayer` 重力改用 `G.groundY`；`moveActorBody`/`collideStep`/`capsuleResolve` 支持 y 参数，站在 8.4m 甲板上时忽略 top≤8.75 的碰撞体（船体）。人机：`updateVehicles` 里目标舰载机 `padY>1` 时先寻最近梯子 → 到梯脚自动垂直爬梯（4.8m/s）→ 上甲板后去登机；`findNearVehicle` 与 bot 登机条件增加高度差不大于 1.8m（不能再从甲板正下方隔空登机）；`exitVehicle` 从甲板载具下车落在 `padY`。 |
+| ⑤ 小地图 | `g5_ui.js` 新增 `G.minimapEnemyShow(p, a)` 并替换 `drawMinimap` 敌方显示逻辑：未开枪不显示（移除旧 `d<24` 近距常显、`ffa` 全显与 2.6s 开火残留）；仅在 `lastFireT` 后 0.45 秒内短暂显示（侦察兵被动 5 秒）；`p.scanT>0 || p.uavT>0`（脉冲扫描 / 无人侦察机）全部显示；声呐/照明弹探测圈、动作感应器照旧。 |
+| 测试 | 新增 `tests/regression/t169_batch121.mjs` 双端 **36/0**（源码静态检查 + 5 技能解锁/效果/冷却/人机随机与冷却 + 载具实体/飞行不挡 + 航母 2 梯玩家上下与人机爬梯登机 + 小地图 6 场景）；同步旧断言：`t162` 27/0（9 技能表 + 技能间隔改 5.1s）、`t163` 24/0（reset 清冷却锁）；回归 `t128` 50/0、`t109` 36/0、`t105` 29/0、`t126` 22/0、`t168` 15/0、`t146` 36/0、`t167` 25/0、`t153` 14/0、`t149` 43/0。`scripts/test_smoke.sh` 加入 t169。 |
+| 构建 / 发布 | 产物 **3,046,351 字节**，sha256 `e35d1c7ff96706dc5aff074f0761c8ed9db63cea22e2ba42c1964137f282b234`；release 待回填。 |
+| 交接注意 | 载具实体碰撞只作用于地面载具（`def.fly` 跳过）；航母甲板高度 8.4 走 `map.platforms` + `G.groundY`，新增高处平台必须登记；小地图敌方不再按距离常显，只允许开火 0.45s / 侦察兵 5s / 雷达扫描 / 探测区显示；连杀冷却常量在 `g1_data.js`，旧 `BOT_SK` 固定表已移除（改 `G.botStreakReward` + `G.BOT_STREAK_POOL`）。 |
+
 ## 0. v94.26 / 第 120 批（部署页难度下拉框）— 2026-12-30
 
 | 项目 | 值 |

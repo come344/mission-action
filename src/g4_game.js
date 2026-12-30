@@ -1,3 +1,39 @@
+/* 第 121 批：人机连杀奖励随机抽取 —— 人机达成 3/6/9/12… 连杀时随机获得 1 个技能（返回技能 id，未达门槛返回 null） */
+G.botStreakReward = function (killer, ks) {
+  const BOT_SK_AT = [3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 34, 38];
+  if (BOT_SK_AT.indexOf(ks) < 0) return null;
+  const pool = G.BOT_STREAK_POOL || ['sentry', 'heli', 'drones', 'emp', 'mortar', 'arty', 'airstrike'];
+  const id = choice(pool);
+  if (killer && killer.botStreaks) killer.botStreaks.push(id);
+  return id;
+};
+/* 第 121 批：航母登舰梯 —— 玩家朝梯子移动自动攀爬（底部→甲板 / 甲板→底部），攀爬期间跳过水平移动与重力 */
+G.playerLadder = function (map, p, dt, wx, wz) {
+  const L = map && map.ladders;
+  if (!L || !L.length) return false;
+  const spd = 4.9;
+  if (p._ladder != null) {
+    const l = L[p._ladder];
+    if (!l) { p._ladder = null; p._ladderDir = 0; return false; }
+    p.pos.x = l.x; p.pos.z = l.z; p.vy = 0; p.onGround = false;
+    const dir = p._ladderDir || 1;
+    p.pos.y += dir * spd * dt;
+    if (dir > 0 && p.pos.y >= l.y1) { p.pos.set(l.topX, l.y1, l.topZ); p._ladder = null; p._ladderDir = 0; p.onGround = true; p.speedNow = 0; }
+    else if (dir < 0 && p.pos.y <= 0) { p.pos.set(l.x, 0, l.z); p._ladder = null; p._ladderDir = 0; p.onGround = true; p.speedNow = 0; }
+    return true;
+  }
+  if (Math.hypot(wx || 0, wz || 0) < 0.05) return false;
+  for (let i = 0; i < L.length; i++) {
+    const l = L[i];
+    if (p.pos.y < 0.6 && Math.hypot(p.pos.x - l.x, p.pos.z - l.z) < 1.35) {
+      if ((wx * (l.x - p.pos.x) + wz * (l.z - p.pos.z)) > 0.02) { p._ladder = i; p._ladderDir = 1; p.pos.x = l.x; p.pos.z = l.z; p.vy = 0; p.onGround = false; p.vaultT = 0; p.slideT = 0; return true; }
+    } else if (Math.abs(p.pos.y - l.y1) < 0.4 && Math.hypot(p.pos.x - l.topX, p.pos.z - l.topZ) < 1.35) {
+      if ((wx * (l.x - p.pos.x) + wz * (l.z - p.pos.z)) > 0.02) { p._ladder = i; p._ladderDir = -1; p.pos.x = l.x; p.pos.z = l.z; p.vy = 0; p.onGround = false; return true; }
+    }
+  }
+  return false;
+};
+
 const Game = G.Game = {
   state: 'menu', quickMode: 'tdm',
   cfg: { mode: 'tdm', mapId: 'desert', diff: 1, ranked: false, training: false },
@@ -2049,7 +2085,7 @@ const Game = G.Game = {
         return;
       }
       if (e.repeat) return;
-      // 第 111 批：F1 无人侦察机/反侦察机、F2 哨戒机枪、F3 空中直升机支援（需对应 3 / 5 / 7 连杀解锁）
+      // 第 111/121 批：F1 无人侦察机/反侦察机/电磁脉冲、F2 哨戒机枪/蜂群无人机、F3 空中直升机支援/迫击炮/炮火/空袭（3/5/7/9 连杀起解锁）
       if (e.code === 'F1' || e.code === 'F2' || e.code === 'F3') {
         e.preventDefault();
         if (!p || this.paused || this.playerLocked || p.vehicle || !p.alive) return;
@@ -2449,6 +2485,12 @@ const Game = G.Game = {
       wx = fwdX * lz + rX * lx; wz = fwdZ * lz + rZ * lx;
     }
     const wl = Math.hypot(wx, wz);
+    // 第 121 批：航母登舰梯 —— 朝梯子移动自动攀爬上下甲板（攀爬期间暂停射击 / 移动）
+    if (G.playerLadder && G.playerLadder(this.map, p, dt, wx, wz)) {
+      p.vel.x = 0; p.vel.z = 0; p.sprinting = false;
+      p.adsK = lerp(p.adsK || 0, 0, Math.min(1, dt * 14)); p.fireHeld = false; p.adsHeld = false; p.smartADS = false;
+      return;
+    }
     // 第 55 批：自动寻路 / 自动战斗无锁定目标时，镜头平滑转向行进方向（避免横着走、也让自动冲刺判定自然生效）
     if (autoMove && wl > 0.08 && (!p.smartTarget || !p.smartTarget.alive)) {
       const _autoYaw = dirToYaw(wx, wz);
@@ -2532,8 +2574,9 @@ const Game = G.Game = {
       let nx = p.pos.x, nz = p.pos.z;
       const sx0 = nx, sz0 = nz;
       for (let s = 0; s < steps; s++) {
-        const r = G.capsuleResolve(this.map, nx + vx * dt / steps, nz + vz * dt / steps, p.yaw, G.SLIDE_HALF, G.SLIDE_R);
-        nx = r.x; nz = r.z;
+        const r = G.capsuleResolve(this.map, nx + vx * dt / steps, nz + vz * dt / steps, p.yaw, G.SLIDE_HALF, G.SLIDE_R, p.pos.y);
+        const vr = G.vehicleResolve(this, r.x, r.z, G.SLIDE_R, p);
+        nx = vr.x; nz = vr.z;
       }
       p.pos.x = nx; p.pos.z = nz;
       const wantMove = Math.hypot(vx, vz) * dt, gotMove = Math.hypot(nx - sx0, nz - sz0);
@@ -2551,16 +2594,19 @@ const Game = G.Game = {
       for (let s = 0; s < steps; s++) {
         // 第 57 批：站立 / 半蹲用 0.45m 肩宽圆；匍匐用 2m 身位胶囊（头脚都不再插墙）
         let r;
-        if (p.stance === 'prone') r = G.capsuleResolve(this.map, nx + vx * dt / steps, nz + vz * dt / steps, p.yaw, G.PRONE_HALF, G.PRONE_R);
-        else r = collideStep(this.map, nx, nz, G.BODY_R || 0.45, nx + vx * dt / steps, nz + vz * dt / steps);
-        nx = r.x; nz = r.z;
+        const _br = p.stance === 'prone' ? G.PRONE_R : (G.BODY_R || 0.45);
+        if (p.stance === 'prone') r = G.capsuleResolve(this.map, nx + vx * dt / steps, nz + vz * dt / steps, p.yaw, G.PRONE_HALF, G.PRONE_R, p.pos.y);
+        else r = collideStep(this.map, nx, nz, G.BODY_R || 0.45, nx + vx * dt / steps, nz + vz * dt / steps, p.pos.y);
+        const vr = G.vehicleResolve(this, r.x, r.z, _br, p);
+        nx = vr.x; nz = vr.z;
       }
       p.pos.x = nx; p.pos.z = nz; p.vel.x = vx; p.vel.z = vz;
     } else { p.speedNow = 0; p.vel.x = 0; p.vel.z = 0; }
     // 第 57 批：匍匐时原地转身 / 被推挤后同样解算胶囊，防止头脚扫进墙体
     if (p.stance === 'prone') {
-      const rp = G.capsuleResolve(this.map, p.pos.x, p.pos.z, p.yaw, G.PRONE_HALF, G.PRONE_R);
-      p.pos.x = rp.x; p.pos.z = rp.z;
+      const rp = G.capsuleResolve(this.map, p.pos.x, p.pos.z, p.yaw, G.PRONE_HALF, G.PRONE_R, p.pos.y);
+      const rv = G.vehicleResolve(this, rp.x, rp.z, G.PRONE_R, p);
+      p.pos.x = rv.x; p.pos.z = rv.z;
     }
     // 跳跃 & 重力
     const _wantJump = this.input.jump || this.keys['Space'];
@@ -2583,9 +2629,11 @@ const Game = G.Game = {
       if (p.stance !== 'stand') { p.setStance('stand'); this.input.jump = false; sfx('step'); }
       else { p.vy = 5.5 * (p.perks.includes('runner') ? 1.12 : 1); p.onGround = false; this.input.jump = false; sfx('step'); }
     } else if (this.input.jump && !p.onGround) { this.input.jump = false; }
-    if (!p.onGround || p.pos.y > 0) {
+    // 第 121 批：地面高度支持航母飞行甲板（G.groundY）；走下甲板边缘自动坠落到地面
+    const _gy = G.groundY ? G.groundY(this.map, p.pos.x, p.pos.z, p.pos.y) : 0;
+    if (!p.onGround || p.pos.y > _gy) {
       p.vy -= 17 * dt; p.pos.y += p.vy * dt;
-      if (p.pos.y <= 0) { p.pos.y = 0; p.vy = 0; p.onGround = true; }
+      if (p.pos.y <= _gy) { p.pos.y = _gy; p.vy = 0; p.onGround = true; }
     }
     if (p.onGround) p._airJumps = 0;
     if (p.onGround && p.speedNow > 1.5) { p.stepT -= dt; if (p.stepT <= 0) { p.stepT = p.sprinting ? 0.27 : 0.4; sfx('step'); } }
@@ -3585,15 +3633,12 @@ const Game = G.Game = {
         }
       }
       if (this.mode === 'gg') this.ggAdvance(killer, victim);
-      // 人机连杀技能：3 炮火 / 4 无人机 / 5 直升机 / 6 哨戒炮塔 / 7 EMP / 8 补给+炮火 / 9 迫击炮齐射 / 10 战机空袭
+      // 第 121 批：人机连杀奖励改为随机 —— 达到 3/6/9/12/… 连杀时从 G.BOT_STREAK_POOL 随机抽 1 个技能（与玩家一样有冷却节奏约束）
       if (killer.isBot && !this.noSkills && (this.mode !== 'surv' || killer.team === 0)) {
         const ks = killer.streak;
-        // 第 7 批：人机技能门槛同步上调，与玩家保持一致节奏（不能频繁释放）
-        const BOT_SK = [[8, 'arty'], [12, 'drones'], [16, 'heli'], [20, 'turret'], [24, 'emp'], [28, 'supply'], [32, 'mortar'], [36, 'airstrike']];
-        let got = false;
-        for (const q of BOT_SK) if (ks === q[0]) { killer.botStreaks.push(q[1]); got = true; if (q[0] === 28) killer.botStreaks.push('arty'); }
-        if (got) {
-          const skName = ks === 28 ? '补给 + 炮火支援' : ((STREAKS.find(x => x.kills === ks) || {}).name || '技能');
+        const id = G.botStreakReward ? G.botStreakReward(killer, ks) : null;
+        if (id) {
+          const skName = (STREAKS.find(x => x.id === id) || {}).name || '技能';
           G.UI.toast('⚠ ' + killer.name + ' 达成 ' + ks + ' 连杀，即将释放「' + skName + '」！');
           if (this.botEvent) this.botEvent(killer, 'streak');
         }
@@ -3698,10 +3743,11 @@ const Game = G.Game = {
     const p = this.player; if (!p || !p.alive || this.playerLocked) return;
     if (p.medT > 0) { if (!silent && G.UI) G.UI.toast('💉 正在注射治疗，完成后才能使用技能'); return; }
     if (this.noSkills) { if (!silent) G.UI.toast('⛔ 本模式已禁用全部技能'); return; }
-    if (this.time < (this.skillLockUntil || 0)) { if (!silent) G.UI.toast('⏳ 技能释放过快，请稍候'); return; }
-    const KMAP = { F1: ['uav', 'counteruav'], F2: ['sentry'], F3: ['heli'] };
+    if (this.time < (this.skillLockUntil || 0)) { if (!silent) G.UI.toast('⏳ 技能冷却中（' + Math.ceil(this.skillLockUntil - this.time) + ' 秒）'); return; }
+    // 第 121 批：新增 5 个连杀技能按类型并入 F1/F2/F3（F1 侦察电子 / F2 部署支援 / F3 空中火力）
+    const KMAP = { F1: ['uav', 'counteruav', 'emp'], F2: ['sentry', 'drones'], F3: ['heli', 'mortar', 'arty', 'airstrike'] };
     const NEED = { F1: 3, F2: 5, F3: 7 };
-    const KEYNAME = { F1: '无人侦察机 / 反侦察机', F2: '哨戒机枪', F3: '空中直升机支援' };
+    const KEYNAME = { F1: '无人侦察机 / 反侦察机 / 电磁脉冲', F2: '哨戒机枪 / 蜂群无人机', F3: '空中支援（直升机 / 迫击炮 / 炮火 / 空袭）' };
     let id = null;
     if (key && KMAP[key]) {
       id = KMAP[key].find(x => p.streaksReady.includes(x)) || null;
@@ -3710,14 +3756,14 @@ const Game = G.Game = {
         return;
       }
     } else {
-      if (!p.streaksReady.length) { if (!silent) G.UI.toast('暂无可用连杀奖励（连续击杀 ' + STREAKS[0].kills + ' 人解锁无人侦察机 / 反侦察机，按 F1 使用；5 杀哨戒机枪 F2；7 杀空中直升机支援 F3）'); return; }
+      if (!p.streaksReady.length) { if (!silent) G.UI.toast('暂无可用连杀奖励（3 杀解锁无人侦察机/反侦察机 F1；5 杀哨戒机枪 F2；7 杀空中支援 F3；9 杀起解锁电磁脉冲/蜂群无人机/迫击炮/炮火/空袭）'); return; }
       id = p.streaksReady[0];
     }
     if (!p.streaksReady.includes(id)) return;
     p.streaksReady.splice(p.streaksReady.indexOf(id), 1);
-    // 第 111 批：新连杀技能不再套用旧 18 秒个人冷却，仅 0.35 秒节流；3 杀的两个技能可连续按 F1 分别释放
-    this.skillLockUntil = this.time + 0.35;
-    this.globalSkillUntil = this.time + 0.35;
+    // 第 121 批：连杀技能冷却平衡 —— 玩家每次释放后进入统一个人冷却（SKILL_CD=5s），全场公共节奏锁（SKILL_GLOBAL_CD=2.5s）同时约束人机
+    this.skillLockUntil = this.time + (G.SKILL_CD || 5);
+    this.globalSkillUntil = this.time + (G.SKILL_GLOBAL_CD || 2.5);
     if (G.voiceSay) G.voiceSay(6, 'streak');
     sfx('skill');
     const _sk = STREAKS.find(q => q.id === id);
@@ -3733,7 +3779,33 @@ const Game = G.Game = {
       this.spawnTurret(p); G.UI.toast('🔫 哨戒机枪已部署！自动扫射 18 秒'); if (G.UI.banner) G.UI.banner('哨戒机枪已启动', '自动扫射 18 秒', 2600); sfx('turret'); _ac();
     } else if (id === 'heli') {
       this.spawnHeli(); G.UI.toast('🚁 空中直升机支援已抵达！自动巡猎 15 秒'); if (G.UI.banner) G.UI.banner('武装直升机支援已启动', '自动巡猎 15 秒', 2600); sfx('heli'); _ac();
+    } else if (id === 'emp') {
+      this.doEmp(p); if (G.UI.banner) G.UI.banner('电磁脉冲已启动', '致盲并标记敌人 10 秒', 2600); sfx('emp'); _ac();
+    } else if (id === 'drones') {
+      this.spawnDrones(p); G.UI.toast('✦ 蜂群无人机已释放！6 架无人机自动电击附近敌人 8 秒'); if (G.UI.banner) G.UI.banner('蜂群无人机已启动', '自动电击附近敌人 8 秒', 2600); sfx('drones'); _ac();
+    } else if (id === 'mortar') {
+      if (!this.callMortar(p)) { p.streaksReady.push(id); this.skillLockUntil = 0; this.globalSkillUntil = 0; if (!silent) G.UI.toast('当前没有可打击的敌人目标'); return; }
+      G.UI.toast('▲ 迫击炮齐射已呼叫！10 发炮弹覆盖敌人聚集处'); if (G.UI.banner) G.UI.banner('迫击炮齐射已启动', '10 发炮弹覆盖敌人', 2600); sfx('mortar'); _ac();
+    } else if (id === 'arty') {
+      if (!this.callArty(p)) { p.streaksReady.push(id); this.skillLockUntil = 0; this.globalSkillUntil = 0; if (!silent) G.UI.toast('当前没有可打击的敌人目标'); return; }
+      G.UI.toast('✹ 炮火支援已呼叫！8 发炮弹覆盖多名敌人'); if (G.UI.banner) G.UI.banner('炮火支援已启动', '8 发炮弹覆盖敌人', 2600); sfx('arty'); _ac();
+    } else if (id === 'airstrike') {
+      this.callAirstrike(p); G.UI.toast('✈ 战机空袭已呼叫！三机编队投下 12 枚航弹'); if (G.UI.banner) G.UI.banner('战机空袭已启动', '三机编队投下 12 枚航弹', 2600); sfx('jet'); _ac();
     }
+  },
+  /* 第 121 批：玩家/人机通用 —— 炮火支援（对最多 4/3 名最近敌人各落 2 发炮弹） */
+  callArty(owner) {
+    const isP = !!owner.isPlayer;
+    const tg = this.actors.filter(a => a.alive && this.isEnemy(owner, a))
+      .sort((a, b) => dist2(a.pos.x, a.pos.z, owner.pos.x, owner.pos.z) - dist2(b.pos.x, b.pos.z, owner.pos.x, owner.pos.z)).slice(0, isP ? 4 : 3);
+    if (!tg.length) return false;
+    const n = isP ? 8 : 6;
+    for (let k = 0; k < n; k++) {
+      const t = tg[k % tg.length];
+      const rr = k < tg.length ? 2.6 : 5.0;
+      this.artillery.push({ x: t.pos.x + rnd(-rr, rr), z: t.pos.z + rnd(-rr, rr), t: 0.8 + k * 0.22, owner });
+    }
+    return true;
   },
   /* ---------------- 第 44 批：COD 风格第三人称倒地镜头（取消旧死亡回放面板） ---------------- */
   startKillcam(killer, opts) {
@@ -5536,9 +5608,7 @@ const Game = G.Game = {
     const _ac = () => { if (G.UI && G.UI.actionCard) G.UI.actionCard(actor, '连杀奖励', (_skb && _skb.name) || id); };
     const foes = this.actors.filter(a => a.alive && this.isEnemy(actor, a));
     if (id === 'arty') {
-      const targets = foes.sort((a, b) => dist2(a.pos.x, a.pos.z, actor.pos.x, actor.pos.z) - dist2(b.pos.x, b.pos.z, actor.pos.x, actor.pos.z)).slice(0, 3);
-      if (!targets.length) { actor.botStreaks.unshift('arty'); return false; }
-      targets.forEach((tg, i) => { this.artillery.push({ x: tg.pos.x + rnd(-2.6, 2.6), z: tg.pos.z + rnd(-2.6, 2.6), t: 1.0 + i * 0.55, owner: actor }); });
+      if (!this.callArty(actor)) { actor.botStreaks.unshift('arty'); return false; }
       G.UI.toast('⚠ ' + actor.name + ' 呼叫了炮火支援！');
       if (this.botEvent) this.botEvent(actor, 'arty');
       sfx('arty'); _ac();
@@ -5555,7 +5625,7 @@ const Game = G.Game = {
     } else if (id === 'drones') {
       this.spawnDrones(actor); G.UI.toast('⚠ ' + actor.name + ' 释放了蜂群无人机！'); sfx('drones');
       if (this.botEvent) this.botEvent(actor, 'streak'); _ac();
-    } else if (id === 'turret') {
+    } else if (id === 'turret' || id === 'sentry') {
       this.spawnTurret(actor); G.UI.toast('⚠ ' + actor.name + ' 部署了哨戒机枪！'); sfx('turret');
       if (this.botEvent) this.botEvent(actor, 'streak'); _ac();
     } else if (id === 'emp') {

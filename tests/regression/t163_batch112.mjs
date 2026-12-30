@@ -99,7 +99,7 @@ for (const cfg of CASES) {
       g.frozenAI=true; g.subState='playing'; g.countdown=0; g.playerLocked=false; g.paused=false; g.isTouch=false;
       const p=g.player; for(const a of g.actors) if(a.isBot) a.alive=false;
       const K=(type,code)=>window.dispatchEvent(new KeyboardEvent(type,{code,key:code,bubbles:true,cancelable:true}));
-      const reset=()=>{ for(const a of (g.actors||[])) if(a.isBot) a.alive=false; p.alive=true; p.paused=false; p.vehicle=null; p.streaksReady=[]; p.uavT=0; p.counterUavT=0; p._streakReady=0; g.paused=false; };
+      const reset=()=>{ for(const a of (g.actors||[])) if(a.isBot) a.alive=false; p.alive=true; p.paused=false; p.vehicle=null; p.streaksReady=[]; p.uavT=0; p.counterUavT=0; p._streakReady=0; g.paused=false; g.skillLockUntil=0; g.globalSkillUntil=0; };
       // 第 113 批：爆破组 1 号主武器 + 5 号独立火箭筒槽，局内 1 / 5 自由切换
       reset(); p.setLoadout('w31_smg01','glock','knife','rpg7'); p.slot=1; p.pendingSlot=-1; p.switchT=0; p.applySlot(1);
       K('keydown','Digit5'); out.rocket5={pending:p.pendingSlot, from:p.slot};

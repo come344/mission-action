@@ -1279,6 +1279,8 @@ function MapBuilder(meta) {
   this.paint = [];
   this.destructibles = [];   // 第 15 批：可破坏建筑 / 树木
   this.vehPads = [];         // 第 15 批：载具停机坪
+  this.ladders = [];         // 第 121 批：可攀爬梯子（航母登舰梯）
+  this.platforms = [];       // 第 121 批：高处可行走平台（航母飞行甲板）
 }
 /* 第 15 批：登记一处可破坏物 —— 把 buildFn 新产出的 mesh / collider 归到同一 id，
  * 摧毁时隐藏全部 mesh、从 map.colliders 移除这些 collider 并让寻路 carve 开路。 */
@@ -1809,7 +1811,7 @@ function _buildMapInner(mapId, big, opt) {
   const map = {
     id: meta.id + (big ? '#war' : ''), baseId: meta.id, big: !!big, meta, size: S, group: g, colliders: B.colliders, allColliders: B.colliders,
     spawns: { a: spawnsA, b: spawnsB, c: spawnsC }, zones, sites, nav, hpSpots,
-    destructibles, vehPads: B.vehPads || [],
+    destructibles, vehPads: B.vehPads || [], ladders: B.ladders || [], platforms: B.platforms || [],
     mergedStatic, mergeInfo: _mapMerge, districtPlaced,
     hemi, dir, ground, gTex, gMat, skyDome, skyTex, skyMat, clouds, pixelized
   };
@@ -6084,6 +6086,22 @@ function layArmornaval(B, S, R) {
       b.addBox(dxC, dzC - 4, 20, 4.0, 4.6, hullD, { kind: 'wall' });
       b.addBox(dxC, dzC + 6, 30, 6.0, 6.8, hullC, { kind: 'floor', noCollide: true });
       b.addBox(dxC - 0.8, dzC - 5, 61, 42, 0.42, deckC, { kind: 'floor', noCollide: true, y: deckH - 0.42 });
+      // 第 121 批：航母飞行甲板登记为可行走高处平台（x -31.3..29.7，z -88..-46，y=8.4），甲板南舷左右各加 1 部登舰梯（玩家 / 人机均可攀爬上下甲板，登舰梯旁可登舰载机）
+      B.platforms.push({ minx: dxC - 0.8 - 30.5, maxx: dxC - 0.8 + 30.5, minz: dzC - 5 - 21, maxz: dzC - 5 + 21, y: deckH });
+      for (const sx of [-1, 1]) {
+        const lx = sx * 19.5, lz = dzC + 17.0;   // 梯脚在甲板南舷外侧，梯顶落在甲板内侧
+        B.ladders.push({ x: lx, z: lz, y0: 0, y1: deckH, topX: lx, topZ: lz - 1.8 });
+        for (const side of [-0.45, 0.45]) {
+          const rail = new THREE.Mesh(UNIT_BOX, mat(steel)); rail.scale.set(0.10, deckH + 1.1, 0.10); rail.position.set(lx + side, (deckH + 1.1) / 2, lz); B.group.add(rail);
+        }
+        for (let i = 0; i < 15; i++) {
+          const rung = new THREE.Mesh(UNIT_BOX, mat(yellow)); rung.scale.set(1.0, 0.075, 0.075); rung.position.set(lx, 0.5 + i * 0.56, lz); B.group.add(rung);
+        }
+        // 甲板梯口扶手护栏（左右两根立柱 + 横杆，留出中间攀爬口）
+        for (const side of [-1.35, 1.35]) {
+          const post = new THREE.Mesh(UNIT_BOX, mat(white)); post.scale.set(0.09, 1.1, 0.09); post.position.set(lx + side, deckH + 0.55, lz - 0.1); B.group.add(post);
+        }
+      }
       // 斜角飞行甲板（左舷延伸）+ 甲板边缘白线 + 黄黑警示条
       b.addBox(dxC - 9, dzC - 4, 40, 40.4, 0.36, 0x77838b, { kind: 'floor', noCollide: true, y: deckH - 0.34 });
       b.addBox(dxC, dzC - 4, 2.4, 40.6, 0.07, yellow, { kind: 'floor', noCollide: true, y: deckH + 0.02 });
