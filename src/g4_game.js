@@ -1845,7 +1845,9 @@ const Game = G.Game = {
     // 第 26 批：技能节奏锁（玩家个人冷却 + 全场公共锁），每局重置
     this.skillLockUntil = 0; this.globalSkillUntil = 0;
     // 名单 & 人机（每场重新随机昵称，同一场内绝不重名）
-    const roster = this.rollRoster(this.cfg, true);
+    // 第 135 批：训练场默认不生成任何人机（空白训练场，仅玩家本人；需要陪练时在暂停面板手动添加）
+    let roster = this.rollRoster(this.cfg, true);
+    if (this.cfg.training) roster = { allies: [], foes: [], third: [] };
     const _mixCounts = { 0: roster.allies ? roster.allies.length : 0, 1: roster.foes ? roster.foes.length : 0, 2: roster.third ? roster.third.length : 0 };
     const _mixQ = {};
     const _takeMix = team => { if (!_mixQ[team]) _mixQ[team] = (G.mixDiffBag ? G.mixDiffBag(_mixCounts[team] || 1) : DIFFS.map(x => Object.assign({}, x))); return _mixQ[team].pop() || choice(DIFFS); };
@@ -1879,6 +1881,7 @@ const Game = G.Game = {
       this.applyLodTier();
       return b;
     };
+    this._trainMk = this.cfg.training ? mk : null;   // 第 135 批：训练场「暂停添加人机」复用同一套人机构建器
     if (mode === 'surv') {
       // 第 59 批：生存模式 —— 1 名智能 AI 队友（随机角色 / 随机枪皮肤，可用技能、连杀与投掷物）
       roster.allies.forEach((prof) => { const b = mk(prof, 0, DIFFS[clamp(diffIdx + 1, 0, 3)]); b.isSurvAlly = true; this.survAlly = b; });
@@ -7308,6 +7311,38 @@ const Game = G.Game = {
     } catch (e) { try { G.UI.showScreen('results'); G.UI.showResults(result); } catch (e2) {} }
   },
 
+  /* ============================ 第 135 批：训练场 · 手动添加 / 清空人机 ============================ */
+  trainAddBot(team) {
+    if (!(this.cfg && this.cfg.training)) return null;
+    if (!this._trainMk) return null;
+    const p = this.player; if (!p) return null;
+    team = team === 0 ? 0 : 1;
+    const prof = this.makeProfile();
+    const b = this._trainMk(prof, team, DIFFS[0]);
+    const yaw = p.yaw || 0, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    // 敌方刷在玩家正前方约 13m，友方刷在玩家身后偏左约 4m；再吸附到最近开放导航格
+    let x = p.pos.x + (team === 0 ? -fx * 4 - fz * 3 : fx * 13);
+    let z = p.pos.z + (team === 0 ? -fz * 4 + fx * 3 : fz * 13);
+    const lim = (this.map.size || 120) / 2 - 4;
+    x = clamp(x, -lim, lim); z = clamp(z, -lim, lim);
+    if (this.map.nav && this.map.nav.nearestOpen) { const op = this.map.nav.nearestOpen(x, z, 7); if (op) { x = op.x; z = op.z; } }
+    b.respawnAt(x, z, dirToYaw(p.pos.x - x, p.pos.z - z));
+    b.spawnProtect = 1.2;
+    b.isTrainBot = true;
+    if (G.UI && G.UI.toast) G.UI.toast(team === 0 ? '🤝 训练场：已添加 1 名友方人机' : '🎯 训练场：已添加 1 名敌方人机');
+    return b;
+  },
+  trainClearBots() {
+    if (!(this.cfg && this.cfg.training)) return 0;
+    const keep = []; let n = 0;
+    for (const a of (this.actors || [])) {
+      if (!a) continue;
+      if (a.isBot) { if (a.mesh) { this.scene.remove(a.mesh); if (G.disposeOwnedGeometry) G.disposeOwnedGeometry(a.mesh); } n++; }
+      else keep.push(a);
+    }
+    this.actors = keep;
+    return n;
+  },
   /* ============================ 第 133 批：训练场 · 自由试枪 / 试车 / 连杀 ============================ */
   trainEquip(wid) {
     if (!this.cfg || !this.cfg.training) return false;

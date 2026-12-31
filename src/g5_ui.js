@@ -1024,7 +1024,7 @@ const UI = G.UI = {
     this.setText('dpMapDesc', '【模式】' + mdef.desc + '\n【地图】' + meta.desc);
     const db = this.$('btnDeploy'); if (db) db.textContent = d.training ? '进入训练场' : d.ranked ? '开始排位（消耗 0）' : '进入战场';
     // 名单
-    const roster = Game.rollRoster({ mode: d.mode, mapId: d.mapId, diff: d.diff, ranked: d.ranked, training: d.training });
+    const roster = d.training ? { allies: [], foes: [], third: [] } : Game.rollRoster({ mode: d.mode, mapId: d.mapId, diff: d.diff, ranked: d.ranked, training: d.training });   // 第 135 批：训练场无人，不展示人机名单
     const S = G.S, r = G.rankInfo(), t = tierOf(S.rp);
     const row = (pu, me) => `<div class="roster ${me ? 'me' : (pu.foe ? 'foe' : '')}">
       <div class="rAv">${pu.foe ? (pu.gender === 'female' ? '♀' : '♂') : ''}</div>
@@ -1040,7 +1040,7 @@ const UI = G.UI = {
     }
     this.$('dpTeamsFoe').innerHTML = foesHtml;
     this.setText('allyCount', String(1 + (roster.allies ? roster.allies.length : 0)));
-    this.setText('foeCount', d.mode === 'surv' ? '∞' : (d.mode === 'armor' ? '10（赤焰 5 + 沙暴 5）' : (d.mode === 'war' ? '16（赤焰 8 + 沙暴 8）' : String(roster.foes.length))));
+    this.setText('foeCount', d.training ? '0' : d.mode === 'surv' ? '∞' : (d.mode === 'armor' ? '10（赤焰 5 + 沙暴 5）' : (d.mode === 'war' ? '16（赤焰 8 + 沙暴 8）' : String(roster.foes.length))));
   },
   frameDeploy() {
     const cv = this.$('dpCanvas'); if (!cv) return;
@@ -1679,6 +1679,9 @@ const UI = G.UI = {
     else if (act === 'trainVeh') { if (Game.trainSpawnVehicle(val)) { this.closeModal(); } return; }
     else if (act === 'trainStreaks') { Game.trainAllStreaks(); this.closeModal(); return; }
     else if (act === 'trainReset') { if (Game.cfg && Game.cfg.training) { const c = Object.assign({}, Game.cfg); this.closeModal(); Game.startBattle(c); } return; }
+    else if (act === 'trainAddEnemy') { Game.trainAddBot(1); this.keepScroll(() => this.pauseGame(true)); return; }
+    else if (act === 'trainAddAlly') { Game.trainAddBot(0); this.keepScroll(() => this.pauseGame(true)); return; }
+    else if (act === 'trainClearBots') { const n = Game.trainClearBots(); if (n && this.toast) this.toast('🧹 已清空 ' + n + ' 名人机'); this.keepScroll(() => this.pauseGame(true)); return; }
     else if (act === 'openTouchLayout') { this.openTouchLayout(); }
     else if (act === 'resetTouchLayout') {
       S.settings.touchLayout = {}; G.persist(); this.applyTouchLayout();
@@ -4088,11 +4091,11 @@ const UI = G.UI = {
     const btn = vs.map(v => `<button class="miniB" data-act="trainVeh" data-val="${v.id}" style="margin:3px;min-width:118px">${escapeHtml(v.name || v.id)}<br><small style="color:var(--dim)">${escapeHtml(v.cls || (v.fly ? '空中载具' : '地面载具'))}</small></button>`).join('');
     this.openModal('🚗 训练场 · 载具试驾', '点击在面前生成载具（走近按 F 上车，不影响战绩）', `<div style="display:flex;flex-wrap:wrap;justify-content:center;max-height:56vh;overflow:auto">${btn}</div>`, [{ label: '关闭', fn: () => this.closeModal() }]);
   },
-  pauseGame() {
+  pauseGame(reopen) {
     if (Game.state !== 'battle') return;
     if (this.chatTyping) this.closeChatInput(true);
     if (this.boardShown) this.hideBoard();
-    if (this.modalOpen) { this.closeModal(); return; }
+    if (this.modalOpen && !reopen) { this.closeModal(); return; }   // 第 135 批：reopen=true 时原地重渲染暂停面板（训练场添加/清空人机后刷新计数，不关闭弹窗）
     if (Game.subState === 'ended') return;
     if (Game.subState === 'killcam') { Game.endKillcam(); return; }
     const p = Game.player;
@@ -4101,7 +4104,7 @@ const UI = G.UI = {
     const diffShown = rankedMode ? '标准竞技' : Game.diff.name;
     const body = `<div class="setRow"><span>模式</span><b>${Game.cfg && Game.cfg.training ? '训练场' : Game.mdef.name}</b></div>
       <div class="setRow"><span>地图</span><b>${Game.map.meta.name}</b></div>
-      ${Game.cfg && Game.cfg.training ? `<div class="setRow"><span>🎯 训练场（不计入战绩 / 经验 / 任务 / 排行榜，可自由练习）</span><div class="mini"><button class="miniB" data-act="trainArsenal">武器试射</button><button class="miniB" data-act="trainVehicles">载具试驾</button><button class="miniB" data-act="trainStreaks">连杀全满</button><button class="miniB" data-act="trainReset">重置训练场</button></div></div>` : ''}
+      ${Game.cfg && Game.cfg.training ? `<div class="setRow"><span>🎯 训练场（不计入战绩 / 经验 / 任务 / 排行榜，可自由练习）</span><div class="mini"><button class="miniB" data-act="trainArsenal">武器试射</button><button class="miniB" data-act="trainVehicles">载具试驾</button><button class="miniB" data-act="trainStreaks">连杀全满</button><button class="miniB" data-act="trainReset">重置训练场</button><button class="miniB" data-act="trainAddEnemy">添加敌方人机</button><button class="miniB" data-act="trainAddAlly">添加友方人机</button><button class="miniB" data-act="trainClearBots">清空人机</button></div></div><div class="setRow"><span>当前人机</span><b>${(Game.actors || []).filter(a => a && a.isBot).length} 名（敌方 ${(Game.actors || []).filter(a => a && a.isBot && a.team !== Game.player.team).length} · 友方 ${(Game.actors || []).filter(a => a && a.isBot && a.team === Game.player.team).length}）</b></div>` : ''}
       <div class="setRow"><span>${diffLabel}</span><b>${diffShown}</b></div>
       <div class="setRow"><span>本局战绩</span><b>${p.kills} 杀 / ${p.deaths} 死 / ${p.headshots} 爆头</b></div>
       <div class="setRow"><span>当前连杀</span><b>${p.streak}${Game.noSkills ? ' · ⛔ 本模式技能禁用' : ''}</b></div>
