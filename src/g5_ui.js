@@ -957,6 +957,7 @@ const UI = G.UI = {
     if (mode === 'armor') mapId = (opts.mapId && ARMOR_MAPS.includes(opts.mapId)) ? opts.mapId : (ARMOR_MAPS.includes(mapId) ? mapId : (opts.randomMap ? choice(ARMOR_MAPS) : ARMOR_MAPS[0]));   // 第 26 批：6 张 200×200 装甲图
     else if (ARMOR_MAPS.includes(mapId) || !MMAPD[mapId]) mapId = choice(G.STD_MAPS).id;
     if (mode === 'war' && !WAR_MAPS.includes(mapId)) mapId = choice(WAR_MAPS);
+    if (opts.training) { mode = 'tdm'; mapId = 'train'; diff = 0; }   // 第 134 批：训练场固定唯一地图「训练基地」，不随上次选图 / 随机图变化
     this.deploy = { mode, mapId, diff: clamp(diff | 0, 0, 3), ranked, training: !!opts.training };
     Game.state = 'deploy';
     this.showScreen('deploy');
@@ -965,31 +966,33 @@ const UI = G.UI = {
   },
   buildDeployChips() {
     const d = this.deploy, S = G.S, r = G.rankInfo();
-    const modes = MODES.filter(m => !d.ranked || m.ranked);
+    if (d.training) { d.mode = 'tdm'; d.mapId = 'train'; d.diff = 0; d.ranked = false; }   // 第 134 批：训练场只有一张图 + 一个模式，进入时重置
+    const modes = d.training ? MODES.filter(m => m.id === 'tdm') : MODES.filter(m => !d.ranked || m.ranked);
     if (d.mode === 'armor' && !ARMOR_MAPS.includes(d.mapId)) d.mapId = choice(ARMOR_MAPS);
     if (d.mode === 'war' && !WAR_MAPS.includes(d.mapId)) d.mapId = choice(WAR_MAPS);
     if (d.mode !== 'armor' && d.mode !== 'war' && (ARMOR_MAPS.includes(d.mapId) || !MMAPD[d.mapId])) d.mapId = 'desert';
     const subOf = m => m.id === 'armor' ? '16 人 · 装甲战场 · 5 载具' : m.id === 'war' ? '24 人 · 三阵营' : (m.team === 1 ? '单人' : ((m.id === 'ffa' || m.id === 'gg') ? '8 人个人战' : '4 V 4'));
     this.$('modeChips').innerHTML = modes.map(m => `<button class="chip${m.id === d.mode ? ' on' : ''}" data-mode="${m.id}"><b>${m.name}</b><span>${m.short} · ${subOf(m)}</span></button>`).join('');
-    const mapList = d.mode === 'armor' ? MAPS.filter(m => ARMOR_MAPS.includes(m.id)) : (d.mode === 'war' ? MAPS.filter(m => WAR_MAPS.includes(m.id)) : G.STD_MAPS);
+    const mapList = d.training ? MAPS.filter(m => m.id === 'train') : (d.mode === 'armor' ? MAPS.filter(m => ARMOR_MAPS.includes(m.id)) : (d.mode === 'war' ? MAPS.filter(m => WAR_MAPS.includes(m.id)) : G.STD_MAPS));
     this.$('mapChips').innerHTML = mapList.map(m => `<button class="chip${m.id === d.mapId ? ' on' : ''}" data-map="${m.id}"><b>${m.name}</b><span>${m.sub.split(' · ')[0]}</span></button>`).join('');
     // 第 120 批：难度档位合并为下拉框（新兵 / 老兵 / 精英 / 噩梦 / 混合），下拉项不显示经验倍率
     const diffSel = this.$('diffSelect');
     if (diffSel) {
-      diffSel.innerHTML = DIFFS.map((f, i) => `<option value="${i}">${f.name}</option>`).join('') + (d.ranked ? '' : `<option value="4">混合</option>`);
+      diffSel.innerHTML = DIFFS.map((f, i) => `<option value="${i}">${f.name}</option>`).join('') + ((d.ranked || d.training) ? '' : `<option value="4">混合</option>`);
       diffSel.value = String(d.diff);
     }
     // 第 102 批：排位不展示可选择的难度档位，避免暴露内部对手强度
     const diffDrop = this.$('diffDrop');
     if (diffDrop) {
       const diffTitle = this.$('diffTitle');
-      diffDrop.style.display = d.ranked ? 'none' : '';
-      if (diffTitle) diffTitle.style.display = d.ranked ? 'none' : '';
+      diffDrop.style.display = (d.ranked || d.training) ? 'none' : '';
+      if (diffTitle) diffTitle.style.display = (d.ranked || d.training) ? 'none' : '';
     }
   },
   bindChips() {
     const self = this;
     this.$('modeChips').addEventListener('click', e => {
+      if (self.deploy.training) return;   // 第 134 批：训练场锁定唯一模式与地图
       const b = e.target.closest('.chip'); if (!b || b.dataset.mode === self.deploy.mode) return;
       sfx('ui'); self.deploy.mode = b.dataset.mode;
       if (self.deploy.mode === 'war') { self.deploy.mapId = choice(WAR_MAPS); self.toast('🔥 大战场：三方混战 24 人 · 已随机分配战场地图'); }
@@ -999,12 +1002,13 @@ const UI = G.UI = {
       Game.roster = null; self.buildDeployChips(); self.refreshDeploy();
     });
     this.$('mapChips').addEventListener('click', e => {
+      if (self.deploy.training) return;   // 第 134 批：训练场锁定唯一地图
       const b = e.target.closest('.chip'); if (!b || b.dataset.map === self.deploy.mapId) return;
       sfx('ui'); self.deploy.mapId = b.dataset.map; Game.roster = null; self.buildDeployChips(); self.refreshDeploy();
     });
     const diffSel = this.$('diffSelect');
     if (diffSel) diffSel.addEventListener('change', () => {
-      if (self.deploy.ranked) return;
+      if (self.deploy.ranked || self.deploy.training) return;
       sfx('ui'); self.deploy.diff = parseInt(diffSel.value, 10); Game.roster = null; self.refreshDeploy();
     });
   },
@@ -1012,9 +1016,9 @@ const UI = G.UI = {
     const d = this.deploy, map = Game.getMap(d.mapId, d.mode === 'war'), meta = map.meta, mdef = MMAP[d.mode], diff = (d.diff === 4 && G.DIFF_MIX) ? G.DIFF_MIX : DIFFS[d.diff];
     this.setText('deployTitle', d.training ? '训练场' : d.ranked ? '排位赛' : mdef.name);
     const _rule = d.ranked ? G.rankedRule(G.S.rp) : null, _sea = G.seasonOf ? G.seasonOf() : null;
-    this.setText('deploySub', d.training ? '新兵训练 · 熟悉地图与枪械（经验减半）' : d.ranked ? (_rule.label + ' · 胜利获得 RP · 统一生命 100 · 赛季 ' + _sea.id + '/' + (_sea.total || 6) + ' ' + (_sea.name || '') + ' 剩 ' + _sea.daysLeft + ' 天') : mdef.desc);
+    this.setText('deploySub', d.training ? '专用训练基地 160×160 · 不计时 / 不结算 / 不写战绩 · 自由试枪试车练连杀' : d.ranked ? (_rule.label + ' · 胜利获得 RP · 统一生命 100 · 赛季 ' + _sea.id + '/' + (_sea.total || 6) + ' ' + (_sea.name || '') + ' 剩 ' + _sea.daysLeft + ' 天') : mdef.desc);
     this.setText('dpModeTag', mdef.short + ' · ' + mdef.name);
-    this.setText('dpDiffTag', d.ranked ? '标准竞技' : (diff.name + '难度'));
+    this.setText('dpDiffTag', d.training ? '自由训练' : d.ranked ? '标准竞技' : (diff.name + '难度'));
     this.setText('dpMapName', meta.name);
     this.setText('dpMapSub', meta.sub);
     this.setText('dpMapDesc', '【模式】' + mdef.desc + '\n【地图】' + meta.desc);
@@ -1674,6 +1678,7 @@ const UI = G.UI = {
     else if (act === 'trainGun') { if (Game.trainEquip(val)) { this.closeModal(); } return; }
     else if (act === 'trainVeh') { if (Game.trainSpawnVehicle(val)) { this.closeModal(); } return; }
     else if (act === 'trainStreaks') { Game.trainAllStreaks(); this.closeModal(); return; }
+    else if (act === 'trainReset') { if (Game.cfg && Game.cfg.training) { const c = Object.assign({}, Game.cfg); this.closeModal(); Game.startBattle(c); } return; }
     else if (act === 'openTouchLayout') { this.openTouchLayout(); }
     else if (act === 'resetTouchLayout') {
       S.settings.touchLayout = {}; G.persist(); this.applyTouchLayout();
@@ -4096,7 +4101,7 @@ const UI = G.UI = {
     const diffShown = rankedMode ? '标准竞技' : Game.diff.name;
     const body = `<div class="setRow"><span>模式</span><b>${Game.cfg && Game.cfg.training ? '训练场' : Game.mdef.name}</b></div>
       <div class="setRow"><span>地图</span><b>${Game.map.meta.name}</b></div>
-      ${Game.cfg && Game.cfg.training ? `<div class="setRow"><span>🎯 训练场（不计入战绩 / 经验 / 任务 / 排行榜，可自由练习）</span><div class="mini"><button class="miniB" data-act="trainArsenal">武器试射</button><button class="miniB" data-act="trainVehicles">载具试驾</button><button class="miniB" data-act="trainStreaks">连杀全满</button></div></div>` : ''}
+      ${Game.cfg && Game.cfg.training ? `<div class="setRow"><span>🎯 训练场（不计入战绩 / 经验 / 任务 / 排行榜，可自由练习）</span><div class="mini"><button class="miniB" data-act="trainArsenal">武器试射</button><button class="miniB" data-act="trainVehicles">载具试驾</button><button class="miniB" data-act="trainStreaks">连杀全满</button><button class="miniB" data-act="trainReset">重置训练场</button></div></div>` : ''}
       <div class="setRow"><span>${diffLabel}</span><b>${diffShown}</b></div>
       <div class="setRow"><span>本局战绩</span><b>${p.kills} 杀 / ${p.deaths} 死 / ${p.headshots} 爆头</b></div>
       <div class="setRow"><span>当前连杀</span><b>${p.streak}${Game.noSkills ? ' · ⛔ 本模式技能禁用' : ''}</b></div>

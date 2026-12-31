@@ -1673,6 +1673,8 @@ const Game = G.Game = {
     this.state = 'battle';
     this.lockGameKeys();   // 第 129 批：进战场即锁定键盘
     this.cfg = Object.assign({ mode: 'tdm', mapId: 'desert', diff: 1, ranked: false, training: false }, cfg);
+    // 第 134 批：训练场锁定为单地图「训练基地」· 团队死斗 · 新兵档，每次进入重置为全新训练场
+    if (this.cfg.training) { this.cfg.mode = 'tdm'; this.cfg.mapId = 'train'; this.cfg.diff = 0; this.cfg.ranked = false; }
     const mode = this.cfg.mode, mdef = MMAP[mode];
     // 第 35 批：生存模式不支持排位，任何入口误传 ranked=true 也强制按普通娱乐模式结算（不计 RP / 不套用段位难度）
     if (this.cfg.ranked && !mdef.ranked) this.cfg.ranked = false;
@@ -7336,6 +7338,7 @@ const Game = G.Game = {
     if (p.vehicle) this.exitVehicle(p, false);
     const fwdX = -Math.sin(p.yaw || 0), fwdZ = -Math.cos(p.yaw || 0), lim = (this.map.size || 120) / 2 - 8;
     let x = clamp(p.pos.x + fwdX * 7, -lim, lim), z = clamp(p.pos.z + fwdZ * 7, -lim, lim);
+    if (this.map && this.map.nav && this.map.nav.nearestOpen) { const op = this.map.nav.nearestOpen(x, z, 5); if (op) { x = op.x; z = op.z; } }
     if (G.collideStep) { const res = G.collideStep(this.map, x, z, 2.4, x, z); x = res.x; z = res.z; }
     if (!this.vehicles) this.vehicles = [];
     const team = 0, built = this.buildVehicleMesh(def, team), grp = built.group;

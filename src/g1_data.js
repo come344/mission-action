@@ -3644,8 +3644,8 @@ G.SPAWN_PROTECT = 3.0;
 
 /* ------------------------------ 地图元数据 ------------------------------ */
 const MAPS = [
-  { id: 'train', name: '训练基地', size: 58, sub: '58 × 58 · 紧凑巷战', kind: 'urban', overcast: true,
-    desc: '废弃训练场，集装箱与掩体密布，适合近距离枪斗与快速反应训练。', sky: 0x8fa6b8, fog: 0x9db1c0, gnd: 0x707a63 },
+  { id: 'train', name: '训练基地', size: 160, sub: '160 × 160 · 开阔载具训练场', kind: 'urban', overcast: true,
+    desc: '专用大型训练场：中央训练楼 + 环形集装箱阵 + 外圈沙袋靶位，四周留出大片开阔跑道，方便试驾坦克 / 直升机 / 步战车等全部载具。', sky: 0x8fa6b8, fog: 0x9db1c0, gnd: 0x707a63 },
   { id: 'desert', name: '沙漠小镇', size: 78, sub: '78 × 78 · 中距离交火', kind: 'desert',
     desc: '黄沙掩埋的边境小镇，土墙与商铺构成街道战场，中距离对枪的主场。', sky: 0xd8b98b, fog: 0xdcc19a, gnd: 0xa88f63 },
   { id: 'snow', name: '雪域基地', size: 74, sub: '74 × 74 · 开阔视野', kind: 'snow', overcast: true,

@@ -1923,29 +1923,30 @@ const CON_COLORS = [0x8a4a3a, 0x2f6472, 0x6d7a41, 0x8a6a2f, 0x455a6b, 0x7a3a4a];
 
 function layTrain(B, S, R) {
   const wall = 0x555f66, dark = 0x3a4249;
+  // 第 134 批：训练基地扩容为 160×160 载具训练场 —— 中央训练楼保留，其余障碍按 S 环形铺开，中间与外围都留出开阔跑道
   // 中央训练楼
   B.addRoom(0, 0, 20, 16, 5, wall, { n: true, s: true }, 0.7);
   B.addBox(0, 0, 20, 16, 0.25, 0x5e666d, { kind: 'floor' });
   B.addCrate(-6, -4, 2.2); B.addCrate(-3.2, -4.4, 1.8); B.addCrate(6.5, 3.5, 2.2);
   B.addSandbag(-11, 4, 6, 1.2); B.addSandbag(11, -3, 6, 1.2, true);
-  // 第 22 批：集装箱阵改为固定网格（不再随机偏移压建筑），侧翼掩体 / 中轴矮墙改为等距规则排布 + 落位检测
-  for (let i = 0; i < 6; i++) {
-    const x = (i % 3 - 1) * 14, z = (i < 3 ? -1 : 1) * (S * 0.28);
-    B.addContainer(x, z, 8, 4.2, 3.2, CON_COLORS[i % CON_COLORS.length]);
+  // 中圈：12 个等距集装箱 / 木箱靶位，围成半径 0.30S 的环形障碍带（留出 4 条大通道给载具穿行）
+  const ringR = S * 0.30;
+  for (let i = 0; i < 12; i++) {
+    if (i % 3 === 2) continue;                      // 每 3 个空 1 个 → 4 条穿行缺口
+    const ang = i * Math.PI / 6 + Math.PI / 12;
+    const x = Math.round(Math.cos(ang) * ringR * 10) / 10, z = Math.round(Math.sin(ang) * ringR * 10) / 10;
+    if (i % 2 === 0) B.addContainer(x, z, 8, 4.2, 3.2, CON_COLORS[i % CON_COLORS.length]);
+    else B.tryCrate(x, z, 2.2, 2.2, 0x6b5334);
   }
-  for (let i = 0; i < 6; i++) {
-    const side = i % 2 ? 1 : -1, z = (Math.floor(i / 2) - 1) * 10;
-    B.tryCrate(side * S * 0.39, z, 2.2, 2.2, 0x6b5334);
+  // 外圈：8 组沙袋掩体（等距，位于 0.41S 处，避开载具主跑道）
+  for (let i = 0; i < 8; i++) {
+    const ang = i * Math.PI / 4 + Math.PI / 8, rr = S * 0.41;
+    B.trySandbag(Math.cos(ang) * rr, Math.sin(ang) * rr, 6.5, 1.15, Math.abs(Math.sin(ang)) > Math.abs(Math.cos(ang)));
   }
-  B.trySandbag(0, -12.4, 6.5, 1.15, false);
-  B.trySandbag(0, 12.4, 6.5, 1.15, false);
-  B.trySandbag(-12.8, 5, 5.0, 1.15, true);
-  B.trySandbag(12.8, -5, 5.0, 1.15, true);
-  // 高台
-  B.addBox(-S * 0.4, -S * 0.4, 8, 8, 3.0, dark);
-  B.addBox(S * 0.4, S * 0.4, 8, 8, 3.0, dark);
-  // 角落灌木（固定位置装饰，不碰撞）
-  [[-1, 1], [1, -1]].forEach(q => B.addCyl(q[0] * S * 0.42, q[1] * S * 0.42, 0.55, 1.1, 0x3f6b47, { noCollide: true }));
+  // 四角训练高台
+  [[-1, -1], [1, 1], [-1, 1], [1, -1]].forEach(q => { B.addBox(q[0] * S * 0.38, q[1] * S * 0.38, 10, 10, 3.0, dark); });
+  // 四角灌木（固定位置装饰，不碰撞）
+  for (let i = 0; i < 8; i++) { const ang = i * Math.PI / 4; B.addCyl(Math.cos(ang) * S * 0.462, Math.sin(ang) * S * 0.462, 0.55, 1.1, 0x3f6b47, { noCollide: true }); }
 }
 function layDesert(B, S, R) {
   const mud = 0x9c7b4f, wall = 0xc2a06a;
