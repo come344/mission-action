@@ -5253,7 +5253,7 @@ function sfx(name, opt) {
   let _cd = 0;
   if (name === 'step') _cd = 55;
   else if (name === 'engine' || name === 'heliRotor' || name === 'vehHeliRotor' || name.indexOf('vehEngine') === 0) _cd = 110;
-  else if (/Mg$/.test(name)) _cd = 42;
+  else if (/Mg$/.test(name) || name === 'sentryFire' || name === 'heliGun' || name === 'droneZap') _cd = 42;
   else if (_spatialReq && name === 'hit') _cd = 60;
   if (_cd) {
     const lk = (name === 'engine' || name.indexOf('vehEngine') === 0) ? 'engineAll' : ((name === 'heliRotor' || name === 'vehHeliRotor') ? 'rotorAll' : name);
@@ -5453,6 +5453,27 @@ function sfx(name, opt) {
       tone(t, 150 * k, 55 / k, 0.32, 'sine', 0.3); nz(t, 0.38, 0.28, 850 * k, 'bandpass'); tone(t, 400 * k, 1500 * k, 0.3, 'sawtooth', 0.06); nz(t + 0.03, 0.55, 0.12, 5200 * k, 'highpass');
       break;
     }
+    case 'counteruav': // 第 137 批：反侦察机 —— 干扰干扰机扫频 + 静电噪声（区别于炸弹滴答 beep）
+      tone(t, 1500, 520, 0.32, 'sawtooth', 0.06); tone(t + 0.18, 520, 1700, 0.34, 'square', 0.05); nz(t, 0.5, 0.12, 2600, 'bandpass'); nz(t + 0.3, 0.3, 0.08, 900, 'lowpass');
+      break;
+    case 'sentryFire': // 第 137 批：哨戒机枪开火 —— 机械高频连发（区别于步枪 shot）
+      nz(t, 0.05, 0.12, 1500, 'bandpass'); tone(t, 260, 130, 0.045, 'square', 0.1); tone(t + 0.02, 760, 420, 0.03, 'sawtooth', 0.055);
+      break;
+    case 'heliGun': // 第 137 批：武装直升机机炮 —— 沉闷重击连发
+      nz(t, 0.08, 0.2, 380, 'lowpass'); tone(t, 120, 54, 0.075, 'square', 0.16); nz(t, 0.03, 0.08, 2200, 'highpass');
+      break;
+    case 'droneZap': // 第 137 批：蜂群无人机电击 —— 短促高频电流（区别于普通 zap）
+      tone(t, 2600, 1200, 0.055, 'sawtooth', 0.06); tone(t + 0.03, 1400, 2800, 0.04, 'square', 0.045); nz(t, 0.09, 0.09, 4600, 'highpass');
+      break;
+    case 'mortarBoom': // 第 137 批：迫击炮落地 —— 低沉短促 + 落点哨音尾
+      noiseBurst(0.75, 0.42, 150, 0, 'lowpass', 52); tone(t, 72, 28, 0.42, 'sine', 0.34); tone(t - 0.12, 1700, 420, 0.28, 'sine', 0.05);
+      break;
+    case 'artyBoom': // 第 137 批：炮火支援落地 —— 厚重双层爆炸 + 破片高频
+      noiseBurst(1.25, 0.62, 190, 0, 'lowpass', 46); tone(t, 64, 22, 0.72, 'sine', 0.42); nz(t + 0.04, 0.32, 0.16, 2400, 'highpass'); tone(t, 140, 40, 0.3, 'sawtooth', 0.12);
+      break;
+    case 'airstrikeBoom': // 第 137 批：航弹落地 —— 尖锐开裂 + 深沉冲击
+      nz(t, 0.05, 0.24, 3400, 'highpass'); noiseBurst(1.05, 0.58, 240, 0, 'lowpass', 58); tone(t, 82, 24, 0.6, 'sine', 0.44); tone(t + 0.03, 190, 48, 0.24, 'sawtooth', 0.14);
+      break;
     case 'drones': // 蜂群无人机：高频蜂鸣
       for (let i = 0; i < 5; i++) { tone(t + i * 0.08, 780 + i * 130, 980 + i * 110, 0.09, 'square', 0.055); nz(t + i * 0.08, 0.08, 0.05, 3600, 'bandpass'); }
       tone(t + 0.42, 1500, 600, 0.28, 'sawtooth', 0.045);
@@ -5790,6 +5811,16 @@ const VOICE_SAY = {
   plant: { n: 3, curve: [1.0, 1.1, 0.9], dur: 0.11, gap: 0.03, gain: 0.28 },
   defuse: { n: 3, curve: [1.15, 1.05, 0.95], dur: 0.11, gap: 0.03, gain: 0.28 },
   streak: { n: 3, curve: [0.95, 1.18, 1.3], dur: 0.13, gap: 0.04, gain: 0.34 },
+  // 第 137 批：9 种连杀技能各自独立的语音播报（音节数 / 音高曲线 / 时长 / 音量都不同）
+  streak_uav: { n: 3, curve: [1.02, 1.2, 1.34], dur: 0.11, gap: 0.045, gain: 0.32 },
+  streak_counteruav: { n: 3, curve: [1.3, 1.2, 0.96], dur: 0.12, gap: 0.05, gain: 0.3 },
+  streak_sentry: { n: 4, curve: [0.92, 0.98, 1.08, 1.0], dur: 0.075, gap: 0.025, gain: 0.34 },
+  streak_heli: { n: 4, curve: [0.86, 1.04, 1.12, 0.94], dur: 0.14, gap: 0.055, gain: 0.36 },
+  streak_emp: { n: 2, curve: [1.38, 0.78], dur: 0.22, gap: 0.05, gain: 0.34 },
+  streak_drones: { n: 5, curve: [1.12, 1.24, 1.32, 1.26, 1.4], dur: 0.065, gap: 0.02, gain: 0.3 },
+  streak_mortar: { n: 3, curve: [0.82, 0.88, 1.18], dur: 0.15, gap: 0.06, gain: 0.38 },
+  streak_arty: { n: 4, curve: [0.78, 0.86, 0.96, 1.22], dur: 0.16, gap: 0.07, gain: 0.4 },
+  streak_airstrike: { n: 5, curve: [1.28, 1.34, 1.18, 1.06, 0.86], dur: 0.12, gap: 0.035, gain: 0.36 },
   cheer: { n: 2, curve: [1.1, 1.25], dur: 0.12, gap: 0.03, gain: 0.26 },
   start: { n: 2, curve: [1.0, 1.08], dur: 0.12, gap: 0.04, gain: 0.24 },
   spot: { n: 2, curve: [1.2, 1.2], dur: 0.1, gap: 0.03, gain: 0.28 },

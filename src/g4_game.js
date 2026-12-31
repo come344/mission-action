@@ -3309,7 +3309,7 @@ const Game = G.Game = {
           FX.burst(tgt.pos.x, tgt.pos.y + 1.2, tgt.pos.z, 3, 0x7fe8ff, 2.2, 0.06, 0.25, { up: 0.5 });
           const dm = (o.isBot ? 6.5 : 11) * (o.isBot ? clamp(o.skill ? o.skill.dmg : 1, 0.5, 1.05) : 1);
           tgt.takeDamage(dm, o, { weapon: 'streak_drone', head: false });
-          if (this.player && dist2(this.player.pos.x, this.player.pos.z, tgt.pos.x, tgt.pos.z) < 32) sfx('zap');
+          if (this.player && dist2(this.player.pos.x, this.player.pos.z, tgt.pos.x, tgt.pos.z) < 32) sfx('droneZap');   // 第 137 批：蜂群无人机专属电击音
         }
       }
       if (d.t >= d.life) { this.fxGroup.remove(d.grp); ds.splice(i, 1); }
@@ -3355,7 +3355,7 @@ const Game = G.Game = {
           FX.flash(mx, 1.0, mz, 0.55, 0.06);
           const dm = u.dmg * (o.isBot ? clamp((o.skill ? o.skill.dmg : 1) * 0.8, 0.5, 1) : 1);
           tgt.takeDamage(dm, o, { weapon: 'streak_turret', head: false });
-          if (this.player && dist2(this.player.pos.x, this.player.pos.z, u.x, u.z) < 28) sfx('shot');
+          if (this.player && dist2(this.player.pos.x, this.player.pos.z, u.x, u.z) < 28) sfx('sentryFire');   // 第 137 批：哨戒机枪专属连发音
         }
       } else if (u.cd <= 0) u.cd = 0.12;
       if (u.eye) u.eye.material.color.setHex((u.t * 6 % 1) < 0.5 ? (o && o.isBot ? 0xff5a4a : 0x6ff0c0) : 0x222222);
@@ -3864,7 +3864,7 @@ const Game = G.Game = {
     // 第 121 批：连杀技能冷却平衡 —— 玩家每次释放后进入统一个人冷却（SKILL_CD=5s），全场公共节奏锁（SKILL_GLOBAL_CD=2.5s）同时约束人机
     this.skillLockUntil = this.time + (G.SKILL_CD || 5);
     this.globalSkillUntil = this.time + (G.SKILL_GLOBAL_CD || 2.5);
-    if (G.voiceSay) G.voiceSay(6, 'streak');
+    if (G.voiceSay) G.voiceSay(6, 'streak_' + id);   // 第 137 批：每种连杀奖励独立语音播报
     sfx('skill');
     const _sk = STREAKS.find(q => q.id === id);
     const _ac = () => { if (G.UI && G.UI.actionCard) G.UI.actionCard(p, '连杀奖励', (_sk && _sk.name) || id); };
@@ -3874,7 +3874,7 @@ const Game = G.Game = {
     } else if (id === 'counteruav') {
       p.counterUavT = 15;
       for (const a of this.actors) { if (a === p || !a.isBot || !this.isEnemy(p, a)) continue; a.scanT = 0; }
-      G.UI.toast('🛰 反侦察机已上线：干扰敌方无人机侦察 15 秒'); if (G.UI.banner) G.UI.banner('反无人机已启动', '干扰敌方侦察 15 秒', 2600); sfx('beep'); _ac();
+      G.UI.toast('🛰 反侦察机已上线：干扰敌方无人机侦察 15 秒'); if (G.UI.banner) G.UI.banner('反无人机已启动', '干扰敌方侦察 15 秒', 2600); sfx('counteruav'); _ac();
     } else if (id === 'sentry') {
       this.spawnTurret(p); G.UI.toast('🔫 哨戒机枪已部署！自动扫射 18 秒'); if (G.UI.banner) G.UI.banner('哨戒机枪已启动', '自动扫射 18 秒', 2600); sfx('turret'); _ac();
     } else if (id === 'heli') {
@@ -5472,7 +5472,8 @@ const Game = G.Game = {
     FX.flash(x, y + 0.3, z, 4.6 * f, 0.3);
     FX.burst(x, y + 0.2, z, Math.round(18 * f), 0xffb050, 7 * f, 0.14, 0.55, { up: 1.2 });
     FX.burst(x, y + 0.2, z, 8, 0x555555, 4, 0.2, 0.7, { up: 1.5, g: 2 });
-    sfx('boom');
+    // 第 137 批：连杀技能落点爆炸各自独立音效（迫击炮 / 炮火支援 / 战机空袭）
+    sfx(wId === 'streak_arty' ? 'artyBoom' : (wId === 'streak_mortar' ? 'mortarBoom' : (wId === 'streak_airstrike' ? 'airstrikeBoom' : 'boom')));
     const p = this.player;
     const pd = dist2(p.pos.x, p.pos.z, x, z);
     if (pd < radius * 2.4) this.shake = Math.max(this.shake, clamp(1 - pd / (radius * 2.4), 0, 1) * 1.1 * f);
@@ -5859,7 +5860,8 @@ const Game = G.Game = {
       const s = this.artillery[i]; s.t -= dt;
       if (s.t <= 0) {
         this.artillery.splice(i, 1);
-        this.explodeAt(s.x, 0.4, s.z, 6.5, 115, s.owner || this.player, 'streak_arty', { explosive: false, fx: 1.3 });
+        const _wid = s.airstrike ? 'streak_airstrike' : (s.mortar ? 'streak_mortar' : 'streak_arty');   // 第 137 批：三种炮击落点使用各自专属爆炸音
+        this.explodeAt(s.x, 0.4, s.z, 6.5, 115, s.owner || this.player, _wid, { explosive: false, fx: 1.3 });
       }
     }
   },
@@ -5898,7 +5900,7 @@ const Game = G.Game = {
         FX.tracer(h.mesh.position.x, h.mesh.position.y - 0.7, h.mesh.position.z, tx, ty, tz, h.owner.isBot ? 0xff9a86 : 0xffe2a0, 0.08);
         FX.burst(tx, ty, tz, 2, 0xb3161b, 2, 0.07, 0.3);
         h.target.takeDamage(h.dmg || 17, h.owner, { weapon: 'streak_heli', head: false });
-        if (Math.random() < 0.5) sfx('shot');
+        if (Math.random() < 0.5) sfx('heliGun');   // 第 137 批：武装直升机机炮专属开火音
       }
       if (h.t <= 0) { this.fxGroup.remove(h.mesh); this.helis.splice(i, 1); }
     }
