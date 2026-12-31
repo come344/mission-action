@@ -4325,7 +4325,8 @@ const UI = G.UI = {
         tip = '⛔ 本模式禁用技能 · 连杀 ' + p.streak + '/' + STREAKS[0].kills;
       } else if (ready) {
         const sk = STREAKS.find(s => s.id === p.streaksReady[0]);
-        tip = (sk ? sk.icon + ' ' + sk.name : '技能') + ' 就绪 · 按' + ((sk && sk.key) || 'E') + ' 使用' + (p.streaksReady.length > 1 ? '（共 ' + p.streaksReady.length + ' 个）' : '');
+        const _useTxt = Game.isTouch ? '点击释放' : ('按' + ((sk && sk.key) || 'E') + ' 使用');   // 第 140 批：触屏提示改为点击释放
+        tip = (sk ? sk.icon + ' ' + sk.name : '技能') + ' 就绪 · ' + _useTxt + (p.streaksReady.length > 1 ? '（共 ' + p.streaksReady.length + ' 个）' : '');
       } else {
         const nextSk = STREAKS.find(s => s.kills > p.streak);
         tip = nextSk ? '还差 ' + (nextSk.kills - p.streak) + ' 杀解锁「' + nextSk.name + '」' : '全部已解锁';
@@ -4338,7 +4339,8 @@ const UI = G.UI = {
       }
       if (G_.subState === 'playing' && sb._stPend) { sb._stPend = false; sb._stUntil = _nowS + 5; }
       if (sb._ready !== ready) { sb._ready = ready; sb.classList.toggle('ready', ready); }
-      const _stShow = !!p.alive && G_.subState === 'playing' && _nowS < (sb._stUntil || 0);
+      // 第 140 批：连杀奖励就绪期间按钮常驻显示（不再 5 秒淡出），未就绪时仍只短暂提示 5 秒
+      const _stShow = !!p.alive && G_.subState === 'playing' && (ready || _nowS < (sb._stUntil || 0));
       if (sb._stShow !== _stShow) { sb._stShow = _stShow; sb.classList.toggle('stHide', !_stShow); }
     }
     // 当前模式标记（供布局使用）
