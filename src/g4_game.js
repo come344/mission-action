@@ -1725,7 +1725,7 @@ const Game = G.Game = {
       round: 1, winsA: 0, winsB: 0, roundPhase: 'live', bomb: null, roundEndT: 0, roundTime: 0, roundWinner: 0, roundReason: '',
       wave: 0, waveBots: [], phase: 'inter', interT: 2.6, pending: 0, spawnT: 0, plantSite: 0, defuseProg: 0, defuser: null, survLives: 5, allyLives: 5, survTotal: (mode === 'surv' ? rndInt(6, 10) : 0),
       kothIdx: 0, kothT: 30, kothOwner: 0, kothProg: [0, 0], kothTick: 0,
-      warScores: [0, 0, 0], warSpawns: null, warWanted: -1, warZoneTick: 0
+      warScores: [0, 0, 0], warSpawns: null, warWanted: -1, warZoneTick: 0, warFront: 0
     };
     if (mode === 'roulette') this.initRoulette(); else this.roulette = null;   // 第 104 批：轮盘大乱斗
     // 大战场：三方出生点（蓝=spawns.a / 红=spawns.b / 黄=围绕据点外围生成）
@@ -2940,7 +2940,9 @@ const Game = G.Game = {
       if (bl) return { x: bl.x, z: bl.z };
       if (mode === 'war' && this.map && this.map.zones) {
         let wz = null, ws = 1e9;
+        const _wfront = (this.ms && this.ms.warFront) || 0;
         for (const z of this.map.zones) {
+          if ((z._idx != null ? z._idx : 0) > _wfront) continue;
           let sc = dist2(p.pos.x, p.pos.z, z.x, z.z);
           let foes = 0; if (z.wc) for (let k = 1; k < 3; k++) foes += z.wc[k];
           if (z.owner === 0) sc += 500; else if (z.owner < 0) sc -= 180; else sc -= 360;
@@ -4206,11 +4208,12 @@ const Game = G.Game = {
     const zonePts = [];
     const canZone = !this.ffa && this.mode !== 'surv' && this.mode !== 'sd' && this.mode !== 'gg' && this.mode !== 'sniper' && this.mode !== 'gunfight' && this.mode !== 'melee' && this.mode !== 'pistol' && this.mode !== 'shotgun';
     if (canZone) {
-      const own = team === 0 ? 1 : team === 1 ? 2 : 3;
+      // 第 131 批：大战场 zone.owner 为 0/1/2（三方），与 dom 的 1/2 不同
+      const own = this.mode === 'war' ? team : (team === 0 ? 1 : team === 1 ? 2 : 3);
       const half = (this.map.size || 120) / 2 - 4;
       const zones = (this.map.zones || []).filter(z => z.owner === own);
       for (const z of zones) {
-        const tries = (this.mode === 'dom') ? 3 : 1;
+        const tries = (this.mode === 'dom' || this.mode === 'war') ? 3 : 1;
         for (let k = 0; k < tries; k++) {
           const ang = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * Math.min((z.r || 6) * 0.6, 7);
           const x = z.x + Math.cos(ang) * rr, zz = z.z + Math.sin(ang) * rr;
@@ -4232,9 +4235,13 @@ const Game = G.Game = {
       }
     }
     if (zonePts.length) {
-      // 据点点位最多占候选池 45%，避免全部复活在据点里被人堵门
-      const maxZ = Math.max(1, Math.floor((pool.length + zonePts.length) * 0.45));
-      for (let i = 0; i < Math.min(zonePts.length, maxZ); i++) pool.push(zonePts[i]);
+      if (this.mode === 'war') {
+        pool = zonePts.slice();   // 第 131 批：大战场战线推进 —— 已有占据点时，出生点前推到己方据点内
+      } else {
+        // 据点点位最多占候选池 45%，避免全部复活在据点里被人堵门
+        const maxZ = Math.max(1, Math.floor((pool.length + zonePts.length) * 0.45));
+        for (let i = 0; i < Math.min(zonePts.length, maxZ); i++) pool.push(zonePts[i]);
+      }
     }
     if (!pool.length) pool = this.map.spawns.a || this.map.spawns.b || [{ x: 0, z: 0 }];
     // 去重：部分地图出生点有完全重合的坐标，合并为一个候选，避免同一位置被重复加权
@@ -4518,8 +4525,8 @@ const Game = G.Game = {
   /* ============ 第 128 批：大战场·三方据点拉锯（A~E 五据点，占领后每秒产分） ============ */
   buildWarZones() {
     if (!this.map || !this.map.zones) return;
-    this.map.zones.forEach(z => {
-      z.owner = -1; z.wprog = [0, 0, 0]; z.wc = [0, 0, 0]; z.pulse = 0;
+    this.map.zones.forEach((z, zi) => {
+      z.owner = -1; z.wprog = [0, 0, 0]; z.wc = [0, 0, 0]; z.pulse = 0; z._idx = zi;
       const grp = new THREE.Group(); grp.position.set(z.x, 0, z.z);
       const ringMat = new THREE.MeshBasicMaterial({ color: 0xaebac6, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false });
       const ring = new THREE.Mesh(new THREE.RingGeometry(z.r - 0.45, z.r, 44), ringMat);
@@ -4537,14 +4544,26 @@ const Game = G.Game = {
     });
   },
   paintWarZone(z) {
-    const col = z.owner === 0 ? 0x3ad7ff : z.owner === 1 ? 0xff4b55 : z.owner === 2 ? 0xffd24a : 0xaebac6;
-    const m = z.mesh; if (!m || m.wcol === z.owner) return;
-    m.wcol = z.owner;
+    const front = (this.ms && this.ms.warFront) || 0;
+    const locked = (z._idx != null ? z._idx : 0) > front;   // 第 131 批：战线未推进到的据点锁定（灰暗）
+    const col = locked ? 0x4a525a : (z.owner === 0 ? 0x3ad7ff : z.owner === 1 ? 0xff4b55 : z.owner === 2 ? 0xffd24a : 0xaebac6);
+    const key = (locked ? 'L' : 'U') + ':' + z.owner;
+    const m = z.mesh; if (!m || m.wkey === key) return;
+    m.wkey = key;
     m.ringMat.color.setHex(col); m.innerMat.color.setHex(col); m.colMat.color.setHex(col);
+    m.ringMat.opacity = locked ? 0.28 : 0.75; m.innerMat.opacity = locked ? 0.28 : 0.75;
   },
   captureWarZone(z, team) {
     z.owner = team; z.wprog = [0, 0, 0]; z.pulse = 1;
     this.paintWarZone(z);
+    // 第 131 批：战线推进 —— 拿下当前据点后解锁下一个据点（A→B→C→D→E）
+    const zs = (this.map && this.map.zones) || [];
+    const zi = z._idx != null ? z._idx : 0;
+    if (zi + 1 > (this.ms.warFront || 0) && zi + 1 < zs.length) {
+      this.ms.warFront = zi + 1;
+      G.UI.toast('🔓 战线推进：下一个据点 ' + zs[zi + 1].name + ' 已解锁！');
+      this.paintWarZone(zs[zi + 1]);
+    }
     const sc = this.ms.warScores || (this.ms.warScores = [0, 0, 0]);
     sc[team] = (sc[team] || 0) + 2;   // 占领奖励 +2 分
     const nm = team === 0 ? '蓝隼特遣队' : team === 1 ? '赤焰军团' : '沙暴佣兵';
@@ -4559,8 +4578,10 @@ const Game = G.Game = {
   pickWarZoneFor(actor) {
     const zs = (this.map && this.map.zones) || [];
     let best = null, bs = 1e9, team = actor.team;
+    const front = (this.ms && this.ms.warFront) || 0;
     for (let i = 0; i < zs.length; i++) {
       const z = zs[i];
+      if ((z._idx != null ? z._idx : i) > front) continue;   // 第 131 批：锁定据点不指派
       let sc = dist2(actor.pos.x, actor.pos.z, z.x, z.z) * 0.014;
       sc += ((actor.id * 17 + i * 5 + Math.floor((actor.warZoneT || this.time) / 2)) % 5) * 14;   // 每个 bot 固定偏好，分散到不同点
       if (z.owner === team) sc += 230; else if (z.owner < 0) sc -= 80; else sc -= 125;
@@ -4578,9 +4599,18 @@ const Game = G.Game = {
     const ms = this.ms, zs = (this.map && this.map.zones) || [];
     if (!zs.length) return;
     const sc = ms.warScores || (ms.warScores = [0, 0, 0]);
-    for (const z of zs) {
+    const front = ms.warFront || 0;
+    for (let zi = 0; zi < zs.length; zi++) {
+      const z = zs[zi];
+      const locked = zi > front;   // 第 131 批：未解锁据点不能占领
       const wc = z.wc || (z.wc = [0, 0, 0]); const wp = z.wprog || (z.wprog = [0, 0, 0]);
       wc[0] = wc[1] = wc[2] = 0;
+      if (locked) {
+        wp[0] = wp[1] = wp[2] = 0; z.pulse = Math.max(0, (z.pulse || 0) - dt * 1.5);
+        this.paintWarZone(z);
+        const m = z.mesh; if (m) { m.ring.scale.set(1, 1, 1); m.colMat.opacity = 0.03; m.label.position.y = 3.2 + Math.sin(this.time * 2 + z.z) * 0.12; }
+        continue;
+      }
       for (const a of this.actors) if (a.alive && dist2(a.pos.x, a.pos.z, z.x, z.z) <= z.r) wc[a.team]++;
       let present = -1, nPr = 0;
       for (let k = 0; k < 3; k++) if (wc[k] > 0) { present = k; nPr++; }
@@ -7070,7 +7100,7 @@ const Game = G.Game = {
     } else if (mode === 'war' || mode === 'armor') {
       const sc = ms.warScores || [0, 0, 0];
       a = sc[0]; b = Math.max(sc[1], sc[2]); time = fmtTime(ms.timeLeft);
-      obj = (mode === 'armor' ? '🛡 装甲会战 · 5 种载具 · 建筑可拆 · ' : '🔥 三方混战 · 占领 A~E 据点持续产分 · ') + '目标 ' + ms.target + ' 分' + (this.cfg.ranked ? ' · 排位双倍' : '') + (this.ms.warWanted >= 0 ? ' · 🎯通缉：' + ['蓝隼', '赤焰', '沙暴'][this.ms.warWanted] : '');   // 第 75 批：三方比分交给顶部三组比分条，避免重复占位
+      obj = (mode === 'armor' ? '🛡 装甲会战 · 5 种载具 · 建筑可拆 · ' : '🔥 三方混战 · 战线推进 A→E · 占领据点产分 · ') + '目标 ' + ms.target + ' 分' + (this.cfg.ranked ? ' · 排位双倍' : '') + (this.ms.warWanted >= 0 ? ' · 🎯通缉：' + ['蓝隼', '赤焰', '沙暴'][this.ms.warWanted] : '');   // 第 75 批：三方比分交给顶部三组比分条，避免重复占位
     } else if (mode === 'surv') {
       a = ms.wave; b = this.actors.filter(o => o.team === 1 && o.alive).length + (ms.pending || 0);
       time = ms.phase === 'inter' ? '整备 ' + Math.max(0, Math.ceil(ms.interT)) + 's' : '第 ' + ms.wave + '/' + (ms.survTotal || 8) + ' 波';
