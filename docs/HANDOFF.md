@@ -2,6 +2,19 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.53 / 第 147 批（航天发射场运载火箭发射演出）— 2026-12-31
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.53 / 第 147 批 / package 94.53.0**（分支 `feat/v94.23-ladder`，基于 v94.52 `77bde28`） |
+| 动态火箭（`g2_world.js`） | `layArmorspace` 火箭改为 `THREE.Group name:'launchRocket'` + 尾焰 Group `launchFlame`（三簇倒锥尾焰初始隐藏）；火箭/尾焰网格全部 `userData.noMerge=true`；`mergeStaticMeshes` skip 加入 `o.userData.noMerge`；`map.rocketLaunch = B.rocketLaunch`（group/flame/padX/padZ/padR:16）。 |
+| 发射演出（`g4_game.js`） | `triggerRocketLaunch(reason, team)` + `updateRocketLaunch(dt)`；`updateBattle` playing/spectate 分支在 `updateMode(dt)` 后调用。150s 自动发射，`next<=10` 警告 toast；`ignite` 2.2s（`sfx('rocketLaunch')`、FX.flash、FX.smoke、镜头震动）→ `liftoff` 10.5s（`y=1.08t²+0.85t`、`rotation.z` 渐倾至 -0.11、尾焰随机缩放、轨迹烟 + 发射坪残烟）→ `hidden` 8s → `idle` next=150 复位；`cleanupBattle` 重置箭体 y/rotation/visible、隐藏尾焰、`rocketState=null`。 |
+| 占点提前触发 | `updateRocketLaunch` 在 idle 时统计 16m 发射坪圈内各队存活人数；仅单队占据时累加 `padT`（首次 dt 即计入），满 6s 调 `triggerRocketLaunch('pad', team)`；多队争夺 `padT` 以 0.8/s 衰减；toast 区分我方/赤焰/沙暴。 |
+| 文案 / 音效 | `g1_data.js` `sfx` 新增 `case 'rocketLaunch'`；`armorspace` 简介补充「每 150 秒自动点火升空，占领中央发射坪 6 秒提前触发」；`g4_game.js` 装甲目标栏对 armorspace 追加「🚀 运载火箭每 150 秒自动发射 · 占领中央发射坪 6 秒提前发射」。 |
+| 测试 | 新增 `tests/regression/t193_batch147.mjs` 双端 **19/0**；回归 `t192` 28/0、`t155` 26/0、`t183` 13/0、`t190` 9/0、`t191` 22/0、`t139` 43/0。截图 `tests/screenshots/t193_rocket_launch_pc.png` / `_mb.png`。 |
+| 构建 / 发布 | 产物 **3,230,858 字节**，sha256 `7dcf6b73b9515a8292da16ccd3ad91bdc608d3e6780cec0340b75ff4d24961d3`；release `7725433650074242354` 已 finished；线上 https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn。 |
+| 交接注意 | 火箭 Group 内所有 Mesh 必须保留 `userData.noMerge`（否则 `mergeStaticMeshes` 会合批移走导致无法升空）；`pixelizeGroup` 不处理 Cylinder/Cone 自建几何；火箭状态仅在 `mode==='armor'` 的 armorspace 生效；改动画参数时同步更新 t193 断言（定时 150s、占点 6s、ignite 2.2s、liftoff 10.5s、hidden 8s、padR 16）。 |
+
 ## 0. v94.52 / 第 146 批（装甲模式 2 张新图：熔岩火山要塞 / 航天发射场）— 2026-12-31
 
 | 项目 | 值 |

@@ -1621,6 +1621,13 @@ const Game = G.Game = {
 
   cleanupBattle() {
     this.clearProtectRings();   // 第 77 批：退出 / 重开战斗时销毁光圈对象池
+    // 第 147 批：重置航天发射场火箭演出状态（缓存地图复用时不残留升空位置 / 尾焰）
+    if (this.map && this.map.rocketLaunch) {
+      const rl = this.map.rocketLaunch;
+      if (rl.group) { rl.group.position.y = 0; rl.group.rotation.z = 0; rl.group.visible = true; }
+      if (rl.flame) rl.flame.visible = false;
+    }
+    this.rocketState = null;
     const _free = (g) => { if (g && G.disposeOwnedGeometry) G.disposeOwnedGeometry(g); };
     if (this.playerMesh) { _free(this.playerMesh); this.scene.remove(this.playerMesh); this.playerMesh = null; }
     if (this.player) { this.player.mesh = null; this.player.parts = null; this.player.gun = null; this.player.flash = null; }
@@ -2389,6 +2396,7 @@ const Game = G.Game = {
       this.updateProjectiles(dt); this.updateHelis(dt); this.updateArtillery(dt); this.updateSupport(dt);
       this.updateVehicles(dt); this.updateVehShots(dt);
       this.updateMode(dt);
+      this.updateRocketLaunch(dt);
       this.updateWorldFx(dt);
       if (this.subState === 'spectate') this.updateSpectate(dt);
       return;
@@ -2407,6 +2415,7 @@ const Game = G.Game = {
     this.updateSupport(dt);
     this.updateVehicles(dt); this.updateVehShots(dt);
     this.updateMode(dt);
+    this.updateRocketLaunch(dt);
     this.updateWorldFx(dt);
     if (this.subState === 'playing' || this.subState === 'respawning') {
       if (!this.player.alive && this.camera) { /* 保持镜头 */ }
@@ -6157,6 +6166,87 @@ const Game = G.Game = {
     }
   },
 
+  /* ---------------- 第 147 批：航天发射场 · 运载火箭发射演出（纯视觉/音效，不影响装甲对战） ---------------- */
+  triggerRocketLaunch(reason, team) {
+    const rl = this.map && this.map.rocketLaunch; const st = this.rocketState;
+    if (!rl || !rl.group || !st || st.phase !== 'idle') return false;
+    st.phase = 'ignite'; st.t = 0; st.smokeT = 0; st.launches = (st.launches || 0) + 1; st.lastReason = reason || 'timer';
+    st.padT = 0; st.padTeam = -1;
+    if (rl.flame) { rl.flame.visible = true; rl.flame.scale.set(1, 1, 1); }
+    FX.flash(0, 3.0, 0, 8, 0.3);
+    sfx('rocketLaunch');
+    if (reason === 'pad') {
+      const nm = team === 0 ? '我方' : team === 1 ? '赤焰军团' : '沙暴佣兵';
+      if (G.UI && G.UI.toast) G.UI.toast('🚀 ' + nm + '占领中央发射坪 · 运载火箭提前点火！');
+    } else if (G.UI && G.UI.toast) G.UI.toast('🚀 航天发射场：运载火箭点火倒计时结束，开始发射！');
+    return true;
+  },
+  updateRocketLaunch(dt) {
+    const rl = this.map && this.map.rocketLaunch;
+    if (!rl || !rl.group || this.mode !== 'armor') return;
+    if (!this.rocketState) this.rocketState = { phase: 'idle', next: 150, t: 0, warn: false, padTeam: -1, padT: 0, smokeT: 0, launches: 0, lastReason: '' };
+    const st = this.rocketState;
+    if (st.phase === 'idle') {
+      // 占领中央发射坪：任一队单独占据发射坪 16m 圈 6 秒 → 提前点火
+      const pr = rl.padR || 16, r2 = pr * pr;
+      const pc = [0, 0, 0];
+      for (const a of this.actors) if (a.alive && a.pos) { if (a.pos.x * a.pos.x + a.pos.z * a.pos.z <= r2) pc[a.team] = (pc[a.team] || 0) + 1; }
+      let pt = -1, np = 0; for (let k = 0; k < 3; k++) if (pc[k] > 0) { pt = k; np++; }
+      if (np === 1 && !this.ffa) {
+        if (st.padTeam === pt) st.padT += dt; else { st.padTeam = pt; st.padT = dt; }
+        if (st.padT >= 6) { const tm = pt; st.padT = 0; st.padTeam = -1; this.triggerRocketLaunch('pad', tm); }
+      } else { st.padT = Math.max(0, st.padT - dt * 0.8); if (st.padT <= 0) st.padTeam = -1; }
+      if (st.phase !== 'idle') return;
+      st.next -= dt;
+      if (st.next <= 10 && !st.warn) { st.warn = true; if (G.UI && G.UI.toast) G.UI.toast('🚀 航天发射场：运载火箭 10 秒后自动点火升空'); }
+      if (st.next <= 0) { this.triggerRocketLaunch('timer', 0); return; }
+      return;
+    }
+    if (st.phase === 'ignite') {
+      st.t += dt;
+      const pd = this.player && this.player.pos ? Math.hypot(this.player.pos.x, this.player.pos.z) : 140;
+      const sh = Math.max(0, 1 - pd / 120) * 0.55;
+      if (sh > 0.02) this.shake = Math.max(this.shake, sh);
+      st.smokeT -= dt;
+      if (st.smokeT <= 0) {
+        st.smokeT = 0.14;
+        FX.smoke(rnd(-3.2, 3.2), rnd(0.6, 2.2), rnd(-3.2, 3.2), rnd(2.8, 4.6), rnd(3.2, 5.2), 0xe4ebf0);
+      }
+      if (rl.flame) { rl.flame.visible = true; const f = 0.86 + Math.random() * 0.34; rl.flame.scale.set(f, 0.86 + Math.random() * 0.3, f); }
+      if (st.t >= 2.2) { st.phase = 'liftoff'; st.t = 0; if (G.UI && G.UI.banner) G.UI.banner('运载火箭发射', '航天发射场 · 点火升空', 2200); }
+      return;
+    }
+    if (st.phase === 'liftoff') {
+      st.t += dt;
+      // 加速升空：前段慢、后段迅速爬升；轻微东倾形成弧线
+      rl.group.position.y = 1.08 * st.t * st.t + 0.85 * st.t;
+      rl.group.rotation.z = -Math.min(0.11, Math.max(0, (st.t - 3) * 0.02));
+      const gy = rl.group.position.y;
+      const pd = this.player && this.player.pos ? Math.hypot(this.player.pos.x, this.player.pos.z) : 140;
+      const sh = Math.max(0, 1 - pd / 150) * 0.3;
+      if (sh > 0.02 && st.t < 4) this.shake = Math.max(this.shake, sh);
+      st.smokeT -= dt;
+      if (st.smokeT <= 0) {
+        st.smokeT = 0.12;
+        FX.smoke(rnd(-1.4, 1.4), gy + rnd(1.0, 3.0), rnd(-1.4, 1.4), rnd(2.0, 3.8), rnd(2.2, 4.2), 0xe8eef3);
+        if (st.t < 4.2) FX.smoke(rnd(-4.2, 4.2), rnd(0.5, 2.0), rnd(-4.2, 4.2), rnd(2.8, 4.8), rnd(3.0, 5.0), 0xdde5ea);
+      }
+      if (rl.flame) { rl.flame.visible = true; const f = 0.84 + Math.random() * 0.36; rl.flame.scale.set(f, 0.95 + Math.random() * 0.35, f); }
+      if (st.t >= 10.5) {
+        st.phase = 'hidden'; st.t = 0;
+        rl.group.visible = false; if (rl.flame) rl.flame.visible = false;
+        rl.group.position.y = 0; rl.group.rotation.z = 0;
+      }
+      return;
+    }
+    if (st.phase === 'hidden') {
+      st.t += dt;
+      if (st.t >= 8) {
+        st.phase = 'idle'; st.t = 0; st.next = 150; st.warn = false; st.padT = 0; st.padTeam = -1;
+        rl.group.visible = true; rl.group.position.y = 0; rl.group.rotation.z = 0; if (rl.flame) rl.flame.visible = false;
+      }
+    }
+  },
   /* ---------------- 环境特效 ---------------- */
   updateWorldFx(dt) {
     this.shake = Math.max(0, this.shake - dt * 2.0);
@@ -7357,7 +7447,7 @@ const Game = G.Game = {
     } else if (mode === 'war' || mode === 'armor') {
       const sc = ms.warScores || [0, 0, 0];
       a = sc[0]; b = Math.max(sc[1], sc[2]); time = fmtTime(ms.timeLeft);
-      obj = (mode === 'armor' ? '🛡 装甲会战 · 5 种载具 · 建筑可拆 · ' : '🔥 三方混战 · 占领 A~E 据点持续产分 · ') + '目标 ' + ms.target + ' 分' + (this.cfg.ranked ? ' · 排位双倍' : '') + (this.ms.warWanted >= 0 ? ' · 🎯通缉：' + ['蓝隼', '赤焰', '沙暴'][this.ms.warWanted] : '');   // 第 75 批：三方比分交给顶部三组比分条，避免重复占位
+      obj = (mode === 'armor' ? '🛡 装甲会战 · 5 种载具 · 建筑可拆 · ' : '🔥 三方混战 · 占领 A~E 据点持续产分 · ') + '目标 ' + ms.target + ' 分' + (this.cfg.ranked ? ' · 排位双倍' : '') + (this.ms.warWanted >= 0 ? ' · 🎯通缉：' + ['蓝隼', '赤焰', '沙暴'][this.ms.warWanted] : '') + (mode === 'armor' && this.cfg.mapId === 'armorspace' ? ' · 🚀 运载火箭每 150 秒自动发射 · 占领中央发射坪 6 秒提前发射' : '');   // 第 75 批：三方比分交给顶部三组比分条，避免重复占位；第 147 批：航天发射场火箭演出提示
     } else if (mode === 'surv') {
       a = ms.wave; b = this.actors.filter(o => o.team === 1 && o.alive).length + (ms.pending || 0);
       time = ms.phase === 'inter' ? '整备 ' + Math.max(0, Math.ceil(ms.interT)) + 's' : '第 ' + ms.wave + '/' + (ms.survTotal || 8) + ' 波';

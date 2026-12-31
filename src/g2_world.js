@@ -1735,7 +1735,7 @@ function _buildMapInner(mapId, big, opt) {
   // 第 19 批：静态地图网格按材质 + 空间分块合批（可破坏物 destId 保留独立），大幅降低 draw call，同时保留视锥裁剪
   const _mapMerge = { merged: 0, into: 0 };
   // 第 72 批：天穹不参与静态合批（保留其 renderOrder=-5 / depthWrite=false / 独立穹顶网格，避免与场景静态块混排后失去层级控制）
-  const mergedStatic = mergeStaticMeshes(g, { skip: o => o === skyDome || o.isSprite || !!(o.userData && (o.userData.destId != null || o.userData.cloud)), chunk: Math.max(36, S / 3), stats: _mapMerge });
+  const mergedStatic = mergeStaticMeshes(g, { skip: o => o === skyDome || o.isSprite || !!(o.userData && (o.userData.destId != null || o.userData.cloud || o.userData.noMerge)), chunk: Math.max(36, S / 3), stats: _mapMerge });
   // 灯光
   const hemi = new THREE.HemisphereLight(meta.sky, meta.gnd, 1.05);
   g.add(hemi);
@@ -1822,7 +1822,8 @@ function _buildMapInner(mapId, big, opt) {
     spawns: { a: spawnsA, b: spawnsB, c: spawnsC }, zones, sites, nav, hpSpots,
     destructibles, vehPads: B.vehPads || [], ladders: B.ladders || [], platforms: B.platforms || [],
     mergedStatic, mergeInfo: _mapMerge, districtPlaced,
-    hemi, dir, ground, gTex, gMat, skyDome, skyTex, skyMat, clouds, pixelized
+    hemi, dir, ground, gTex, gMat, skyDome, skyTex, skyMat, clouds, pixelized,
+    rocketLaunch: B.rocketLaunch || null
   };
   g.visible = false;
   try { if (G.anisoDeep) G.anisoDeep(g); } catch (e) { }
@@ -6353,26 +6354,43 @@ function layArmorspace(B, S, R) {
       b.addColBox(-5.4, 0, 2.6, 2.2, 30, 'solid');
       const meshAdd = (geo, color, x, y, z, rot) => { const m = new THREE.Mesh(geo, mat(color)); m.position.set(x, y, z); if (rot) m.rotation.set(rot[0], rot[1], rot[2]); b.group.add(m); return m; };
       const cylG = (rt, rb, h, seg) => new THREE.CylinderGeometry(rt, rb, h, seg || 20);
-      // 发射底座
+      // 发射底座（固定在地面）
       b.addCyl(0, 0, 3.6, 0.7, 0x353d44, { kind: 'panel', y: 2.3, noCollide: true });
-      meshAdd(cylG(2.08, 2.08, 1.2, 20), 0x2b3238, 0, 3.8, 0);
-      // 芯一级 / 级间段 / 芯二级 / 整流罩
-      meshAdd(cylG(1.72, 1.82, 21.5, 22), wh, 0, 13.95, 0);
-      meshAdd(cylG(1.55, 1.72, 1.9, 22), steel, 0, 25.65, 0);
-      meshAdd(cylG(1.42, 1.55, 7.2, 22), whD, 0, 30.2, 0);
-      meshAdd(new THREE.ConeGeometry(1.42, 5.8, 22), wh, 0, 36.7, 0);
-      meshAdd(new THREE.ConeGeometry(0.34, 1.3, 14), 0x2f383f, 0, 39.95, 0);
+      // 第 147 批：运载火箭整体装入可动画 Group（noMerge 不参与静态合批，可整体升空）+ 尾焰 Group
+      const rocketG = new THREE.Group(); rocketG.name = 'launchRocket'; rocketG.userData.noMerge = true; b.group.add(rocketG);
+      const rMesh = (geo, color, x, y, z) => { const m = new THREE.Mesh(geo, mat(color)); m.position.set(x, y, z); m.userData = { noMerge: true }; rocketG.add(m); return m; };
+      const rCyl = (rt, rb, h, color, x, y, z, seg) => rMesh(cylG(rt, rb, h, seg || 22), color, x, y, z);
+      rCyl(2.08, 2.08, 1.2, 0x2b3238, 0, 3.8, 0, 20);
+      // 芯一级 / 级间段 / 芯二级 / 整流罩（与静态版同尺寸同色）
+      rCyl(1.72, 1.82, 21.5, wh, 0, 13.95, 0, 22);
+      rCyl(1.55, 1.72, 1.9, steel, 0, 25.65, 0, 22);
+      rCyl(1.42, 1.55, 7.2, whD, 0, 30.2, 0, 22);
+      rMesh(new THREE.ConeGeometry(1.42, 5.8, 22), wh, 0, 36.7, 0);
+      rMesh(new THREE.ConeGeometry(0.34, 1.3, 14), 0x2f383f, 0, 39.95, 0);
       // 红色/深色环带与舷窗细节
-      b.addCyl(0, 0, 1.86, 1.35, red, { y: 7.8, noCollide: true });
-      b.addCyl(0, 0, 1.86, 0.85, 0x2c333a, { y: 19.2, noCollide: true });
-      b.addCyl(0, 0, 1.5, 0.75, red, { y: 31.8, noCollide: true });
+      rCyl(1.86, 1.86, 1.35, red, 0, 8.475, 0, 22);
+      rCyl(1.86, 1.86, 0.85, 0x2c333a, 0, 19.625, 0, 22);
+      rCyl(1.5, 1.5, 0.75, red, 0, 32.175, 0, 22);
       // 两枚助推器（红头白身）
       for (const sx of [-2.55, 2.55]) {
-        b.addCyl(sx, 0, 0.82, 0.9, 0x2b3238, { y: 3.1, noCollide: true });
-        meshAdd(cylG(0.72, 0.78, 15.0, 14), wh, sx, 10.7, 0);
-        meshAdd(new THREE.ConeGeometry(0.74, 3.2, 14), red, sx, 19.8, 0);
-        b.addCyl(sx, 0, 0.79, 0.7, 0x2c333a, { y: 12.8, noCollide: true });
+        rCyl(0.82, 0.82, 0.9, 0x2b3238, sx, 3.55, 0, 14);
+        rCyl(0.72, 0.78, 15.0, wh, sx, 10.7, 0, 14);
+        rMesh(new THREE.ConeGeometry(0.74, 3.2, 14), red, sx, 19.8, 0);
+        rCyl(0.79, 0.79, 0.7, 0x2c333a, sx, 13.15, 0, 14);
       }
+      // 尾焰：三簇倒锥（芯级 + 双助推器），点火后显示并随箭体上升
+      const flameG = new THREE.Group(); flameG.name = 'launchFlame'; flameG.visible = false; rocketG.add(flameG);
+      const flameMat = mat(0xffc45a, { emissive: 0xff9a2e, ei: 0.95 });
+      const flameCore = mat(0xfff0b8, { emissive: 0xffdf7a, ei: 0.95 });
+      const mkFlame = (fx, r, h) => {
+        const fg = new THREE.Group(); fg.position.set(fx, 3.15, 0);
+        const outer = new THREE.Mesh(new THREE.ConeGeometry(r, h, 12), flameMat); outer.rotation.x = Math.PI; outer.position.y = -h / 2; fg.add(outer);
+        const inner = new THREE.Mesh(new THREE.ConeGeometry(r * 0.55, h * 0.62, 10), flameCore); inner.rotation.x = Math.PI; inner.position.y = -h * 0.31; fg.add(inner);
+        flameG.add(fg);
+      };
+      mkFlame(0, 1.28, 4.6); mkFlame(-2.55, 0.62, 3.5); mkFlame(2.55, 0.62, 3.5);
+      rocketG.traverse(o => { if (o.isMesh) o.userData.noMerge = true; });
+      b.rocketLaunch = { group: rocketG, flame: flameG, padX: 0, padZ: 0, padR: 16 };
       // 发射塔架：四腿 + 五层平台 + 回转臂 + 白色工作间 + 顶部红色航标
       const gx = -5.4;
       for (const dx of [-0.72, 0.72]) for (const dz of [-0.82, 0.82]) b.addBox(gx + dx, dz, 0.42, 0.42, 31.0, 0x4d565d, { kind: 'panel', noCollide: true });

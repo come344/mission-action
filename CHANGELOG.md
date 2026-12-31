@@ -3,6 +3,15 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.53 — 第 147 批（2026-12-31，航天发射场运载火箭发射演出）
+
+- **火箭动态化（`g2_world.js`）**：`layArmorspace` 中央运载火箭（芯一级/级间段/芯二级/整流罩/红带/双助推器）改为动态 `THREE.Group`（`name:'launchRocket'`），并新增尾焰 Group `launchFlame`（芯级 + 双助推器三簇倒锥尾焰，初始隐藏）；所有火箭/尾焰 Mesh 标 `userData.noMerge`，`mergeStaticMeshes` skip 条件增加 `o.userData.noMerge`，避免被静态合批导致无法升空；`map` 新增 `rocketLaunch: B.rocketLaunch` 句柄（group / flame / padR=16）。
+- **发射演出（`g4_game.js`）**：新增 `triggerRocketLaunch(reason, team)` 与 `updateRocketLaunch(dt)`，并在 `updateBattle` 的 playing / spectate 分支调用（`updateMode` 之后、`updateWorldFx` 之前）。每局 150 秒自动发射：10 秒提示 toast → `ignite` 2.2 秒（专属音效 `rocketLaunch`、闪光`、`FX.smoke` 地面浓烟、近距离镜头震动）→ `liftoff` 10.5 秒（`y = 1.08t² + 0.85t` 加速爬升、轻微东倾弧线、尾焰闪烁、箭体尾焰轨迹烟与发射坪残烟）→ `hidden` 8 秒后复位回发射坪，可循环再次发射；`cleanupBattle` 重置火箭位置/旋转/尾焰与 `rocketState=null`，缓存地图复用不残留。
+- **占领发射坪提前触发**：任一队单独占据中央发射坪 16m 圈 6 秒（同时有敌方争夺不积累，无人时衰减）即提前点火；toast 区分我方 / 赤焰 / 沙暴。装甲模式目标栏对 `armorspace` 追加「运载火箭每 150 秒自动发射 · 占领中央发射坪 6 秒提前发射」。
+- **音效 / 简介（`g1_data.js`）**：`sfx` 新增 `rocketLaunch` 低频轰鸣 + 长尾噪 case；`armorspace` 元数据简介补充发射规则。
+- **测试**：新增 `tests/regression/t193_batch147.mjs` 双端 **19/0**（动态 Group/noMerge、updateBattle 初始化、150s 定时触发、点火/升空高度递增/弧线/尾焰烟雾、回收复位再发射、占点竞争与提前触发、cleanup 重置与二次开战、截图）；回归 `t192` 28/0、`t155` 26/0、`t183` 13/0、`t190` 9/0、`t191` 22/0、`t139` 43/0。
+- **构建 / 发布**：产物 3,230,858 字节，sha256 `7dcf6b73b9515a8292da16ccd3ad91bdc608d3e6780cec0340b75ff4d24961d3`；release `7725433650074242354` 已 finished；package 94.53.0。
+
 ## v94.52 — 第 146 批（2026-12-31，装甲模式 2 张 200×200 新图：熔岩火山要塞 / 航天发射场）
 
 - **熔岩火山要塞（`armorvolcano`，200×200 factory 阴天）**：`g2_world.js` 新增 `layArmorvolcano`：北侧巨型活火山口（阶梯圆柱碰撞体 + 发光熔岩盘/熔岩环 + 南坡三条熔岩瀑流）、北线东西两条熔岩裂谷与东南折线熔岩裂谷（暗色玄武岩底 + 橙红熔岩带 + 亮黄熔岩芯 + 6 座钢板桥）、玄武岩柱林、6 座加固地堡、熔岩喷气孔；5 座可破坏楼 + 2 瞭望塔 + 2 殉爆油罐。
