@@ -47,7 +47,7 @@ try {
       preview: !!(document.getElementById('gsPv') && mb.querySelector('#gsPvWrap')),
       sw: mb.scrollWidth, cw: mb.clientWidth
     };})())`));
-  chk('「枪械改装」弹窗正常打开，左栏为六大配件类型标签 + 枪械皮肤分类（瞄准镜/枪口/枪管/握把/弹夹/枪托/皮肤）', ui1.on && ui1.title.indexOf('枪械改装') >= 0 && ui1.slotTabs === 10 && ui1.tabSlots === 'optic,muzzle,barrel,grip,mag,stock,skillB,skillG,skillR,skins', ui1);
+  chk('「枪械改装」弹窗正常打开，左栏为六大配件类型标签 + 枪械皮肤分类（瞄准镜/枪口/枪管/握把/弹夹/枪托/皮肤）', ui1.on && ui1.title.indexOf('枪械改装') >= 0 && ui1.slotTabs === 11 && ui1.tabSlots === 'optic,muzzle,barrel,grip,mag,stock,skillB,skillG,skillR,skins,streaks', ui1);
   chk('已删除选择枪械板块，默认展示当前主武器（M4A1）瞄准镜列表与 360° 模型预览', ui1.gunBtns === 0 && ui1.hasGunPickText === false && ui1.pickBtns >= 20 && ui1.preview, ui1);
   // 点开各配件类型后在下方列表查看选项齐全（沿用旧枪械选择模式：点类型标签 → 下方选配件）
   const slotTexts = J(await p.ev(`JSON.stringify((()=>{
@@ -208,7 +208,7 @@ try {
   const mu = J(await m.ev(`JSON.stringify((()=>{const mb=document.getElementById('modalBody'), md=document.getElementById('modal'); const r=md.getBoundingClientRect();
     return {on:md.classList.contains('on'), modalW:Math.round(r.width), vw:innerWidth, vh:innerHeight, bodyScrollH:mb.scrollHeight, bodyClientH:mb.clientHeight, sw:mb.scrollWidth, cw:mb.clientWidth,
       tabs:mb.querySelectorAll('[data-act="gsSlot"]').length, noGun:mb.querySelectorAll('[data-act="gsGun"],.gsGunBtn,.gsCat').length, btns:mb.querySelectorAll('[data-act="gsPick"]').length};})())`));
-  chk('手机横屏：枪械改装弹窗正常打开，左栏六类配件标签 + 下方列表可滚动（无选择枪械）', mu.on && mu.modalW <= mu.vw && mu.tabs === 10 && mu.noGun === 0 && mu.btns >= 10 && mu.sw <= mu.cw + 4 && mu.bodyScrollH > mu.bodyClientH, mu);
+  chk('手机横屏：枪械改装弹窗正常打开，左栏六类配件标签 + 下方列表可滚动（无选择枪械）', mu.on && mu.modalW <= mu.vw && mu.tabs === 11 && mu.noGun === 0 && mu.btns >= 10 && mu.sw <= mu.cw + 4 && mu.bodyScrollH > mu.bodyClientH, mu);
   await m.shot('/tmp/t56_gunsmith_mobile.png');
   // 手机横屏：先点「枪托」标签，再在下方列表点「轻量枪托」
   await m.ev(`(()=>{const el=document.querySelector('#modalBody [data-act="gsSlot"][data-val="stock"]'); if(el) el.click();})()`); await m.wait(160);

@@ -86,7 +86,7 @@ async function run(tag, opts) {
   const gs = J(await p.ev(`JSON.stringify((()=>{ G.S.loadout.primary='m4a1'; G.UI.gsSlot='optic'; G.UI.openGunsmith(); const mb=document.getElementById('modalBody'); const slotTabs=[...mb.querySelectorAll('.catTab[data-act="gsSlot"]')].map(x=>({id:x.dataset.val,name:x.innerText.replace(/\\s+/g,' ').trim()})); const pickN=mb.querySelectorAll('[data-act="gsPick"]').length; const gunN=mb.querySelectorAll('[data-act="gsGun"],.gsGunBtn,.gsCat').length; const noSelect=mb.innerText.indexOf('选择枪械')<0; let counts={}; for(const sl of G.GS_SLOTS){ G.UI.gsSlot=sl.id; G.UI.openGunsmith(); const b=document.getElementById('modalBody'); const ids=[...b.querySelectorAll('[data-act="gsPick"]')].map(x=>x.dataset.val); counts[sl.id]={n:ids.length,uniq:new Set(ids).size}; } G.UI.gsSlot='optic'; G.UI.openGunsmith(); return {tabs:slotTabs.length, ids:slotTabs.map(x=>x.id), pickN, gunN, noSelect, counts, total:Object.values(counts).reduce((s,x)=>s+x.n,0), allUniq:Object.values(counts).every(x=>x.n>0&&x.n===x.uniq)}; })())`));
   await p.wait(200);
   await p.shot(DIR + 't112_' + tag + '_gunsmith.png');
-  chk(tag + ' 枪械改装已移除选择枪械板块：左栏六类配件标签 + 枪械皮肤分类，点开后在下方列表选配件（无枪械分类/枪械按钮）', gs.tabs===10 && gs.ids.join(',')==='optic,muzzle,barrel,grip,mag,stock,skillB,skillG,skillR,skins' && gs.pickN>=5 && gs.gunN===0 && gs.noSelect, gs);
+  chk(tag + ' 枪械改装已移除选择枪械板块：左栏六类配件标签 + 枪械皮肤分类，点开后在下方列表选配件（无枪械分类/枪械按钮）', gs.tabs===11 && gs.ids.join(',')==='optic,muzzle,barrel,grip,mag,stock,skillB,skillG,skillR,skins,streaks' && gs.pickN>=5 && gs.gunN===0 && gs.noSelect, gs);
   chk(tag + ' 六大配件类型均有独立、不重复的选项列表（去重后 ≥60 个配件/瞄具可选）', gs.total>=60 && gs.allUniq, gs);
   await p.ev(`G.UI.closeModal(); G.UI.showScreen('menu');`);
 

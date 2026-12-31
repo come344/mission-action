@@ -1640,7 +1640,7 @@ const Game = G.Game = {
     if (this._nadeHand) this._nadeHand.visible = false;
     this.hideFpMed();   // 第 47 批：退出战斗时清理第一人称打针/投掷手模
     this.actors = []; this.projectiles = []; this.helis = []; this.artillery = []; this.fxZones = [];
-    this.rockets = []; this.drones = []; this.turrets = []; this.jets = []; this.empRings = []; this.streakProps = [];   // 第 138 批：连杀技能高清贴图实体（侦察机 / 干扰机 / EMP 装置 / 迫击炮管等）
+    this.rockets = []; this.drones = []; this.turrets = []; this.jets = []; this.empRings = []; this.streakProps = []; this.flamers = []; this.lasers = [];   // 第 138 批：连杀技能高清贴图实体（侦察机 / 干扰机 / EMP 装置 / 迫击炮管等）；第 142 批：重型喷火器 / 天基激光炮
     for (const d of (this.ammoDrops || [])) if (d.grp && d.grp.parent) d.grp.parent.remove(d.grp);
     this.ammoDrops = [];
     for (const gd of (this.gunDrops || [])) { if (gd.grp) { _free(gd.grp); if (gd.grp.parent) gd.grp.parent.remove(gd.grp); } }
@@ -2119,7 +2119,7 @@ const Game = G.Game = {
         return;
       }
       if (e.repeat) return;
-      // 第 111/121 批：F1 无人侦察机/反侦察机/电磁脉冲、F2 哨戒机枪/蜂群无人机、F3 空中直升机支援/迫击炮/炮火/空袭（3/5/7/9 连杀起解锁）
+      // 第 111/121/142 批：F1 无人侦察机/反侦察机/电磁脉冲、F2 哨戒机枪/重型喷火器/蜂群无人机、F3 空中直升机支援/天基激光炮/迫击炮/炮火/空袭（3/5/7/9 连杀起解锁）
       if (kc === 'F1' || kc === 'F2' || kc === 'F3') {
         e.preventDefault();
         if (!p || this.paused || this.playerLocked || p.vehicle || !p.alive) return;
@@ -3339,6 +3339,82 @@ const Game = G.Game = {
       if (pr.t >= pr.life) { this.fxGroup.remove(pr.grp); ps.splice(i, 1); }
     }
   },
+  /* 第 142 批：五连杀特殊武器 —— 重型喷火器（部署后自动转向敌人，向前方扇形持续喷火灼烧） */
+  spawnFlamer(owner) {
+    if (!this.flamers) this.flamers = [];
+    const fx = -Math.sin(owner.yaw), fz = -Math.cos(owner.yaw);
+    let px = owner.pos.x + fx * 1.2, pz = owner.pos.z + fz * 1.2;
+    if (this.map.nav && this.map.nav.nearestOpen) { const pt = this.map.nav.nearestOpen(px, pz, 2.5); px = pt.x; pz = pt.z; }
+    const grp = new THREE.Group();
+    const base = new THREE.Mesh(UNIT_CYL, streakMat('flamerBase', 0x3a3f44)); base.scale.set(0.86, 0.28, 0.86); base.position.y = 0.14; grp.add(base);
+    const tank = new THREE.Mesh(UNIT_CYL, streakMat('flamerTank', owner.isBot ? 0x7a3428 : 0xb84a2a)); tank.scale.set(0.42, 0.74, 0.42); tank.position.set(0, 0.62, -0.28); grp.add(tank);
+    const tank2 = new THREE.Mesh(UNIT_CYL, streakMat('flamerTank', 0xd06a32)); tank2.scale.set(0.32, 0.6, 0.32); tank2.position.set(0.3, 0.55, -0.24); grp.add(tank2);
+    const post = new THREE.Mesh(UNIT_CYL, streakMat('flamer', 0x24282c)); post.scale.set(0.3, 0.5, 0.3); post.position.set(0, 0.45, 0.08); grp.add(post);
+    const head = new THREE.Group(); head.position.y = 0.84;
+    const body = new THREE.Mesh(UNIT_BOX, streakMat('flamer', 0x2d3338)); body.scale.set(0.36, 0.3, 0.46); head.add(body);
+    const nozzle = new THREE.Mesh(UNIT_CYL, streakMat('flamerNozzle', 0x1a1d20)); nozzle.rotation.x = Math.PI / 2; nozzle.scale.set(0.17, 0.86, 0.17); nozzle.position.set(0, 0.02, 0.52); head.add(nozzle);
+    const pilot = new THREE.Mesh(UNIT_SPH, new THREE.MeshBasicMaterial({ color: owner.isBot ? 0xff6a4a : 0xffb040 })); pilot.scale.setScalar(0.1); pilot.position.set(0, 0, 0.95); pilot.visible = false; head.add(pilot);
+    const flame = new THREE.Mesh(UNIT_CONE, new THREE.MeshBasicMaterial({ color: owner.isBot ? 0xff5a3a : 0xff7a28, transparent: true, opacity: 0, depthWrite: false }));
+    flame.rotation.x = -Math.PI / 2; flame.position.set(0, 0, 3.7); flame.scale.set(2.2, 6.4, 2.2); head.add(flame);
+    const flameCore = new THREE.Mesh(UNIT_CONE, new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0, depthWrite: false }));
+    flameCore.rotation.x = -Math.PI / 2; flameCore.position.set(0, 0, 2.7); flameCore.scale.set(1.0, 4.8, 1.0); head.add(flameCore);
+    grp.add(head); grp.position.set(px, 0, pz); grp.rotation.y = owner.yaw;
+    this.fxGroup.add(grp);
+    this.flamers.push({ owner, x: px, z: pz, grp, head, flame, flameCore, pilot, ang: owner.yaw, t: 0, life: owner.isBot ? 8 : 12, cd: 0, dmg: owner.isBot ? 5 : 8, interval: owner.isBot ? 0.16 : 0.11, range: owner.isBot ? 9 : 11.5, _k: 0 });
+  },
+  updateFlamers(dt) {
+    const fl = this.flamers; if (!fl || !fl.length) return;
+    for (let i = fl.length - 1; i >= 0; i--) {
+      const u = fl[i], o = u.owner; u.t += dt; u.cd -= dt;
+      let tgt = null, bd = u.range;
+      if (o) for (const a of this.actors) {
+        if (!a.alive || !this.isEnemy(o, a)) continue;
+        const dd = dist2(u.x, u.z, a.pos.x, a.pos.z);
+        if (dd < bd && this.losBetween(u.x, 1.0, u.z, a.pos.x, a.pos.y + 1.1, a.pos.z)) { bd = dd; tgt = a; }
+      }
+      let spraying = false;
+      if (tgt) {
+        spraying = true;
+        const ang = Math.atan2(tgt.pos.x - u.x, tgt.pos.z - u.z);
+        let da = ang - u.ang; while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU;
+        u.ang += clamp(da, -3.4 * dt, 3.4 * dt);
+        if (u.head) u.head.rotation.y = u.ang;
+        if (u.cd <= 0) {
+          u.cd = u.interval;
+          const fx = Math.sin(u.ang), fz = Math.cos(u.ang);
+          for (const a of this.actors) {
+            if (!a.alive || !this.isEnemy(o, a)) continue;
+            const dx = a.pos.x - u.x, dz = a.pos.z - u.z, dd = Math.hypot(dx, dz);
+            if (dd > u.range + 0.8) continue;
+            const dot = (dx * fx + dz * fz) / Math.max(0.001, dd);
+            if (dot < 0.86 && dd > 1.8) continue;   // 约 ±30° 扇形火舌
+            if (!this.losBetween(u.x, 1.0, u.z, a.pos.x, a.pos.y + 1.0, a.pos.z)) continue;
+            const dm = u.dmg * (o.isBot ? clamp((o.skill ? o.skill.dmg : 1) * 0.8, 0.5, 1) : 1);
+            a.takeDamage(dm, o, { weapon: 'streak_flamer', head: false });
+            if (Math.random() < 0.55) FX.burst(a.pos.x, a.pos.y + 1.0, a.pos.z, 2, o.isBot ? 0xff5a3a : 0xff8a2a, 1.4, 0.05, 0.28, { up: 0.7 });
+          }
+          for (let k = 0; k < 2; k++) {
+            const dist = rnd(1.5, u.range * 0.8);
+            FX.burst(u.x + fx * dist, 1.0, u.z + fz * dist, 2, k ? 0xffb040 : 0xff5a1a, 1.2, 0.05, 0.5, { up: 0.5 });
+          }
+          if (this.player && dist2(this.player.pos.x, this.player.pos.z, u.x, u.z) < 30) sfx('flamerFire');
+        }
+      } else if (u.cd < 0) u.cd = 0.1;
+      if (u.flame) {
+        u._k = lerp(u._k || 0, spraying ? 1 : 0, Math.min(1, dt * 10));
+        u.flame.material.opacity = (0.34 + 0.12 * Math.sin(u.t * 26)) * u._k;
+        u.flameCore.material.opacity = (0.6 + 0.15 * Math.sin(u.t * 34)) * u._k;
+        u.flame.scale.set(2.2, 6.4 + 0.4 * Math.sin(u.t * 24), 2.2);
+        u.flameCore.scale.set(1.0, 4.8 + 0.3 * Math.sin(u.t * 30), 1.0);
+      }
+      if (u.pilot) u.pilot.visible = spraying;
+      if (u.t >= u.life) {
+        FX.burst(u.x, 0.7, u.z, 8, 0xff9a40, 3, 0.08, 0.35, { up: 0.8 });
+        this.fxGroup.remove(u.grp); fl.splice(i, 1);
+        if (o && o.isPlayer) G.UI.toast('重型喷火器时间结束');
+      }
+    }
+  },
   spawnDrones(owner) {
     if (!this.drones) this.drones = [];
     const n = owner.isBot ? 3 : 6;
@@ -3545,6 +3621,8 @@ const Game = G.Game = {
     this.updateDrones(dt);
     this.updateTurrets(dt);
     this.updateJets(dt);
+    this.updateFlamers(dt);       // 第 142 批：重型喷火器喷火/伤害/回收
+    this.updateLasers(dt);        // 第 142 批：天基激光炮锁定光柱/伤害/回收
     this.updateStreakProps(dt);   // 第 138 批：连杀高清贴图实体更新（侦察机/干扰机环绕、EMP 装置、迫击炮后座）
   },
   losBetween(x1, y1, z1, x2, y2, z2) {
@@ -3912,7 +3990,9 @@ const Game = G.Game = {
   checkPlayerStreaks(p) {
     if (this.noSkills) return;
     const s = p.streak;
+    const _selSk = (G.equippedStreaks && !p.isBot) ? G.equippedStreaks(G.S) : null;   // 第 142 批：仅解锁玩家在枪械改装「连杀技能」分类中启用的技能
     for (const sk of STREAKS) {
+      if (_selSk && _selSk.indexOf(sk.id) < 0) continue;
       // 第 9 批：被动「战地通信」—— 连杀奖励所需击杀 -20%
       const _need = (p.perks && p.perks.indexOf('hardline') >= 0) ? Math.max(1, Math.round(sk.kills * 0.8)) : sk.kills;
       if (_need !== s) continue;
@@ -3928,9 +4008,9 @@ const Game = G.Game = {
     if (this.noSkills) { if (!silent) G.UI.toast('⛔ 本模式已禁用全部技能'); return; }
     if (this.time < (this.skillLockUntil || 0)) { if (!silent) G.UI.toast('⏳ 技能冷却中（' + Math.ceil(this.skillLockUntil - this.time) + ' 秒）'); return; }
     // 第 121 批：新增 5 个连杀技能按类型并入 F1/F2/F3（F1 侦察电子 / F2 部署支援 / F3 空中火力）
-    const KMAP = { F1: ['uav', 'counteruav', 'emp'], F2: ['sentry', 'drones'], F3: ['heli', 'mortar', 'arty', 'airstrike'] };
+    const KMAP = { F1: ['uav', 'counteruav', 'emp'], F2: ['sentry', 'flamer', 'drones'], F3: ['heli', 'laser', 'mortar', 'arty', 'airstrike'] };   // 第 142 批：F2 加入重型喷火器、F3 加入天基激光炮
     const NEED = { F1: 3, F2: 5, F3: 7 };
-    const KEYNAME = { F1: '无人侦察机 / 反侦察机 / 电磁脉冲', F2: '哨戒机枪 / 蜂群无人机', F3: '空中支援（直升机 / 迫击炮 / 炮火 / 空袭）' };
+    const KEYNAME = { F1: '无人侦察机 / 反侦察机 / 电磁脉冲', F2: '哨戒机枪 / 重型喷火器 / 蜂群无人机', F3: '空中支援（直升机 / 天基激光炮 / 迫击炮 / 炮火 / 空袭）' };
     let id = null;
     if (key && KMAP[key]) {
       id = KMAP[key].find(x => p.streaksReady.includes(x)) || null;
@@ -3939,7 +4019,7 @@ const Game = G.Game = {
         return;
       }
     } else {
-      if (!p.streaksReady.length) { if (!silent) G.UI.toast('暂无可用连杀奖励（3 杀解锁无人侦察机/反侦察机 F1；5 杀哨戒机枪 F2；7 杀空中支援 F3；9 杀起解锁电磁脉冲/蜂群无人机/迫击炮/炮火/空袭）'); return; }
+      if (!p.streaksReady.length) { if (!silent) G.UI.toast('暂无可用连杀奖励（3 杀解锁无人侦察机/反侦察机 F1；5 杀哨戒机枪/重型喷火器 F2；7 杀直升机/天基激光炮 F3；9 杀起解锁电磁脉冲/蜂群无人机/迫击炮/炮火/空袭；可在枪械改装「🛠 连杀技能」中启用或停用）'); return; }
       id = p.streaksReady[0];
     }
     if (!p.streaksReady.includes(id)) return;
@@ -3960,6 +4040,13 @@ const Game = G.Game = {
       G.UI.toast('🛰 反侦察机已上线：干扰敌方无人机侦察 15 秒'); if (G.UI.banner) G.UI.banner('反无人机已启动', '干扰敌方侦察 15 秒', 2600); sfx('counteruav'); _ac();
     } else if (id === 'sentry') {
       this.spawnTurret(p); G.UI.toast('🔫 哨戒机枪已部署！自动扫射 18 秒'); if (G.UI.banner) G.UI.banner('哨戒机枪已启动', '自动扫射 18 秒', 2600); sfx('turret'); _ac();
+    } else if (id === 'flamer') {
+      // 第 142 批：五连杀特殊武器 —— 重型喷火器
+      this.spawnFlamer(p); G.UI.toast('🔥 重型喷火器已部署！扇形烈焰持续灼烧 12 秒'); if (G.UI.banner) G.UI.banner('重型喷火器已启动', '扇形烈焰持续灼烧 12 秒', 2600); sfx('flamer'); _ac();
+    } else if (id === 'laser') {
+      // 第 142 批：七连杀特殊武器 —— 天基激光炮
+      if (!this.callLaser(p)) { p.streaksReady.push(id); this.skillLockUntil = 0; this.globalSkillUntil = 0; if (!silent) G.UI.toast('当前没有可打击的敌人目标'); return; }
+      G.UI.toast('🎯 天基激光炮已锁定目标！轨道光柱轰击敌方阵地'); if (G.UI.banner) G.UI.banner('天基激光炮已启动', '轨道光柱轰击敌方阵地', 2600); sfx('laser'); _ac();
     } else if (id === 'heli') {
       this.spawnHeli(); G.UI.toast('🚁 空中直升机支援已抵达！自动巡猎 15 秒'); if (G.UI.banner) G.UI.banner('武装直升机支援已启动', '自动巡猎 15 秒', 2600); sfx('heli'); _ac();
     } else if (id === 'emp') {
@@ -3974,6 +4061,72 @@ const Game = G.Game = {
       G.UI.toast('✹ 炮火支援已呼叫！8 发炮弹覆盖多名敌人'); if (G.UI.banner) G.UI.banner('炮火支援已启动', '8 发炮弹覆盖敌人', 2600); sfx('arty'); _ac();
     } else if (id === 'airstrike') {
       this.callAirstrike(p); G.UI.toast('✈ 战机空袭已呼叫！三机编队投下 12 枚航弹'); if (G.UI.banner) G.UI.banner('战机空袭已启动', '三机编队投下 12 枚航弹', 2600); sfx('jet'); _ac();
+    }
+  },
+  /* 第 142 批：七连杀特殊武器 —— 天基激光炮（锁定最近敌人位置，降下轨道光柱造成范围爆炸伤害） */
+  callLaser(owner) {
+    const isP = !!owner.isPlayer;
+    const tg = this.actors.filter(a => a.alive && this.isEnemy(owner, a))
+      .sort((a, b) => dist2(a.pos.x, a.pos.z, owner.pos.x, owner.pos.z) - dist2(b.pos.x, b.pos.z, owner.pos.x, owner.pos.z)).slice(0, isP ? 3 : 2);
+    if (!tg.length) return false;
+    if (!this.lasers) this.lasers = [];
+    const col = isP ? 0x8fe8ff : 0xff8a6a;
+    tg.forEach((t, i) => {
+      const x = t.pos.x, z = t.pos.z;
+      const ring = new THREE.Mesh(new THREE.RingGeometry(2.4, 2.9, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.16, z); this.fxGroup.add(ring);
+      const dot = new THREE.Mesh(new THREE.CircleGeometry(0.9, 24), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
+      dot.rotation.x = -Math.PI / 2; dot.position.set(x, 0.15, z); this.fxGroup.add(dot);
+      this.lasers.push({ x, z, owner, t: 0.9 + i * 0.6, beamT: -1, fired: false, ring, dot, beam: null, core: null, col, rad: 5.2 });
+    });
+    return true;
+  },
+  updateLasers(dt) {
+    const ls = this.lasers; if (!ls || !ls.length) return;
+    for (let i = ls.length - 1; i >= 0; i--) {
+      const L = ls[i], o = L.owner;
+      if (!L.fired) {
+        L.t -= dt;
+        const k = Math.max(0.02, Math.min(1, L.t / 1.0));
+        if (L.ring) { L.ring.scale.setScalar(0.55 + 0.45 * k + 0.08 * Math.sin(this.time * 18 + i)); L.ring.material.opacity = 0.55 + 0.35 * Math.abs(Math.sin(this.time * 10)); }
+        if (L.dot) L.dot.material.opacity = 0.22 + 0.35 * k;
+        if (L.t <= 0) {
+          L.fired = true; L.beamT = 0;
+          if (L.ring) { this.fxGroup.remove(L.ring); L.ring = null; }
+          if (L.dot) { this.fxGroup.remove(L.dot); L.dot = null; }
+          const h = 46;
+          const beam = new THREE.Mesh(UNIT_CYL, new THREE.MeshBasicMaterial({ color: L.col, transparent: true, opacity: 0.85, depthWrite: false }));
+          beam.position.set(L.x, h / 2, L.z); beam.scale.set(1.6, h, 1.6); this.fxGroup.add(beam); L.beam = beam;
+          const core = new THREE.Mesh(UNIT_CYL, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false }));
+          core.position.set(L.x, h / 2, L.z); core.scale.set(0.5, h, 0.5); this.fxGroup.add(core); L.core = core;
+          FX.flash(L.x, 1.2, L.z, 16, 0.35);
+          FX.burst(L.x, 0.8, L.z, 26, L.col, 10, 0.08, 0.5, { up: 1.2 });
+          FX.burst(L.x, 0.6, L.z, 12, 0xffe08a, 6, 0.1, 0.45, { up: 0.9 });
+          let hit = 0;
+          for (const a of this.actors) {
+            if (!a.alive || !o || !this.isEnemy(o, a)) continue;
+            const dd = dist2(a.pos.x, a.pos.z, L.x, L.z);
+            if (dd > L.rad) continue;
+            const dm = ((o.isPlayer ? 115 : 55) * (1 - 0.5 * dd / L.rad)) * (o.isBot ? clamp(o.skill ? o.skill.dmg : 1, 0.5, 1) : 1);
+            a.takeDamage(dm, o, { weapon: 'streak_laser', head: false, explosive: true });
+            FX.burst(a.pos.x, a.pos.y + 1.1, a.pos.z, 6, 0xffe08a, 4, 0.08, 0.4, { up: 1.0 });
+            hit++;
+          }
+          if (this.player && dist2(this.player.pos.x, this.player.pos.z, L.x, L.z) < 45) sfx('laserBeam');   // 第 142 批：天基激光炮专属命中音
+          if (o && o.isPlayer) G.UI.toast('🎯 天基激光炮命中 ' + hit + ' 名敌人');
+        }
+      } else {
+        L.beamT += dt;
+        const p = Math.min(1, L.beamT / 0.5);
+        if (L.beam) { L.beam.scale.x = L.beam.scale.z = 1.6 * (1 - p * 0.85); L.beam.material.opacity = 0.9 * (1 - p); }
+        if (L.core) { L.core.scale.x = L.core.scale.z = 0.5 * (1 - p * 0.9); L.core.material.opacity = 0.95 * (1 - p); }
+        if (p >= 1) {
+          if (L.beam) this.fxGroup.remove(L.beam);
+          if (L.core) this.fxGroup.remove(L.core);
+          ls.splice(i, 1);
+          if (o && o.isPlayer) G.UI.toast('天基激光炮打击结束');
+        }
+      }
     }
   },
   /* 第 121 批：玩家/人机通用 —— 炮火支援（对最多 4/3 名最近敌人各落 2 发炮弹） */

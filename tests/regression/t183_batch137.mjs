@@ -11,8 +11,9 @@ const HTML = fs.readFileSync(FILE, 'utf8');
 let pass = 0, fail = 0;
 const chk = (n, ok, info) => { console.log((ok ? '  PASS ' : '  FAIL ') + n + (ok ? '' : ' :: ' + JSON.stringify(info === undefined ? null : info).slice(0, 1400))); if (ok) pass++; else fail++; };
 chk('源码：9 连杀各自独立部署音效 + 独立语音 streak_* + 专属开火/落点音效存在',
-  ['sonar', 'counteruav', 'turret', 'heli', 'emp', 'drones', 'mortar', 'arty', 'jet'].every(n => new RegExp("sfx\\('" + n + "'\\)").test(HTML)) &&
-  ['streak_uav', 'streak_counteruav', 'streak_sentry', 'streak_heli', 'streak_emp', 'streak_drones', 'streak_mortar', 'streak_arty', 'streak_airstrike'].every(k => new RegExp(k + ": \\{").test(HTML)) &&
+  ['sonar', 'counteruav', 'turret', 'heli', 'emp', 'drones', 'mortar', 'arty', 'jet', 'flamer', 'laser'].every(n => new RegExp("sfx\\('" + n + "'\\)").test(HTML)) &&
+  ['streak_uav', 'streak_counteruav', 'streak_sentry', 'streak_heli', 'streak_emp', 'streak_drones', 'streak_mortar', 'streak_arty', 'streak_airstrike', 'streak_flamer', 'streak_laser'].every(k => new RegExp(k + ": \\{").test(HTML)) &&
+  /case 'flamer':/.test(HTML) && /case 'flamerFire':/.test(HTML) && /case 'laser':/.test(HTML) && /case 'laserBeam':/.test(HTML) &&
   /case 'counteruav':/.test(HTML) && /case 'sentryFire':/.test(HTML) && /case 'heliGun':/.test(HTML) && /case 'droneZap':/.test(HTML) &&
   /case 'mortarBoom':/.test(HTML) && /case 'artyBoom':/.test(HTML) && /case 'airstrikeBoom':/.test(HTML) &&
   /sfx\('sentryFire'\)/.test(HTML) && /sfx\('heliGun'\)/.test(HTML) && /sfx\('droneZap'\)/.test(HTML) && /sfx\('counteruav'\)/.test(HTML));
@@ -34,7 +35,7 @@ async function run(tag, cfg) {
       const oldS = window.sfx, oldV = G.voiceSay;
       window.sfx = (n, o) => { rec.push(n); };
       G.voiceSay = (v, k, d) => { vr.push(k); };
-      const EXPECT = { uav: 'sonar', counteruav: 'counteruav', sentry: 'turret', heli: 'heli', emp: 'emp', drones: 'drones', mortar: 'mortar', arty: 'arty', airstrike: 'jet' };
+      const EXPECT = { uav: 'sonar', counteruav: 'counteruav', sentry: 'turret', heli: 'heli', emp: 'emp', drones: 'drones', mortar: 'mortar', arty: 'arty', airstrike: 'jet', flamer: 'flamer', laser: 'laser' };
       out.items = {};
       for (const s of STREAKS) {
         rec.length = 0; vr.length = 0;
@@ -44,7 +45,7 @@ async function run(tag, cfg) {
         g.useStreak(true);
         out.items[s.id] = { sfx: rec.slice(), voice: vr.slice(), used: !p.streaksReady.includes(s.id), expect: EXPECT[s.id] };
         // 清掉残留的支援物，避免影响下一个技能
-        g.turrets = []; g.helis = []; g.drones = []; g.jets = []; g.artillery = [];
+        g.turrets = []; g.helis = []; g.drones = []; g.jets = []; g.artillery = []; g.flamers = []; g.lasers = [];
       }
       out.ids = STREAKS.map(s => s.id);
       out.n = STREAKS.length;
@@ -57,21 +58,21 @@ async function run(tag, cfg) {
       window.sfx = oldS; G.voiceSay = oldV;
       // 音效合成器真跑一遍全部新 case 不报错
       out.casesRun = [];
-      for (const nm of ['sonar', 'counteruav', 'turret', 'heli', 'emp', 'drones', 'mortar', 'arty', 'jet', 'sentryFire', 'heliGun', 'droneZap', 'mortarBoom', 'artyBoom', 'airstrikeBoom']) {
+      for (const nm of ['sonar', 'counteruav', 'turret', 'heli', 'emp', 'drones', 'mortar', 'arty', 'jet', 'sentryFire', 'heliGun', 'droneZap', 'mortarBoom', 'artyBoom', 'airstrikeBoom', 'flamer', 'flamerFire', 'laser', 'laserBeam']) {
         try { oldS(nm); out.casesRun.push(nm); } catch (e) { out.err = String(e); }
       }
       return JSON.parse(JSON.stringify(out));
     })()`);
-    chk(tag + ' 连杀技能总数 9（uav/counteruav/sentry/heli/emp/drones/mortar/arty/airstrike）', R.n === 9 && R.ids.length === 9, { n: R.n, ids: R.ids });
+    chk(tag + ' 连杀技能总数 11（新增 flamer / laser）', R.n === 11 && R.ids.length === 11 && R.ids.includes('flamer') && R.ids.includes('laser'), { n: R.n, ids: R.ids });
     const missing = [];
     for (const id of R.ids) { const it = R.items[id]; if (!it || !it.used || it.sfx.indexOf(it.expect) < 0 || it.voice.indexOf('streak_' + id) < 0) missing.push({ id, it }); }
-    chk(tag + ' 9 种连杀释放后各自播放独立部署音效 + 独立语音播报 streak_<id>', missing.length === 0, missing);
+    chk(tag + ' 11 种连杀释放后各自播放独立部署音效 + 独立语音播报 streak_<id>', missing.length === 0, missing);
     const depSfx = R.ids.map(id => R.items[id].expect), vlines = R.ids.map(id => R.items[id].voice[0]);
-    chk(tag + ' 9 种部署音效互不相同、9 条语音播报互不相同', new Set(depSfx).size === 9 && new Set(vlines).size === 9, { depSfx, vlines });
+    chk(tag + ' 11 种部署音效互不相同、11 条语音播报互不相同', new Set(depSfx).size === 11 && new Set(vlines).size === 11, { depSfx, vlines });
     chk(tag + ' 三种炮击落点爆炸音互不相同且不同于普通爆炸 boom',
       (R.boom['streak_arty'] || []).includes('artyBoom') && (R.boom['streak_mortar'] || []).includes('mortarBoom') && (R.boom['streak_airstrike'] || []).includes('airstrikeBoom') &&
       (R.boom['rpg7'] || []).includes('boom') && !(R.boom['rpg7'] || []).includes('artyBoom'), R.boom);
-    chk(tag + ' 新音效合成 case 全部可播放无报错（含 3 种专属开火音与 3 种落点爆炸音）', R.casesRun.length === 15 && !R.err, { n: R.casesRun && R.casesRun.length, err: R.err });
+    chk(tag + ' 新音效合成 case 全部可播放无报错（含专属开火音、落点爆炸音、重型喷火器 / 天基激光炮音）', R.casesRun.length === 19 && !R.err, { n: R.casesRun && R.casesRun.length, err: R.err });
     chk(tag + ' 全程无脚本错误', b.errors.length === 0, b.errors.slice(0, 3));
   } finally { await b.close(); }
 }

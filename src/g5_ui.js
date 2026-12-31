@@ -1465,6 +1465,23 @@ const UI = G.UI = {
     } else if (act === 'pickCat') { this.loadoutCat = val || 'all'; this.keepScroll(() => this.openLoadout()); }
     else if (act === 'boardTab') { this.boardTab = parseInt(val, 10) || 0; this.keepScroll(() => this.openBoards(this.boardTab)); }
     else if (act === 'gsSlot') { this.gsSlot = val || 'optic'; this.keepScroll(() => this.openGunsmith(this.gsWid)); }
+    else if (act === 'gsStreakToggle') {
+      // 第 142 批：枪械改装「🛠 连杀技能」分类 —— 启用 / 停用连杀技能（按配装组保存）
+      if (!S.loadout || !STREAKS.some(sk => sk.id === val)) return;
+      const cur = G.equippedStreaks(S).slice();
+      const i = cur.indexOf(val);
+      if (i >= 0) cur.splice(i, 1); else cur.push(val);
+      S.loadout.streaks = STREAKS.map(sk => sk.id).filter(id => cur.indexOf(id) >= 0);
+      G.persist(); sfx('ui');
+      this.keepScroll(() => this.openGunsmith(this.gsWid));
+    }
+    else if (act === 'gsStreakAll') {
+      if (!S.loadout) return;
+      S.loadout.streaks = STREAKS.map(sk => sk.id);
+      G.persist(); sfx('ui');
+      this.toast('✓ 已启用全部 ' + STREAKS.length + ' 种连杀技能');
+      this.keepScroll(() => this.openGunsmith(this.gsWid));
+    }
     else if (act === 'gsMore') { this.gsLimit = (this.gsLimit || 90) + 120; this.keepScroll(() => this.openGunsmith(this.gsWid)); }
     else if (act === 'gsScroll') {
       const strip = document.querySelector('#modalBody .gsChips[data-gsstrip="' + (el.dataset.slot || '') + '"]');
@@ -2161,28 +2178,46 @@ const UI = G.UI = {
     //   分类 = 六大配件类型（瞄准镜/枪口/枪管/握把/弹夹/枪托）+ 第 7 类「🎨 枪械皮肤」（皮肤板块并入枪械改装，不再提供选枪板块）
     const slots = G.GS_SLOTS, skillGroups = G.GS_SKILL_GROUPS || [];
     const isSkillSlotId = id => skillGroups.some(g => g.id === id);
-    if (w.melee) this.gsSlot = 'skins';   // 近战武器只保留皮肤分类，不显示配件 / 技能属性对比
-    if (!this.gsSlot || (this.gsSlot !== 'skins' && !isSkillSlotId(this.gsSlot) && !slots.some(sl => sl.id === this.gsSlot))) this.gsSlot = slots[0].id;
+    // 第 142 批：新增末尾分类「🛠 连杀技能」（跨武器通用，按配装组保存；近战武器也保留该分类）
+    if (w.melee && this.gsSlot !== 'streaks') this.gsSlot = 'skins';   // 近战武器只保留皮肤分类（以及连杀技能分类），不显示配件 / 技能属性对比
+    if (!this.gsSlot || (this.gsSlot !== 'skins' && this.gsSlot !== 'streaks' && !isSkillSlotId(this.gsSlot) && !slots.some(sl => sl.id === this.gsSlot))) this.gsSlot = slots[0].id;
     const _newGsKey = wid + '|' + this.gsSlot + '|' + (this.gsSlot === 'skins' ? (this.skinTag || '全部') : '');
     const _sameGsView = _prevGsKey === _newGsKey;
+    const isStreakTab = this.gsSlot === 'streaks';
     const isSkinTab = this.gsSlot === 'skins';
-    const isSkillTab = !isSkinTab && isSkillSlotId(this.gsSlot);
-    const curSlot = isSkinTab ? null : (isSkillTab ? (skillGroups.find(g => g.id === this.gsSlot) || skillGroups[0]) : (slots.find(sl => sl.id === this.gsSlot) || slots[0]));
+    const isSkillTab = !isSkinTab && !isStreakTab && isSkillSlotId(this.gsSlot);
+    const curSlot = (isSkinTab || isStreakTab) ? null : (isSkillTab ? (skillGroups.find(g => g.id === this.gsSlot) || skillGroups[0]) : (slots.find(sl => sl.id === this.gsSlot) || slots[0]));
     const curVal = curSlot ? (isSkillTab ? (cfg[curSlot.id] || '') : (curSlot.id === 'optic' ? cfg.optic : cfg[curSlot.id])) : '';
     const eq = (S.skins && S.skins[wid]) || null;
     const eqSk = (eq && G.GUN_SKIN_MAP[eq]) ? G.GUN_SKIN_MAP[eq] : null;
     const skinStateTxt = eqSk ? (eqSk.name + '（' + eqSk.tag + ' · ' + eqSk.rarity + (eqSk.anime ? ' · ✦ 二次元' : '') + (eqSk.dyn ? ' · ⚡ 动态' : '') + '）') : '原厂涂装（未装备）';
+    const _selStreaks = G.equippedStreaks ? G.equippedStreaks(S) : STREAKS.map(sk => sk.id);
+    const _selStreakN = _selStreaks.length;
     const slotTabs = `<div class="catTabs gsSlotTabs">${slots.map(sl => {
       const sel = sl.id === 'optic' ? cfg.optic : cfg[sl.id];
       return `<button class="catTab gsSlotTab${curSlot && curSlot.id === sl.id ? ' on' : ''}" data-act="gsSlot" data-val="${sl.id}" title="${sl.icon} ${sl.name} · 当前：${escapeHtml(slotName(sl.id, sel))}">${sl.icon} ${sl.name}<i>${escapeHtml(slotName(sl.id, sel))}</i></button>`;
     }).join('')}${skillGroups.map(sg => {
       const sel = cfg[sg.id] || '';
       return `<button class="catTab gsSlotTab gsSkillTab ${sg.cls}${this.gsSlot === sg.id ? ' on' : ''}" data-act="gsSlot" data-val="${sg.id}" title="${sg.icon} ${sg.name} · 当前：${escapeHtml(slotName(sg.id, sel))}">${sg.icon} ${sg.name}<i>${escapeHtml(slotName(sg.id, sel))}</i></button>`;
-    }).join('')}<button class="catTab gsSlotTab gsSkinTab${isSkinTab ? ' on' : ''}" data-act="gsSlot" data-val="skins" title="🎨 枪械皮肤 · 当前：${escapeHtml(eqSk ? eqSk.name : '原厂')}">🎨 枪械皮肤<i>${escapeHtml(eqSk ? eqSk.name : '原厂')}</i></button></div>`;
+    }).join('')}<button class="catTab gsSlotTab gsSkinTab${isSkinTab ? ' on' : ''}" data-act="gsSlot" data-val="skins" title="🎨 枪械皮肤 · 当前：${escapeHtml(eqSk ? eqSk.name : '原厂')}">🎨 枪械皮肤<i>${escapeHtml(eqSk ? eqSk.name : '原厂')}</i></button><button class="catTab gsSlotTab gsStreakTab${isStreakTab ? ' on' : ''}" data-act="gsSlot" data-val="streaks" title="🛠 连杀技能 · 当前：已启用 ${_selStreakN} / ${STREAKS.length}">🛠 连杀技能<i>${_selStreakN}/${STREAKS.length}</i></button></div>`;
     const summary = atts.length ? atts.map(id => (G.GS_ATTS[id] || {}).short).filter(Boolean).join(' · ') : '原厂无配件';
     const skillSummary = skillGroups.map(g => { const nm = slotName(g.id, cfg[g.id]); return nm === '未装备' ? null : nm; }).filter(Boolean).join(' · ');
     let leftHtml = '';
-    if (isSkinTab) {
+    if (isStreakTab) {
+      // 第 142 批：最后一个分类「🛠 连杀技能」—— 玩家自行启用 / 停用每种连杀技能（按配装组保存）
+      const selIds = G.equippedStreaks(S);
+      const streakList = `<div class="gsGuns gsOptList" data-gsslot="streaks">${STREAKS.map(sk => {
+        const on = selIds.indexOf(sk.id) >= 0;
+        return `<button class="catTab gsOptBtn gsStreakOpt${on ? ' on' : ''}" data-act="gsStreakToggle" data-val="${sk.id}" title="${escapeHtml(sk.name)} · ${sk.kills} 连杀解锁 · 按 ${sk.key} 使用"><b>${sk.icon} ${escapeHtml(sk.name)}${on ? ' ✓' : ''}</b><i>${sk.kills} 连杀 · ${sk.key} 键 · ${escapeHtml(sk.desc || '')}</i></button>`;
+      }).join('')}</div>`;
+      leftHtml = `
+          <div class="gsColT">🛠 连杀技能 <i>当前配装组：${escapeHtml((S.loadout && S.loadout.name) || '当前')} · 已启用 ${selIds.length} / ${STREAKS.length} 种 · 点下面技能卡片自行启用 / 停用</i></div>
+          ${slotTabs}
+          <div class="gsSkinOps"><span>已启用 <b>${selIds.length} / ${STREAKS.length}</b> · 5 连杀：哨戒机枪 / 重型喷火器 · 7 连杀：空中直升机 / 天基激光炮</span><button class="btn ghost" data-act="gsStreakAll">✓ 全部启用</button></div>
+          <div class="secTitle gsSecTitle" style="margin-top:6px">🛠 连杀技能 · 已启用 ${selIds.length} 种<span class="gsHint">点下面卡片启用 / 停用</span></div>
+          ${streakList}
+          <div class="miniNote" style="margin-top:6px">只有启用的连杀技能会在达到对应连杀数后就绪并显示提示；停用后不再就绪。选择按配装组（突击组 / 爆破组 / 狙击组 / 火力组）分别保存，切换配装组后生效；对局内按 F1 / F2 / F3（触屏点按钮）释放。人机连杀不受影响，仍从随机池抽取。</div>`;
+    } else if (isSkinTab) {
       const tags = G.SKIN_TAGS || ['全部'];
       const tag = (this.skinTag && tags.indexOf(this.skinTag) >= 0) ? this.skinTag : '全部';
       const tagHit = (sk, t) => t === '全部' || (t === '动态' ? !!sk.dyn : sk.tag === t);
@@ -2229,15 +2264,20 @@ const UI = G.UI = {
           ${optList}
           ${statsHtml}`;
     }
-    const rightHeadSpan = isSkinTab
-      ? `<span>当前皮肤：${escapeHtml(skinStateTxt)} · 左栏点选皮肤卡片立即生效（右侧 360° 预览仅展示枪械模型与配件）</span>`
-      : `<span>当前方案：${escapeHtml(summary)} · 瞄具：${escapeHtml(OPTICS[cfg.optic] ? OPTICS[cfg.optic].name : '机瞄')} · 技能：${escapeHtml(skillSummary || '未装备')}</span>`;
-    const headOps = isSkinTab ? '' : `<div class="gsHeadOps"><button class="btn ghost" data-act="gsRandom">🎲 随机改装</button><button class="btn ghost" data-act="gsReset">↺ 恢复原厂</button></div>`;
-    const rightTip = isSkinTab
-      ? `🎨 <b>枪械皮肤</b>：在左侧筛选标签并点选皮肤卡片即可立即装备 / 更换，配置写入存档，进入战斗后第一人称、第三人称持枪与掉落武器同步生效；未解锁皮肤可通过军衔晋升 / 军需箱 / 抽奖 / 赛季通行证获得。`
-      : (isSkillTab
-        ? `✨ <b>技能改装</b>：左栏蓝色 / 绿色 / 红色三个技能分类，每个分类可以装备对应颜色技能 1 个（每把枪独立保存）；点选技能卡片立即生效并写入存档，进入战斗 / 切枪 / 复活后自动生效。`
-        : `🔧 <b>配件选择</b>：左栏点选配件类型（瞄准镜 / 枪口 / 枪管 / 握把 / 弹夹 / 枪托），下方列表点选具体配件立即生效，右侧 360° 模型预览同步更新；左栏顶部还有「🎨 枪械皮肤」和蓝 / 绿 / 红三个技能分类，配件、皮肤、技能已合并在同一板块。`);
+    const _selStreakNames = STREAKS.filter(sk => _selStreaks.indexOf(sk.id) >= 0).map(sk => sk.name).join(' / ');
+    const rightHeadSpan = isStreakTab
+      ? `<span>已启用连杀技能：${escapeHtml(_selStreakNames || '无（全部停用）')} · 按配装组保存 · 进入战斗达到连杀数自动就绪</span>`
+      : (isSkinTab
+        ? `<span>当前皮肤：${escapeHtml(skinStateTxt)} · 左栏点选皮肤卡片立即生效（右侧 360° 预览仅展示枪械模型与配件）</span>`
+        : `<span>当前方案：${escapeHtml(summary)} · 瞄具：${escapeHtml(OPTICS[cfg.optic] ? OPTICS[cfg.optic].name : '机瞄')} · 技能：${escapeHtml(skillSummary || '未装备')}</span>`);
+    const headOps = (isSkinTab || isStreakTab) ? '' : `<div class="gsHeadOps"><button class="btn ghost" data-act="gsRandom">🎲 随机改装</button><button class="btn ghost" data-act="gsReset">↺ 恢复原厂</button></div>`;
+    const rightTip = isStreakTab
+      ? `🛠 <b>连杀技能</b>：左栏「🛠 连杀技能」分类可以自行启用 / 停用每种连杀技能（5 连杀新增「🔥 重型喷火器」、7 连杀新增「🎯 天基激光炮」）；点击卡片立即切换并写入存档，启用的技能达到对应连杀数后自动就绪，停用后不再就绪也不提示；按配装组分别保存。`
+      : (isSkinTab
+        ? `🎨 <b>枪械皮肤</b>：在左侧筛选标签并点选皮肤卡片即可立即装备 / 更换，配置写入存档，进入战斗后第一人称、第三人称持枪与掉落武器同步生效；未解锁皮肤可通过军衔晋升 / 军需箱 / 抽奖 / 赛季通行证获得。`
+        : (isSkillTab
+          ? `✨ <b>技能改装</b>：左栏蓝色 / 绿色 / 红色三个技能分类，每个分类可以装备对应颜色技能 1 个（每把枪独立保存）；点选技能卡片立即生效并写入存档，进入战斗 / 切枪 / 复活后自动生效。`
+          : `🔧 <b>配件选择</b>：左栏点选配件类型（瞄准镜 / 枪口 / 枪管 / 握把 / 弹夹 / 枪托），下方列表点选具体配件立即生效，右侧 360° 模型预览同步更新；左栏顶部还有「🎨 枪械皮肤」、蓝 / 绿 / 红三个技能分类，以及最后的「🛠 连杀技能」分类（自行启用 / 停用连杀奖励）。`));
     // 横向长条弹窗：左栏 = 配件 / 皮肤分类（标签 + 列表 + 属性对比）；右栏 = 模型预览保持不动 + 枪械信息/随机/恢复原厂
     const body = `
       <div class="gsWrapH">
@@ -2259,7 +2299,7 @@ const UI = G.UI = {
           <div class="gsAttTip">${rightTip}</div>
         </div>
       </div>
-      <div class="miniNote" style="margin-top:10px">🔧 <b style="color:var(--or2)">枪械改装（已并入背包 · 配件 + 皮肤合并）</b> —— 当前枪械六大槽位自由搭配：<b>瞄准镜 / 枪口 / 枪管 / 握把 / 弹夹 / 枪托</b>，并在同一界面的第 7 个分类「<b style="color:var(--or2)">🎨 枪械皮肤</b>」为每把枪单独选择皮肤，另有 <b style="color:#4da3ff">蓝</b> / <b style="color:#4fd67a">绿</b> / <b style="color:#ff5a5a">红</b> 三个技能分类（每色可装备 1 个技能）；配件与皮肤加成立即写入存档、<b>下次进入战斗 / 复活换组时生效</b>。军备竞赛统一规则下自动停用全部改装，其他角色每局仍随机配枪、配件与瞄具。背包每把武器下方的「🔧 改装」按钮都会直接打开本界面；关闭改装界面会自动回到原背包界面和原浏览位置。<br>提示：高倍瞄准镜（3x / 5x / 6x / 高倍狙击镜 / ACOG）采用真实镜筒、物镜喇叭口、目镜、调节塔与双镜环支架模型；安装消音器 / 补偿器 / 长枪管 / 扩容弹夹 / 战术枪托后，枪械模型外观同步变化。切枪、掉落武器与阵亡后恢复自有武器时都保留这里的配件与皮肤配置。</div>`;
+      <div class="miniNote" style="margin-top:10px">🔧 <b style="color:var(--or2)">枪械改装（已并入背包 · 配件 + 皮肤合并）</b> —— 当前枪械六大槽位自由搭配：<b>瞄准镜 / 枪口 / 枪管 / 握把 / 弹夹 / 枪托</b>，并在同一界面的第 7 个分类「<b style="color:var(--or2)">🎨 枪械皮肤</b>」为每把枪单独选择皮肤，另有 <b style="color:#4da3ff">蓝</b> / <b style="color:#4fd67a">绿</b> / <b style="color:#ff5a5a">红</b> 三个技能分类（每色可装备 1 个技能），最后一个分类「<b style="color:var(--or2)">🛠 连杀技能</b>」可自行启用 / 停用每一种连杀奖励（5 连杀重型喷火器、7 连杀天基激光炮等，按配装组保存）；配件与皮肤加成立即写入存档、<b>下次进入战斗 / 复活换组时生效</b>。军备竞赛统一规则下自动停用全部改装，其他角色每局仍随机配枪、配件与瞄具。背包每把武器下方的「🔧 改装」按钮都会直接打开本界面；关闭改装界面会自动回到原背包界面和原浏览位置。<br>提示：高倍瞄准镜（3x / 5x / 6x / 高倍狙击镜 / ACOG）采用真实镜筒、物镜喇叭口、目镜、调节塔与双镜环支架模型；安装消音器 / 补偿器 / 长枪管 / 扩容弹夹 / 战术枪托后，枪械模型外观同步变化。切枪、掉落武器与阵亡后恢复自有武器时都保留这里的配件与皮肤配置。</div>`;
     const _fromBag = !!this._gsReturnToLoadout;
     const _gsSub = `${w.name} · 配件改装 + 枪械皮肤合并 · 360° 模型预览 · 配置永久保存${_fromBag ? ' · 关闭后返回背包' : ''}`;
     this.openModal('枪械改装 · 军械工坊', _gsSub, body, [{ label: _fromBag ? '← 返回背包' : '完成', fn: () => this.closeModal() }]);
@@ -4328,7 +4368,7 @@ const UI = G.UI = {
         const _useTxt = Game.isTouch ? '点击释放' : ('按' + ((sk && sk.key) || 'E') + ' 使用');   // 第 140 批：触屏提示改为点击释放
         tip = (sk ? sk.icon + ' ' + sk.name : '技能') + ' 就绪 · ' + _useTxt + (p.streaksReady.length > 1 ? '（共 ' + p.streaksReady.length + ' 个）' : '');
       } else {
-        const nextSk = STREAKS.find(s => s.kills > p.streak);
+        const nextSk = STREAKS.find(s => s.kills > p.streak && (!G.streakSelected || G.streakSelected(s.id))) || STREAKS.find(s => s.kills > p.streak);
         tip = nextSk ? '还差 ' + (nextSk.kills - p.streak) + ' 杀解锁「' + nextSk.name + '」' : '全部已解锁';
       }
       // 第 78 批：连杀解锁提示不再常驻 —— 平时隐藏，只在「连杀进度变化（还差 N 杀）/ 奖励就绪 / 禁用提示」时弹出 5 秒后自动淡出

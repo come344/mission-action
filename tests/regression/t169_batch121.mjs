@@ -139,12 +139,13 @@ async function run(tag, cfg) {
       return out;
     })())`));
 
-    chk(tag + ' 连杀表 9 技能齐全（3/3/5/7/9/11/13/15/17 杀；F1/F2/F3 分类）',
-      A.streaks.length === 9 && A.streaks.map(s => s.id).join(',') === 'uav,counteruav,sentry,heli,emp,drones,mortar,arty,airstrike'
+    chk(tag + ' 连杀表 11 技能齐全（3/3/5/5/7/7/9/11/13/15/17 杀；F1/F2/F3 分类；第 142 批追加 flamer / laser）',
+      A.streaks.length === 11 && A.streaks.map(s => s.id).join(',') === 'uav,counteruav,sentry,heli,emp,drones,mortar,arty,airstrike,flamer,laser'
       && A.streaks[4].k === 9 && A.streaks[4].key === 'F1' && A.streaks[5].k === 11 && A.streaks[5].key === 'F2'
-      && A.streaks[6].k === 13 && A.streaks[7].k === 15 && A.streaks[8].k === 17 && A.streaks[6].key === 'F3' && A.streaks[7].key === 'F3' && A.streaks[8].key === 'F3', A.streaks);
+      && A.streaks[6].k === 13 && A.streaks[7].k === 15 && A.streaks[8].k === 17 && A.streaks[6].key === 'F3' && A.streaks[7].key === 'F3' && A.streaks[8].key === 'F3'
+      && A.streaks[9].id === 'flamer' && A.streaks[9].k === 5 && A.streaks[9].key === 'F2' && A.streaks[10].id === 'laser' && A.streaks[10].k === 7 && A.streaks[10].key === 'F3', A.streaks);
     chk(tag + ' 新增 5 技能按连杀门槛解锁：9 电磁脉冲 / 11 蜂群无人机 / 13 迫击炮 / 15 炮火 / 17 空袭',
-      A.ready.r8.join(',') === 'uav,counteruav,sentry,heli' && A.ready.r9.includes('emp') && !A.ready.r9.includes('drones')
+      A.ready.r8.join(',') === 'uav,counteruav,sentry,flamer,heli,laser' && A.ready.r9.includes('emp') && !A.ready.r9.includes('drones')
       && A.ready.r11.includes('drones') && A.ready.r13.includes('mortar') && A.ready.r15.includes('arty') && A.ready.r17.includes('airstrike'), A.ready);
     chk(tag + ' 电磁脉冲（F1）：致盲+伤害 16m 内敌人、标记全场 10 秒，释放后进入 5 秒个人冷却与 2.5 秒全局锁',
       A.emp.rings >= 1 && A.emp.scanT > 9 && A.emp.blind > 1.5 && A.emp.hpLost > 20 && Math.abs(A.emp.lock - 5) < 0.1 && Math.abs(A.emp.glock - 2.5) < 0.1 && A.emp.ready.length === 0 && /电磁脉冲/.test(A.emp.banner), A.emp);

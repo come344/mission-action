@@ -1835,7 +1835,10 @@ const STREAKS = [
   { id: 'drones',     name: '蜂群无人机',      icon: '✦', kills: 11, key: 'F2', desc: '释放 6 架追踪无人机，自动电击附近敌人 8 秒' },
   { id: 'mortar',     name: '迫击炮齐射',      icon: '▲', kills: 13, key: 'F3', desc: '对敌人聚集处进行 10 发迫击炮齐射' },
   { id: 'arty',       name: '炮火支援',        icon: '✹', kills: 15, key: 'F3', desc: '对多名敌人所在位置进行 8 发炮火覆盖' },
-  { id: 'airstrike',  name: '战机空袭',        icon: '✈', kills: 17, key: 'F3', desc: '三架战机编队掠场，投下 12 枚航弹' }
+  { id: 'airstrike',  name: '战机空袭',        icon: '✈', kills: 17, key: 'F3', desc: '三架战机编队掠场，投下 12 枚航弹' },
+  // 第 142 批：五连杀 / 七连杀各新增一种特殊武器类连杀技能（重型喷火器 / 天基激光炮）
+  { id: 'flamer',     name: '重型喷火器',      icon: '🔥', kills: 5,  key: 'F2', desc: '部署重型喷火器，向前方扇形喷射烈焰持续灼烧敌人 12 秒' },
+  { id: 'laser',      name: '天基激光炮',      icon: '🎯', kills: 7,  key: 'F3', desc: '呼叫轨道激光炮，对最多 3 名敌人所在位置降下光柱造成范围爆炸伤害' }
 ];
 G.STREAKS = STREAKS;
 /* 第 121 批：人机连杀奖励随机池（人机达成连杀后从该池随机抽取） */
@@ -3978,6 +3981,9 @@ function normalizeLoadouts(s) {
         out.optic = (!src.optic || src.optic === 'auto' || OPTICS[src.optic]) ? (src.optic || 'auto') : fb.optic;
         out.card = CARDS.some(c => c.id === src.card) ? src.card : fb.card;
         ['perk1', 'perk2', 'perk3', 'perk4'].forEach(k => { out[k] = PERKS.some(p => p.id === src[k]) ? src[k] : fb[k]; });
+        // 第 142 批：连杀技能启用选择（按配装组保存；旧存档缺省 = 全部启用，显式空数组 = 全部停用）
+        const _validSk = STREAKS.map(x => x.id);
+        out.streaks = Array.isArray(src.streaks) ? _validSk.filter(id => src.streaks.indexOf(id) >= 0) : _validSk.slice();
         out.name = typeof src.name === 'string' && src.name.trim() ? src.name.slice(0, 8) : fb.name;
         return out;
       };
@@ -4007,6 +4013,14 @@ function normalizeLoadouts(s) {
   return s;
 }
 G.normalizeLoadouts = normalizeLoadouts;
+/* 第 142 批：玩家当前配装组已启用的连杀技能列表（缺省 = 全部启用） */
+G.equippedStreaks = function (s) {
+  const S = s || (typeof G !== 'undefined' ? G.S : null);
+  const lo = S && S.loadout;
+  if (lo && Array.isArray(lo.streaks)) return lo.streaks;
+  return STREAKS.map(x => x.id);
+};
+G.streakSelected = function (id, s) { return G.equippedStreaks(s).indexOf(id) >= 0; };
 
 /* ============ 第 89 批：存档版本迁移框架 ============
  * 约定：每次新增/重命名存档字段时递增 G.SAVE_VERSION，并在 SAVE_MIGRATIONS 里补一步幂等迁移；
@@ -5258,7 +5272,7 @@ function sfx(name, opt) {
   let _cd = 0;
   if (name === 'step') _cd = 55;
   else if (name === 'engine' || name === 'heliRotor' || name === 'vehHeliRotor' || name.indexOf('vehEngine') === 0) _cd = 110;
-  else if (/Mg$/.test(name) || name === 'sentryFire' || name === 'heliGun' || name === 'droneZap') _cd = 42;
+  else if (/Mg$/.test(name) || name === 'sentryFire' || name === 'heliGun' || name === 'droneZap' || name === 'flamerFire') _cd = 42;
   else if (_spatialReq && name === 'hit') _cd = 60;
   if (_cd) {
     const lk = (name === 'engine' || name.indexOf('vehEngine') === 0) ? 'engineAll' : ((name === 'heliRotor' || name === 'vehHeliRotor') ? 'rotorAll' : name);
@@ -5469,6 +5483,18 @@ function sfx(name, opt) {
       break;
     case 'droneZap': // 第 137 批：蜂群无人机电击 —— 短促高频电流（区别于普通 zap）
       tone(t, 2600, 1200, 0.055, 'sawtooth', 0.06); tone(t + 0.03, 1400, 2800, 0.04, 'square', 0.045); nz(t, 0.09, 0.09, 4600, 'highpass');
+      break;
+    case 'flamer': // 第 142 批：重型喷火器部署 —— 燃料点燃 + 火焰呼啸
+      nz(t, 0.45, 0.22, 900, 'bandpass'); nz(t + 0.08, 0.5, 0.14, 2600, 'highpass'); tone(t, 180, 90, 0.3, 'sawtooth', 0.12);
+      break;
+    case 'flamerFire': // 第 142 批：重型喷火器灼烧 —— 持续火舌低频轰鸣 + 高频嘶响（节流连发）
+      nz(t, 0.09, 0.16, 700, 'lowpass'); nz(t, 0.06, 0.08, 3200, 'bandpass'); tone(t, 110, 70, 0.05, 'sawtooth', 0.06);
+      break;
+    case 'laser': // 第 142 批：天基激光炮充能 —— 上升扫频 + 高频锁定
+      tone(t, 220, 1800, 0.4, 'sawtooth', 0.09); tone(t + 0.2, 900, 2400, 0.28, 'square', 0.05); nz(t, 0.5, 0.08, 4200, 'highpass');
+      break;
+    case 'laserBeam': // 第 142 批：天基激光炮命中 —— 白噪爆裂 + 低频冲击
+      nz(t, 0.06, 0.3, 5200, 'highpass'); noiseBurst(0.9, 0.5, 220, 0, 'lowpass', 48); tone(t, 95, 32, 0.5, 'sine', 0.4); tone(t + 0.05, 600, 120, 0.3, 'sawtooth', 0.1);
       break;
     case 'mortarBoom': // 第 137 批：迫击炮落地 —— 低沉短促 + 落点哨音尾
       noiseBurst(0.75, 0.42, 150, 0, 'lowpass', 52); tone(t, 72, 28, 0.42, 'sine', 0.34); tone(t - 0.12, 1700, 420, 0.28, 'sine', 0.05);
@@ -5826,6 +5852,9 @@ const VOICE_SAY = {
   streak_mortar: { n: 3, curve: [0.82, 0.88, 1.18], dur: 0.15, gap: 0.06, gain: 0.38 },
   streak_arty: { n: 4, curve: [0.78, 0.86, 0.96, 1.22], dur: 0.16, gap: 0.07, gain: 0.4 },
   streak_airstrike: { n: 5, curve: [1.28, 1.34, 1.18, 1.06, 0.86], dur: 0.12, gap: 0.035, gain: 0.36 },
+  // 第 142 批：重型喷火器 / 天基激光炮独立语音播报
+  streak_flamer: { n: 4, curve: [0.82, 0.9, 1.02, 0.94], dur: 0.13, gap: 0.045, gain: 0.36 },
+  streak_laser: { n: 3, curve: [1.45, 1.25, 0.7], dur: 0.19, gap: 0.05, gain: 0.38 },
   cheer: { n: 2, curve: [1.1, 1.25], dur: 0.12, gap: 0.03, gain: 0.26 },
   start: { n: 2, curve: [1.0, 1.08], dur: 0.12, gap: 0.04, gain: 0.24 },
   spot: { n: 2, curve: [1.2, 1.2], dur: 0.1, gap: 0.03, gain: 0.28 },

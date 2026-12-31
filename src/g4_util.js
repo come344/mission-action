@@ -130,6 +130,16 @@ function _streakDrawTex(kind, color, size) {
     stripes(size * 0.62, size * 0.08, '#d8a51e', '#1a1c1e', Math.max(8, size * 0.045));
     for (let i = 0; i < 10; i++) rect(size * 0.05 + i * size * 0.095, size * 0.2, size * 0.05, size * 0.36, 'rgba(0,0,0,0.14)');
     c.fillStyle = 'rgba(230,235,240,0.7)'; c.font = 'bold ' + Math.round(size * 0.09) + 'px monospace'; c.fillText('MK-84', size * 0.2, size * 0.52);
+  } else if (kind === 'flamerTank') {
+    // 第 142 批：重型喷火器燃料罐 —— 暗红漆面 + 黄黑警示条 + 压力表
+    stripes(size * 0.44, size * 0.09, '#d8a51e', '#1a1c1e', Math.max(8, size * 0.05));
+    c.fillStyle = 'rgba(255,240,210,0.85)'; c.font = 'bold ' + Math.round(size * 0.12) + 'px monospace'; c.fillText('LPG', size * 0.18, size * 0.3);
+    dot(size * 0.78, size * 0.72, size * 0.08, 'rgba(20,22,24,0.85)'); dot(size * 0.78, size * 0.72, size * 0.05, 'rgba(230,235,240,0.85)');
+  } else if (kind === 'flamer' || kind === 'flamerNozzle' || kind === 'flamerBase') {
+    // 第 142 批：重型喷火器机体 —— 焦黑枪金属 + 燃焰橙红警示条 + 散热孔
+    stripes(size * 0.46, size * 0.08, '#e0651e', '#17191c', Math.max(8, size * 0.05));
+    for (let i = 0; i < 5; i++) rect(size * 0.14 + i * size * 0.07, size * 0.16, size * 0.035, size * 0.2, 'rgba(0,0,0,0.55)');
+    for (let i = 0; i < 14; i++) { c.fillStyle = 'rgba(255,120,40,0.16)'; c.beginPath(); c.ellipse(R() * size, R() * size, size * 0.09, size * 0.03, R() * 3, 0, 6.3); c.fill(); }
   } else if (kind === 'hel iGlass' || kind === 'heliGlass') {
     // 座舱玻璃
     const gg = c.createLinearGradient(0, 0, size, size); gg.addColorStop(0, 'rgba(120,200,240,0.9)'); gg.addColorStop(0.5, 'rgba(22,52,78,0.92)'); gg.addColorStop(1, 'rgba(8,18,28,0.95)');
@@ -181,6 +191,7 @@ G.prewarmStreakMats = function () {
     ['emp', 0x2c343a], ['mortar', 0x4a5638], ['mortar', 0x3a4046],
     ['turretBase', 0x3a4147], ['turret', 0x2c3238], ['turretBody', 0x4a3a38], ['turretBody', 0x44525c], ['turret', 0x4d5860], ['turretBody', 0x6a5a3a], ['turretBody', 0x1d2328], ['turretBody', 0x14181c],
     ['heli', 0x2c3a33], ['heliGlass', 0x14242c], ['jet', 0x2a3036], ['jetWing', 0x2a3036], ['shell', 0x9a8a5a], ['bomb', 0x4a4f44],
+    ['flamer', 0x2d3338], ['flamerTank', 0xb84a2a], ['flamerNozzle', 0x1a1d20], ['flamerBase', 0x3a3f44],
   ];
   let i = 0;
   const idle = (fn) => { if (window.requestIdleCallback) window.requestIdleCallback(fn, { timeout: 800 }); else setTimeout(fn, 30); };
