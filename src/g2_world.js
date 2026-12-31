@@ -3269,6 +3269,13 @@ function opPixelTex(kind, a, b, seed) {
     P(1, 10, 0xff9db0, 2, 1); P(13, 10, 0xff9db0, 2, 1);
     P(7, 12, opShade(a, -0.5), 2, 1);
     P(0, 0, a, 16, 2);
+  } else if (kind === 'face_closed') {
+    // 第 148 批：眨眼闭眼贴图（与 face 同肤色/腮红/嘴，眼睛像素改成闭眼睫毛弧线）
+    P(2, 7, 0x1a1420, 3, 1); P(4, 8, 0x1a1420, 1, 1); P(10, 7, 0x1a1420, 3, 1); P(12, 8, 0x1a1420, 1, 1);
+    P(3, 6, opShade(a, -0.35), 2, 1); P(11, 6, opShade(a, -0.35), 2, 1);
+    P(1, 10, 0xff9db0, 2, 1); P(13, 10, 0xff9db0, 2, 1);
+    P(7, 12, opShade(a, -0.5), 2, 1);
+    P(0, 0, a, 16, 2);
   } else if (kind === 'visor') {
     P(0, 0, 0x0c141c, 16, 16); P(0, 5, b, 16, 5); P(2, 6, 0xd9f6ff, 5, 1); P(0, 11, opShade(b, -0.55), 16, 2); P(2, 13, 0x0c141c, 12, 2);
   } else if (kind === 'boot') {
@@ -3472,6 +3479,7 @@ function buildOperator(opt) {
   const beardM = opMat('uni', of.hair != null ? of.hair : 0x35281c, of.accent, 27);   // 第 16 批：胡须 / 发色
   const hairM = opMat('uni', of.hair != null ? of.hair : of.helm, of.accent, 18);
   const faceM = opMat('face', of.skin, of.eye != null ? of.eye : 0x3fb8ff, 19);
+  const closedFaceM = anime ? opMat('face_closed', of.skin, of.eye != null ? of.eye : 0x3fb8ff, 19) : null;   // 第 148 批：露脸角色闭眼材质（共享缓存）
   const visorM = opMat('visor', 0x101820, 0x63e2ff, 20, 0x0a3546);
   const parts = { legs: [], arms: [], head: null, gunHand: null };
   const _shoePick = anime ? animeShoePick(of, opt.seed != null ? opt.seed : 0) : null;
@@ -3589,7 +3597,8 @@ function buildOperator(opt) {
   const headG = new THREE.Group();
   headG.position.y = 1.7;
   headG.rotation.y = Math.PI;   // 第 14 批修正：枪口 / 前进方向为 -Z，头部细节建在 +Z，整体旋转 180° 让正脸、刘海、护目镜朝前
-  const head = new THREE.Mesh(UNIT_BOX, anime ? [skinM, skinM, hairM, skinM, faceM, hairM] : skinM);
+  const faceMats = anime ? [skinM, skinM, hairM, skinM, faceM, hairM] : null;
+  const head = new THREE.Mesh(UNIT_BOX, anime ? faceMats : skinM);
   head.scale.set(0.3, 0.3, 0.29); headG.add(head);
   if (anime) {
     box(headG, 0.33, 0.12, 0.33, hairM, 0, 0.14, 0);                   // 头顶（第 106 批：略缩，避免与 bob/ahoge/wolf 发型外罩共面）
@@ -3853,9 +3862,33 @@ function buildOperator(opt) {
   group.userData.outfit = of.name; group.userData.anime = anime; group.userData.style = 'ysm'; group.userData.poly = true;
   group.userData.gear = { vest: vestStyle, pack: packStyle };   // 第 82 批：战斗背心 / 战术背包款式（0-2 / 0-3）
   group.userData.shoes = _shoePick ? { idx: _shoePick.idx, style: _shoePick.style, name: _shoePick.name, count: 2 } : null;   // 第 104 批：二次元专属鞋
+  if (anime && faceMats && closedFaceM) {
+    // 第 148 批：二次元露脸角色眨眼状态（头盒第 5 面 faceM ↔ face_closed 材质切换，共用缓存不增 draw call）
+    const _bs = Math.abs((((opt.seed || 0) * 37 + (opt.outfit || 0) * 53 + (female ? 19 : 0)) | 0)) % 28;
+    group.userData.blink = { head, openM: faceM, closedM: closedFaceM, mats: faceMats, next: 1.4 + _bs * 0.11, closed: false, t: 0, dur: 0.13, blinks: 0 };
+  }
   return group;
 }
 G.buildOperator = buildOperator;
+/* 第 148 批：角色眨眼（仅露脸二次元角色带 userData.blink；头盔/护目镜/面罩角色无此状态）
+ * 每 2.4–6.6 秒随机眨一次（18% 概率 0.26 秒后补眨一次），每次闭眼 0.13 秒；
+ * 只切头盒正脸材质索引 4，不新建几何 / 不增加 draw call；大厅展示与局内玩家/人机共用。 */
+G.updateOperatorBlink = function (group, dt) {
+  const bl = group && group.userData && group.userData.blink;
+  if (!bl) return false;
+  if (!(dt > 0)) dt = 0;
+  if (bl.closed) {
+    bl.t -= dt;
+    if (bl.t <= 0) { bl.closed = false; bl.mats[4] = bl.openM; }
+  } else {
+    bl.next -= dt;
+    if (bl.next <= 0) {
+      bl.closed = true; bl.t = bl.dur || 0.13; bl.mats[4] = bl.closedM; bl.blinks = (bl.blinks || 0) + 1;
+      bl.next = (Math.random() < 0.18 ? 0.26 : 2.4 + Math.random() * 4.2);
+    }
+  }
+  return true;
+};
 
 let _blob = null;
 /* 第 109 批性能修复：每个角色/干员的脚下阴影此前都新建一份 PlaneGeometry + MeshBasicMaterial，

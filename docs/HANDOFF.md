@@ -2,6 +2,18 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.54 / 第 148 批（露脸二次元角色眨眼动画）— 2026-12-31
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.54 / 第 148 批 / package 94.54.0**（分支 `feat/v94.23-ladder`，基于 v94.53 `6605b33`） |
+| 闭眼贴图与状态（`g2_world.js`） | `opPixelTex` 新增 `kind === 'face_closed'`（16×16，肤色眼皮阴影 + 深色睫毛弧线 + 原腮红/嘴）；`buildOperator` 中 `closedFaceM = anime ? opMat('face_closed', of.skin, eye, 19) : null`；头盒材质数组 `faceMats = anime ? [skinM, skinM, hairM, skinM, faceM, hairM] : null`，头部仍为多材质数组不会被 `mergeStaticMeshes` 合批；`group.userData.blink = { head, openM: faceM, closedM: closedFaceM, mats: faceMats, next: 1.4 + bs*0.11, closed:false, t:0, dur:0.13, blinks:0 }`（仅 anime 角色）。 |
+| 眨眼函数 | `G.updateOperatorBlink(group, dt)`：open 时 `next -= dt`，`<=0` 切 `mats[4]=closedM`、`t=0.13`、`blinks++`、`next = Math.random()<0.18 ? 0.26 : 2.4+Math.random()*4.2`；closed 时 `t -= dt`，`<=0` 切回 `openM`；无 blink 返回 false；不新建几何/材质，仅材质引用切换。 |
+| 调用点（`g4_game.js`） | `updateMenu(dt)` 的 `menuOps` 循环内调用（大厅 4 干员）；`updateWorldFx(dt)` 开头对 `this.player.mesh` 与 `this.actors[].mesh`（去重）调用（局内玩家第三人称 + 人机）。 |
+| 测试 | 新增 `tests/regression/t194_batch148.mjs` 双端 **15/0**；回归 `t128` 50/0、`t133` 40/0、`t153` 14/0、`t155` 26/0、`t165` 8/0、`t139` 43/0、`t192` 28/0。截图 `tests/screenshots/t194_menu_pc.png` / `_mb.png`。 |
+| 构建 / 发布 | 产物 **3,233,335 字节**，sha256 `36c6727dc385f9d062ac116d3ffbddaf64f761731bf08c2545dc6a001ed732a6`；release `7725451897871912167` 已 finished；线上 https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn。 |
+| 交接注意 | 仅 `anime:true` 的露脸角色有 blink（头盔/护目镜/面罩角色不露眼不做）；闭眼材质缓存键 `face_closed|skin|eye|19` 共享且 `__shared=true` 不随角色销毁；头盒必须保持多材质数组（`mergeStaticMeshes` 只合批单材质，故不会把头部合走）；新增角色若露脸需沿用 `anime` 标签 / 6 面头盒结构；如调整眨眼间隔/时长同步更新 t194 断言。 |
+
 ## 0. v94.53 / 第 147 批（航天发射场运载火箭发射演出）— 2026-12-31
 
 | 项目 | 值 |

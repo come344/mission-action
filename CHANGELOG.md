@@ -3,6 +3,14 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.54 — 第 148 批（2026-12-31，露脸角色眨眼动画）
+
+- **闭眼贴图（`g2_world.js`）**：`opPixelTex` 新增 `face_closed` 16×16 贴图（与 `face` 同肤色/腮红/嘴，眼睛改为肤色眼皮阴影 + 深色睫毛弧线）；`buildOperator` 为 `anime` 露脸角色调用 `opMat('face_closed', ...)` 共享闭眼材质，并在 `group.userData.blink` 保存头盒 6 面材质数组 `mats`、`openM`、`closedM`、初始错峰 `next`（1.4–4.5s）、`closed/t/dur`。非二次元（头盔/护目镜/面罩）角色不创建 blink。
+- **眨眼逻辑（`G.updateOperatorBlink(group, dt)`）**：open 状态累计 `next`，到点切 `mats[4] = closedM` 并保持 0.13s，随后恢复 `openM`；下一次间隔 2.4–6.6s（18% 概率 0.26s 后补眨一次）；只切换材质引用，不新增网格/draw call，`dt<=0/缺省/空对象` 安全跳过。
+- **触发路径（`g4_game.js`）**：`updateMenu(dt)` 对每个大厅干员调用；`updateWorldFx(dt)` 对局内玩家第三人称模型与全部人机 `a.mesh` 调用（重复模型自动跳过）。
+- **测试**：新增 `tests/regression/t194_batch148.mjs` 双端 **15/0**（源码接入、闭眼贴图像素、材质切换与头盒保留、非二次元无 blink、周期/多次循环/补眨/安全参数、网格数不变、大厅与局内玩家/人机路径）；回归 `t128` 50/0、`t133` 40/0、`t153` 14/0、`t155` 26/0、`t165` 8/0、`t139` 43/0、`t192` 28/0。
+- **构建 / 发布**：产物 3,233,335 字节，sha256 `36c6727dc385f9d062ac116d3ffbddaf64f761731bf08c2545dc6a001ed732a6`；release `7725451897871912167` 已 finished；package 94.54.0。
+
 ## v94.53 — 第 147 批（2026-12-31，航天发射场运载火箭发射演出）
 
 - **火箭动态化（`g2_world.js`）**：`layArmorspace` 中央运载火箭（芯一级/级间段/芯二级/整流罩/红带/双助推器）改为动态 `THREE.Group`（`name:'launchRocket'`），并新增尾焰 Group `launchFlame`（芯级 + 双助推器三簇倒锥尾焰，初始隐藏）；所有火箭/尾焰 Mesh 标 `userData.noMerge`，`mergeStaticMeshes` skip 条件增加 `o.userData.noMerge`，避免被静态合批导致无法升空；`map` 新增 `rocketLaunch: B.rocketLaunch` 句柄（group / flame / padR=16）。

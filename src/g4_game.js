@@ -474,6 +474,7 @@ const Game = G.Game = {
     for (const o of this.menuOps) {
       o.g.position.y = o.base.y + Math.sin(this.menuT * 1.6 + o.ph) * 0.012;
       o.g.rotation.y = o.baseYaw + Math.sin(this.menuT * 0.7 + o.ph) * 0.05;
+      if (G.updateOperatorBlink) G.updateOperatorBlink(o.g, dt);   // 第 148 批：大厅干员随机眨眼
     }
   },
 
@@ -6249,6 +6250,12 @@ const Game = G.Game = {
   },
   /* ---------------- 环境特效 ---------------- */
   updateWorldFx(dt) {
+    // 第 148 批：局内角色眨眼（玩家第三人称模型 + 全部人机精细模型；无 blink 状态的头盔角色自动跳过）
+    if (G.updateOperatorBlink) {
+      const pm = this.player && this.player.mesh;
+      if (pm) G.updateOperatorBlink(pm, dt);
+      for (const a of this.actors || []) if (a.mesh && a.mesh !== pm) G.updateOperatorBlink(a.mesh, dt);
+    }
     this.shake = Math.max(0, this.shake - dt * 2.0);
     // 第 83 批：2D 云片缓慢绕场漂移（只转一个 group，零额外 draw call）
     if (this.map && this.map.clouds) this.map.clouds.rotation.y += dt * 0.0045;
