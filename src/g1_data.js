@@ -3544,7 +3544,7 @@ const MODES = [
 const WAR_MAPS = ['island', 'ruins', 'ski', 'quarry', 'vineyard', 'oldtown', 'skyport', 'resort', 'stadium', 'stormbridge', 'icecamp'];   // 第 145 批：大战场新增「跨海大桥·风暴湾」「极地破冰科考站」，共 11 张大战场图   // 第 88 批：大战场新增第 7 图「云港物流城」   // 第 86 批：大战场新增第 6 张图「临河古镇」（1.45 倍超宽城镇图，含钟楼/商铺/民居等合理建筑）
 G.WAR_MAPS = WAR_MAPS;
 /* 第 15 批：装甲模式专属 200×200 可破坏大地图；第 26 批扩充至 6 张（原钢铁洪流 + 5 张新图） */
-const ARMOR_MAPS = ['armorfield', 'armorport', 'armorsnow', 'armordunes', 'armorruins', 'armorjungle', 'armorairbase', 'armorsolar', 'armorvalley', 'armornaval'];   // 第 88 批：新增第 8 张装甲图「曜日光伏站」   // 第 86 批：新增第 7 张装甲图「赤岩机场」
+const ARMOR_MAPS = ['armorfield', 'armorport', 'armorsnow', 'armordunes', 'armorruins', 'armorjungle', 'armorairbase', 'armorsolar', 'armorvalley', 'armornaval', 'armorvolcano', 'armorspace'];   // 第 146 批：新增第 11/12 张装甲图「熔岩火山要塞」「航天发射场」   // 第 88 批：新增第 8 张装甲图「曜日光伏站」   // 第 86 批：新增第 7 张装甲图「赤岩机场」
 const ARMOR_MAP = ARMOR_MAPS[0];
 G.ARMOR_MAPS = ARMOR_MAPS; G.ARMOR_MAP = ARMOR_MAP;
 
@@ -3724,6 +3724,11 @@ const MAPS = [
   /* ---------- 第 88 批：装甲模式新增第 8 张 200×200 光伏电站图（光伏阵列/储能舱/变压器/楼宇，编成独一无二） ---------- */
   { id: 'armorsolar', name: '曜日光伏站·装甲战场', size: 200, sub: '200 × 200 · 装甲大战场 · 光伏阵列与储能站', kind: 'desert',
     desc: '200×200 米荒漠光伏电站：大片蓝色光伏板阵列、四座可被炮火掀顶的控制楼/储能舱/检修车间/升压站、两座瞭望塔、冷却液罐、变压器与防爆矮墙；中央广场与环场检修道连接三阵营营地，十处停机坪（主战坦克 / 步战车 / 突击车 / 直升机 / 火箭炮编成各图不同）。', sky: 0xd6b484, fog: 0xdfc298, gnd: 0xb39a72, armor: true },
+  /* ---------- 第 146 批：装甲模式新增第 11/12 张 200×200 专属主题大地图（熔岩火山要塞 / 航天发射场，编成两两不同） ---------- */
+  { id: 'armorvolcano', name: '熔岩火山要塞·装甲战场', size: 200, sub: '200 × 200 · 装甲大战场 · 火山口与熔岩裂谷', kind: 'factory', overcast: true,
+    desc: '200×200 米黑曜岩火山要塞：北侧巨型活火山口喷涌熔岩，东西与东南三条熔岩裂谷上架钢板桥，玄武岩柱林与加固地堡散布；四座可被炮火掀顶的要塞指挥楼/军械库/熔炉车间/地热机房与观测站、两座瞭望塔、两只殉爆油料罐，中央环形掩体连通三阵营营地，十处停机坪部署三主战坦克/两步战/自行高炮/火箭炮/武装直升机与舰载战机（编成独此一张）。', sky: 0x5a2f28, fog: 0x6e3a2e, gnd: 0x3f3634, armor: true },
+  { id: 'armorspace', name: '航天发射场·装甲战场', size: 200, sub: '200 × 200 · 装甲大战场 · 火箭发射塔与总装厂房', kind: 'harbor',
+    desc: '200×200 米海滨航天发射场：中央矗立巨型运载火箭与发射塔架、避雷塔与双轨运输道，四座可被炮火掀顶的垂直总装厂房/发射控制中心/航天员训练楼/卫星测试车间、两座推进剂液氢液氧储罐殉爆点与测控雷达站；导流槽与发射坪贯穿中央广场，十处停机坪部署双舰载战机/双武装直升机/主战坦克/步战车/自行高炮/突击车/火箭炮（编成独此一张）。', sky: 0x7fa9cc, fog: 0xa6c3da, gnd: 0x8a938f, armor: true },
   /* ---------- 第 98 批：5 张新常规地图（合理建筑 / 不同主题与布局） ---------- */
   { id: 'hospital', name: '晨曦医院', size: 88, sub: '88 × 88 · 门诊楼与急诊连廊', kind: 'urban',
     desc: '城市中心医院：门诊大楼、急诊中心、住院部与药房围合出中央广场，连廊与直升机坪提供高低视野，白墙红十字与玻璃雨棚构成开阔中近距离战场。', sky: 0x9fc3de, fog: 0xb6d0e5, gnd: 0x9aa3a8 },
