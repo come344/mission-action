@@ -7574,6 +7574,7 @@ const Game = G.Game = {
     const p = this.player; if (!p) return null;
     team = team === 0 ? 0 : 1;
     const prof = this.makeProfile();
+    prof.name = 'Bot';   // 第 144 批：训练场手动添加的人机统一改名「Bot」
     const b = this._trainMk(prof, team, DIFFS[0]);
     const yaw = p.yaw || 0, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     // 敌方刷在玩家正前方约 13m，友方刷在玩家身后偏左约 4m；再吸附到最近开放导航格
