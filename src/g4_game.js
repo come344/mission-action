@@ -93,6 +93,7 @@ const Game = G.Game = {
     // 第 23 批：窗口化 / 全屏状态同步（Esc 退出全屏时设置项自动回到「窗口化」）
     document.addEventListener('fullscreenchange', () => {
       const on = !!document.fullscreenElement;
+      if (on && this.state === 'battle') this.lockGameKeys();   // 第 129 批：进入全屏后重新锁定键盘（系统级快捷键也能被网页捕获）
       if (G.S && G.S.settings && !!G.S.settings.windowMode !== on) { G.S.settings.windowMode = on ? 'fullscreen' : 'window'; G.persist(); }
       if (G.UI && G.UI.refreshSettingsIfOpen) G.UI.refreshSettingsIfOpen();
       setTimeout(() => { try { this.resize(); } catch (e) {} }, 80);
@@ -1670,6 +1671,7 @@ const Game = G.Game = {
     const mdef0 = MMAP[cfg.mode];
     if (!mdef0) return;
     this.state = 'battle';
+    this.lockGameKeys();   // 第 129 批：进战场即锁定键盘
     this.cfg = Object.assign({ mode: 'tdm', mapId: 'desert', diff: 1, ranked: false, training: false }, cfg);
     const mode = this.cfg.mode, mdef = MMAP[mode];
     // 第 35 批：生存模式不支持排位，任何入口误传 ranked=true 也强制按普通娱乐模式结算（不计 RP / 不套用段位难度）
@@ -2062,6 +2064,22 @@ const Game = G.Game = {
     }
   },
 
+  /* ============================ 第 129 批：游戏内键盘锁定（屏蔽浏览器 / Windows 快捷键） ============================ */
+  lockGameKeys() {
+    if (this.isTouch) return;
+    try {
+      if (navigator.keyboard && navigator.keyboard.lock) {
+        const pr = navigator.keyboard.lock();   // 全键锁定：全屏下可吞掉 Alt+Tab / Ctrl+W 等系统 / 浏览器保留组合；失败静默降级
+        if (pr && pr.then) pr.then(() => { this._kbLocked = true; }).catch(() => { this._kbLocked = false; });
+        else this._kbLocked = true;
+      }
+    } catch (e) { this._kbLocked = false; }
+  },
+  unlockGameKeys() {
+    try { if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock(); } catch (e) {}
+    this._kbLocked = false;
+  },
+
   /* ============================ 输入 ============================ */
   bindInput() {
     const cv = this.canvas;
@@ -2069,6 +2087,11 @@ const Game = G.Game = {
       if (this.state !== 'battle') return;
       const ui0 = G.UI;
       if (ui0 && ui0.chatTyping) return;   // 第 32 批：聊天输入中，键盘只给输入框，不触发移动 / 开火 / 技能
+      // 第 129 批：游戏内吞掉按键默认行为 —— 防止 Alt/Ctrl/Win 组合、F1~F12、Tab 切焦点、空格 / 方向键滚动、/ 与 ' 快速查找等触发浏览器 / Windows 快捷键
+      {
+        const _ae = document.activeElement || null, _tag = _ae && _ae.tagName ? _ae.tagName : '';
+        if (_tag !== 'INPUT' && _tag !== 'TEXTAREA' && !(_ae && _ae.isContentEditable)) e.preventDefault();
+      }
       this.keys[e.code] = true;
       const p = this.player;
       const ui = G.UI;
@@ -2189,6 +2212,7 @@ const Game = G.Game = {
     });
     window.addEventListener('keyup', e => {
       if (G.UI && G.UI.chatTyping) { this.keys[e.code] = false; return; }
+      if (this.state === 'battle') { const _ae = document.activeElement || null, _tag = _ae && _ae.tagName ? _ae.tagName : ''; if (_tag !== 'INPUT' && _tag !== 'TEXTAREA' && !(_ae && _ae.isContentEditable)) e.preventDefault(); }
       this.keys[e.code] = false;
       if (e.code === 'ShiftLeft') {
         const _p = this.player;
@@ -2237,6 +2261,7 @@ const Game = G.Game = {
     cv.addEventListener('mousedown', e => {
       if (this.state !== 'battle' || this.paused) return;
       const p = this.player; if (!p) return;
+      if (!this._kbLocked) this.lockGameKeys();   // 第 129 批：借用户手势重试键盘锁定
       audioInit();
       if (document.pointerLockElement !== cv && cv.requestPointerLock) { try { const pl = cv.requestPointerLock(); if (pl && pl.catch) pl.catch(() => {}); } catch (err) {} }
       if (e.button === 0) { if (this.isTouch) return; this.mouseDown = true; p.fireHeld = true; }
@@ -7242,6 +7267,7 @@ const Game = G.Game = {
     };
     this.state = 'results';
     // 第 12 批：进入结算 / 退出战场时主动释放鼠标锁定，保证能直接点击结算按钮
+    this.unlockGameKeys();   // 第 129 批：结算界面恢复快捷键
     if (document.pointerLockElement && document.exitPointerLock) { try { document.exitPointerLock(); } catch (e) {} }
     // 第 51 批：对局结束先在游戏内战场画面（保留 HUD）弹出「胜利 / 失败 / 平局」大横幅，停留约 1.75 秒后再切到结算界面；
     // 排位段位晋级 / 变化同时显示在横幅副标题中，和玩家等级（经验 / 军衔）明确区分。
@@ -7257,6 +7283,7 @@ const Game = G.Game = {
   /* ============================ 退出 / 返回 ============================ */
   quitBattle(silent) {
     this.paused = false;
+    this.unlockGameKeys();   // 第 129 批：离开战场恢复系统 / 浏览器快捷键
     if (document.pointerLockElement && document.exitPointerLock) { try { document.exitPointerLock(); } catch (e) {} }
     if (this.state === 'battle' || this.state === 'results') {
       this.cleanupBattle();
