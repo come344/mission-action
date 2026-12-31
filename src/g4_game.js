@@ -1723,7 +1723,7 @@ const Game = G.Game = {
       round: 1, winsA: 0, winsB: 0, roundPhase: 'live', bomb: null, roundEndT: 0, roundTime: 0, roundWinner: 0, roundReason: '',
       wave: 0, waveBots: [], phase: 'inter', interT: 2.6, pending: 0, spawnT: 0, plantSite: 0, defuseProg: 0, defuser: null, survLives: 5, allyLives: 5, survTotal: (mode === 'surv' ? rndInt(6, 10) : 0),
       kothIdx: 0, kothT: 30, kothOwner: 0, kothProg: [0, 0], kothTick: 0,
-      warScores: [0, 0, 0], warSpawns: null
+      warScores: [0, 0, 0], warSpawns: null, warWanted: -1, warZoneTick: 0
     };
     if (mode === 'roulette') this.initRoulette(); else this.roulette = null;   // 第 104 批：轮盘大乱斗
     // 大战场：三方出生点（蓝=spawns.a / 红=spawns.b / 黄=围绕据点外围生成）
@@ -1933,6 +1933,7 @@ const Game = G.Game = {
     this.buildViewmodel();
     // 据点 / 炸弹点展示
     if (mode === 'dom') this.buildDomZones();
+    if (mode === 'war') this.buildWarZones();   // 第 128 批：大战场三方据点（A~E）
     if (mode === 'koth') this.buildKothZone();
     if (mode === 'sd') this.buildSiteMarkers();
     if (mode === 'war' || mode === 'armor') this.initLoot();
@@ -2912,6 +2913,17 @@ const Game = G.Game = {
         if (d < bd) { bd = d; bl = lt; }
       }
       if (bl) return { x: bl.x, z: bl.z };
+      if (mode === 'war' && this.map && this.map.zones) {
+        let wz = null, ws = 1e9;
+        for (const z of this.map.zones) {
+          let sc = dist2(p.pos.x, p.pos.z, z.x, z.z);
+          let foes = 0; if (z.wc) for (let k = 1; k < 3; k++) foes += z.wc[k];
+          if (z.owner === 0) sc += 500; else if (z.owner < 0) sc -= 180; else sc -= 360;
+          if (foes > 0) sc -= 420;
+          if (sc < ws) { ws = sc; wz = z; }
+        }
+        if (wz) { const j = this.jitterNear(wz.x, wz.z, Math.min(wz.r - 2.2, 3.6), p); return this.map.nav ? this.map.nav.nearestOpen(j.x, j.z, 4) : j; }
+      }
       return this.frontlineGoal(p);
     }
     const ft = this.fieldTargetFor(p, p.smartTarget);
@@ -3739,6 +3751,11 @@ const Game = G.Game = {
       if (this.mode === 'war' || this.mode === 'armor') {
         const sc = this.ms.warScores || (this.ms.warScores = [0, 0, 0]);
         sc[killer.team] = (sc[killer.team] || 0) + 1;
+        // 第 128 批：大战场通缉令 —— 击杀被通缉（领先）阵营成员额外 +2 分
+        if (this.mode === 'war' && this.ms.warWanted != null && this.ms.warWanted >= 0 && victim.team === this.ms.warWanted) {
+          sc[killer.team] = (sc[killer.team] || 0) + 2;
+          if (killer.isPlayer) G.UI.toast('🎯 击杀通缉目标：额外 +2 分！');
+        }
         this.ms.scoreA = sc[0]; this.ms.scoreB = Math.max(sc[1], sc[2]);
       }
       if (this.mode === 'kc') this.dropTag(victim); // 确认击杀：掉落军牌，拾取才得分
@@ -4473,6 +4490,116 @@ const Game = G.Game = {
     } else { G.UI.toast('敌方占领据点 ' + z.name); sfx('uitwo'); }
   },
 
+  /* ============ 第 128 批：大战场·三方据点拉锯（A~E 五据点，占领后每秒产分） ============ */
+  buildWarZones() {
+    if (!this.map || !this.map.zones) return;
+    this.map.zones.forEach(z => {
+      z.owner = -1; z.wprog = [0, 0, 0]; z.wc = [0, 0, 0]; z.pulse = 0;
+      const grp = new THREE.Group(); grp.position.set(z.x, 0, z.z);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xaebac6, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false });
+      const ring = new THREE.Mesh(new THREE.RingGeometry(z.r - 0.45, z.r, 44), ringMat);
+      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; grp.add(ring);
+      const inner = new THREE.Mesh(new THREE.RingGeometry(z.r * 0.36 - 0.12, z.r * 0.36, 30), ringMat.clone());
+      inner.rotation.x = -Math.PI / 2; inner.position.y = 0.06; grp.add(inner);
+      const colMat = new THREE.MeshBasicMaterial({ color: 0xaebac6, transparent: true, opacity: 0.075, side: THREE.DoubleSide, depthWrite: false });
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(z.r, z.r, 4.2, 32, 1, true), colMat);
+      col.position.y = 2.1; grp.add(col);
+      const label = makeLetterSprite(z.name, '#ffffff');
+      label.position.y = 3.2; grp.add(label);
+      this.wzGroup.add(grp);
+      z.mesh = { grp, ring, inner, col, label, ringMat, innerMat: inner.material, colMat, wcol: -99 };
+      this.paintWarZone(z);
+    });
+  },
+  paintWarZone(z) {
+    const col = z.owner === 0 ? 0x3ad7ff : z.owner === 1 ? 0xff4b55 : z.owner === 2 ? 0xffd24a : 0xaebac6;
+    const m = z.mesh; if (!m || m.wcol === z.owner) return;
+    m.wcol = z.owner;
+    m.ringMat.color.setHex(col); m.innerMat.color.setHex(col); m.colMat.color.setHex(col);
+  },
+  captureWarZone(z, team) {
+    z.owner = team; z.wprog = [0, 0, 0]; z.pulse = 1;
+    this.paintWarZone(z);
+    const sc = this.ms.warScores || (this.ms.warScores = [0, 0, 0]);
+    sc[team] = (sc[team] || 0) + 2;   // 占领奖励 +2 分
+    const nm = team === 0 ? '蓝隼特遣队' : team === 1 ? '赤焰军团' : '沙暴佣兵';
+    if (team === 0) {
+      const p = this.player;
+      G.UI.toast('🏁 我方占领据点 ' + z.name + '（+2 分，持续产分中）'); sfx('uitwo');
+      if (p && p.alive && dist2(p.pos.x, p.pos.z, z.x, z.z) <= z.r + 1) {
+        this.pMatch.score += 60; p.score += 60; G.UI.toast('🏁 抢点成功 +60 分');
+      }
+    } else G.UI.toast('🏴 ' + nm + ' 占领据点 ' + z.name + '（+2 分）');
+  },
+  pickWarZoneFor(actor) {
+    const zs = (this.map && this.map.zones) || [];
+    let best = null, bs = 1e9, team = actor.team;
+    for (let i = 0; i < zs.length; i++) {
+      const z = zs[i];
+      let sc = dist2(actor.pos.x, actor.pos.z, z.x, z.z) * 0.014;
+      sc += ((actor.id * 17 + i * 5 + Math.floor((actor.warZoneT || this.time) / 2)) % 5) * 14;   // 每个 bot 固定偏好，分散到不同点
+      if (z.owner === team) sc += 230; else if (z.owner < 0) sc -= 80; else sc -= 125;
+      let foes = 0, mates = 0;
+      if (z.wc) { for (let k = 0; k < 3; k++) { if (k === team) mates += z.wc[k]; else foes += z.wc[k]; } }
+      if (foes > 0) sc -= 150;             // 点里有敌人：回防 / 抢点
+      if (z.owner === team && foes === 0 && mates >= 2) sc += 160;   // 已稳守：换别的点
+      else if (mates > 0) sc += mates * 26;
+      if (z.pulse > 0.3) sc -= 90;         // 刚被占领：立刻争夺
+      if (sc < bs) { bs = sc; best = z; }
+    }
+    return best;
+  },
+  updateWarZones(dt) {
+    const ms = this.ms, zs = (this.map && this.map.zones) || [];
+    if (!zs.length) return;
+    const sc = ms.warScores || (ms.warScores = [0, 0, 0]);
+    for (const z of zs) {
+      const wc = z.wc || (z.wc = [0, 0, 0]); const wp = z.wprog || (z.wprog = [0, 0, 0]);
+      wc[0] = wc[1] = wc[2] = 0;
+      for (const a of this.actors) if (a.alive && dist2(a.pos.x, a.pos.z, z.x, z.z) <= z.r) wc[a.team]++;
+      let present = -1, nPr = 0;
+      for (let k = 0; k < 3; k++) if (wc[k] > 0) { present = k; nPr++; }
+      if (nPr === 1) {
+        const t = present;
+        if (z.owner !== t) {
+          wp[t] = Math.min(1, (wp[t] || 0) + dt * (0.10 + 0.03 * Math.min(3, wc[t] - 1)));
+          for (let k = 0; k < 3; k++) if (k !== t) wp[k] = Math.max(0, (wp[k] || 0) - dt * 0.05);
+          if (wp[t] >= 1) this.captureWarZone(z, t);
+        }
+      } else if (nPr === 0) {
+        for (let k = 0; k < 3; k++) if (k !== z.owner) wp[k] = Math.max(0, (wp[k] || 0) - dt * 0.025);
+      }
+      z.pulse = Math.max(0, (z.pulse || 0) - dt * 1.5);
+      const m = z.mesh;
+      if (m) {
+        const k = 1 + (z.pulse || 0) * 0.5 + (nPr === 1 && z.owner !== present ? Math.sin(this.time * 6) * 0.02 : 0);
+        m.ring.scale.set(k, k, 1);
+        m.colMat.opacity = 0.06 + (nPr ? 0.035 : 0) + Math.sin(this.time * 2.5 + z.x) * 0.01;
+        m.label.position.y = 3.2 + Math.sin(this.time * 2 + z.z) * 0.12;
+      }
+      this.paintWarZone(z);
+    }
+    // 据点产分：每 3 秒每个已占据点 +1 分（三方独立计分）
+    ms.warZoneTick = (ms.warZoneTick || 0) + dt;
+    if (ms.warZoneTick >= 3) {
+      ms.warZoneTick -= 3;
+      for (const z of zs) if (z.owner >= 0) sc[z.owner] = (sc[z.owner] || 0) + 1;
+      ms.scoreA = sc[0]; ms.scoreB = Math.max(sc[1], sc[2]);
+    }
+    // 第 128 批：领先者通缉（领先 ≥10 分且保持 ≥7 分期间，全场通缉）
+    let lead = 0; for (let k = 1; k < 3; k++) if ((sc[k] || 0) > (sc[lead] || 0)) lead = k;
+    let second = 0; { let best = -1; for (let k = 0; k < 3; k++) if (k !== lead && (sc[k] || 0) > best) { best = sc[k] || 0; second = k; } }
+    const gap = (sc[lead] || 0) - (sc[second] || 0);
+    let w = ms.warWanted == null ? -1 : ms.warWanted;
+    if (w >= 0) { if (w !== lead || gap < 7) w = -1; }
+    if (w < 0 && gap >= 10 && (sc[lead] || 0) > 0) w = lead;
+    if (w !== ms.warWanted) {
+      ms.warWanted = w;
+      if (w === 0) { G.UI.toast('🚨 我方领先 ' + gap + ' 分，已被全场通缉：全员位置暴露，被击杀额外送对手 +2 分！'); sfx('uitwo'); }
+      else if (w > 0) { G.UI.toast('🎯 通缉令：' + (w === 1 ? '赤焰军团' : '沙暴佣兵') + ' 领先 ' + gap + ' 分，全员位置暴露，击杀其成员额外 +2 分！'); sfx('uitwo'); }
+      else if (ms.warWanted === -1 && this.player && this.player.alive) { /* 通缉解除，静默 */ }
+    }
+  },
   /* ---------------- 热点争夺 ---------------- */
   buildKothZone() {
     const sp = this.map.hpSpots[this.ms.kothIdx];
@@ -6260,6 +6387,7 @@ const Game = G.Game = {
     return true;
   },
   updateWar(dt) {
+    if (this.mode === 'war') this.updateWarZones(dt);
     if (!this.loots) this.loots = [];
     const p = this.player;
     for (const lt of this.loots) {
@@ -6350,10 +6478,11 @@ const Game = G.Game = {
       if (md > bestD) { bestD = md; best = sp; }
     }
     const x = best.x + rnd(-1.2, 1.2), z = best.z + rnd(-1.2, 1.2);
+    const warCrate = this.mode === 'war';   // 第 128 批：大战场空投升级为武器箱（金红配色）
     const grp = new THREE.Group();
-    const body = new THREE.Mesh(UNIT_BOX, mat(0xd9a23a)); body.scale.set(1.15, 0.85, 1.15); body.position.y = 0.45; grp.add(body);
-    const band = new THREE.Mesh(UNIT_BOX, mat(0x2b2f33)); band.scale.set(1.2, 0.2, 1.2); band.position.y = 0.5; grp.add(band);
-    const band2 = new THREE.Mesh(UNIT_BOX, mat(0x2b2f33)); band2.scale.set(0.2, 0.88, 1.2); band2.position.y = 0.45; grp.add(band2);
+    const body = new THREE.Mesh(UNIT_BOX, mat(warCrate ? 0xe0b33c : 0xd9a23a)); body.scale.set(1.15, 0.85, 1.15); body.position.y = 0.45; grp.add(body);
+    const band = new THREE.Mesh(UNIT_BOX, mat(warCrate ? 0x9a2a1e : 0x2b2f33)); band.scale.set(1.2, 0.2, 1.2); band.position.y = 0.5; grp.add(band);
+    const band2 = new THREE.Mesh(UNIT_BOX, mat(warCrate ? 0x9a2a1e : 0x2b2f33)); band2.scale.set(0.2, 0.88, 1.2); band2.position.y = 0.45; grp.add(band2);
     const lamp = new THREE.Mesh(UNIT_SPH, new THREE.MeshBasicMaterial({ color: 0x7ff0ff })); lamp.scale.setScalar(0.22); lamp.position.y = 1.05; grp.add(lamp);
     grp.position.set(x, 0.25, z);
     this.fxGroup.add(grp);
@@ -6361,24 +6490,50 @@ const Game = G.Game = {
     beam.scale.set(1.1, 24, 1.1); beam.position.set(x, 12, z); this.fxGroup.add(beam);
     const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false });
     const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.95, 30), ringMat); ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.07, z); this.fxGroup.add(ring);
-    this.airdrop = { x, z, t: 0, life: 38, grp, beam, ring, name: best.name };
-    G.UI.toast('📦 空投补给降落于 ' + best.name + ' 附近！抢先拾取可回血补弹 +60 分');
+    this.airdrop = { x, z, t: 0, life: 38, grp, beam, ring, name: best.name, war: warCrate };
+    G.UI.toast(warCrate ? '📦 空投武器箱降落于 ' + best.name + ' 附近！争夺强力武器 + 火箭筒 + 补满弹药 +80 分' : '📦 空投补给降落于 ' + best.name + ' 附近！抢先拾取可回血补弹 +60 分');
     sfx('uitwo');
   },
   takeAirdrop(a, ad) {
     this.fxGroup.remove(ad.grp); if (ad.beam) this.fxGroup.remove(ad.beam); if (ad.ring) this.fxGroup.remove(ad.ring);
     this.airdrop = null; this.nextAirdropT = rnd(40, 58);
     FX.burst(ad.x, 1.0, ad.z, 24, 0xffd24a, 8, 0.08, 0.5, { up: 0.9 });
+    const warCrate = this.mode === 'war' && this.ms && this.ms.warScores && ad && ad.war;
+    const CRATE_POOL = ['m249', 'groza', 'mk14', 'awm', 'barrett', 'rpg7', 'at4'];
     if (a.isPlayer) {
+      let gotName = '';
+      if (warCrate) {
+        // 第 128 批：大战场空投武器箱 —— 替换较差槽位为随机强力武器 / 火箭筒，并补满全部弹药
+        const wid = choice(CRATE_POOL), w = WMAP[wid];
+        if (w) {
+          const s0 = this.gunScore(a.defForSlot(0)), s1 = this.gunScore(a.defForSlot(1));
+          const idx = s0 <= s1 ? 0 : 1;
+          if (a.syncSlot) a.syncSlot();
+          if (a.takePickedWeapon) a.takePickedWeapon(idx, wid, [], 'iron');
+          else { a.equipSlot(idx, wid, [], 'iron'); if (a.pickedSlots) a.pickedSlots[idx] = true; if (a.slot !== idx) a.applySlot(idx); }
+          gotName = w.name;
+        }
+      }
       a.hp = Math.min(a.maxHp, a.hp + 55);
       a.slotStates.forEach((st, i) => { const d = a.defForSlot(i); if (d && !d.melee) { st.mag = d.mag; st.res = d.res; } });
       const cur = a.slotStates[a.slot]; if (cur && a.wdef && !a.wdef.melee) { a.mag = cur.mag; a.res = cur.res; }
+      if (this.buildViewmodel) this.buildViewmodel();
       a.lethalCd = 0; a.tacCd = 0;
-      if (this.mode === 'war' && this.ms.warScores) this.ms.warScores[0] += 60; else if (this.player.team === 0) this.ms.scoreA += 0;
-      G.UI.toast('📦 拾取空投补给：生命 +55 · 弹药补满 · 手雷/战术装备就绪 · 得分 +60');
+      if (warCrate) {
+        this.ms.warScores[0] = (this.ms.warScores[0] || 0) + 80;
+        G.UI.toast('📦 空投武器箱：获得「' + (gotName || '强力武器') + '」· 生命 +55 · 弹药补满 · 得分 +80');
+      } else {
+        if (this.player.team === 0) this.ms.scoreA += 0;
+        G.UI.toast('📦 拾取空投补给：生命 +55 · 弹药补满 · 手雷/战术装备就绪 · 得分 +60');
+      }
       sfx('rank');
       if (G.voiceSay) G.voiceSay(6, 'cheer');
     } else {
+      if (warCrate) {
+        const wid = choice(CRATE_POOL), w = WMAP[wid];
+        if (w) { a.setWeapon(wid, [], 'iron'); a._pickedWeapon = true; }
+        this.ms.warScores[a.team] = (this.ms.warScores[a.team] || 0) + 80;
+      }
       a.hp = Math.min(a.maxHp, a.hp + 60);
       if (a.slotStates) a.slotStates.forEach((st, i) => { const d = a.defForSlot(i); if (d && !d.melee) { st.mag = d.mag; st.res = d.res; } });
       const cur = a.slotStates && a.slotStates[a.slot]; if (cur && a.wdef && !a.wdef.melee) { a.mag = cur.mag; a.res = cur.res; }
@@ -6665,6 +6820,20 @@ const Game = G.Game = {
       if (actor.lootTarget && actor.lootTarget.alive && !g.inEnemyHome(actor.team, actor.lootTarget.x, actor.lootTarget.z, 0.8)) {
         const j = this.jitterNear(actor.lootTarget.x, actor.lootTarget.z, 0.35, actor); return { x: j.x, z: j.z };
       }
+      // 2.5) 第 128 批：大战场三方据点 —— 优先抢点 / 回防；己方点稳守且人多时再去巡猎
+      if (mode === 'war') {
+        if (g.time >= (actor.warZonePickT || 0) || !actor.warZoneTgt) { actor.warZoneTgt = g.pickWarZoneFor(actor); actor.warZonePickT = g.time + rnd(5.0, 8.5); }
+        const _wz = actor.warZoneTgt;
+        if (_wz) {
+          let _foesIn = 0, _matesIn = 0;
+          if (_wz.wc) for (let _k = 0; _k < 3; _k++) { if (_k === actor.team) _matesIn += _wz.wc[_k]; else _foesIn += _wz.wc[_k]; }
+          const _needHold = _wz.owner !== actor.team || _foesIn > 0 || _matesIn < 2;
+          if (_needHold) {
+            const j = this.jitterNear(_wz.x, _wz.z, Math.min(_wz.r - 2.2, 3.6), actor);
+            return g.map.nav ? g.map.nav.nearestOpen(j.x, j.z, 4) : j;
+          }
+        }
+      }
       // 3) 巡猎：只挑不在敌方基地内的敌人；没有可追目标就回中场 / 目标点巡控
       let hunt = actor.huntTarget;
       if (!hunt || !hunt.alive || g.time > (actor.huntT || 0) || g.inEnemyHome(actor.team, hunt.pos.x, hunt.pos.z, 0.5)) {
@@ -6876,7 +7045,7 @@ const Game = G.Game = {
     } else if (mode === 'war' || mode === 'armor') {
       const sc = ms.warScores || [0, 0, 0];
       a = sc[0]; b = Math.max(sc[1], sc[2]); time = fmtTime(ms.timeLeft);
-      obj = (mode === 'armor' ? '🛡 装甲会战 · 5 种载具 · 建筑可拆 · ' : '🔥 三方混战 · ') + '目标 ' + ms.target + ' 杀' + (this.cfg.ranked ? ' · 排位双倍' : '');   // 第 75 批：三方比分交给顶部三组比分条，避免重复占位
+      obj = (mode === 'armor' ? '🛡 装甲会战 · 5 种载具 · 建筑可拆 · ' : '🔥 三方混战 · 占领 A~E 据点持续产分 · ') + '目标 ' + ms.target + ' 分' + (this.cfg.ranked ? ' · 排位双倍' : '') + (this.ms.warWanted >= 0 ? ' · 🎯通缉：' + ['蓝隼', '赤焰', '沙暴'][this.ms.warWanted] : '');   // 第 75 批：三方比分交给顶部三组比分条，避免重复占位
     } else if (mode === 'surv') {
       a = ms.wave; b = this.actors.filter(o => o.team === 1 && o.alive).length + (ms.pending || 0);
       time = ms.phase === 'inter' ? '整备 ' + Math.max(0, Math.ceil(ms.interT)) + 's' : '第 ' + ms.wave + '/' + (ms.survTotal || 8) + ' 波';

@@ -10,6 +10,8 @@ G.minimapEnemyShow = function (p, a) {
   if (p.scanT > 0 || p.uavT > 0) show = true;
   if (!show) for (const rz of (gm.revealZones || [])) { if (rz.t > 0 && rz.team !== a.team && dist2(a.pos.x, a.pos.z, rz.x, rz.z) <= rz.r) { show = true; break; } }
   if (!show && gm.fxZones) for (const fz of gm.fxZones) { if (fz.kind === 'motion' && fz.team !== a.team && a.speedNow > 0.4 && dist2(a.pos.x, a.pos.z, fz.x, fz.z) <= fz.r) { show = true; break; } }
+  // 第 128 批：大战场通缉令 —— 领先方全员位置暴露给另外两方
+  if (!show && gm.mode === 'war' && gm.ms && gm.ms.warWanted != null && gm.ms.warWanted >= 0 && a.team === gm.ms.warWanted) show = true;
   return show;
 };
 
@@ -4284,13 +4286,16 @@ const UI = G.UI = {
       const on = (G_.mode === 'war' || G_.mode === 'armor');
       if (wbEl._on !== on) { wbEl._on = on; wbEl.classList.toggle('on', on); }
       if (on) {
-        const sc = G_.ms.warScores || [0, 0, 0], al = [0, 0, 0];
+        const sc = G_.ms.warScores || [0, 0, 0], al = [0, 0, 0], zo = [0, 0, 0];
         for (const a of G_.actors) if (a.alive && a.team >= 0 && a.team < 3) al[a.team]++;
+        for (const z of ((G_.map && G_.map.zones) || [])) if (z.owner >= 0 && z.owner < 3) zo[z.owner]++;
         let lead = 0; for (let i = 1; i < 3; i++) if (sc[i] > sc[lead]) lead = i;
+        const wanted = G_.mode === 'war' && G_.ms.warWanted != null && G_.ms.warWanted >= 0 ? G_.ms.warWanted : -1;
         for (let i = 0; i < 3; i++) {
-          this.setText('wb' + i, String(sc[i])); this.setText('wba' + i, '存活 ' + al[i]);
-          const cell = this.$('wb' + i).parentNode; const ld = i === lead && sc[i] > 0;
+          this.setText('wb' + i, String(sc[i])); this.setText('wba' + i, (wanted === i ? '🚨通缉 · ' : '') + '占' + zo[i] + ' · 存活 ' + al[i]);
+          const cell = this.$('wb' + i).parentNode; const ld = i === lead && sc[i] > 0, wd = wanted === i;
           if (cell && cell._ld !== ld) { cell._ld = ld; cell.classList.toggle('lead', ld); }
+          if (cell && cell._wd !== wd) { cell._wd = wd; cell.classList.toggle('wanted', wd); }
         }
         const sb2 = this.$('hudScoreB'); if (sb2) sb2.style.color = G.teamColor(sc[1] >= sc[2] ? 1 : 2);
       }
@@ -4539,6 +4544,14 @@ const UI = G.UI = {
       ctx.strokeStyle = z.owner === 1 ? '#3ad7ff' : z.owner === 2 ? '#ff4b55' : 'rgba(225,235,245,.75)';
       ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X(z.x), Y(z.z), z.r * k, 0, TAU); ctx.stroke();
       ctx.fillStyle = ctx.strokeStyle; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(z.name, X(z.x), Y(z.z));
+    });
+    // 第 128 批：大战场三据点（蓝=蓝隼 / 红=赤焰 / 黄=沙暴 / 灰=中立，外圈闪烁=争夺中）
+    if (G_.mode === 'war' && map.zones) map.zones.forEach(z => {
+      const zc = z.owner === 0 ? '#3ad7ff' : z.owner === 1 ? '#ff4b55' : z.owner === 2 ? '#ffd24a' : 'rgba(225,235,245,.75)';
+      ctx.strokeStyle = zc; ctx.lineWidth = 2;
+      if ((z.wc && z.wc.some(n => n > 0) && z.owner !== z.wc.findIndex(n => n > 0)) || (z.pulse || 0) > 0.2) ctx.setLineDash([3, 2]);
+      ctx.beginPath(); ctx.arc(X(z.x), Y(z.z), z.r * k, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = zc; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(z.name, X(z.x), Y(z.z));
     });
     if (G_.mode === 'koth') {
       const ms = G_.ms;
