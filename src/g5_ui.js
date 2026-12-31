@@ -940,7 +940,7 @@ const UI = G.UI = {
     const d = this.deploy;
     if (d.ranked) { const r = G.rankInfo(); if (r.rank < 1) return; }
     G.S.loadout.lastDiff = d.diff; G.S.loadout.lastMap = d.mapId; G.persist();
-    Game.startBattle({ mode: d.mode, mapId: d.mapId, diff: d.diff, ranked: d.ranked, training: d.training });
+    Game.startBattle({ mode: d.mode, mapId: d.mapId, diff: d.diff, ranked: d.ranked, training: d.training, weather: d.training ? 'clear' : G.rollWeatherId() });   // 第 151 批：训练场固定晴朗，其余每局随机动态天气
   },
 
   /* ============================ 部署页 ============================ */
@@ -3144,6 +3144,15 @@ const UI = G.UI = {
     ]);
   },
 
+  /* 第 151 批：HUD 天气提示条（晴朗时隐藏；雨/雪/雾/黑夜显示图标 + 名称 + 提示） */
+  setWeather(id) {
+    const el = this.$ ? this.$('weatherChip') : null; if (!el) return;
+    const W = (G.WEATHER_MAP && G.WEATHER_MAP[id]) || null;
+    if (!W || W.id === 'clear') { el.style.display = 'none'; el.textContent = ''; el.dataset.weather = 'clear'; el.classList.remove('on'); return; }
+    el.style.display = 'block'; el.classList.add('on'); el.dataset.weather = W.id;
+    el.textContent = (W.icon || '') + ' ' + (W.name || '') + (W.hint ? ' · ' + W.hint : '');
+  },
+
   /* ============================ 屏幕切换 ============================ */
   showScreen(name) {
     if (this.hideBoard) this.hideBoard();
@@ -3428,7 +3437,7 @@ const UI = G.UI = {
     const mode = MMAP[cur.mode] ? cur.mode : 'tdm';
     const mapId = this.nextRandomMapId(mode, cur.mapId);                    // 普通 / 娱乐模式：保留当前模式，随机一张不同的地图
     G.S.loadout.lastMap = mapId; G.persist();
-    Game.startBattle({ mode, mapId, diff: cur.diff, ranked: false, training: false });
+    Game.startBattle({ mode, mapId, diff: cur.diff, ranked: false, training: false, weather: G.rollWeatherId() });   // 第 151 批：再来一局重新随机天气
   },
   /* ============================ 排位随机地图匹配 ============================ */
   startRankedMatch(opts) {
@@ -3509,7 +3518,7 @@ const UI = G.UI = {
   },
   launchRanked(cfg) {
     G.S.loadout.lastMap = cfg.mapId; G.persist();
-    Game.startBattle({ mode: cfg.mode, mapId: cfg.mapId, diff: cfg.diff, ranked: true });
+    Game.startBattle({ mode: cfg.mode, mapId: cfg.mapId, diff: cfg.diff, ranked: true, weather: G.rollWeatherId() });   // 第 151 批：排位同样随机动态天气
   },
   buildMatchOverlay() {
     const el = document.createElement('div'); el.id = 'mmOv';

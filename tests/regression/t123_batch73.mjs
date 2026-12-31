@@ -37,9 +37,9 @@ try {
     for(const id of ['megacity','night','casino','armorruins','metro','bunker']){ const m=G.MAPS.find(x=>x.id===id); if(m) nightWarm[id]=cntWarm(m); }
     return { overCount: over.length, over, overWarm, sunWarm, nightWarm, total: G.MAPS.length };
   })())`));
-  chk('19 张阴天/灰霾/暴雪地图标记 meta.overcast（train/harbor/jungle/snow/factory/school/docks/reactor/ski/arcticport/volcano/fortress/armorfield/armorport/armorsnow/armorjungle + 后续新增 museum/shipyard/armorvalley）',
-    s1.overCount === 19 && ['train','harbor','jungle','snow','factory','school','docks','reactor','ski','arcticport','volcano','fortress','armorfield','armorport','armorsnow','armorjungle','museum','shipyard','armorvalley'].every(id => s1.over.includes(id)), s1);
-  chk('阴天地图像素天空完全不再绘制暖色太阳（19 张全部 warm=0）', Object.values(s1.overWarm).every(v => v === 0), s1.overWarm);
+  chk('22 张阴天/灰霾/暴雪地图标记 meta.overcast（train/harbor/jungle/snow/factory/school/docks/reactor/ski/arcticport/volcano/fortress/armorfield/armorport/armorsnow/armorjungle + 后续新增 armorvolcano/museum/shipyard/armorvalley/stormbridge/icecamp）',
+    s1.overCount === 22 && ['train','harbor','jungle','snow','factory','school','docks','reactor','ski','arcticport','volcano','fortress','armorfield','armorport','armorsnow','armorjungle','armorvolcano','museum','shipyard','armorvalley','stormbridge','icecamp'].every(id => s1.over.includes(id)), s1);
+  chk('阴天地图像素天空完全不再绘制暖色太阳（22 张全部 warm=0）', Object.values(s1.overWarm).every(v => v === 0), s1.overWarm);
   chk('晴天地图（沙漠/海岛/机场/采石场/遗迹/葡萄园/峡谷/装甲沙丘）仍保留像素太阳，夜晚地图无太阳', Object.keys(s1.sunWarm).length >= 6 && Object.values(s1.sunWarm).every(v => v >= 150) && Object.values(s1.nightWarm).every(v => v === 0), { sun: s1.sunWarm, night: s1.nightWarm });
 
   const s2 = J(await ev(`JSON.stringify((()=>{

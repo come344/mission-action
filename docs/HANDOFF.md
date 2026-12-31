@@ -2,6 +2,19 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.57 / 第 151 批（动态天气与夜战 + 夜视仪 / 热成像瞄具）— 2027-01-01
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.57 / 第 151 批 / package 94.57.0**（基于 v94.56 `e16e5fc`） |
+| 天气数据与随机（`g4_game.js` / `g5_ui.js`） | `G.WEATHER_MAP`：clear 晴朗 / rain 暴雨 / snow 暴雪 / fog 浓雾 / night 黑夜；`G.WEATHER_IDS`、`G.WEATHER_WEIGHTS`（30/22/18/16/14%）、`G.rollWeatherId()`；真实开局入口 `launchBattle`（训练场固定 `'clear'`）、`againBattle`、`launchRanked` 传 `weather: G.rollWeatherId()`；`startBattle` 未传默认 `clear`、传 `'random'` 时实时抽；训练场强制 `clear`；`cleanupBattle` 清理。 |
+| 天气表现（`g4_game.js`） | `applyWeather(id)` 抓取 `_atmoBase`（背景/雾色/雾距/hemi/dir/ambient/夜/阴天基准），按天气压暗背景色与 `scene.fog` 近远距、乘算灯光强度并染冷色、隐藏 `sunSprite` 与 `lensCv`；用 `G.pixelSky(Object.assign({}, map.meta, W.skyMeta))` 生成天气专用天穹贴图（雨/雪/雾/夜去太阳；夜为 night 夜景天穹），隐藏 `map.clouds`，`_weatherSkyTex` 在换天气/cleanup 时 dispose 并恢复 `map.skyMat.map = map.skyTex`；雨 `LineSegments` 460 条（触屏 260）雨丝、雪 `Points` 320 片（触屏 190）白点，`userData:{kind,n,streak}` 挂在 `weatherPoints`，`updateWorldFx` 每帧调 `updateWeather(dt)` 更新粒子/跟随玩家/视觉 uniform/雾距拉回。 |
+| HUD（`01_head.html` / `02_ui.html` / `g5_ui.js`） | `#hud` 新增 `#weatherChip`（默认 `data-weather="clear"` 隐藏）；`G.UI.setWeather(id)` 显示图标+名称+hint，晴朗隐藏；CSS 雨天/雪天/雾天/黑夜配色，死亡与 kcDim 下自动隐藏；手机竖屏 media 下移。 |
+| 夜视仪 / 热成像（`g1_data.js` / `g2_world.js` / `g4_game.js`） | `OPTICS` 新增 `nvg`：`vision:'nvg', open:true, zmul:1.12, zmulScope:0.55, ads:0.94, spread:0.94, dot:'#7dff8a', lens:0x7dff8a`；`thermal` 加 `vision:'thermal'`；`gsOpticOptions` 手枪/火箭筒加入 `nvg/thermal`，步枪等走 `OPTIC_IDS.slice()`；`rollOptic` 全部枪系池加入 `nvg`（部分系含 `thermal`）；`buildGun` 的 `_newOpen` 加 `nvg`。后处理 `_initPostFx` 新增 uniforms `uVision/uVisionK`：0 关闭，1 夜视绿色（`pow(luma,0.70)*1.65`），2 热成像（`tv=clamp(pow(luma,0.50)*1.15)`，冷蓝紫→暗橙→橙黄热源 + 扫描线）；`updateWeather` 判定：`nvg` 常驻 → 1，`thermal` 仅 `adsK>0.55` → 2；阵亡/载具/近战/非该瞄具 → 0 并淡出；视觉激活时把 `scene.fog.near/far` 从 `_weatherFog` 向基准雾距拉回。 |
+| 测试 | 新增 `tests/regression/t196_batch151.mjs` **20/0**（源码静态、天气数据/权重/随机、UI 开局入口、默认 clear、雨/雪/雾/夜大气/粒子/天穹/HUD、夜视仪常驻与阵亡退出、热成像 ADS 阈值与雾距拉回、cleanup 清理）；更新 `t109` 36/0（瞄具 25→26）、`t106` 37/0（手枪 13 / 步枪 26）、`t123`（阴天地图列表 19→22 补 armorvolcano/stormbridge/icecamp）；回归 `t104` 22/0、`t118` 22/0、`t122` 15/0、`t128` 50/0、`t137` 49/0 通过；`t123` 仅余历史随机侧翼包抄断言 1 项偶发（非本批引入）。截图 `tests/screenshots/t196_*.png`。 |
+| 构建 / 发布 | 产物 **3,258,021 字节**，sha256 `bcb42b50ddcb6cc5170546d87a50a649be740addfa0419d22199aab975fb11a6`；release `7725509996510923763` 已 finished；线上 https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn。 |
+| 交接注意 | `startBattle` 未传 `weather` 必须保持默认 `'clear'`，否则 `t118/t122/t123` 等旧测试的白天/夜晚光照断言会被随机天气破坏；随机天气只在真实 UI 开局入口注入且训练场固定 clear；`applyWeather` 必须保留 `_atmoBase` 快照与 `_clearWeatherSky()` 恢复原天穹/云片，否则地图缓存复用后残留坏天气；新增天气需同步 `G.WEATHER_IDS/WEIGHTS/skyMeta` 与测试 `t196` 的计数/权重断言；`OPTIC_IDS` 变化需同步 `t109`、`t106` 硬编码计数；未实现雨声/雷声与动态天气在暂停设置内切换（当前每局随机不可手动指定）。 |
+
 ## 0. v94.56 / 第 150 批（严格全量检查与修复：历史回归断言同步 + 跨海大桥水域连通性）— 2026-12-31
 
 | 项目 | 值 |

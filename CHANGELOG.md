@@ -3,6 +3,14 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.57 — 第 151 批（2027-01-01，动态天气与夜战 + 夜视仪 / 热成像瞄具）
+
+- **随机动态天气（`g4_game.js` / `g5_ui.js`）**：新增 `G.WEATHER_MAP` 5 种天气（晴朗 30% / 暴雨 22% / 暴雪 18% / 浓雾 16% / 黑夜 14%）与 `G.rollWeatherId()`；`launchBattle` / `againBattle` / `launchRanked` 每局随机传入 `weather`，训练场固定 `clear`；`startBattle` 未传或用 `'random'` 时按需默认/抽取，旧测试直接调用默认 `clear` 不受影响。
+- **天气表现（`g4_game.js` / `01_head.html` / `02_ui.html`）**：`applyWeather(id)` 按天气用 `G.pixelSky` 重绘天穹贴图（雨/雪/雾去除太阳，黑夜切换夜景星空/城市剪影天穹，云片隐藏），压暗背景与地图灯光、收紧雾近远距；暴雨 460 条竖直 `LineSegments` 雨丝（手机 260）、暴雪 320 片白色 `Points` 雪粒（手机 190）跟随玩家，`updateWeather(dt)` 每帧更新；`cleanupBattle` 释放粒子几何材质与天气天穹贴图并恢复原天穹/大气/星空。HUD 新增 `#weatherChip` 显示天气图标、名称与提示（晴朗隐藏，死亡/击杀镜头隐藏）。
+- **夜视仪 / 热成像（`g1_data.js` / `g2_world.js` / `g4_game.js`）**：`OPTICS` 新增 `nvg` 夜视仪（绿色夜视增亮、`open` 镂空镜框、放大 ×1.12），`thermal` 标记 `vision:'thermal'`；全部枪械改装池（含手枪/火箭筒）可选，`rollOptic` 人机随机池加入两种瞄具；`buildGun` 的 `_newOpen` 支持 `nvg` 建枪；后处理 Shader 新增 `uVision / uVisionK`：`nvg` 常驻绿色单色增亮，`thermal` 仅 ADS>0.55 开启并映射冷蓝紫→暗橙→橙黄热源，两种视觉都会把雨雪雾/黑夜压低的视野距离部分拉回；阵亡、卸下瞄具或退出战斗自动退出视觉。
+- **测试**：新增 `tests/regression/t196_batch151.mjs` 20/0（天气数据/权重/随机、真实开局入口、默认 clear 兼容、雨/雪/雾/夜天穹与光照粒子、HUD 天气条、夜视仪与热成像装备/ADS 触发/阵亡退出/视野拉回、cleanup 清理、截图）；更新 `t109_batch59.mjs`（总瞄具 26）、`t106_gunsmith_scope.mjs`（手枪 13 / 步枪 26）、`t123_batch73.mjs`（阴天地图 22 含 armorvolcano/stormbridge/icecamp）；回归 `t104` 22/0、`t106` 37/0、`t109` 36/0、`t118` 22/0、`t122` 15/0、`t128` 50/0、`t137` 49/0 通过。
+- **构建 / 发布**：产物 3,258,021 字节，sha256 `bcb42b50ddcb6cc5170546d87a50a649be740addfa0419d22199aab975fb11a6`；release `7725509996510923763` 已 finished；package 94.57.0。
+
 ## v94.56 — 第 150 批（2026-12-31，严格全量检查与修复：历史回归同步 + 跨海大桥水域连通性）
 
 - **历史回归断言同步（仅测试）**：地图总数 44→50（常规 38 / 装甲 12 / 大战场 11 / 阴天 22）；装甲图 10→12、大战场 9→11；枪械改装分类 10→11（补 `streaks` 连杀技能）；大厅侧栏 12→13（补 `btnStats` 战绩）与主按钮 7 项含 `btnWeekly` 周常挑战；平衡报告/地图门禁 53→61 项（50 图 + 11 大战场加宽版）；修正 `t107/t108/t124/t137/t138/t140/t142/t146/t148/t149/t150/t154/t162`（未放宽业务断言）。

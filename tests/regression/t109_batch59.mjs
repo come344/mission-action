@@ -39,7 +39,7 @@ try {
       newOptAll: G.OPTIC_IDS.length, perkAll: G.PERKS.length, lethalAll: G.LETHALS.length };
   })())`));
   chk('第 59 批新增武器经第 62 批同名去重后保留 110 把（9 大枪系齐全、全部可用）', d.newN === 110 && Object.keys(d.by).length === 9 && Object.values(d.by).every(n => n >= 5) && d.badW === 0, d);
-  chk('新增 10 个瞄准镜（总 25 个）', d.newOpt === 10 && d.newOptAll === 25, d);
+  chk('新增 10 个瞄准镜（第 151 批再加夜视仪，总 26 个）', d.newOpt === 10 && d.newOptAll === 26, d);
   chk('新增 5 类配件各 10 个（共 50 个 + 10 瞄具 = 60 改装件）', d.newAtts === 50 && Object.keys(d.slots).length === 5 && Object.values(d.slots).every(n => n === 10) && d.badA === 0, d);
   chk('新增 10 个致命投掷物（总 28 个）', d.newLeth === 10 && d.lethalAll === 28, d);
   chk('新增 10 个被动技能（总 28 个）', d.newPerks === 10 && d.perkAll === 28, d);
@@ -70,7 +70,7 @@ try {
     return { gunErrs: gunErrs.slice(0, 4), optErrs: optErrs.slice(0, 4), attErrs: attErrs.slice(0, 4), rollBad };
   })())`));
   chk('新增 9 大枪系模型全部可构建 + 随机瞄具有效', mdl.gunErrs.length === 0 && mdl.rollBad === 0, mdl);
-  chk('全部 25 种瞄具 × 代表枪械模型构建无异常', mdl.optErrs.length === 0, mdl);
+  chk('全部 26 种瞄具 × 代表枪械模型构建无异常', mdl.optErrs.length === 0, mdl);
   chk('全部新增 50 个改装配件模型构建无异常', mdl.attErrs.length === 0, mdl);
 
   // ---------- 4. 枪械改装 360° 预览（第 91 批：已移除选择枪械，固定当前主武器） ----------

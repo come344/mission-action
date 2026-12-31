@@ -34,6 +34,23 @@ G.playerLadder = function (map, p, dt, wx, wz) {
   return false;
 };
 
+/* ==== 第 151 批：动态天气与夜战（每局随机） ====
+ * 天气只改变大气/光照/粒子与可见度，不改写地图碰撞与平衡；startBattle 未传 weather 时默认 clear 以保持旧行为，真实开局入口随机抽取。 */
+G.WEATHER_MAP = {
+  clear: { id: 'clear', name: '晴朗', icon: '☀', hint: '', fogNear: 1, fogFar: 1, bgMix: 0, fogMix: 0, lightMul: 1, particle: '' },
+  rain:  { id: 'rain',  name: '暴雨', icon: '🌧', hint: '视野受阻', fogNear: 0.62, fogFar: 0.70, bgMix: 0.55, fogMix: 0.58, fogCol: 0x5b6b78, bgCol: 0x3c4b58, lightMul: 0.76, lightTint: 0xa8bdd4, particle: 'rain', skyMeta: { sky: 0x4f5d6b, kind: 'urban', overcast: true } },
+  snow:  { id: 'snow',  name: '暴雪', icon: '❄', hint: '风雪弥漫', fogNear: 0.52, fogFar: 0.62, bgMix: 0.62, fogMix: 0.66, fogCol: 0xc9d6e2, bgCol: 0xb9c6d2, lightMul: 0.90, lightTint: 0xcfe0f2, particle: 'snow', skyMeta: { sky: 0x96a5b4, kind: 'snow', overcast: true } },
+  fog:   { id: 'fog',   name: '浓雾', icon: '🌫', hint: '能见度低', fogNear: 0.26, fogFar: 0.52, bgMix: 0.68, fogMix: 0.74, fogCol: 0xaab6bd, bgCol: 0x9aa7b0, lightMul: 0.82, lightTint: 0xc8d2d8, particle: '', skyMeta: { sky: 0x8f9aa2, kind: 'urban', overcast: true } },
+  night: { id: 'night', name: '黑夜', icon: '🌙', hint: '夜视 / 热成像生效', night: true, fogNear: 0.52, fogFar: 0.64, bgMix: 0.86, fogMix: 0.82, fogCol: 0x0a0f1c, bgCol: 0x050811, lightMul: 0.36, lightTint: 0x9db8ff, particle: '', skyMeta: { sky: 0x0b1326, kind: 'night', overcast: false } }
+};
+G.WEATHER_IDS = ['clear', 'rain', 'snow', 'fog', 'night'];
+G.WEATHER_WEIGHTS = { clear: 0.30, rain: 0.22, snow: 0.18, fog: 0.16, night: 0.14 };
+G.rollWeatherId = function () {
+  const r = Math.random(); let acc = 0;
+  for (const id of G.WEATHER_IDS) { acc += G.WEATHER_WEIGHTS[id] || 0; if (r < acc) return id; }
+  return 'clear';
+};
+
 const Game = G.Game = {
   state: 'menu', quickMode: 'tdm',
   cfg: { mode: 'tdm', mapId: 'desert', diff: 1, ranked: false, training: false },
@@ -610,12 +627,12 @@ const Game = G.Game = {
         depthTest: false, depthWrite: false,
         uniforms: {
           tDiffuse: { value: this.fxTarget.texture }, tEdges: { value: this.fxEdgeTarget.texture }, uTexel: { value: new THREE.Vector2(1 / 256, 1 / 144) },
-          uGrade: { value: new THREE.Vector4(1, 1, 0, 0) }, uVignette: { value: 0 }, uSharpen: { value: 0 }, uBloom: { value: 0 }, uGrain: { value: 0 }, uTime: { value: 0 }, uSmaaSteps: { value: 12 }
+          uGrade: { value: new THREE.Vector4(1, 1, 0, 0) }, uVignette: { value: 0 }, uSharpen: { value: 0 }, uBloom: { value: 0 }, uGrain: { value: 0 }, uTime: { value: 0 }, uSmaaSteps: { value: 12 }, uVision: { value: 0 }, uVisionK: { value: 0 }
         },
         vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
         fragmentShader: [
           'uniform sampler2D tDiffuse; uniform sampler2D tEdges; uniform vec2 uTexel; varying vec2 vUv;',
-          'uniform vec4 uGrade; uniform float uVignette, uSharpen, uBloom, uGrain, uTime, uSmaaSteps;',
+          'uniform vec4 uGrade; uniform float uVignette, uSharpen, uBloom, uGrain, uTime, uSmaaSteps, uVision, uVisionK;',
           'float fxLuma(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }',
           '// SMAA 形态学覆盖率：d = 到最近端点的距离，len = 边沿总长；端点最大 0.5，向中段线性衰减',
           'float smaaCoverage(float d, float len){ return 0.5 * clamp(1.0 - (d + 0.5) / max(len, 1.0), 0.0, 1.0); }',
@@ -682,6 +699,26 @@ const Game = G.Game = {
           '  outc += vec3(uGrade.w, uGrade.w * 0.35, -uGrade.w * 0.6);',
           '  if (uVignette > 0.001) { vec2 q = vUv - 0.5; outc *= 1.0 - uVignette * smoothstep(0.06, 0.52, dot(q, q)); }',
           '  if (uGrain > 0.001) { float gn = fract(sin(dot(vUv * 91.7 + fract(uTime) * 7.3, vec2(12.9898, 78.233))) * 43758.5453); outc += (gn - 0.5) * uGrain; }',
+          '  // 第 151 批：夜视仪（绿色单色增亮）/ 热成像（冷底→橙黄热源）后处理视觉',
+          '  if (uVision > 0.5 && uVisionK > 0.001) {',
+          '    float vl = fxLuma(outc);',
+          '    vec3 vis;',
+          '    if (uVision > 1.5) {',
+          '      // 热成像：先做暗场增益（夜间/浓雾下也能看到冷热层次），再映射冷蓝紫 → 暗橙 → 橙黄热源',
+          '      float tv = clamp(pow(max(vl, 0.0), 0.50) * 1.15, 0.0, 1.0);',
+          '      float ht = smoothstep(0.04, 0.92, tv);',
+          '      vec3 cold = vec3(0.018, 0.028, 0.105);',
+          '      vec3 mid = vec3(0.42, 0.11, 0.055);',
+          '      vec3 hot = vec3(1.0, 0.86, 0.36);',
+          '      vis = mix(cold, mix(mid, hot, smoothstep(0.42, 0.90, tv)), ht);',
+          '      vis *= 0.94 + 0.06 * sin(vUv.y * 680.0);',
+          '    } else {',
+          '      float nt = clamp(pow(max(vl, 0.0), 0.70) * 1.65 + 0.028, 0.0, 1.0);',
+          '      vis = vec3(0.055, 0.20, 0.085) * 0.35 + vec3(0.16, 1.0, 0.26) * nt;',
+          '      vis *= 0.93 + 0.07 * sin(vUv.y * 900.0);',
+          '    }',
+          '    outc = mix(outc, vis, clamp(uVisionK, 0.0, 1.0));',
+          '  }',
           '  gl_FragColor = vec4(clamp(outc, 0.0, 1.0), 1.0);',
           '  #include <colorspace_fragment>',
           '}'
@@ -898,6 +935,180 @@ const Game = G.Game = {
     this._ensureStarfield(night ? (qp.stars || 0) : 0);
     this._applyPostPreset();
     if (this.lensCv && G.S.settings.fxEnh !== false && !overcast) this.lensCv.style.display = 'block';
+  },
+  /* ==== 第 151 批：动态天气系统 —— 大气 / 雾距 / 光照 / 雨雪粒子 + 夜视/热成像视觉 ==== */
+  _clearWeatherFx() {
+    const pts = this.weatherPoints;
+    if (pts) {
+      try {
+        if (pts.parent) pts.parent.remove(pts);
+        if (pts.geometry) pts.geometry.dispose();
+        if (pts.material) pts.material.dispose();
+      } catch (e) { }
+    }
+    this.weatherPoints = null; this.weatherGeo = null;
+  },
+  _clearWeatherSky() {
+    if (this._weatherSkyTex) { try { this._weatherSkyTex.dispose(); } catch (e) { } this._weatherSkyTex = null; }
+    const map = this.map;
+    if (map && map.skyMat) {
+      try { map.skyMat.map = map.skyTex; map.skyMat.color.setHex(0xffffff); map.skyMat.needsUpdate = true; } catch (e) { }
+    }
+    if (map && map.clouds) { try { map.clouds.visible = true; } catch (e) { } }
+  },
+  _spawnWeatherParticles(kind) {
+    try {
+      const snow = kind === 'snow';
+      const n = snow ? (this.isTouch ? 190 : 320) : (this.isTouch ? 260 : 460);
+      const geo = new THREE.BufferGeometry();
+      let mat, pts;
+      if (snow) {
+        const pos = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) {
+          pos[i * 3] = rnd(-18, 18); pos[i * 3 + 1] = rnd(0, 18); pos[i * 3 + 2] = rnd(-18, 18);
+        }
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        mat = new THREE.PointsMaterial({
+          color: 0xffffff, size: 0.20, transparent: true, opacity: 0.82,
+          depthWrite: false, sizeAttenuation: true, fog: false
+        });
+        pts = new THREE.Points(geo, mat);
+        pts.userData.streak = false;
+      } else {
+        // 雨丝：LineSegments 每滴 2 个端点，竖直短线更像暴雨而非方块雪粒
+        const pos = new Float32Array(n * 6);
+        for (let i = 0; i < n; i++) {
+          const j = i * 6, x = rnd(-18, 18), y = rnd(0, 18), z = rnd(-18, 18);
+          pos[j] = x; pos[j + 1] = y; pos[j + 2] = z;
+          pos[j + 3] = x + 0.05; pos[j + 4] = y - 0.55; pos[j + 5] = z;
+        }
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        mat = new THREE.LineBasicMaterial({ color: 0xbfe0ff, transparent: true, opacity: 0.46, depthWrite: false, fog: false });
+        pts = new THREE.LineSegments(geo, mat);
+        pts.userData.streak = true;
+      }
+      geo.name = 'weatherGeo';
+      pts.frustumCulled = false; pts.name = 'weather_' + kind; pts.renderOrder = 2;
+      pts.userData.kind = kind; pts.userData.n = n;
+      const p = this.player; if (p && p.pos) pts.position.set(p.pos.x, 0, p.pos.z);
+      this.scene.add(pts);
+      this.weatherPoints = pts; this.weatherGeo = geo;
+      return pts;
+    } catch (e) { this.weatherPoints = null; this.weatherGeo = null; return null; }
+  },
+  applyWeather(id) {
+    const W = (G.WEATHER_MAP && G.WEATHER_MAP[id]) || G.WEATHER_MAP.clear;
+    const map = this.map; if (!map) return W;
+    this._clearWeatherFx();
+    this.weatherId = W.id; this.weather = W;
+    // 第 151 批：天穹像素贴图按天气重绘（雨/雪/雾/夜去除太阳，夜战切换夜景天穹），离开或换天气时恢复原天穹
+    this._clearWeatherSky();
+    if (W.id !== 'clear' && map.skyMat && W.skyMeta) {
+      try {
+        const tex = G.pixelSky(Object.assign({}, map.meta, W.skyMeta));
+        tex.name = 'weatherSky_' + W.id;
+        map.skyMat.map = tex; map.skyMat.color.setHex(0xffffff); map.skyMat.needsUpdate = true;
+        if (map.clouds) map.clouds.visible = false;
+        this._weatherSkyTex = tex;
+      } catch (e) { this._weatherSkyTex = null; }
+    }
+    if (!this._atmoBase) {
+      const bgHex = (this.scene.background && this.scene.background.isColor) ? this.scene.background.getHex() : (map.meta.sky || 0x88aacc);
+      const f = this.scene.fog;
+      const lights = [];
+      if (map.hemi) lights.push({ l: map.hemi, i: map.hemi.intensity, c: map.hemi.color.getHex() });
+      if (map.dir) lights.push({ l: map.dir, i: map.dir.intensity, c: map.dir.color.getHex() });
+      let amb = null;
+      if (map.group && map.group.children) { for (const o of map.group.children) if (o && o.isAmbientLight) { amb = o; break; } }
+      if (amb) lights.push({ l: amb, i: amb.intensity, c: amb.color.getHex() });
+      this._atmoBase = { bg: bgHex, fogColor: f ? f.color.getHex() : (map.meta.fog || 0x88aacc), fogNear: f ? f.near : map.size * 0.6, fogFar: f ? f.far : map.size * 1.9, lights, night: !!this._night, overcast: !!this._overcast, metaNight: !!(map.meta && (map.meta.kind === 'night' || map.meta.kind === 'metro')) };
+    }
+    const B = this._atmoBase;
+    if (this.scene.background && this.scene.background.isColor) this.scene.background.setHex(B.bg);
+    else this.scene.background = new THREE.Color(B.bg);
+    if (this.scene.fog) { this.scene.fog.color.setHex(B.fogColor); this.scene.fog.near = B.fogNear; this.scene.fog.far = B.fogFar; }
+    for (const L of B.lights) { try { L.l.intensity = L.i; L.l.color.setHex(L.c); } catch (e) { } }
+    let night = !!B.night, overcast = !!B.overcast;
+    this._weatherFog = null;
+    if (W.id !== 'clear') {
+      const bgCol = new THREE.Color(B.bg).lerp(new THREE.Color(W.bgCol != null ? W.bgCol : 0x000000), W.bgMix || 0);
+      if (this.scene.background && this.scene.background.isColor) this.scene.background.copy(bgCol);
+      if (this.scene.fog) {
+        const fc = new THREE.Color(B.fogColor).lerp(new THREE.Color(W.fogCol != null ? W.fogCol : 0x9aa7b0), W.fogMix || 0);
+        this.scene.fog.color.copy(fc);
+        this.scene.fog.near = Math.max(2, B.fogNear * (W.fogNear || 1));
+        this.scene.fog.far = Math.max(this.scene.fog.near + 6, B.fogFar * (W.fogFar || 1));
+        this._weatherFog = { near: this.scene.fog.near, far: this.scene.fog.far };
+      }
+      for (const L of B.lights) { try { L.l.intensity = L.i * (W.lightMul != null ? W.lightMul : 1); if (W.lightTint != null) L.l.color.setHex(W.lightTint); } catch (e) { } }
+      if (W.night) night = true;
+      overcast = true;   // 雨 / 雪 / 雾 / 夜均隐藏太阳与日晕耀斑
+    }
+    this._night = night; this._overcast = overcast;
+    if (night) { try { const qp = this.gfxPreset(); this._ensureStarfield(qp.stars || 0); } catch (e) { } }
+    else if (!B.metaNight) { try { this._ensureStarfield(0); } catch (e) { } }
+    if (this.sunSprite) { try { this.sunSprite.visible = !overcast; } catch (e) { } }
+    if (this.lensCv) { try { this.lensCv.style.display = (overcast) ? 'none' : (G.S.settings.fxEnh !== false ? 'block' : 'none'); } catch (e) { } }
+    if (W.particle) this._spawnWeatherParticles(W.particle);
+    this._visionK = 0; this._visionMode = 0; this._visionTarget = 0;
+    try { if (this.fxMat && this.fxMat.uniforms) { this.fxMat.uniforms.uVision.value = 0; this.fxMat.uniforms.uVisionK.value = 0; } } catch (e) { }
+    if (G.UI && G.UI.setWeather) { try { G.UI.setWeather(W.id); } catch (e) { } }
+    return W;
+  },
+  updateWeather(dt) {
+    const p = this.player;
+    let vt = 0;
+    if (p && p.alive && !p.vehicle && p.wdef && !p.wdef.melee) {
+      const op = OPTICS[p.wdef.optic] || {};
+      if (op.vision === 'nvg') vt = 1;
+      else if (op.vision === 'thermal' && (p.adsK || 0) > 0.55) vt = 2;
+    }
+    this._visionTarget = vt;
+    const k = Math.min(1, Math.max(0, dt || 0) * 9);
+    if (vt) {
+      this._visionMode = vt;
+      this._visionK = (this._visionK || 0) + (1 - (this._visionK || 0)) * k;
+      if (this._visionK > 0.985) this._visionK = 1;
+    } else {
+      this._visionK = (this._visionK || 0) * (1 - k);
+      if (this._visionK < 0.02) { this._visionK = 0; this._visionMode = 0; }
+    }
+    try {
+      if (this.fxMat && this.fxMat.uniforms) {
+        this.fxMat.uniforms.uVision.value = this._visionMode;
+        this.fxMat.uniforms.uVisionK.value = this._visionK || 0;
+      }
+    } catch (e) { }
+    // 夜视 / 热成像开启时，把天气压低的视野距离部分拉回
+    if (this.scene && this.scene.fog && this._weatherFog && this._atmoBase) {
+      const f = this.scene.fog, wk = this._weatherFog, B = this._atmoBase, vk = Math.min(1, Math.max(0, this._visionK || 0));
+      f.near = wk.near + (B.fogNear * 0.95 - wk.near) * vk;
+      f.far = wk.far + (B.fogFar * 1.12 - wk.far) * vk;
+    }
+    const pts = this.weatherPoints;
+    if (pts && pts.geometry) {
+      const kind = pts.userData.kind || 'rain';
+      const attr = pts.geometry.attributes.position;
+      const arr = attr && attr.array;
+      if (arr) {
+        const t = this.time || 0;
+        const d = Math.max(0, Math.min(0.1, dt || 0));
+        const streak = !!pts.userData.streak;
+        const fall = (kind === 'snow' ? 2.4 : 15.5) * d;
+        const drift = kind === 'snow' ? 0.9 : 3.2;
+        const n = streak ? arr.length / 6 : arr.length / 3;
+        for (let i = 0; i < n; i++) {
+          const j = streak ? i * 6 : i * 3;
+          arr[j + 1] -= fall;
+          arr[j] += Math.sin(t * 1.3 + i * 0.7) * drift * d;
+          arr[j + 2] += Math.cos(t * 0.9 + i * 1.3) * drift * 0.45 * d;
+          if (arr[j + 1] < 0) { arr[j + 1] += 18; arr[j] = ((i * 37) % 360) / 10 - 18; arr[j + 2] = ((i * 91) % 360) / 10 - 18; }
+          if (streak) { arr[j + 3] = arr[j] + 0.05; arr[j + 4] = arr[j + 1] - 0.55; arr[j + 5] = arr[j + 2]; }
+        }
+        attr.needsUpdate = true;
+      }
+      if (p && p.pos) { pts.position.x = p.pos.x; pts.position.z = p.pos.z; }
+    }
   },
   updateLensFx(dt) {
     // 每帧：更新日/月位置、阴影灯、星空跟随，并绘制分档镜头耀斑与脏镜（白天 = 暖色氦闪；夜图 = 冷色月晕 + 月牙月盘）
@@ -1622,6 +1833,13 @@ const Game = G.Game = {
   },
 
   cleanupBattle() {
+    // 第 151 批：清理动态天气粒子 / 大气快照 / 夜视热成像状态
+    this._clearWeatherFx();
+    this._clearWeatherSky();
+    this.weatherId = 'clear'; this.weather = null; this._weatherFog = null; this._atmoBase = null;
+    this._visionK = 0; this._visionMode = 0; this._visionTarget = 0; this._overcast = false;
+    try { if (this.fxMat && this.fxMat.uniforms) { this.fxMat.uniforms.uVision.value = 0; this.fxMat.uniforms.uVisionK.value = 0; } } catch (e) { }
+    if (G.UI && G.UI.setWeather) { try { G.UI.setWeather('clear'); } catch (e) { } }
     this.clearProtectRings();   // 第 77 批：退出 / 重开战斗时销毁光圈对象池
     // 第 147 批：重置航天发射场火箭演出状态（缓存地图复用时不残留升空位置 / 尾焰）
     if (this.map && this.map.rocketLaunch) {
@@ -1684,9 +1902,12 @@ const Game = G.Game = {
     if (!mdef0) return;
     this.state = 'battle';
     this.lockGameKeys();   // 第 129 批：进战场即锁定键盘
-    this.cfg = Object.assign({ mode: 'tdm', mapId: 'desert', diff: 1, ranked: false, training: false }, cfg);
+    this.cfg = Object.assign({ mode: 'tdm', mapId: 'desert', diff: 1, ranked: false, training: false, weather: '' }, cfg);
     // 第 134 批：训练场锁定为单地图「训练基地」· 团队死斗 · 新兵档，每次进入重置为全新训练场
-    if (this.cfg.training) { this.cfg.mode = 'tdm'; this.cfg.mapId = 'train'; this.cfg.diff = 0; this.cfg.ranked = false; }
+    if (this.cfg.training) { this.cfg.mode = 'tdm'; this.cfg.mapId = 'train'; this.cfg.diff = 0; this.cfg.ranked = false; this.cfg.weather = 'clear'; }
+    // 第 151 批：动态天气 —— 未指定默认 clear（保持旧行为与测试兼容）；'random' 表示按权重随机抽取；训练场固定晴朗
+    if (this.cfg.weather === 'random') this.cfg.weather = G.rollWeatherId();
+    if (!G.WEATHER_MAP[this.cfg.weather]) this.cfg.weather = 'clear';
     const mode = this.cfg.mode, mdef = MMAP[mode];
     // 第 35 批：生存模式不支持排位，任何入口误传 ranked=true 也强制按普通娱乐模式结算（不计 RP / 不套用段位难度）
     if (this.cfg.ranked && !mdef.ranked) this.cfg.ranked = false;
@@ -1979,6 +2200,7 @@ const Game = G.Game = {
       }
     }
     this.setupBattleFx();   // 第 66 批：战斗光照 / 太阳光晕 / 实时阴影初始化
+    this.applyWeather(this.cfg.weather || 'clear');   // 第 151 批：应用本局动态天气（雨 / 雪 / 雾 / 黑夜）
     this.camSnap = true;
   },
   buildViewmodel() {
@@ -6251,6 +6473,7 @@ const Game = G.Game = {
   },
   /* ---------------- 环境特效 ---------------- */
   updateWorldFx(dt) {
+    this.updateWeather(dt);   // 第 151 批：动态天气粒子 / 夜视热成像视觉每帧更新
     // 第 148 批：局内角色眨眼（玩家第三人称模型 + 全部人机精细模型；无 blink 状态的头盔角色自动跳过）
     if (G.updateOperatorBlink) {
       const pm = this.player && this.player.mesh;

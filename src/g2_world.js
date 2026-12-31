@@ -4611,7 +4611,7 @@ function buildGun(wid, skinArg, opticId, attsArg) {
   // ===== 瞄具模型（随机瞄具系统）=====
   const topY = thick * 0.72, lensM = new THREE.MeshLambertMaterial({ color: 0x0b2a35, emissive: 0x3ad7ff, emissiveIntensity: 0.35, transparent: true, opacity: 0.38, depthWrite: false });
   const dotM = (c) => new THREE.MeshBasicMaterial({ color: c });
-  const _newOpen = (opId === 'micro' || opId === 'reflex' || opId === 'rv' || opId === 'o59_canted' || opId === 'o59_dotx' || opId === 'o59_wide' || opId === 'o59_ironx' || opId === 'o59_quad');
+  const _newOpen = (opId === 'micro' || opId === 'reflex' || opId === 'rv' || opId === 'nvg' || opId === 'o59_canted' || opId === 'o59_dotx' || opId === 'o59_wide' || opId === 'o59_ironx' || opId === 'o59_quad');
   const _newScope = (opId === '2x' || opId === 'lpv' || opId === 'prism' || opId === 'thermal' || opId === 'o59_2xhd' || opId === 'o59_3xhd' || opId === 'o59_4xhd' || opId === 'o59_5xhd' || opId === 'o59_8xhd');
   const _tubeScope = (opId === 'sniper' || opId === 'acog' || opId === '3x' || opId === '5x' || opId === '6x');
   // 第 109 批：高倍镜透明镜片几何体按尺寸缓存共享，避免每次建枪（每局人机/切枪/回大厅）都泄漏独立 GPU 缓冲

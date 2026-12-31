@@ -740,7 +740,9 @@ const OPTICS = {
   '6x':   { id: '6x',     name: '6 倍狙击镜',  short: '6倍镜',  zmul: 1.86, zmulScope: 0.96, ads: 1.12, spread: 0.82, scoped: true, ring: 0.090, lens: 0xa8f0ff, dot: 0xff3a3a, desc: '超远距狙击镜 · 放大 ×6 · 散布 -18%' },
   lpv:    { id: 'lpv',    name: '1.5 倍轻量镜', short: '1.5倍', zmul: 1.18, zmulScope: 0.56, ads: 0.90, spread: 0.93, scoped: true, ring: 0.062, lens: 0x9fffd2, dot: 0x7dff8a, desc: '轻量速瞄倍镜 · 放大 ×1.5 · 开镜快散布 -7%' },
   prism:  { id: 'prism',  name: '棱镜瞄具',    short: '棱镜',  zmul: 1.22, zmulScope: 0.58, ads: 0.92, spread: 0.90, scoped: true, ring: 0.075, lens: 0xd2a8ff, dot: 0xff5fd2, desc: '紫晶棱镜 · 放大 ×1.22 · 中近距通透' },
-  thermal:{ id: 'thermal',name: '热成像镜',    short: '热成像', zmul: 1.40, zmulScope: 0.76, ads: 1.10, spread: 0.89, scoped: true, ring: 0.086, lens: 0xff9a4a, dot: 0xffb020, desc: '琥珀热成像视野 · 放大 ×1.4 · 易捕捉移动目标' },
+  thermal:{ id: 'thermal',name: '热成像镜',    short: '热成像', zmul: 1.40, zmulScope: 0.76, ads: 1.10, spread: 0.89, scoped: true, ring: 0.086, lens: 0xff9a4a, dot: '#ffb020', vision: 'thermal', desc: '琥珀热成像视野 · 放大 ×1.4 · 开镜显示热源 · 雨雾黑夜更清晰' },
+  /* ---- 第 151 批：动态天气与夜战 ---- 夜视仪：绿色夜视增强，不遮镜圈，雨雾/黑夜下依然清晰 */
+  nvg:    { id: 'nvg',    name: '夜视仪',      short: '夜视仪', zmul: 1.12, zmulScope: 0.55, ads: 0.94, spread: 0.94, open: true, dot: '#7dff8a', lens: 0x7dff8a, vision: 'nvg', desc: '绿色夜视增强 · 放大 ×1.12 · 雨雾与黑夜视野更清晰' },
   /* ---- 第 59 批：新增 10 种瞄具（5 种速瞄/红点 + 5 种倍镜，全部中心镂空不挡视野，玩家改装 / 其他角色随机均可使用） ---- */
   o59_canted: { id: 'o59_canted', name: '斜置红点镜',   short: '斜红点', zmul: 1.06, zmulScope: 0.50, ads: 0.84, spread: 0.96, open: true, dot: '#ff5a3c', lens: 0xff9a7a, desc: '45° 斜置速瞄镜 · 开镜极快 · 近距反应先手' },
   o59_dotx:   { id: 'o59_dotx',   name: '双环红点镜',   short: '双环点', zmul: 1.08, zmulScope: 0.51, ads: 0.88, spread: 0.95, open: true, dot: '#ff3a3a', lens: 0x8fe6ff, desc: '双环护翼镂空红点 · 开镜稳 · 散布 -5%' },
@@ -758,12 +760,12 @@ G.OPTICS = OPTICS; G.OPTIC_IDS = OPTIC_IDS;
 function rollOptic(wid) {
   const w = WMAP[wid]; if (!w || w.melee) return 'iron';
   let pool;
-  if (w.cls === '狙击枪') pool = ['6x', '6x', '5x', '5x', 'sniper', 'sniper', '5x', '6x', '3x', 'acog', 'o59_5xhd', 'o59_8xhd', 'o59_4xhd'];
-  else if (w.cls === '射手步枪') pool = ['3x', '3x', '2x', 'acog', '5x', 'sniper', 'prism', 'thermal', 'holo', 'o59_2xhd', 'o59_3xhd', 'o59_4xhd', 'o59_5xhd'];
-  else if (w.cls === '火箭筒') pool = ['iron', 'iron', 'reddot', 'micro', 'holo', 'o59_canted', 'o59_ironx'];
-  else if (w.cls === '手枪') pool = ['iron', 'iron', 'reddot', 'reddot', 'micro', 'reflex', 'rv', 'o59_canted', 'o59_dotx', 'o59_quad'];
-  else if (w.cls === '霰弹枪' || w.cls === '冲锋枪') pool = ['iron', 'reddot', 'micro', 'reflex', 'holo', 'rv', 'holo', '2x', 'lpv', 'prism', 'o59_canted', 'o59_dotx', 'o59_wide', 'o59_ironx', 'o59_quad'];
-  else pool = ['iron', 'reddot', 'reddot', 'micro', 'reflex', 'holo', 'holo', 'rv', 'acog', 'acog', '2x', 'lpv', '3x', 'thermal', 'o59_canted', 'o59_wide', 'o59_ironx', 'o59_quad', 'o59_2xhd', 'o59_3xhd'];
+  if (w.cls === '狙击枪') pool = ['6x', '6x', '5x', '5x', 'sniper', 'sniper', '5x', '6x', '3x', 'acog', 'thermal', 'nvg', 'o59_5xhd', 'o59_8xhd', 'o59_4xhd'];
+  else if (w.cls === '射手步枪') pool = ['3x', '3x', '2x', 'acog', '5x', 'sniper', 'prism', 'thermal', 'nvg', 'holo', 'o59_2xhd', 'o59_3xhd', 'o59_4xhd', 'o59_5xhd'];
+  else if (w.cls === '火箭筒') pool = ['iron', 'iron', 'reddot', 'micro', 'holo', 'nvg', 'o59_canted', 'o59_ironx'];
+  else if (w.cls === '手枪') pool = ['iron', 'iron', 'reddot', 'reddot', 'micro', 'reflex', 'rv', 'nvg', 'thermal', 'o59_canted', 'o59_dotx', 'o59_quad'];
+  else if (w.cls === '霰弹枪' || w.cls === '冲锋枪') pool = ['iron', 'reddot', 'micro', 'reflex', 'holo', 'rv', 'holo', '2x', 'lpv', 'prism', 'nvg', 'o59_canted', 'o59_dotx', 'o59_wide', 'o59_ironx', 'o59_quad'];
+  else pool = ['iron', 'reddot', 'reddot', 'micro', 'reflex', 'holo', 'holo', 'rv', 'acog', 'acog', '2x', 'lpv', '3x', 'thermal', 'nvg', 'o59_canted', 'o59_wide', 'o59_ironx', 'o59_quad', 'o59_2xhd', 'o59_3xhd'];
   return choice(pool);
 }
 G.rollOptic = rollOptic;
@@ -889,7 +891,7 @@ const GS_SKILLS = {
 G.GS_SKILL_GROUPS = GS_SKILL_GROUPS; G.GS_SKILLS = GS_SKILLS;
 function gsOpticOptions(w) {
   if (!w || w.melee) return ['iron'];
-  if (w.cls === '手枪' || w.cls === '火箭筒') return ['iron', 'reddot', 'holo', 'micro', 'reflex', 'rv', 'o59_canted', 'o59_dotx', 'o59_wide', 'o59_ironx', 'o59_quad'];
+  if (w.cls === '手枪' || w.cls === '火箭筒') return ['iron', 'reddot', 'holo', 'micro', 'reflex', 'rv', 'nvg', 'thermal', 'o59_canted', 'o59_dotx', 'o59_wide', 'o59_ironx', 'o59_quad'];
   return OPTIC_IDS.slice();
 }
 function gsOptions(w, slot) {

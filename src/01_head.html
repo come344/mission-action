@@ -185,6 +185,15 @@ h1,h2,h3,h4{font-weight:900;letter-spacing:.02em}
 #hudTimer{font-variant-numeric:tabular-nums}
 .hudObj{position:absolute;left:50%;top:calc(46px + env(safe-area-inset-top));transform:translateX(-50%);
   font-size:10px;color:var(--or2);background:rgba(8,12,16,.6);padding:3px 9px;border:1px solid rgba(255,143,60,.25);white-space:nowrap}
+/* 第 151 批：动态天气 HUD 提示条 */
+#weatherChip{position:absolute;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);display:none;pointer-events:none;z-index:16;
+  font-size:10px;line-height:1.25;letter-spacing:.08em;color:#d6ecff;background:rgba(8,14,22,.72);border:1px solid rgba(140,200,255,.32);border-radius:3px;
+  padding:3px 10px;text-shadow:0 1px 4px #000;white-space:nowrap}
+#weatherChip[data-weather="rain"]{color:#bfe0ff;border-color:rgba(120,180,255,.45)}
+#weatherChip[data-weather="snow"]{color:#f2f9ff;border-color:rgba(220,240,255,.5)}
+#weatherChip[data-weather="fog"]{color:#e2e8ec;border-color:rgba(200,210,220,.42)}
+#weatherChip[data-weather="night"]{color:#b8c8ff;border-color:rgba(130,150,255,.45)}
+#hud.deathCam #weatherChip,#hud.kcDim #weatherChip{opacity:0 !important}
 #killfeed{position:absolute;right:10px;top:calc(46px + env(safe-area-inset-top));width:min(46vw,300px);
   display:flex;flex-direction:column;gap:3px;align-items:flex-end}
 .kf{display:flex;align-items:center;gap:4px;font-size:10px;padding:2px 6px;background:rgba(6,9,12,.7);border-right:2px solid rgba(255,255,255,.15);
@@ -1512,6 +1521,7 @@ html.forceLand #stage{position:fixed;inset:auto;left:0;top:0;width:100vh;height:
   #btnView{top:calc(86px + env(safe-area-inset-top))!important}
   /* 顶部中央信息错开排布 */
   .hudObj{top:calc(68px + env(safe-area-inset-top))}
+  #weatherChip{top:calc(92px + env(safe-area-inset-top));font-size:9px;padding:2px 8px}
   #btnHex{top:calc(124px + env(safe-area-inset-top))!important}
   #hexHud{top:calc(152px + env(safe-area-inset-top))!important;max-width:68vw}
   #hud.war #btnHex,#hud.sd #btnHex{top:calc(146px + env(safe-area-inset-top))!important}

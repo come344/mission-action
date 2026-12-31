@@ -33,7 +33,7 @@ try {
   chk('枪械改装存档默认空对象 + 六大槽位', typeof base.gs === 'object' && base.gs && base.slots.join(',') === 'optic,muzzle,barrel,grip,mag,stock' && base.attN >= 21, base);
   chk('第103批：大厅独立「枪械改装」入口已移除，改由背包每把武器卡片「🔧 改装」按钮进入', base.btn === false && base.bagEntry === true, base);
   chk('默认配置：步枪机瞄、狙击枪默认高倍镜', base.gsW.optic === 'iron' && base.gsAwm.optic === 'sniper', base);
-  chk('不同枪械瞄具池合理（手枪 11 种 / 步枪 25 种，含第 59 批新增 10 种瞄具）', base.optM4 === 25 && base.optPistol === 11, base);
+  chk('不同枪械瞄具池合理（手枪 13 种 / 步枪 26 种，含第 59 批 10 种 + 第 151 批夜视仪 / 热成像全枪可用）', base.optM4 === 26 && base.optPistol === 13, base);
 
   await p.ev(`(()=>{ G.S.loadout.primary='m4a1'; G.UI.gsSlot='optic'; G.UI.openGunsmith(); })()`); await p.wait(180);
   const ui1 = J(await p.ev(`JSON.stringify((()=>{
