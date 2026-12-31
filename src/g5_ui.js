@@ -4359,10 +4359,12 @@ const UI = G.UI = {
     // 连杀按钮（9 个连杀技能：3 补给 / 4 无人机 / 5 炮火 / 6 炮塔 / 7 EMP / 8 直升机 / 9 迫击炮 / 10 空袭 / 12 核弹）
     const sb = this.$('streakBtn');
     if (sb) {
-      const ready = !G_.noSkills && p.streaksReady && p.streaksReady.length > 0;
+      const _noSkill = !!G_.noSkills;
+      const ready = !_noSkill && p.streaksReady && p.streaksReady.length > 0;
       let tip;
-      if (G_.noSkills) {
-        tip = '⛔ 本模式禁用技能 · 连杀 ' + p.streak + '/' + STREAKS[0].kills;
+      if (_noSkill) {
+        // 第 143 批：禁用技能的模式（狙击 / 爆破 / 军备竞赛 / 近战 / 手枪 / 霰弹 / 轮盘）不再显示「本模式禁用技能 · 连杀 N/3」提示条，直接隐藏连杀奖励按钮
+        tip = '';
       } else if (ready) {
         const sk = STREAKS.find(s => s.id === p.streaksReady[0]);
         const _useTxt = Game.isTouch ? '点击释放' : ('按' + ((sk && sk.key) || 'E') + ' 使用');   // 第 140 批：触屏提示改为点击释放
@@ -4375,12 +4377,12 @@ const UI = G.UI = {
       const _nowS = performance.now() / 1000;
       if (sb._tip !== tip) {
         sb._tip = tip; const s = this.$('streakTip'); if (s) s.textContent = tip;
-        sb._stUntil = _nowS + 5; sb._stPend = G_.subState !== 'playing';   // 倒计时期间变化的，进入 playing 后再完整显示 5 秒
+        sb._stUntil = _noSkill ? 0 : (_nowS + 5); sb._stPend = !_noSkill && G_.subState !== 'playing';   // 倒计时期间变化的，进入 playing 后再完整显示 5 秒
       }
       if (G_.subState === 'playing' && sb._stPend) { sb._stPend = false; sb._stUntil = _nowS + 5; }
       if (sb._ready !== ready) { sb._ready = ready; sb.classList.toggle('ready', ready); }
       // 第 140 批：连杀奖励就绪期间按钮常驻显示（不再 5 秒淡出），未就绪时仍只短暂提示 5 秒
-      const _stShow = !!p.alive && G_.subState === 'playing' && (ready || _nowS < (sb._stUntil || 0));
+      const _stShow = !_noSkill && !!p.alive && G_.subState === 'playing' && (ready || _nowS < (sb._stUntil || 0));   // 第 143 批：禁用技能模式常驻隐藏
       if (sb._stShow !== _stShow) { sb._stShow = _stShow; sb.classList.toggle('stHide', !_stShow); }
     }
     // 当前模式标记（供布局使用）
