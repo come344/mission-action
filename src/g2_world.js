@@ -3322,43 +3322,62 @@ function opPixelTex(kind, a, b, seed) {
     fa(2.0, 1.8, 5.2, 1.5, opShade(a, 0.16), 0.3);
     specks(a, 30, 0.05, 0.16);
   } else if (kind === 'face' || kind === 'face_closed') {
-    // 二次元正脸：渐变肤色 + 腮红 + 高光虹膜/闭眼睫毛（像素取样点保持旧版逻辑坐标）
+    // 第 152 批：二次元正脸眼睛可爱化——缩小圆眼/去掉大块黑眼眶，柔和弯眉、水润高光、腮红与猫嘴；闭眼为弯弯睫毛
+    // （保持逻辑坐标 16 格，像素取样点 (3.5,7.5) 仍为纯白高光，(3.5,7.5) 闭眼仍为深色睫毛）
     const closed = kind === 'face_closed';
+    const ell = (x, y, rx, ry, fill, alpha) => {
+      c.save(); c.globalAlpha = alpha == null ? 1 : alpha;
+      c.fillStyle = typeof fill === 'string' ? fill : H(fill);
+      c.beginPath(); c.ellipse(x * U, y * U, rx * U, ry * U, 0, 0, Math.PI * 2); c.fill(); c.restore();
+    };
+    const curve = (x0, y0, qx, qy, x1, y1, col, lw, alpha) => {
+      c.save(); c.globalAlpha = alpha == null ? 1 : alpha; c.strokeStyle = H(col);
+      c.lineWidth = Math.max(1, lw * U); c.lineCap = 'round'; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(x0 * U, y0 * U); c.quadraticCurveTo(qx * U, qy * U, x1 * U, y1 * U); c.stroke(); c.restore();
+    };
     grad(opShade(a, 0.13), opShade(a, -0.10));
-    // 腮红柔光
+    // 腮红柔光（去掉硬边色块）
     for (const bx of [3.0, 13.0]) {
-      const rg = c.createRadialGradient(bx * U, 10.5 * U, 0.2 * U, bx * U, 10.5 * U, 2.8 * U);
-      rg.addColorStop(0, 'rgba(255,150,175,0.55)'); rg.addColorStop(1, 'rgba(255,150,175,0)');
-      c.fillStyle = rg; c.fillRect((bx - 3) * U, 7.4 * U, 6 * U, 6.2 * U);
+      const rg = c.createRadialGradient(bx * U, 10.45 * U, 0.2 * U, bx * U, 10.45 * U, 2.6 * U);
+      rg.addColorStop(0, 'rgba(255,150,175,0.52)'); rg.addColorStop(1, 'rgba(255,150,175,0)');
+      c.fillStyle = rg; c.fillRect((bx - 2.9) * U, 7.5 * U, 5.8 * U, 6.0 * U);
     }
     // 顶部发际/刘海投影
-    fa(0, 0, 16, 1.9, opShade(a, 0.0), 0.65); fa(0, 0, 16, 0.9, opShade(a, -0.16), 0.35);
-    // 嘴（保持深色小横线）
-    P(7, 12, opShade(a, -0.5), 2, 1);
+    fa(0, 0, 16, 1.7, opShade(a, 0.02), 0.62); fa(0, 0, 16, 0.8, opShade(a, -0.15), 0.32);
+    // 小嘴边：猫嘴 ω + 腮红斜线
+    curve(6.92, 12.0, 7.46, 12.88, 8.0, 12.0, opShade(a, -0.48), 0.30, 0.86);
+    curve(8.0, 12.0, 8.54, 12.88, 9.08, 12.0, opShade(a, -0.48), 0.30, 0.86);
+    for (const bx of [2.45, 2.95, 3.45]) curve(bx, 10.15, bx + 0.12, 10.42, bx + 0.22, 10.68, 0xff8fa8, 0.17, 0.34);
+    for (const bx of [12.55, 13.05, 13.55]) curve(bx, 10.15, bx - 0.12, 10.42, bx - 0.22, 10.68, 0xff8fa8, 0.17, 0.34);
+    // 柔和弯眉（细弧线，替代粗直眉条）
+    curve(3.15, 4.15, 4.5, 3.62, 5.95, 4.15, opShade(a, -0.38), 0.30, 0.62);
+    curve(10.05, 4.15, 11.5, 3.62, 12.85, 4.15, opShade(a, -0.38), 0.30, 0.62);
     if (!closed) {
-      // 眉毛
-      fa(2.2, 4.0, 3.5, 0.42, opShade(a, -0.45), 0.72); fa(10.3, 4.0, 3.5, 0.42, opShade(a, -0.45), 0.72);
-      // 眼眶 + 虹膜渐变 + 瞳孔
-      P(2, 5, 0x1a1420, 4, 5); P(10, 5, 0x1a1420, 4, 5);
-      for (const ex of [2.25, 10.25]) {
-        const eg = c.createLinearGradient(ex * U, 5.6 * U, (ex + 3.5) * U, 9.3 * U);
-        eg.addColorStop(0, H(opShade(b, 0.3))); eg.addColorStop(0.55, H(b)); eg.addColorStop(1, H(opShade(b, -0.42)));
-        c.fillStyle = eg; c.fillRect(Math.round(ex * U), Math.round(5.65 * U), Math.round(3.5 * U), Math.round(3.7 * U));
+      for (const cx of [4.55, 11.45]) {
+        // 柔和眼白 + 缩小虹膜（纵向约 3 格，旧版约 5 格）
+        ell(cx, 7.05, 1.58, 1.48, 0xfffaf4, 0.96);
+        ell(cx, 7.14, 1.33, 1.38, 0x2c222b, 0.96);
+        const eg = c.createRadialGradient(cx * U, 6.78 * U, 0.15 * U, cx * U, 7.32 * U, 1.55 * U);
+        eg.addColorStop(0, H(opShade(b, 0.48))); eg.addColorStop(0.48, H(opShade(b, 0.06))); eg.addColorStop(1, H(opShade(b, -0.42)));
+        c.save(); c.fillStyle = eg; c.beginPath(); c.ellipse(cx * U, 7.18 * U, 1.12 * U, 1.20 * U, 0, 0, Math.PI * 2); c.fill(); c.restore();
+        ell(cx, 7.28, 0.55, 0.70, 0x241c28, 0.90);
+        // 上眼睑弧线 + 外眼角小睫毛（圆润不生硬）
+        curve(cx - 1.62, 6.85, cx, 4.55, cx + 1.62, 6.85, 0x2a2029, 0.38, 0.95);
+        const side = cx < 8 ? -1 : 1;
+        curve(cx + side * 1.42, 6.28, cx + side * 1.72, 6.22, cx + side * 1.96, 6.42, 0x2a2029, 0.26, 0.90);
+        // 主高光（覆盖 (3.5,7.5) 取样点，桌面/手机分辨率均为纯白）+ 小高光
+        ell(cx - 0.77, 7.68, 0.68, 0.65, 0xffffff, 1);
+        ell(cx + 0.52, 6.55, 0.22, 0.22, 0xffffff, 0.92);
+        ell(cx + 0.26, 8.12, 0.13, 0.13, 0xffffff, 0.70);
       }
-      P(3.35, 7.0, 0x16121c, 1.45, 1.45); P(11.35, 7.0, 0x16121c, 1.45, 1.45);
-      // 高光（主高光在 (3,6)-(5,8) 全白，保证材质/测试可辨）
-      P(2.8, 6.0, 0xffffff, 1.9, 2.0); P(10.8, 6.0, 0xffffff, 1.9, 2.0);
-      P(4.55, 8.05, 0xffffff, 0.85, 0.7); P(12.55, 8.05, 0xffffff, 0.85, 0.7);
-      // 上眼睑线加深
-      fa(2.0, 5.0, 4.0, 0.55, 0x1a1420, 0.95); fa(10.0, 5.0, 4.0, 0.55, 0x1a1420, 0.95);
-      // 腮红小条（延续旧版位置）
-      fa(1, 10, 2, 1, 0xff9db0, 0.75); fa(13, 10, 2, 1, 0xff9db0, 0.75);
     } else {
-      // 闭眼：眼皮阴影 + 睫毛弧线（(3.5,7.5) 处为深色睫毛，不保留眼白高光）
-      fa(2.3, 6.05, 3.3, 0.9, opShade(a, -0.32), 0.85); fa(10.4, 6.05, 3.3, 0.9, opShade(a, -0.32), 0.85);
-      P(2, 7, 0x1a1420, 3, 1); P(4, 8, 0x1a1420, 1, 1);
-      P(10, 7, 0x1a1420, 3, 1); P(12, 8, 0x1a1420, 1, 1);
-      fa(1, 10, 2, 1, 0xff9db0, 0.75); fa(13, 10, 2, 1, 0xff9db0, 0.75);
+      // 闭眼：柔和眼皮阴影 + 弯弯下眼睑睫毛弧线（(3.5,6.5) 仍为肤色眼皮，(3.5,7.5) 仍为深色睫毛）
+      for (const cx of [4.55, 11.45]) {
+        ell(cx, 6.92, 1.42, 0.56, opShade(a, -0.20), 0.50);
+        curve(cx - 1.55, 6.95, cx, 9.55, cx + 1.55, 6.95, 0x2a2029, 0.86, 0.95);
+        const side = cx < 8 ? -1 : 1;
+        curve(cx + side * 1.45, 6.95, cx + side * 1.74, 6.82, cx + side * 1.96, 7.02, 0x2a2029, 0.26, 0.90);
+      }
     }
   } else if (kind === 'helm') {
     // 头盔/帽子：硬壳渐变 + 细纹 + 漆面高光 + 金属/帽带
