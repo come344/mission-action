@@ -3541,7 +3541,7 @@ const MODES = [
   { id: 'armor', name: '装甲模式', short: 'ARMOR', team: 6, time: 600, target: 60, ranked: true, desc: '200×200 装甲大战场：蓝隼（我方 6 人含玩家）/ 赤焰（5 人）/ 沙暴（5 人）三方 16 人混战，9 种载具（主战坦克、武装直升机、步战车、突击车、火箭炮车、八轮步战车、自行高炮、舰载战机等）全部可驾驶，载具皮实至少能扛 3 发主炮，可智能攻击与跳车；可破坏建筑与树木；载具被摧毁 5 秒后原地刷新；所有角色随机携带火箭筒；先到 60 杀获胜，排位 RP 与经验双倍。' }
 ];
 /* 大战场模式专属 5 张地图池 */
-const WAR_MAPS = ['island', 'ruins', 'ski', 'quarry', 'vineyard', 'oldtown', 'skyport', 'resort', 'stadium'];   // 第 88 批：大战场新增第 7 图「云港物流城」   // 第 86 批：大战场新增第 6 张图「临河古镇」（1.45 倍超宽城镇图，含钟楼/商铺/民居等合理建筑）
+const WAR_MAPS = ['island', 'ruins', 'ski', 'quarry', 'vineyard', 'oldtown', 'skyport', 'resort', 'stadium', 'stormbridge', 'icecamp'];   // 第 145 批：大战场新增「跨海大桥·风暴湾」「极地破冰科考站」，共 11 张大战场图   // 第 88 批：大战场新增第 7 图「云港物流城」   // 第 86 批：大战场新增第 6 张图「临河古镇」（1.45 倍超宽城镇图，含钟楼/商铺/民居等合理建筑）
 G.WAR_MAPS = WAR_MAPS;
 /* 第 15 批：装甲模式专属 200×200 可破坏大地图；第 26 批扩充至 6 张（原钢铁洪流 + 5 张新图） */
 const ARMOR_MAPS = ['armorfield', 'armorport', 'armorsnow', 'armordunes', 'armorruins', 'armorjungle', 'armorairbase', 'armorsolar', 'armorvalley', 'armornaval'];   // 第 88 批：新增第 8 张装甲图「曜日光伏站」   // 第 86 批：新增第 7 张装甲图「赤岩机场」
@@ -3749,7 +3749,12 @@ const MAPS = [
   { id: 'skycarrier', name: '天空母舰', size: 88, sub: '88 × 88 · 云海航母甲板与舰桥', kind: 'urban',
     desc: '悬浮在云海之上的空中航母：纵贯全舰的飞行跑道与黄色导流线、东侧高耸舰桥与两条连接天桥、西侧机库、四处停机坪停放舰载机与直升机；甲板沙袋与弹药箱掩体散布，适合中远距离对枪与绕舰突袭。', sky: 0x8fc4ec, fog: 0xb9d7ef, gnd: 0x4e5861 },
   { id: 'amusepark', name: '星环游乐园', size: 92, sub: '92 × 92 · 摩天轮与过山车乐园', kind: 'island',
-    desc: '灯火绚丽的主题游乐园：北侧巨型摩天轮「星环之眼」、西侧起伏环形过山车、东南旋转木马、东北鬼屋与西南碰碰车场，南入口立着发光的星环门；中央广场星环地标与小吃摊、气球架穿插掩体，立体绕行路线丰富。', sky: 0x8ec2e8, fog: 0xaed3ea, gnd: 0x9a8f80 }
+    desc: '灯火绚丽的主题游乐园：北侧巨型摩天轮「星环之眼」、西侧起伏环形过山车、东南旋转木马、东北鬼屋与西南碰碰车场，南入口立着发光的星环门；中央广场星环地标与小吃摊、气球架穿插掩体，立体绕行路线丰富。', sky: 0x8ec2e8, fog: 0xaed3ea, gnd: 0x9a8f80 },
+  /* ---------- 第 145 批：2 张新大战场地图（专属主题布局，大战场 1.45 倍超宽版自动缩放） ---------- */
+  { id: 'stormbridge', name: '跨海大桥·风暴湾', size: 100, sub: '100 × 100 · 跨海大桥与人工岛港区', kind: 'harbor', overcast: true, noDistrict: true,
+    desc: '风暴笼罩的跨海大桥：横贯东西的双塔斜拉桥连接两端港区，中央人工岛设调度塔与补给站，桥面护栏与沙袋掩体提供中远距离对枪；风暴湾海面停泊货轮与吊机，桥塔、港区仓库与人工岛组成多路进攻路线，大战场加宽后桥面与人工岛同步放大。', sky: 0x7d93a6, fog: 0x94a8b8, gnd: 0x506a78 },
+  { id: 'icecamp', name: '极地破冰科考站', size: 96, sub: '96 × 96 · 穹顶科考站与破冰船冻港', kind: 'snow', overcast: true, noDistrict: true,
+    desc: '极地冰原科考站：北侧玻璃穹顶主站与东西实验楼组成核心区，东侧冻港停泊红色破冰船与栈桥，西南油罐区、雪地冰裂带与冰墙掩体交错；站区道路开阔、建筑门窗可架枪，适合中远距离控制与侧翼绕后。', sky: 0xa9bccd, fog: 0xc0cfdb, gnd: 0xc9dbe6 }
 ];
 const MMAPD = {}; MAPS.forEach(m => MMAPD[m.id] = m);
 G.MAPS = MAPS; G.MMAPD = MMAPD;

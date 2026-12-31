@@ -55,7 +55,7 @@ const PIX_STYLE_MAP = {
   metro: 'concrete', bunker: 'concrete', armorvalley: 'concrete', factory: 'industrial',
   reactor: 'industrial', fortress: 'industrial', volcano: 'industrial', armorfield: 'industrial',
   airport: 'modern', casino: 'modern', megacity: 'modern', night: 'modern', hospital: 'modern',
-  stadium: 'modern', skycarrier: 'metal', amusepark: 'plaster'
+  stadium: 'modern', skycarrier: 'metal', amusepark: 'plaster', stormbridge: 'metal', icecamp: 'snow'
 };
 function pixelStyleForMap(meta) {
   const id = (meta && meta.id) || '';
@@ -1561,7 +1561,8 @@ const BLD_STYLE = {
   armorairbase: [0xb58e5e, 0x7a5e3c, 0xc4a676],
   campus: [0xc8b6a4, 0x8a4f42, 0xa89888],
   skyport: [0x8a98a4, 0x3f4a54, 0x6a7478],
-  armorsolar: [0xa6a8a2, 0x4a5866, 0xb8b4a6]
+  armorsolar: [0xa6a8a2, 0x4a5866, 0xb8b4a6],
+  stormbridge: [0x8a98a4, 0x3f4a54, 0x6a7478], icecamp: [0xc6d6e0, 0x5e7482, 0xaebfca]
 };
 MapBuilder.prototype.addDistrict = function (baseId, S, opt) {
   opt = opt || {};
@@ -1635,7 +1636,8 @@ const DOM_EXTRA = {
   campus: [[-0.30, 0.24], [0.30, 0.24]],
   skyport: [[-0.30, 0.24], [0.30, 0.24]],
   armorsolar: [[-0.31, 0.25], [0.31, 0.25]],
-  skycarrier: [[-0.27, 0.30], [0.27, 0.30]], amusepark: [[-0.27, 0.28], [0.27, 0.28]]
+  skycarrier: [[-0.27, 0.30], [0.27, 0.30]], amusepark: [[-0.27, 0.28], [0.27, 0.28]],
+  stormbridge: [[-0.38, 0.28], [0.38, -0.34]], icecamp: [[-0.27, 0.02], [0.25, -0.29]]
 };
 G.DOM_EXTRA = DOM_EXTRA;
 function _buildMapInner(mapId, big, opt) {
@@ -1718,12 +1720,12 @@ function _buildMapInner(mapId, big, opt) {
     oldtown: layOldtown, armorairbase: layArmorairbase, campus: layCampus, skyport: laySkyport, armorsolar: layArmorsolar,
     hospital: layHospital, museum: layMuseum, railway: layRailway, shipyard: layShipyard, farmland: layFarmland,
     resort: layResort, stadium: layStadium, armorvalley: layArmorvalley, armornaval: layArmornaval,
-    skycarrier: laySkycarrier, amusepark: layAmusepark
+    skycarrier: laySkycarrier, amusepark: layAmusepark, stormbridge: layStormbridge, icecamp: layIcecamp
   }[meta.id] || layTrain;
   theme(B, S, B.rng);
   // 第 22 批：主题建筑之后，按固定网格补建带门 / 窗 / 屋顶的正规建筑与前院（自动避开已有建筑、出生走廊、停机坪）
   // 第 141 批：天空母舰 / 星环游乐园为主题专用布局，不再叠加通用网格建筑
-  const districtPlaced = (opt.noDistrict || meta.id === 'skycarrier' || meta.id === 'amusepark') ? 0 : B.addDistrict(meta.id, S);
+  const districtPlaced = (opt.noDistrict || meta.noDistrict || meta.id === 'skycarrier' || meta.id === 'amusepark') ? 0 : B.addDistrict(meta.id, S);
   // 第 13 批：统一像素材质（布局中的纯色装饰方块 → 像素贴图方块）
   const pixelized = pixelizeGroup(g);
   // 第 19 批：静态地图网格按材质 + 空间分块合批（可破坏物 destId 保留独立），大幅降低 draw call，同时保留视锥裁剪
@@ -6421,4 +6423,335 @@ function layAmusepark(B, S, R) {
     [[0, 0.0, pink], [0.45, -0.3, cyan], [-0.4, -0.25, gold]].forEach((b, k) => { const s = new THREE.Mesh(UNIT_SPH, mat(b[2], { emissive: b[2], ei: 0.35 })); s.scale.setScalar(0.52); s.position.set(p[0] + b[0], 2.9 + k * 0.35, p[1] + b[1]); B.group.add(s); });
   });
   [[-35, -34], [35, -34], [-35, 34], [35, 34], [-10, -12], [10, -24], [-33, 6], [33, -6]].forEach(p => B.tryTree(p[0], p[1], 3.4, 1.5, 0x4f8a42));
+}
+
+/* ============================================================
+ * 第 145 批：2 张大战场新图（专属主题布局，大战场 1.45 倍超宽版按基准尺寸等比缩放）
+ *  - 跨海大桥·风暴湾（100×100 基准）：双塔斜拉桥 + 东西港区 + 中央人工岛 + 海上货轮
+ *  - 极地破冰科考站（96×96 基准）：穹顶主站 + 东西实验楼 + 冻港破冰船 + 油罐区 + 冰裂带
+ * ============================================================ */
+function layStormbridge(B0, S, R) {
+  const k = S / 100, B = layScaledB(B0, S, 100);
+  const concrete = 0x9da6ab, concreteD = 0x69737b, asphalt = 0x4d555c, sea = 0x2c607e, seaD = 0x24516b, foam = 0xa6cad8;
+  const steel = 0x8f9ba5, steelD = 0x5d6a75, rail = 0xc2cbd0, yellow = 0xe4b93e, white = 0xe8edef, red = 0xb8483a;
+  const blue = 0x2f6092, green = 0x3c7a5a, orange = 0xdb7a2c, cream = 0xb8ab98, roofD = 0x46535d, glass = 0x9fe6ff;
+  const rawBox = (x, y, z, w, h, d, color, rot, opt) => {
+    const m = new THREE.Mesh(UNIT_BOX, mat(color, opt && opt.emissive ? { emissive: color, ei: opt.ei || 0.85 } : null));
+    m.scale.set(w * k, h * k, d * k); m.position.set(x * k, y * k, z * k); if (rot) m.rotation.y = rot; B.group.add(m); return m;
+  };
+  const cable = (x1, y1, z1, x2, y2, z2, r) => {
+    const a = new THREE.Vector3(x1 * k, y1 * k, z1 * k), b = new THREE.Vector3(x2 * k, y2 * k, z2 * k);
+    const m = new THREE.Mesh(UNIT_BOX, mat(0xd2dbe0));
+    m.scale.set(r * k, r * k, a.distanceTo(b)); m.position.copy(a).lerp(b, 0.5); m.lookAt(b); B.group.add(m);
+  };
+  // 海面（低层贴地装饰）与浪纹
+  B.addBox(0, 0, 100, 100, 0.024, sea, { kind: 'floor', noCollide: true });
+  [[-18, -30, 16, 0.8], [14, 26, 20, 0.7], [-19, 18, 10, 0.6], [19, -8, 8, 0.6], [0, -39, 13, 0.6], [-8, 38, 12, 0.7], [18, 40, 9, 0.6]].forEach(q => B.addBox(q[0], q[1], q[2], q[3], 0.02, foam, { kind: 'floor', noCollide: true, y: 0.028 }));
+  // 东西港区陆地 + 中央人工岛 + 桥面（贴地装饰，不阻挡行走）
+  B.addBox(-37, 0, 26, 100, 0.055, concrete, { kind: 'floor', noCollide: true });
+  B.addBox(37, 0, 26, 100, 0.055, concrete, { kind: 'floor', noCollide: true });
+  B.addBox(-37, -36, 20, 8, 0.02, asphalt, { kind: 'floor', noCollide: true, y: 0.06 });
+  B.addBox(-37, 34, 20, 8, 0.02, asphalt, { kind: 'floor', noCollide: true, y: 0.06 });
+  B.addBox(37, -34, 20, 8, 0.02, asphalt, { kind: 'floor', noCollide: true, y: 0.06 });
+  B.addBox(37, 32, 20, 8, 0.02, asphalt, { kind: 'floor', noCollide: true, y: 0.06 });
+  B.addBox(0, 0, 30, 40, 0.065, concrete, { kind: 'floor', noCollide: true });
+  B.addBox(0, 0, 52, 10, 0.08, asphalt, { kind: 'floor', noCollide: true });
+  B.addBox(0, 0, 30, 8.4, 0.095, concreteD, { kind: 'floor', noCollide: true });
+  // 桥面标线：中央黄色虚线 + 两侧白色边线（贴地不共面）
+  for (let x = -24; x <= 24; x += 4) { if (Math.abs(x) < 3) continue; B.addBox(x, 0, 2.0, 0.16, 0.016, yellow, { kind: 'floor', noCollide: true, y: 0.105 }); }
+  for (const z of [-3.75, 3.75]) B.addBox(0, z, 50, 0.14, 0.014, white, { kind: 'floor', noCollide: true, y: 0.105 });
+  // 桥缘护栏（碰撞）与港区/人工岛临海护栏：把可通行主战区封闭在 港区+大桥+人工岛
+  const parapetX = (x1, x2, z, c) => {
+    B.addBox((x1 + x2) / 2, z, x2 - x1, 0.42, 1.05, c || rail, { kind: 'wall' });
+    B.addBox((x1 + x2) / 2, z, x2 - x1, 0.22, 0.14, steelD, { kind: 'wall', y: 1.05, noCollide: true });
+  };
+  const parapetZ = (z1, z2, x, c) => {
+    B.addBox(x, (z1 + z2) / 2, 0.46, z2 - z1, 1.08, c || concreteD, { kind: 'wall' });
+    B.addBox(x, (z1 + z2) / 2, 0.22, z2 - z1, 0.16, steel, { kind: 'wall', y: 1.08, noCollide: true });
+  };
+  for (const sx of [-1, 1]) {
+    const a = sx > 0 ? 15 : -24, b = sx > 0 ? 24 : -15;
+    parapetX(a, b, -5.0); parapetX(a, b, 5.0);
+    parapetZ(-50, -5, sx * 24); parapetZ(5, 50, sx * 24);
+    parapetZ(-20, -5, sx * 15); parapetZ(5, 20, sx * 15);
+  }
+  parapetX(-15, 15, -20); parapetX(-15, 15, 20);
+  // 西港：主仓库（东门 + 南北门 + 雨棚）/ 北仓 / 南仓 / 岗亭
+  if (B.rectFree(-42, 0, 10, 18, 1.6)) {
+    B.addBuilding({ x: -42, z: 0, w: 10, d: 18, h: 6.6, color: cream, roof: roofD, floor: 0x727a82, doors: { e: true, n: true, s: true }, inner: { axis: 'z', dx: 0, dz: 0 }, winW: 2.6 });
+    B.addBox(-35.8, 0, 3.0, 6.0, 0.22, roofD, { y: 3.7, noCollide: true });
+    [[-35.8, -2.6], [-35.8, 2.6]].forEach(p => B.addCyl(p[0], p[1], 0.2, 3.7, steelD, { kind: 'pillar' }));
+    B.addBox(-36.6, 0, 2.2, 3.2, 0.08, concreteD, { kind: 'floor', noCollide: true });
+  }
+  if (B.rectFree(-42, -30, 10, 16, 1.5)) {
+    B.addBuilding({ x: -42, z: -30, w: 10, d: 16, h: 5.9, color: 0x9ba9b4, roof: 0x43505a, floor: 0x707880, doors: { e: true, n: true, s: true }, inner: { axis: 'z', dx: 0, dz: 0 }, winW: 2.4 });
+    B.addBox(-37.8, -30, 2.4, 0.16, 3.4, 0x39444e, { kind: 'panel', noCollide: true, y: 0.5 });
+  }
+  if (B.rectFree(-42, 30, 10, 16, 1.5)) {
+    B.addBuilding({ x: -42, z: 30, w: 10, d: 16, h: 5.9, color: 0xa7b19c, roof: 0x47584d, floor: 0x727a78, doors: { e: true, n: true, s: true }, inner: { axis: 'z', dx: 0, dz: 0 }, winW: 2.4 });
+    B.addBox(-44, 30, 2.4, 4.6, 0.22, orange, { y: 5.9, noCollide: true });
+  }
+  if (B.rectFree(-29, -36, 5.0, 5.0, 1.2)) {
+    B.addBuilding({ x: -29, z: -36, w: 5.0, d: 5.0, h: 3.3, color: 0xcfd6d8, roof: 0x4d5a64, floor: 0x7b8488, doors: { s: true, e: true }, winW: 1.8 });
+  }
+  // 东港：冷链仓 / 保税仓 / 调度楼（带发光窗带与天线）
+  if (B.rectFree(42, -28, 10, 16, 1.5)) {
+    B.addBuilding({ x: 42, z: -28, w: 10, d: 16, h: 6.2, color: 0xa6b8c4, roof: 0x43525e, floor: 0x6f7880, doors: { w: true, n: true, s: true }, inner: { axis: 'z', dx: 0, dz: 0 }, winW: 2.4 });
+    B.addBox(37.8, -28, 2.4, 0.16, 3.4, 0x39444e, { kind: 'panel', noCollide: true, y: 0.5 });
+  }
+  if (B.rectFree(42, 26, 10, 18, 1.5)) {
+    B.addBuilding({ x: 42, z: 26, w: 10, d: 18, h: 6.6, color: 0xb8a88e, roof: 0x5a4638, floor: 0x727a80, doors: { w: true, n: true, s: true }, inner: { axis: 'z', dx: 0, dz: 0 }, winW: 2.6 });
+    B.addBox(35.9, 26, 2.8, 5.6, 0.22, 0x5a4638, { y: 3.7, noCollide: true });
+    [[35.9, 23.6], [35.9, 28.4]].forEach(p => B.addCyl(p[0], p[1], 0.2, 3.7, steelD, { kind: 'pillar' }));
+  }
+  if (B.rectFree(32, -44, 11, 6, 1.4)) {
+    B.addBuilding({ x: 32, z: -44, w: 11, d: 6, h: 8.8, color: cream, roof: roofD, floor: 0x707a82, doors: { s: true, e: true, w: true }, winW: 2.2 });
+    rawBox(32, 9.2, -44, 11.2, 1.1, 6.2, glass, 0, { emissive: true, ei: 0.55 });
+    B.addBox(32, -44, 11.4, 0.5, 0.35, roofD, { y: 8.8, noCollide: true });
+    B.addBox(32, -44, 0.16, 0.16, 3.2, 0x9aa4ac, { y: 11.5, noCollide: true });
+  }
+  // 集装箱堆场：西港内缘 / 东港内缘（上下叠放，留出桥口通道）
+  const stackC = [[-27, -19, 2.8, 6.4, blue, true], [-27, -26, 2.8, 6.4, red, false], [-27, 18, 2.8, 6.4, green, true], [-27, 25, 2.8, 6.4, orange, false],
+    [27, -18, 2.8, 6.4, orange, true], [27, -25, 2.8, 6.4, blue, false], [27, 19, 2.8, 6.4, red, true], [27, 26, 2.8, 6.4, green, false]];
+  stackC.forEach((q, i) => {
+    B.addBox(q[0], q[1], q[2], q[3], 2.7, q[4], { kind: 'container' });
+    if (q[5]) B.addBox(q[0], q[1], q[2], q[3], 2.7, i % 2 ? blue : red, { kind: 'container', y: 2.7 });
+  });
+  // 港口龙门吊（西港北 / 东港南）：双立柱 + 横梁 + 吊具
+  [[-27, -36, yellow], [27, 34, orange]].forEach(g => {
+    const gx = g[0], gz = g[1], c = g[2];
+    B.addCyl(gx, gz - 4.2, 0.34, 12.5, c, { kind: 'pillar' });
+    B.addCyl(gx, gz + 4.2, 0.34, 12.5, c, { kind: 'pillar' });
+    B.addBox(gx, gz, 0.55, 12.4, 0.6, c, { y: 12.5, noCollide: true });
+    B.addBox(gx, gz, 0.22, 3.2, 0.34, steelD, { y: 11.4, noCollide: true });
+    B.addBox(gx, gz + 0.4, 0.12, 0.12, 4.2, steelD, { y: 7.2, noCollide: true });
+    B.addBox(gx, gz + 0.4, 1.4, 1.4, 0.5, steelD, { y: 6.9, noCollide: true });
+  });
+  // 桥头门架（西桥头 / 东桥头）：双柱 + 发光横梁
+  [[-31, 0], [31, 0]].forEach(g => {
+    [[-6.2], [6.2]].forEach(z => B.addBox(g[0], g[1] + z[0], 0.9, 0.9, 7.2, steel, { kind: 'pillar' }));
+    B.addBox(g[0], g[1], 0.95, 13.2, 0.85, steelD, { y: 7.2, noCollide: true });
+    rawBox(g[0], 7.56, g[1], 0.28, 0.34, 11.2, glass, 0, { emissive: true, ei: 0.7 });
+  });
+  // 中央人工岛：调度塔（发光玻璃带 + 天线）/ 两座补给亭 / 旗杆
+  if (B.rectFree(0, -13, 6.6, 6.6, 1.4)) {
+    B.addBuilding({ x: 0, z: -13, w: 6.0, d: 6.0, h: 10.8, color: 0xc2c9cc, roof: roofD, floor: steelD, doors: { s: true }, win: false });
+    rawBox(0, 9.7, -13, 6.3, 1.15, 6.3, glass, 0, { emissive: true, ei: 0.6 });
+    B.addBox(0, -13, 6.8, 6.8, 0.35, roofD, { y: 10.8, noCollide: true });
+    B.addBox(0, -13, 0.16, 0.16, 3.4, 0x9aa4ac, { y: 12.6, noCollide: true });
+    B.addBox(0, -13, 0.5, 0.5, 0.5, red, { y: 14.2, noCollide: true, emissive: true, ei: 0.85 });
+  }
+  if (B.rectFree(-8.8, 14, 6.0, 4.4, 1.2)) {
+    B.addBuilding({ x: -8.8, z: 14, w: 5.6, d: 4.2, h: 3.1, color: 0xb7aa92, roof: 0x7c4a3a, floor: 0x777f82, doors: { e: true, s: true }, winW: 1.8 });
+  }
+  if (B.rectFree(8.8, 14, 6.0, 4.4, 1.2)) {
+    B.addBuilding({ x: 8.8, z: 14, w: 5.6, d: 4.2, h: 3.1, color: 0x9eacb5, roof: 0x43525c, floor: 0x777f82, doors: { w: true, s: true }, winW: 1.8 });
+  }
+  B.addCyl(0, 11.2, 0.1, 6.0, steel, { kind: 'pillar', noCollide: true });
+  B.addBox(0.75, 11.2, 1.3, 0.08, 0.72, red, { y: 4.9, noCollide: true });
+  // 双塔斜拉桥：两座桥塔（人工岛两侧）+ 横梁 + 发光带 + 斜拉索
+  [[-13, 1], [13, 1]].forEach(tw => {
+    const tx = tw[0];
+    for (const sz of [-1, 1]) {
+      B.addBox(tx, sz * 6.4, 1.4, 1.4, 21.5, concreteD, { kind: 'wall' });
+      B.addBox(tx, sz * 6.4, 1.7, 1.7, 0.5, concrete, { y: 21.5, noCollide: true });
+      B.addBox(tx, sz * 6.4, 0.5, 0.5, 0.5, red, { y: 22.0, noCollide: true, emissive: true, ei: 0.85 });
+    }
+    B.addBox(tx, 0, 1.05, 14.2, 1.0, concreteD, { y: 18.6, noCollide: true });
+    B.addBox(tx, 0, 0.8, 13.4, 0.7, concreteD, { y: 11.6, noCollide: true });
+    rawBox(tx, 19.25, 0, 0.3, 0.32, 12.6, glass, 0, { emissive: true, ei: 0.6 });
+    for (const sz of [-1, 1]) {
+      for (const dx of [-9, -5, 5, 9]) cable(tx, 19.1, sz * 6.3, tx + dx, 1.0, sz * 4.7, 0.085);
+      cable(tx, 12.0, sz * 6.2, tx + (tx < 0 ? -6 : 6), 1.0, sz * 4.7, 0.07);
+    }
+  });
+  // 桥面与人工岛掩体：沙袋 / 木箱 / 油桶（保留中央车道通行）
+  [[-21, 2.6, 4.4, false], [-21, -2.6, 4.4, false], [21, 2.6, 4.4, false], [21, -2.6, 4.4, false], [-9, 3.0, 3.8, true], [9, -3.0, 3.8, true], [-6, 16.8, 4.2, false], [6, 16.8, 4.2, false]].forEach(b => B.trySandbag(b[0], b[1], b[2], 1.15, b[3]));
+  [[-19, 0.2], [19, -0.2], [-5, 17.5], [5, 17.5], [-12, -17.5], [12, -17.5], [-34, -18], [-34, 18], [34, -18], [34, 18], [-24, 10], [24, 10], [-24, -10], [24, -10]].forEach((c, i) => B.tryCrate(c[0], c[1], 2.1, 2.0, i % 2 ? 0x7a5c3a : 0x66707a));
+  [[-33, -8], [-33, 12], [33, -12], [33, 8], [-27, 8], [27, -8], [-30, 28], [30, -28], [8, -16], [-8, -16]].forEach((b, i) => B.tryCyl(b[0], b[1], 0.54, 1.15, i % 2 ? 0x6a4a32 : blue));
+  // 海上货轮（海面装饰，主战区不可达，无碰撞）：东侧北湾大型货轮 / 西侧南湾散货轮
+  [[19.6, -26, 1], [-19.6, 26, 0]].forEach(sh => {
+    const sx = sh[0], sz = sh[1], big = sh[2];
+    const len = big ? 22 : 18, wd = big ? 6.8 : 6.2, hullC = big ? 0x9a3c32 : 0x2d4f63;
+    B.addBox(sx, sz, wd, len, 2.7, hullC, { kind: 'container', noCollide: true });
+    B.addBox(sx, sz - (big ? 12.1 : 10.1), wd * 0.68, 2.6, 2.5, hullC, { kind: 'container', noCollide: true });
+    B.addBox(sx, sz, wd - 0.5, len - 0.8, 0.24, 0x9aa4aa, { y: 2.7, noCollide: true });
+    B.addBox(sx, sz + (big ? 7.0 : 5.6), wd - 1.2, 4.6, 3.2, white, { y: 2.94, noCollide: true });
+    rawBox(sx, 5.25, sz + (big ? 7.4 : 6.0), wd - 1.0, 0.8, 1.1, glass, 0, { emissive: true, ei: 0.55 });
+    B.addCyl(sx, sz + (big ? 4.2 : 3.3), 0.72, 3.0, orange, { y: 6.1, noCollide: true });
+    [[sx, sz - 4, 2.6, 5.4, blue], [sx, sz - 7.2, 2.6, 5.4, red], [sx + 0.2, sz - 5.6, 2.2, 4.8, orange]].forEach(c => B.addBox(c[0], c[1], c[2], c[3], 2.4, c[4], { kind: 'container', y: 2.94, noCollide: true }));
+    B.addCyl(sx, sz - (big ? 9.8 : 8.0), 0.16, 7.2, steel, { kind: 'pillar', noCollide: true });
+    B.addBox(sx, sz - (big ? 9.8 : 8.0), 0.45, 0.45, 0.45, red, { y: 10.1, noCollide: true, emissive: true, ei: 0.75 });
+  });
+  // 港区路灯（发光灯头）
+  [[-31, -16], [-31, 22], [31, -22], [31, 16], [-20, 10], [20, -10], [-20, -10], [20, 10]].forEach(p => {
+    if (!B.rectFree(p[0], p[1], 0.7, 0.7, 0.4)) return;
+    B.addCyl(p[0], p[1], 0.12, 5.2, steelD, { kind: 'pillar' });
+    B.addBox(p[0], p[1], 0.85, 0.85, 0.28, 0xfff1c2, { y: 5.2, noCollide: true, emissive: true, ei: 0.85 });
+  });
+}
+
+function layIcecamp(B0, S, R) {
+  const k = S / 96, B = layScaledB(B0, S, 96);
+  const snow = 0xd8e7ef, ice = 0xb9dcea, iceD = 0x8fbfd6, water = 0x2f7390, waterD = 0x255d77, hull = 0xb43c32, hullD = 0x7a2822;
+  const white = 0xe6edf1, steel = 0x8d9ba5, steelD = 0x5c6b76, orange = 0xe07a2c, yellow = 0xe6bc44, red = 0xc8483c, glass = 0x9fe6ff;
+  const concrete = 0xc2d0d8, concreteD = 0x7b8a94, wood = 0x806448, dark = 0x3d4850, green = 0x3f7f68, blue = 0x2f6092;
+  const rawBox = (x, y, z, w, h, d, color, rot, opt) => {
+    const m = new THREE.Mesh(UNIT_BOX, mat(color, opt && opt.emissive ? { emissive: color, ei: opt.ei || 0.85 } : null));
+    m.scale.set(w * k, h * k, d * k); m.position.set(x * k, y * k, z * k); if (rot) m.rotation.y = rot; B.group.add(m); return m;
+  };
+  const crack = (x1, z1, x2, z2, w, color, y, tile) => {
+    const dx = (x2 - x1) * k, dz = (z2 - z1) * k, len = Math.hypot(dx, dz);
+    const m = new THREE.Mesh(UNIT_BOX, mat(color));
+    m.scale.set(len, (tile || 0.03) * k, w * k); m.position.set((x1 + x2) * 0.5 * k, y * k, (z1 + z2) * 0.5 * k);
+    m.rotation.y = -Math.atan2(dz, dx); B.group.add(m); return m;
+  };
+  // 冰原雪面反光层 / 冻湖浅冰 / 码头地面（均为贴地装饰）
+  B.addBox(0, 0, 96, 96, 0.022, 0xdbe9f1, { kind: 'floor', noCollide: true });
+  [[-10, 8, 26, 12, ice], [10, 14, 22, 10, 0xcee4ef], [-30, 32, 15, 9, ice], [-8, -8, 20, 8, 0xd0e5ef]].forEach(q => B.addBox(q[0], q[1], q[2], q[3], 0.02, q[4], { kind: 'floor', noCollide: true, y: 0.026 }));
+  // 东侧冻港水域 + 浮冰
+  B.addBox(34, -14, 22, 28, 0.03, water, { kind: 'floor', noCollide: true, y: 0.03 });
+  B.addBox(34, -14, 22, 28, 0.012, waterD, { kind: 'floor', noCollide: true, y: 0.04 });
+  [[24.8, -3, 3.2, 2.2], [23.5, -25, 2.6, 2.0], [42.5, -22, 3.0, 2.4], [41.8, 1.0, 2.5, 1.8], [26.2, -9.5, 2.2, 1.6], [43.0, -5, 2.8, 1.6], [29.5, 0.2, 2.4, 1.4]].forEach((q, i) => B.addBox(q[0], q[1], q[2], q[3], 0.04, i % 2 ? 0xd4e8f2 : iceD, { kind: 'floor', noCollide: true, y: 0.055 }));
+  // 破冰船栈桥（冻港西侧，避开 C 点中心）
+  B.addBox(26, -14, 4.8, 27, 0.28, wood, { kind: 'floor', noCollide: true });
+  for (let z = -27; z <= -1; z += 6.5) { B.addCyl(24.0, z, 0.16, 0.95, wood, { kind: 'pillar', noCollide: true }); B.addCyl(28.0, z, 0.16, 0.95, wood, { kind: 'pillar', noCollide: true }); }
+  [[24.6, -27, 0.2, 0.65, dark], [24.6, -8, 0.2, 0.65, dark], [27.8, -28, 0.2, 0.65, dark], [27.8, -2.2, 0.2, 0.65, dark]].forEach(p => B.addCyl(p[0], p[1], p[2], p[3], p[4], { kind: 'pillar' }));
+  // 红色破冰船（冻港地标，船体为完整碰撞掩体）
+  {
+    const sx = 35.4, sz = -14;
+    B.addBox(sx, sz - 0.8, 8.8, 22.8, 2.9, hull, { kind: 'crate' });
+    B.addBox(sx, sz - 12.9, 6.0, 3.0, 2.5, hull, { kind: 'crate' });
+    B.addBox(sx, sz - 14.6, 3.4, 1.6, 2.1, hullD, { kind: 'crate' });
+    B.addBox(sx, sz - 0.8, 8.2, 22.2, 0.28, 0xb8c4cb, { y: 2.9, noCollide: true });
+    B.addBox(sx, sz - 1.0, 8.4, 0.5, 0.55, hullD, { y: 2.9, noCollide: true });
+    B.addBox(sx, sz + 4.4, 7.2, 7.4, 3.4, white, { y: 3.18, noCollide: true });
+    rawBox(sx, 5.55, sz + 4.8, 7.4, 0.78, 5.8, glass, 0, { emissive: true, ei: 0.55 });
+    B.addBox(sx, sz + 4.6, 5.4, 4.6, 2.0, white, { y: 6.58, noCollide: true });
+    rawBox(sx, 7.35, sz + 5.0, 5.6, 0.72, 4.0, glass, 0, { emissive: true, ei: 0.6 });
+    B.addBox(sx, sz + 5.0, 6.0, 4.9, 0.3, concreteD, { y: 8.58, noCollide: true });
+    B.addCyl(sx, sz + 8.2, 0.95, 3.9, orange, { y: 6.8, noCollide: true });
+    B.addCyl(sx, sz + 8.2, 1.0, 0.55, dark, { y: 10.7, noCollide: true });
+    B.addCyl(sx, sz + 1.6, 0.14, 4.2, steel, { y: 8.5, noCollide: true });
+    B.addBox(sx, sz + 1.6, 0.4, 0.4, 0.4, red, { y: 12.7, noCollide: true, emissive: true, ei: 0.8 });
+    [[sx - 1.8, sz - 5.4, 2.6, 5.4, blue], [sx + 1.5, sz - 6.0, 2.4, 4.8, orange], [sx - 1.4, sz - 9.2, 2.5, 4.6, green]].forEach(c => B.addBox(c[0], c[1], c[2], c[3], 2.3, c[4], { kind: 'container', y: 3.18, noCollide: true }));
+    B.addBox(sx + 2.2, sz - 10.6, 0.32, 0.32, 7.6, orange, { y: 3.2, noCollide: true });
+    B.addBox(sx - 0.6, sz - 12.0, 4.6, 0.3, 0.3, orange, { y: 9.4, noCollide: true });
+  }
+  // 穹顶科考站主楼（南/东/西三门）+ 入口雨棚 + 玻璃穹顶
+  if (B.rectFree(0, -24, 20, 11, 1.8)) {
+    B.addBuilding({ x: 0, z: -24, w: 20, d: 11, h: 5.8, color: 0xe0e8ec, roof: 0x5e7482, floor: 0x8b99a2, doors: { s: true, e: true, w: true }, inner: { axis: 'x', dx: 0, dz: 0 }, winW: 2.4 });
+    B.addBox(0, -17.3, 8.4, 2.8, 0.24, 0x5e7482, { y: 3.8, noCollide: true });
+    [[-3.8, -17.5], [3.8, -17.5]].forEach(p => B.addCyl(p[0], p[1], 0.22, 3.8, steelD, { kind: 'pillar' }));
+    B.addBox(0, -16.4, 6.0, 2.2, 0.06, concrete, { kind: 'floor', noCollide: true });
+  }
+  {
+    const dm = new THREE.Mesh(new THREE.SphereGeometry(7.3 * k, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x9fd2e4));
+    dm.scale.set(1, 0.55, 0.76); dm.position.set(0, 5.82 * k, -24 * k); B.group.add(dm);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(7.42 * k, 0.2 * k, 6, 28), mat(0xd7edf6));
+    ring.rotation.x = Math.PI / 2; ring.scale.set(1, 0.76, 1); ring.position.set(0, 5.95 * k, -24 * k); B.group.add(ring);
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(5.9 * k, 0.11 * k, 6, 24), mat(0xbfe4f2));
+    ring2.rotation.x = Math.PI / 2; ring2.scale.set(1, 0.76, 1); ring2.position.set(0, 8.1 * k, -24 * k); B.group.add(ring2);
+    const beacon = new THREE.Mesh(UNIT_BOX, mat(red, { emissive: red, ei: 0.8 })); beacon.scale.set(0.5 * k, 0.5 * k, 0.5 * k); beacon.position.set(0, 10.2 * k, -24 * k); B.group.add(beacon);
+    B.addBox(0, -24, 0.14, 0.14, 1.2, steel, { y: 9.85, noCollide: true });
+  }
+  // 东西实验楼 + 连廊（顶棚不挡通行）
+  [[-17, 1], [17, -1]].forEach(lw => {
+    const lx = lw[0];
+    if (B.rectFree(lx, -23, 9, 13, 1.4)) {
+      B.addBuilding({ x: lx, z: -23, w: 9, d: 13, h: 4.8, color: 0xcfdde4, roof: 0x4f6472, floor: 0x8b99a2, doors: lw[1] > 0 ? { e: true, s: true, n: true } : { w: true, s: true, n: true }, inner: { axis: 'z', dx: 0, dz: 0 }, winW: 2.2 });
+      B.addBox(lx, -23, 5.0, 4.0, 0.22, 0x8296a2, { y: 4.8, noCollide: true });
+      B.addCyl(lx + lw[1] * 1.6, -23.5, 0.52, 1.3, steel, { y: 5.02, noCollide: true });
+      rawBox(lx, 4.72, -23 + lw[1] * 3.6, 5.6, 0.18, 1.2, glass, 0, { emissive: true, ei: 0.45 });
+    }
+    const cx = Math.sign(lx) * 11.25;
+    B.addBox(cx, -21.5, 2.5, 4.2, 0.24, 0x5e7482, { y: 3.5, noCollide: true });
+    [[-1.1, -19.6], [1.1, -19.6]].forEach(p => B.addCyl(cx + p[0], p[1], 0.16, 3.5, steelD, { kind: 'pillar' }));
+    B.addBox(cx, -21.5, 2.5, 4.2, 0.06, concrete, { kind: 'floor', noCollide: true });
+  });
+  // 站前广场：旗杆 / 补给木箱 / 沙袋（保留中央通道与 B 点空地）
+  [[-6.2, -13.2], [6.2, -13.2]].forEach((p, i) => {
+    if (!B.rectFree(p[0], p[1], 0.4, 0.4, 0.3)) return;
+    B.addCyl(p[0], p[1], 0.09, 6.4, steel, { kind: 'pillar', noCollide: true });
+    B.addBox(p[0] + 0.72, p[1], 1.34, 0.08, 0.76, i ? 0x3f6fb4 : red, { y: 5.1, noCollide: true });
+  });
+  [[-7.8, -15.5], [7.8, -15.5], [-4.6, -10.8], [4.6, -10.8], [-11.5, -12.5], [11.5, -12.5]].forEach((c, i) => B.tryCrate(c[0], c[1], 2.0, 1.8, i % 2 ? 0x7a5e44 : 0x5e6e7a));
+  // 气象雷达塔（东侧站前）
+  if (B.rectFree(11.2, -11.8, 2.2, 2.2, 0.8)) {
+    B.addCyl(11.2, -11.8, 0.42, 11.5, steel, { kind: 'pillar' });
+    for (const y of [4.2, 6.6, 9.0]) B.addBox(11.2, -11.8, 2.4, 0.22, 0.22, steelD, { y, noCollide: true });
+    const dish = new THREE.Mesh(UNIT_SPH, mat(0xe9eff2)); dish.scale.set(3.4 * k, 2.3 * k, 0.36 * k); dish.position.set(11.2 * k, 10.4 * k, -11.5 * k); dish.rotation.x = -0.42; B.group.add(dish);
+    B.addBox(11.2, -11.8, 0.42, 0.42, 0.42, red, { y: 12.1, noCollide: true, emissive: true, ei: 0.85 });
+  }
+  // 油罐区（西南，四只储罐 + 围堰留缺口 + 管线 + 油桶）
+  {
+    const tanks = [[-22, 23], [-13.5, 23], [-22, 32], [-13.5, 32]];
+    tanks.forEach((t, i) => {
+      B.addCyl(t[0], t[1], 2.45, 3.5, i % 2 ? 0xa9b4bc : 0x9ea9b1, { kind: 'cyl' });
+      B.addCyl(t[0], t[1], 2.55, 0.22, i % 2 ? 0x8a969f : 0x74818a, { kind: 'cyl', y: 3.5, noCollide: true });
+      B.addCyl(t[0], t[1], 1.2, 0.06, yellow, { kind: 'cyl', y: 3.56, noCollide: true });
+      B.addBox(t[0], t[1], 0.24, 2.4, 0.3, orange, { y: 2.1, noCollide: true });
+    });
+    B.addBox(-17.75, 26.2, 9.0, 0.26, 0.26, 0x8a6a4a, { y: 2.1, noCollide: true });
+    B.addBox(-17.75, 27.5, 0.26, 2.8, 0.26, 0x8a6a4a, { y: 2.1, noCollide: true });
+    const bund = 0.5, bh = 1.05, c = concreteD;
+    B.addBox(-17.75, 19.0, 17.0 - 4.0, bund, bh, c, { kind: 'wall' });
+    B.addBox(-17.75, 36.0, 17.0 - 4.0, bund, bh, c, { kind: 'wall' });
+    B.addBox(-26.0, 27.5, bund, 17.0, bh, c, { kind: 'wall' });
+    B.addBox(-9.5, 27.5, bund, 17.0, bh, c, { kind: 'wall' });
+    // 围堰缺口两侧的低矮护柱
+    B.addCyl(-17.75, 19.0, 0.24, 0.85, yellow, { kind: 'pillar' });
+    [[-7.6, 21.2], [-7.6, 22.4], [-7.4, 34.2], [-7.2, 35.2], [-17.2, 37.2], [-16.0, 37.4]].forEach((p, i) => B.tryCyl(p[0], p[1], 0.52, 1.1, i % 2 ? 0x6a4a32 : 0x3f5566));
+    B.addBox(-20.5, 18.5, 3.4, 1.5, 1.3, 0x5a6872, { kind: 'crate', noCollide: false });
+  }
+  // 冰裂带：浅冰边缘 + 深蓝冰缝 + 高光细线（西侧至南侧蜿蜒，无碰撞不切断寻路）
+  const cracks = [[-44, 9, -35, 14], [-35, 14, -26, 8], [-26, 8, -17, 12], [-17, 12, -9, 20], [-9, 20, 1, 23], [1, 23, 10, 18],
+    [-26, 8, -20, 2], [-20, 2, -13, 0.8], [-9, 20, -13.5, 28], [1, 23, 5, 30], [-35, 14, -39, 22], [10, 18, 15.5, 21]];
+  cracks.forEach(q => {
+    crack(q[0], q[1], q[2], q[3], 2.2, 0xa9d4e4, 0.064, 0.03);
+    crack(q[0], q[1], q[2], q[3], 1.0, 0x2f6f8c, 0.07, 0.03);
+    crack(q[0], q[1], q[2], q[3], 0.26, 0x7fc8e2, 0.075, 0.03);
+  });
+  [[-30, 10.5, 1.4, 0.8, 1.1], [-21, 5.6, 1.0, 0.7, 0.9], [-13, 16.2, 1.5, 0.9, 1.2], [-3, 21.4, 1.2, 0.7, 1.0], [6, 20.6, 1.4, 0.8, 1.0], [-36, 18.5, 1.2, 0.8, 1.1], [13, 19.4, 1.1, 0.7, 1.0], [-25.5, 9.4, 1.0, 0.7, 0.8]].forEach(q => B.addBox(q[0], q[1], q[2], q[3], q[4], iceD, { kind: 'snow', noCollide: true, y: 0.03 }));
+  // 雪地掩体冰墙（避开主干道与占点中心，落位检测不叠压）
+  const iceWalls = [[-7, -7, 4.4, 0.9, 0], [7, -7, 4.4, 0.9, 0], [-12, 1.5, 3.8, 0.9, 1], [12, 1.5, 3.8, 0.9, 1], [-8, 11.5, 4.2, 0.9, 0], [8, 11.5, 4.2, 0.9, 0], [-2, 17.8, 4.4, 0.95, 0], [4.5, -10.5, 3.4, 0.85, 1], [-15, -8, 3.6, 0.9, 0], [16, -5.5, 3.2, 0.85, 1], [16.5, 20.5, 3.6, 0.9, 0], [-4, 29.5, 3.8, 0.9, 0], [8.5, 30.5, 3.4, 0.85, 1], [-16.5, 15.5, 3.2, 0.85, 1], [23, 10, 3.8, 0.9, 1], [-23, 12, 3.6, 0.9, 1], [22, 24, 3.4, 0.9, 0], [-28, 18, 3.4, 0.9, 0]];
+  iceWalls.forEach(q => {
+    const w = q[4] ? 0.95 : q[2], d = q[4] ? q[2] : 0.95;
+    if (B.rectFree(q[0], q[1], w, d, 0.7)) B.addBox(q[0], q[1], w, d, 1.45, q[4] ? ice : iceD, { kind: 'snow' });
+  });
+  // 雪地科考车库 / 观测小屋 / 雪地摩托与补给堆
+  if (B.rectFree(-17, -38.5, 11, 7, 1.4)) {
+    B.addBuilding({ x: -17, z: -38.5, w: 11, d: 7, h: 4.2, color: 0xb9c8d1, roof: 0x4c6070, floor: 0x8b99a2, doors: { n: true, e: true }, inner: { axis: 'x', dx: 0, dz: 0 }, winW: 2.2 });
+    B.addBox(-17, -38.5, 6.4, 0.18, 2.8, 0x516472, { kind: 'panel', y: 0.4, noCollide: true });
+    B.addBox(-14.2, -42.2, 2.2, 2.2, 0.8, steelD, { y: 4.2, noCollide: true });
+  }
+  if (B.rectFree(14, 39, 9.5, 6.5, 1.4)) {
+    B.addBuilding({ x: 14, z: 39, w: 9, d: 6, h: 3.8, color: 0xc6d3da, roof: 0x526776, floor: 0x8b99a2, doors: { n: true, w: true }, winW: 2.0 });
+    B.addCyl(17.6, 40.6, 0.12, 4.6, steel, { y: 3.8, noCollide: true });
+    B.addBox(17.6, 40.6, 0.36, 0.36, 0.36, red, { y: 8.3, noCollide: true, emissive: true, ei: 0.8 });
+  }
+  if (B.rectFree(-35, 28, 8, 6, 1.2)) {
+    B.addBuilding({ x: -35, z: 28, w: 7.6, d: 5.6, h: 3.4, color: 0xbccbd3, roof: 0x536876, floor: 0x8b99a2, doors: { e: true, n: true }, winW: 1.8 });
+    B.addCyl(-37.8, 30.2, 0.12, 4.2, steel, { y: 3.4, noCollide: true });
+  }
+  // 雪地摩托 / 货物 / 沙袋 / 油桶 / 雪堆
+  [[9.5, 38.6, 1], [-5.8, 36.8, 0]].forEach(m => {
+    const mx = m[0], mz = m[1];
+    B.addBox(mx, mz, 3.2, 1.2, 1.0, 0x2f3a44, { kind: 'crate', noCollide: true });
+    B.addBox(mx - 0.2, mz, 1.4, 1.0, 0.45, 0xc85a3c, { kind: 'crate', y: 0.36, noCollide: true });
+    B.addBox(mx + 1.6, mz, 1.7, 0.2, 0.16, 0x1f272d, { y: 0.02, noCollide: true });
+    B.addBox(mx + 0.8, mz, 0.72, 0.86, 1.55, 0x3a4854, { y: 0.8, noCollide: true });
+    B.addBox(mx + 0.8, mz, 0.64, 0.7, 0.36, 0x9fe6ff, { y: 1.25, noCollide: true, emissive: true, ei: 0.35 });
+  });
+  [[-5.5, -17.3, 4.2, false], [5.5, -17.3, 4.2, false], [-10, -5.5, 4.0, true], [10, -5.5, 4.0, true], [-4, 12, 3.8, false], [4, 12, 3.8, false],
+    [22.5, -4, 3.8, false], [-28.5, 0, 4.0, true], [-13, 15, 4.0, false], [20, 14, 3.8, true], [-39, 20, 3.6, false], [23, 27, 3.8, false]].forEach(b => B.trySandbag(b[0], b[1], b[2], 1.15, b[3]));
+  [[-31, -10], [-32.4, -9.2], [-30.6, 34], [-9, 40], [-2, 38.5], [18, 34.5], [23, 6], [23, 5], [-44, 0], [-44, 1], [42, 12], [42.5, 13], [-39, 34], [-39, 35]].forEach((c, i) => B.tryCrate(c[0], c[1], 1.9, 1.7, i % 3 === 0 ? 0x9a4a38 : (i % 3 === 1 ? 0x5e6e7a : 0x7a6048)));
+  [[-8, 19.5], [-8.8, 20.2], [-9.2, 19.4], [-7.4, 34], [-7, 33.3], [22, -8.5], [22.6, -9.4], [-30, 24], [-29.4, 25], [20, 28], [20.8, 28.6], [31.5, 2.2]].forEach((b, i) => B.tryCyl(b[0], b[1], 0.52, 1.1, i % 2 ? 0x6a4a32 : 0x3f5566));
+  [[-29, 15, 1.6, 0.8], [20, 32, 1.8, 0.9], [-8, 33.5, 1.4, 0.7], [26, 14, 1.6, 0.8], [-40, 8, 1.5, 0.8], [10, 28, 1.4, 0.7], [-12, -8.5, 1.5, 0.8], [28, 38, 1.5, 0.8]].forEach(q => B.tryCyl(q[0], q[1], q[2], q[3], 0xd6e8f1, 'snow'));
+  // 站区与码头路灯（暖白灯头，风雪中点亮）
+  [[-11, -15.5], [11, -15.5], [-22, -14], [22, -14], [-6, 8], [6, 8], [-18, 18], [18, 26], [7, 32], [-29, -6]].forEach((p, i) => {
+    if (!B.rectFree(p[0], p[1], 0.7, 0.7, 0.4)) return;
+    B.addCyl(p[0], p[1], 0.12, 5.0, steelD, { kind: 'pillar' });
+    B.addBox(p[0], p[1], 0.82, 0.82, 0.26, 0xfff1c2, { y: 5.0, noCollide: true, emissive: true, ei: 0.85 });
+  });
 }
