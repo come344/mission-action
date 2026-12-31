@@ -3883,6 +3883,77 @@ G.defaultSettings = function (prof) {
   }
   return s;
 };
+
+/* ============================ 第 133 批：键位自定义（PC 键位重绑） ============================ */
+G.KEY_ACTIONS = [
+  { id: 'forward', name: '前进', code: 'KeyW' },
+  { id: 'back', name: '后退', code: 'KeyS' },
+  { id: 'left', name: '左移', code: 'KeyA' },
+  { id: 'right', name: '右移', code: 'KeyD' },
+  { id: 'jump', name: '跳跃', code: 'Space' },
+  { id: 'crouch', name: '蹲下', code: 'KeyC' },
+  { id: 'prone', name: '趴下', code: 'KeyZ' },
+  { id: 'sprint', name: '冲刺 / 战术冲刺', code: 'ShiftLeft' },
+  { id: 'reload', name: '换弹', code: 'KeyR' },
+  { id: 'w1', name: '主武器', code: 'Digit1' },
+  { id: 'w2', name: '副武器', code: 'Digit2' },
+  { id: 'w3', name: '近战', code: 'Digit3' },
+  { id: 'med', name: '打针回血', code: 'Digit4' },
+  { id: 'lethal', name: '致命投掷物', code: 'KeyG' },
+  { id: 'tactical', name: '战术装备', code: 'KeyQ' },
+  { id: 'skill', name: '连杀奖励（部署）', code: 'KeyE' },
+  { id: 'scan', name: '脉冲扫描', code: 'KeyX' },
+  { id: 'streak1', name: '连杀栏 1', code: 'F1' },
+  { id: 'streak2', name: '连杀栏 2', code: 'F2' },
+  { id: 'streak3', name: '连杀栏 3', code: 'F3' },
+  { id: 'interact', name: '拾取 / 上下车', code: 'KeyF' },
+  { id: 'view', name: '切换视角', code: 'KeyV' },
+  { id: 'chatTeam', name: '队伍聊天', code: 'KeyJ' },
+  { id: 'chatAll', name: '全部聊天', code: 'KeyK' },
+  { id: 'loadout', name: '配装组选择', code: 'Backquote' }
+];
+G.DEFAULT_KEYS = {}; G.KEY_ACTIONS.forEach(a => { G.DEFAULT_KEYS[a.id] = a.code; });
+G.keyLabel = function (code) {
+  if (!code) return '未绑定';
+  const map = { Space: '空格', ShiftLeft: '左Shift', ControlLeft: '左Ctrl', AltLeft: '左Alt', MetaLeft: 'Win', Backquote: '~', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Tab: 'Tab', Enter: '回车', Backspace: '退格', CapsLock: 'Caps' };
+  if (map[code]) return map[code];
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+  if (/^Digit\d$/.test(code)) return code.slice(5);
+  if (/^Numpad\d$/.test(code)) return '小键盘' + code.slice(6);
+  return code.replace(/^F(\d+)$/, 'F$1');
+};
+G.keybindOf = function (action) {
+  const kb = (G.S && G.S.settings && G.S.settings.keybinds) || {};
+  return kb[action] || G.DEFAULT_KEYS[action] || '';
+};
+G.setKeybind = function (action, code) {
+  if (!action || !code || !G.DEFAULT_KEYS[action]) return false;
+  if (!G.S.settings.keybinds || typeof G.S.settings.keybinds !== 'object') G.S.settings.keybinds = {};
+  const kb = G.S.settings.keybinds, old = G.keybindOf(action);
+  // 与其它动作冲突时交换键位，避免两个动作共用一个键
+  for (const a of G.KEY_ACTIONS) {
+    if (a.id === action) continue;
+    if (G.keybindOf(a.id) === code) { if (code !== old) kb[a.id] = old; else delete kb[a.id]; }
+  }
+  if (code === G.DEFAULT_KEYS[action]) delete kb[action]; else kb[action] = code;
+  // 清理与默认值相同的冗余记录
+  for (const a of G.KEY_ACTIONS) if (kb[a.id] && kb[a.id] === G.DEFAULT_KEYS[a.id]) delete kb[a.id];
+  G.persist();
+  return true;
+};
+G.resetKeybinds = function () {
+  if (G.S && G.S.settings) { G.S.settings.keybinds = {}; G.persist(); }
+};
+G.keyCanon = function (code) {
+  if (!code) return code;
+  const kb = (G.S && G.S.settings && G.S.settings.keybinds) || {};
+  for (const a in kb) { if (kb[a] === code && G.DEFAULT_KEYS[a]) return G.DEFAULT_KEYS[a]; }
+  // 第 133 批：某动作改绑后，它的默认旧键不再生效（返回空串让输入层忽略），避免一个动作占两个键
+  for (const a of G.KEY_ACTIONS) {
+    if (G.DEFAULT_KEYS[a.id] === code) { if (G.keybindOf(a.id) !== code) return ''; }
+  }
+  return code;
+};
 let _historyPruned = false;   // 第 11 批：旧存档里若带战术回放帧，读取时自动剥离并立刻回写释放空间
 /* 第 46 批：三组自定义配装规范化（旧存档迁移：原配装 → 配装一；配装二/三提供不同流派默认模板，均可自由编辑）
    统一维护 S.loadouts[3] / S.loadoutIdx / S.loadout（S.loadout 始终是 S.loadouts[S.loadoutIdx] 的同一引用） */

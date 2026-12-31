@@ -1728,6 +1728,7 @@ const Game = G.Game = {
       warScores: [0, 0, 0], warSpawns: null, warWanted: -1, warZoneTick: 0
     };
     if (mode === 'roulette') this.initRoulette(); else this.roulette = null;   // 第 104 批：轮盘大乱斗
+    if (this.cfg.training) this.ms.timeLeft = 99999;   // 第 133 批：训练场不计时结束
     // 大战场：三方出生点（蓝=spawns.a / 红=spawns.b / 黄=围绕据点外围生成）
     if (mode === 'war' || mode === 'armor') {
       const wp = [];
@@ -2087,37 +2088,38 @@ const Game = G.Game = {
       if (this.state !== 'battle') return;
       const ui0 = G.UI;
       if (ui0 && ui0.chatTyping) return;   // 第 32 批：聊天输入中，键盘只给输入框，不触发移动 / 开火 / 技能
+      const kc = G.keyCanon ? G.keyCanon(e.code) : e.code;   // 第 133 批：自定义键位 → 规范键码
       // 第 129 批：游戏内吞掉按键默认行为 —— 防止 Alt/Ctrl/Win 组合、F1~F12、Tab 切焦点、空格 / 方向键滚动、/ 与 ' 快速查找等触发浏览器 / Windows 快捷键
       {
         const _ae = document.activeElement || null, _tag = _ae && _ae.tagName ? _ae.tagName : '';
         if (_tag !== 'INPUT' && _tag !== 'TEXTAREA' && !(_ae && _ae.isContentEditable)) e.preventDefault();
       }
-      this.keys[e.code] = true;
+      this.keys[kc] = true;
       const p = this.player;
       const ui = G.UI;
-      if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(kc)) e.preventDefault();
       // // 第 100 批：~ 配装组选择界面打开时，1–4 数字键直接选择对应配装组
-      if (ui && ui.modalOpen && ui.groupPickerOpen && /^(Digit|Numpad)[1-4]$/.test(e.code)) {
-        e.preventDefault(); if (!e.repeat && ui.chooseBattleGroupByIndex) ui.chooseBattleGroupByIndex(parseInt(e.code.slice(-1), 10) - 1); return;
+      if (ui && ui.modalOpen && ui.groupPickerOpen && /^(Digit|Numpad)[1-4]$/.test(kc)) {
+        e.preventDefault(); if (!e.repeat && ui.chooseBattleGroupByIndex) ui.chooseBattleGroupByIndex(parseInt(kc.slice(-1), 10) - 1); return;
       }
       // 第 12 批：记分板改为「长按 Tab 显示、松开立即消失」——纯覆盖层，不暂停、不弹鼠标
-      if (e.code === 'Tab') { if (ui && !ui.modalOpen) { if (!e.repeat) ui.boardDown(); } return; }
+      if (kc === 'Tab') { if (ui && !ui.modalOpen) { if (!e.repeat) ui.boardDown(); } return; }
       // 第 32 批：J 呼出（团队）聊天、K 呼出（全部）聊天；不暂停游戏，输入时自动释放鼠标
-      if (e.code === 'KeyJ' || e.code === 'KeyK') {
+      if (kc === 'KeyJ' || kc === 'KeyK') {
         e.preventDefault();
-        if (!e.repeat && ui && !ui.modalOpen) ui.openChatInput(e.code === 'KeyJ' ? 'team' : 'all');
+        if (!e.repeat && ui && !ui.modalOpen) ui.openChatInput(kc === 'KeyJ' ? 'team' : 'all');
         return;
       }
       if (e.repeat) return;
       // 第 111/121 批：F1 无人侦察机/反侦察机/电磁脉冲、F2 哨戒机枪/蜂群无人机、F3 空中直升机支援/迫击炮/炮火/空袭（3/5/7/9 连杀起解锁）
-      if (e.code === 'F1' || e.code === 'F2' || e.code === 'F3') {
+      if (kc === 'F1' || kc === 'F2' || kc === 'F3') {
         e.preventDefault();
         if (!p || this.paused || this.playerLocked || p.vehicle || !p.alive) return;
-        this.useStreak(false, e.code); return;
+        this.useStreak(false, kc); return;
       }
       // 第 100 批：按 ~（Backquote）打开「配装组选择」界面（只显示配装组，不显示所有武器）；再次按 ~ 或 Esc 关闭
       // 旧版直接循环切换的 cycleLoadoutGroup 保留作为底层逻辑，实际由选择界面直接指定某一组（自由选择，无需循环）
-      if (e.code === 'Backquote' || e.key === '~' || e.key === '`') {
+      if (kc === 'Backquote' || e.key === '~' || e.key === '`') {
         e.preventDefault();
         if (ui && ui.modalOpen) {
           if (ui.groupPickerOpen) ui.closeModal();   // 再按 ~ 关闭配装组界面（不误关暂停等其他弹窗）
@@ -2127,46 +2129,46 @@ const Game = G.Game = {
         else this.cycleLoadoutGroup();
         return;
       }
-      if (e.code === 'Space') this.input.jump = true;
-      if (e.code === 'Escape' && ui && ui.modalOpen) { ui.closeModal(); return; }
+      if (kc === 'Space') this.input.jump = true;
+      if (kc === 'Escape' && ui && ui.modalOpen) { ui.closeModal(); return; }
       if (!p || this.paused) return;
-      if (e.code === 'KeyR' && !this.playerLocked && p.alive) { if (p.mag < p.wdef.mag && !p.reloading) p.startReload(); }
+      if (kc === 'KeyR' && !this.playerLocked && p.alive) { if (p.mag < p.wdef.mag && !p.reloading) p.startReload(); }
       // 第 92 批：载具内 1/2/3 切换载具武器槽（坦克/步战车：1 主炮、2 同轴机枪；武装直升机：1 机炮、2 火箭弹、3 地狱火导弹）；步行仍为人物切枪
       if (p.alive && p.vehicle) {
-        const vslot = /^(?:Digit|Numpad)([123])$/.exec(e.code);
+        const vslot = /^(?:Digit|Numpad)([123])$/.exec(kc);
         if (vslot) { e.preventDefault(); this.selectVehicleWeapon(p.vehicle, parseInt(vslot[1], 10)); return; }
       } else {
         // 第 113 批：1 号主武器 / 2 号副武器 / 3 号近战 / 5 号独立火箭筒槽（仅爆破组）
-        if (e.code === 'Digit5' || e.code === 'Numpad5') {
+        if (kc === 'Digit5' || kc === 'Numpad5') {
           const _w3 = G.WMAP[p.slots && p.slots[3]];
           if (_w3 && _w3.cls === '火箭筒') { e.preventDefault(); p.switchWeapon(3); return; }
         }
-        if (e.code === 'Digit1') p.switchWeapon(0);
-        if (e.code === 'Digit2') p.switchWeapon(1);
-        if (e.code === 'Digit3') p.switchWeapon(2);
+        if (kc === 'Digit1') p.switchWeapon(0);
+        if (kc === 'Digit2') p.switchWeapon(1);
+        if (kc === 'Digit3') p.switchWeapon(2);
       }
       // 第 41/42 批：打针回血仅 4 号键（含小键盘 4），5 键已取消；每次复活刷新 3 次，与 1/2/3 切枪、Q/G 投掷、E/X 技能、V/F/C/Z 等无冲突
-      if (e.code === 'Digit4' || e.code === 'Numpad4') {
+      if (kc === 'Digit4' || kc === 'Numpad4') {
         e.preventDefault();
         if (!ui.modalOpen && !this.playerLocked && p.alive && !p.vehicle && this.subState === 'playing') p.tryMedInject();
         return;
       }
       // 第 24 批：长按 G 蓄力、松开再扔（轻点 G 也照常投出）；蓄力期间显示引臂姿态，松开后播放甩臂动作
-      if (e.code === 'KeyG' && !this.playerLocked && !p.vehicle && p.alive) {
+      if (kc === 'KeyG' && !this.playerLocked && !p.vehicle && p.alive) {
         if (p.lethalCd <= 0 && !this.noSkills) { this.input.grenadeHold = true; p.adsHeld = false; p.fireHeld = false; sfx('ui'); }
         else if (p.lethalCd > 0) { if (G.UI && G.UI.toast) G.UI.toast('投掷物冷却中 ' + Math.ceil(p.lethalCd) + 's'); }
       }
-      if (e.code === 'KeyQ' && !this.playerLocked && !p.vehicle) p.throwGrenade('tactical');
+      if (kc === 'KeyQ' && !this.playerLocked && !p.vehicle) p.throwGrenade('tactical');
       // 第 24 批：双击 W 奔跑 —— 320ms 内连按两次 W 进入奔跑（保持按住 W 维持；松开 W / 停步 / 开火 / 开镜 / 换弹 / 蹲趴 / 滑铲自动解除）
-      if (e.code === 'KeyW' && !this.playerLocked && p.alive && !p.vehicle) {
+      if (kc === 'KeyW' && !this.playerLocked && p.alive && !p.vehicle) {
         const _now = performance.now();
         if (this.input.sprintLatch) { /* 已奔跑中 */ }
         else if (_now - (this.input.wTapT || 0) < 320) { this.input.sprintLatch = true; this.input.wTapT = 0; sfx('step'); }
         else this.input.wTapT = _now;
       }
-      if (e.code === 'KeyE' && !this.playerLocked && !p.vehicle) this.useStreak();
-      if (e.code === 'KeyX' && !this.playerLocked && !p.vehicle) this.useScan();
-      if (e.code === 'KeyC' && !this.playerLocked && p.alive && !p.vehicle) {
+      if (kc === 'KeyE' && !this.playerLocked && !p.vehicle) this.useStreak();
+      if (kc === 'KeyX' && !this.playerLocked && !p.vehicle) this.useScan();
+      if (kc === 'KeyC' && !this.playerLocked && p.alive && !p.vehicle) {
         // 第 91 批：按住任一冲刺键（左 Shift / 左 Ctrl）时按 C 触发滑铲；未按冲刺键时 C 仍为蹲下切换
         if (this.input.sprintHeld) {
           e.preventDefault();
@@ -2175,10 +2177,10 @@ const Game = G.Game = {
         }
         p.setStance(p.stance === 'crouch' ? 'stand' : 'crouch'); sfx('step');
       }
-      if (e.code === 'KeyZ' && !this.playerLocked && p.alive && !p.vehicle) { p.setStance(p.stance === 'prone' ? 'stand' : 'prone'); sfx('step'); }
+      if (kc === 'KeyZ' && !this.playerLocked && p.alive && !p.vehicle) { p.setStance(p.stance === 'prone' ? 'stand' : 'prone'); sfx('step'); }
       // 第 126 批：左 Shift 普通冲刺 = 双手抱枪（sprintStyle=1）；双击左 Shift（第一次松开后 2 秒内再按）= 单手举枪战术冲刺（sprintStyle=0）
       // 左 Ctrl 不再绑定战术冲刺（旧键位改为 Shift 双击）
-      if (e.code === 'ShiftLeft' && !this.playerLocked && p.alive && !p.vehicle) {
+      if (kc === 'ShiftLeft' && !this.playerLocked && p.alive && !p.vehicle) {
         if (e.repeat) return;   // 长按自动重复的 keydown 不算第二次按下
         const _nw = performance.now();
         let _tacGo = false;
@@ -2192,9 +2194,9 @@ const Game = G.Game = {
         this.input.sprintStyle = _tacGo ? 0 : 1;
         return;
       }
-      if (e.code === 'ControlLeft' && !this.playerLocked && p.alive && !p.vehicle) { e.preventDefault(); return; }
-      if (e.code === 'KeyV') this.toggleView();
-      if (e.code === 'KeyF') {
+      if (kc === 'ControlLeft' && !this.playerLocked && p.alive && !p.vehicle) { e.preventDefault(); return; }
+      if (kc === 'KeyV') this.toggleView();
+      if (kc === 'KeyF') {
         // 第 100 批：阵亡等待复活（3 秒）期间按 F 立即复活；不影响观战切人 / 正常拾取 / 上下车
         if (this.subState === 'respawning') {
           e.preventDefault();
@@ -2208,13 +2210,14 @@ const Game = G.Game = {
           else this.tryToggleVehicle();   // 第 15 批：F 上车 / 下车
         }
       }
-      if (e.code === 'Escape') G.UI.pauseGame();
+      if (kc === 'Escape') G.UI.pauseGame();
     });
     window.addEventListener('keyup', e => {
-      if (G.UI && G.UI.chatTyping) { this.keys[e.code] = false; return; }
+      if (G.UI && G.UI.chatTyping) { this.keys[kc] = false; return; }
+      const kc = G.keyCanon ? G.keyCanon(e.code) : e.code;   // 第 133 批：自定义键位 → 规范键码
       if (this.state === 'battle') { const _ae = document.activeElement || null, _tag = _ae && _ae.tagName ? _ae.tagName : ''; if (_tag !== 'INPUT' && _tag !== 'TEXTAREA' && !(_ae && _ae.isContentEditable)) e.preventDefault(); }
-      this.keys[e.code] = false;
-      if (e.code === 'ShiftLeft') {
+      this.keys[kc] = false;
+      if (kc === 'ShiftLeft') {
         const _p = this.player;
         /* 第 126 批：冷却只在「停止按冲刺键」时开始 —— 战术冲刺中松开 / 5 秒耗尽后松开，均在此启动 3 秒冷却 */
         if (_p) {
@@ -2227,15 +2230,15 @@ const Game = G.Game = {
         this.input.sprintStyle = null;
         this.input.sprintTapT = _wasShift ? performance.now() : 0;   // 记录松开时刻：2 秒内再按 Shift 触发战术冲刺
       }
-      if (e.code === 'ControlLeft') {
+      if (kc === 'ControlLeft') {
         this.input.sprintCtrl = false;
         this.input.sprintHeld = !!(this.input.sprintShift || this.input.sprintCtrl);
         this.input.sprintStyle = this.input.sprintShift ? 1 : null;
       }
       // 第 24 批：松开 W → 退出双击奔跑（不清 wTapT，保证第一次 W 松开后再按也能在 320ms 内触发双击）
-      if (e.code === 'KeyW') { this.input.sprintLatch = false; }
+      if (kc === 'KeyW') { this.input.sprintLatch = false; }
       // 第 24 批：松开 G → 投掷出手（蓄力越久不影响伤害，仅动作表现；死亡 / 载具 / 暂停则取消）
-      if (e.code === 'KeyG' && this.input.grenadeHold) {
+      if (kc === 'KeyG' && this.input.grenadeHold) {
         this.input.grenadeHold = false;
         const p = this.player;
         if (p && p.alive && this.state === 'battle' && !this.paused && !this.playerLocked && !p.vehicle && this.subState === 'playing') {
@@ -2243,9 +2246,30 @@ const Game = G.Game = {
           p.throwGrenade('lethal');
         }
       }
-      if (e.code === 'Tab' && G.UI && G.UI.boardUp) G.UI.boardUp(true);
-      if (e.code === 'AltLeft' || e.code === 'AltRight' || e.key === 'Alt') e.preventDefault();
+      if (kc === 'Tab' && G.UI && G.UI.boardUp) G.UI.boardUp(true);
+      if (kc === 'AltLeft' || kc === 'AltRight' || e.key === 'Alt') e.preventDefault();
     });
+    /* 第 133 批：触屏陀螺仪瞄准（设置 → 陀螺仪瞄准；默认关闭） */
+    if (typeof window !== 'undefined' && !this._gyroBound) {
+      this._gyroBound = true;
+      window.addEventListener('deviceorientation', e => {
+        if (!(G.S && G.S.settings && G.S.settings.gyroAim)) { this._gyroPrev = null; return; }
+        if (this.state !== 'battle' || this.paused || this.subState !== 'playing') { this._gyroPrev = null; return; }
+        if (G.UI && G.UI.modalOpen) return;
+        if (e.gamma == null || e.beta == null) return;
+        const g = e.gamma, b = e.beta;
+        if (!this._gyroPrev) { this._gyroPrev = { g, b }; return; }
+        let dg = g - this._gyroPrev.g, db = b - this._gyroPrev.b;
+        this._gyroPrev.g = g; this._gyroPrev.b = b;
+        if (!isFinite(dg) || !isFinite(db) || Math.abs(dg) > 35 || Math.abs(db) > 35) return;
+        if (Math.abs(dg) < 0.35) dg = 0; if (Math.abs(db) < 0.35) db = 0;
+        if (!dg && !db) return;
+        // 未开镜时灵敏度降为 45%，开镜后按设置灵敏度 1:1 生效（避免平时晃屏）
+        const adsK = p.adsK > 0.5 ? 1 : 0.45;
+        const gs = (G.S.settings.gyroSens != null ? +G.S.settings.gyroSens : 1) * adsK;
+        this.lookBy(dg * 0.55 * gs, db * 0.55 * gs, 1);
+      });
+    }
     cv.addEventListener('contextmenu', e => e.preventDefault());
     // 第 39 批：鼠标滚轮切换武器（滚轮下 → 下一把，滚轮上 → 上一把；与 1/2/3 切枪一致）
     cv.addEventListener('wheel', e => {
@@ -2313,7 +2337,8 @@ const Game = G.Game = {
       // 开镜灵敏度补偿：狙击镜放大多少倍，转视角就慢多少，否则一动鼠标准星就甩飞
       zoomK = w.zoom > 1.8 ? 0.55 / (0.55 + (w.zoom - 1) * 0.95) : 0.55;
     }
-    const sens = (G.S.settings.sens || 1) * 0.0022 * (mul || 1) * zoomK;
+    const _adsSens = (p.adsK > 0.5 && G.S.settings.adsSens != null) ? Math.max(0.3, Math.min(2, +G.S.settings.adsSens || 1)) : 1;   // 第 133 批：开镜灵敏度独立倍率
+    const sens = (G.S.settings.sens || 1) * 0.0022 * (mul || 1) * zoomK * _adsSens;
     // 单次事件最大转角封顶（水平 ≤43°、垂直 ≤29°），正常快速甩鼠不受影响，但异常采样不会瞬间翻到天上/背后
     const dyaw = clamp(dx * sens, -0.75, 0.75), dpitch = clamp(dy * sens, -0.5, 0.5);
     p.yaw -= dyaw;
@@ -5187,6 +5212,7 @@ const Game = G.Game = {
   checkDomEnd() { this.checkMatchEnd(); },
   checkMatchEnd() {
     const ms = this.ms, mode = this.mode, p = this.player;
+    if (this.cfg && this.cfg.training) return;   // 第 133 批：训练场不计分结束，可自由练习（暂停 → 退出战斗离开，且不写战绩）
     if (!ms || (this.subState === 'ended' && this.state === 'results')) return;
     if (this.subState === 'ended') return;
     const timeUp = (mode !== 'sd' && mode !== 'surv') && ms.timeLeft <= 0;
@@ -7029,7 +7055,7 @@ const Game = G.Game = {
     const ms = this.ms, mode = this.mode, p = this.player;
     let a = 0, b = 0, time = '', obj = '';
     if (mode === 'tdm' || mode === 'sniper' || mode === 'melee' || mode === 'pistol' || mode === 'shotgun' || mode === 'roulette') {
-      a = ms.scoreA; b = ms.scoreB; time = fmtTime(ms.timeLeft);
+      a = ms.scoreA; b = ms.scoreB; time = (this.cfg && this.cfg.training) ? '∞' : fmtTime(ms.timeLeft);
       if (mode === 'roulette') {
         const st = this.rouletteStage(this.roulette ? this.roulette.phase : 0), left = Math.max(0, Math.ceil(this.roulette ? this.roulette.t : 0));
         obj = '🎡 轮盘 ' + (st.icon || '') + ' ' + st.catName + ' · ' + st.wname + ' · ' + left + 's 后转动 · 第 ' + ((this.roulette ? this.roulette.phase : 0) + 1) + ' 轮 · 目标 ' + ms.target + ' 击杀';
@@ -7280,6 +7306,62 @@ const Game = G.Game = {
     } catch (e) { try { G.UI.showScreen('results'); G.UI.showResults(result); } catch (e2) {} }
   },
 
+  /* ============================ 第 133 批：训练场 · 自由试枪 / 试车 / 连杀 ============================ */
+  trainEquip(wid) {
+    if (!this.cfg || !this.cfg.training) return false;
+    const w = WMAP[wid]; if (!w || !G.weaponUnlocked(w)) return false;
+    const p = this.player; if (!p) return false;
+    if (p.vehicle) this.exitVehicle(p, false);
+    if (p.syncSlot) p.syncSlot();
+    const atts = G.rollAtts ? G.rollAtts(wid, 1) : [];
+    const optic = (w.melee || w.rocket) ? 'iron' : (G.gunsmithOptic ? G.gunsmithOptic(wid) : 'iron');
+    p.equipSlot(0, wid, atts, optic);
+    if (p.pickedSlots) p.pickedSlots[0] = true;
+    p.slot = 0; p.pendingSlot = -1; p.applySlot(0);
+    if (this.buildViewmodel) this.buildViewmodel();
+    if (G.UI && G.UI.toast) G.UI.toast('🎯 训练场试枪：' + w.name);
+    return true;
+  },
+  trainAllStreaks() {
+    if (!this.cfg || !this.cfg.training) return false;
+    const p = this.player; if (!p) return false;
+    p.streaksReady = STREAKS.map(s => s.id);
+    if (G.UI && G.UI.toast) G.UI.toast('⚡ 训练场：全部连杀奖励已就绪（按 E 部署 / F1~F3 快捷）');
+    return true;
+  },
+  trainSpawnVehicle(typeId) {
+    if (!this.cfg || !this.cfg.training) return null;
+    const def = VMAP[typeId] || VMAP.jeep; if (!def) return null;
+    const p = this.player; if (!p) return null;
+    if (p.vehicle) this.exitVehicle(p, false);
+    const fwdX = -Math.sin(p.yaw || 0), fwdZ = -Math.cos(p.yaw || 0), lim = (this.map.size || 120) / 2 - 8;
+    let x = clamp(p.pos.x + fwdX * 7, -lim, lim), z = clamp(p.pos.z + fwdZ * 7, -lim, lim);
+    if (G.collideStep) { const res = G.collideStep(this.map, x, z, 2.4, x, z); x = res.x; z = res.z; }
+    if (!this.vehicles) this.vehicles = [];
+    const team = 0, built = this.buildVehicleMesh(def, team), grp = built.group;
+    const spawnY = (def.fly && !def.vtol) ? def.alt : 0;
+    grp.position.set(x, spawnY, z); grp.rotation.y = p.yaw || 0;
+    this.scene.add(grp);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(def.radius + 0.65, def.radius + 1.05, 26),
+      new THREE.MeshBasicMaterial({ color: G.teamHex(team), transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.08, z); ring.userData.col = G.teamHex(team);
+    this.scene.add(ring);
+    const v = {
+      id: (this.vehicles.reduce((m, vv) => Math.max(m, vv.id || 0), -1) + 1), def, type: def.id, team, ownerTeam: team,
+      spawnX: x, spawnZ: z, spawnYaw: p.yaw || 0, spawnY: 0, padY: 0, pos: new THREE.Vector3(x, spawnY, z),
+      air: !!(def.fly && !def.vtol), liftT: 0, landY: null, spoolT: 0, rkAmmo: (G.ROCKET_POD ? G.ROCKET_POD.mag : 12), rkCd: 0, rkReload: 0,
+      yaw: p.yaw || 0, aimYaw: p.yaw || 0, aimPitch: 0, faceYaw: null, hp: def.hp, maxHp: def.hp, alive: true, driver: null,
+      group: grp, parts: built, ring, vel: { x: 0, z: 0 }, speedNow: 0, fireCd: 0.3, mainCd: 1.0, mgCd: 0, hellfireCd: 0,
+      burstLeft: 0, burstT: 0, selWeapon: 1, zoomOn: false, zoomK: 0, lockTarget: null, lockType: null, lockT: 0, lockProg: 0, locked: false, lockName: '',
+      respawnT: 0, hitFlash: 0, engineT: 0, stuckT: 0, aiT: 0.2, pMoveX: 0, pMoveZ: 0, pManual: false, pThrottle: 0, pSteer: 0, ctrlX: 0, ctrlZ: 0,
+      dmgFxT: 0, lastAttacker: null, lastHitT: -99,
+      hitC() { return { x: v.pos.x, y: v.pos.y + (def.fly ? 1.1 : 1.25), z: v.pos.z }; },
+      dist2D(xx, zz) { return Math.hypot(v.pos.x - xx, v.pos.z - zz); }
+    };
+    this.vehicles.push(v);
+    if (G.UI && G.UI.toast) G.UI.toast('🚗 训练场载具已生成：' + (def.name || def.id) + '（走近按 F 上车）');
+    return v;
+  },
   /* ============================ 退出 / 返回 ============================ */
   quitBattle(silent) {
     this.paused = false;

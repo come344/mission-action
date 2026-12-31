@@ -291,6 +291,18 @@ const UI = G.UI = {
     on('btnDeploy', () => this.launchBattle());
     this.bindChips();
     // 弹窗
+    // 第 133 批：键位自定义捕获（点击设置里的键位按钮后，按下新键即绑定；Esc 取消）
+    window.addEventListener('keydown', (e) => {
+      if (!this._bindAction) return;
+      e.preventDefault(); e.stopPropagation();
+      const act = this._bindAction; this._bindAction = null;
+      if (e.code === 'Escape') { this.keepScroll(() => this.openSettings()); return; }
+      if (!e.code) { this.keepScroll(() => this.openSettings()); return; }
+      G.setKeybind(act, e.code);
+      const nm = (G.KEY_ACTIONS.find(a => a.id === act) || {}).name || act;
+      this.toast('⌨ 已绑定「' + nm + '」→ ' + G.keyLabel(e.code));
+      this.keepScroll(() => this.openSettings());
+    }, true);
     this.$('modalClose').addEventListener('click', () => this.closeModal());
     this.$('modalBody').addEventListener('click', (e) => this.onModalClick(e));
     this.$('modalBody').addEventListener('input', (e) => this.onModalInput(e));
@@ -1139,6 +1151,7 @@ const UI = G.UI = {
     if (_mb && _mb._anim) { cancelAnimationFrame(_mb._anim); _mb._anim = 0; _mb._target = null; }
     if (_mb && _mb._tAnim) { cancelAnimationFrame(_mb._tAnim); _mb._tAnim = 0; }
     this._rp = null;
+    this._bindAction = null;   // 第 133 批：关闭弹窗时取消按键绑定捕获
     this.$('modal').classList.remove('on');
     document.querySelectorAll('.mSideBtn.sideOn').forEach(x => x.classList.remove('sideOn'));
     this.modalOpen = false;
@@ -1600,9 +1613,16 @@ const UI = G.UI = {
         if ((S.settings.autoLandscape !== false) === want) return;
         S.settings.autoLandscape = want; G.persist(); Game.resize();   // 立即按所选方向重排布局（两种模式都可直接玩）
         this.toast(want ? '📱 已切换为横屏模式（竖持自动横屏）' : '📱 已切换为竖屏模式（竖屏直接游玩，无限制）');
-      } else if (k === 'invertY' || k === 'sfx' || k === 'music' || k === 'scorePop' || k === 'nameCard' || k === 'touchSimple' || k === 'fxEnh' || k === 'powerSave' || k === 'oneTapADS' || ASSIST_KEYS.indexOf(k) >= 0) {
+      } else if (k === 'invertY' || k === 'sfx' || k === 'music' || k === 'scorePop' || k === 'nameCard' || k === 'touchSimple' || k === 'fxEnh' || k === 'powerSave' || k === 'oneTapADS' || k === 'gyroAim' || ASSIST_KEYS.indexOf(k) >= 0) {
         if (!!S.settings[k] === want) return;
         S.settings[k] = want;
+        if (k === 'gyroAim') {
+          if (want && typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
+            try { DeviceOrientationEvent.requestPermission().then(pr => { if (pr !== 'granted' && G.UI) G.UI.toast('⚠ 陀螺仪权限未授权，请在浏览器设置中允许'); }).catch(() => {}); } catch (e) { }
+          }
+          if (typeof Game !== 'undefined' && Game) Game._gyroPrev = null;
+          this.toast(want ? '🌀 已开启陀螺仪瞄准：开镜 1:1 · 腰射 45%（灵敏度在下方调节）' : '🌀 已关闭陀螺仪瞄准');
+        }
         if (k === 'nameCard' && !want && this.hideKillCard) this.hideKillCard();
         if (k === 'touchSimple') { this.applyTouchLayout(); this.toast(want ? '📱 已开启简易触控：姿态合并 + 半蹲键奔跑变滑铲' : '📱 已关闭简易触控：显示全部按键'); }
         if (k === 'oneTapADS') this.toast(want ? '🎯 已开启一键开镜开火：按「开火」自动先开镜再射击' : '🎯 已关闭一键开镜开火');
@@ -1647,6 +1667,13 @@ const UI = G.UI = {
       this.toast('♻️ 已还原默认设置：' + (prof && prof.touch ? '按本机性能推荐 ' : '') + (qp.label || ds.quality) + '画质 · ' + (ds.fpsCap === 'unlimited' ? '无限帧' : ds.fpsCap + ' 帧') + (prof && prof.touch ? ' · 省电开启' : ''));
       this.keepScroll(() => this.openSettings());
     }
+    else if (act === 'bindKey') { this._bindAction = val; this.keepScroll(() => this.openSettings()); return; }
+    else if (act === 'resetKeys') { G.resetKeybinds(); this._bindAction = null; this.toast('⌨ 键位已恢复默认'); this.keepScroll(() => this.openSettings()); return; }
+    else if (act === 'trainArsenal') { this.openTrainArsenal(); return; }
+    else if (act === 'trainVehicles') { this.openTrainVehicles(); return; }
+    else if (act === 'trainGun') { if (Game.trainEquip(val)) { this.closeModal(); } return; }
+    else if (act === 'trainVeh') { if (Game.trainSpawnVehicle(val)) { this.closeModal(); } return; }
+    else if (act === 'trainStreaks') { Game.trainAllStreaks(); this.closeModal(); return; }
     else if (act === 'openTouchLayout') { this.openTouchLayout(); }
     else if (act === 'resetTouchLayout') {
       S.settings.touchLayout = {}; G.persist(); this.applyTouchLayout();
@@ -1718,6 +1745,9 @@ const UI = G.UI = {
     if (!t.dataset || !t.dataset.opt) return;
     const k = t.dataset.opt, v = parseFloat(t.value); const S = G.S;
     if (k === 'sens') S.settings.sens = Math.round(v * 100) / 100;
+    else if (k === 'adsSens') S.settings.adsSens = Math.round(Math.max(0.4, Math.min(2, v)) * 100) / 100;
+    else if (k === 'touchSens') S.settings.touchSens = Math.round(Math.max(0.4, Math.min(2.2, v)) * 100) / 100;
+    else if (k === 'gyroSens') S.settings.gyroSens = Math.round(Math.max(0.3, Math.min(2.5, v)) * 100) / 100;
     else if (k === 'fov') S.settings.fov = v;
     else if (k === 'smartPower') S.settings.smartPower = Math.round(v * 100) / 100;
     else if (k === 'hudAlpha') { S.settings.hudAlpha = Math.round(Math.max(0.3, Math.min(1, v)) * 100) / 100; this.applyHudAlpha(); }
@@ -2780,6 +2810,12 @@ const UI = G.UI = {
       <div class="setRow"><span>自动拾取掉落武器（关闭时靠近按 F 拾起更换）</span>${tg('autoLoot', !!st.autoLoot, '开启', '关闭')}</div>
       <!-- 第 40 批：滑块移到辅助开关之后，手机横屏首屏即可看到核心自动辅助开关 -->
       <div class="setRow" style="border-top:1px dashed rgba(255,255,255,.14);padding-top:8px;margin-top:2px"><span>瞄准灵敏度</span><div class="mini"><input type="range" min="0.4" max="2.4" step="0.05" value="${st.sens}" data-opt="sens"><b id="val_sens" style="width:34px;text-align:right">${st.sens}</b></div></div>
+      <div class="setRow"><span>开镜灵敏度倍率（ADS）</span><div class="mini"><input type="range" min="0.4" max="2" step="0.05" value="${st.adsSens != null ? st.adsSens : 1}" data-opt="adsSens"><b id="val_adsSens" style="width:34px;text-align:right">${st.adsSens != null ? st.adsSens : 1}</b></div></div>
+      <div class="setRow"><span>📱 触屏滑动灵敏度</span><div class="mini"><input type="range" min="0.4" max="2.2" step="0.05" value="${st.touchSens != null ? st.touchSens : 1}" data-opt="touchSens"><b id="val_touchSens" style="width:34px;text-align:right">${st.touchSens != null ? st.touchSens : 1}</b></div></div>
+      <div class="setRow"><span>📱 陀螺仪瞄准（开镜 1:1 · 腰射 45%，默认关闭）</span>${tg('gyroAim', !!st.gyroAim, '开启', '关闭')}</div>
+      <div class="setRow"><span>📱 陀螺仪灵敏度</span><div class="mini"><input type="range" min="0.3" max="2.5" step="0.05" value="${st.gyroSens != null ? st.gyroSens : 1}" data-opt="gyroSens"><b id="val_gyroSens" style="width:34px;text-align:right">${st.gyroSens != null ? st.gyroSens : 1}</b></div></div>
+      ${(() => { const acts = (G.KEY_ACTIONS || []).map(a => { const waiting = this._bindAction === a.id; return `<div class="setRow"><span>⌨ ${a.name}</span><div class="mini"><button class="miniB${waiting ? ' on' : ''}" data-act="bindKey" data-val="${a.id}" style="min-width:86px">${waiting ? '按下新键…' : escapeHtml(G.keyLabel(G.keybindOf(a.id)))}</button></div></div>`; }).join(''); return `<div class="setRow" style="border-top:1px dashed rgba(255,255,255,.14);padding-top:8px;margin-top:2px"><span>⌨ PC 键位自定义（点击键位 → 按下新键；Esc 取消，冲突自动交换）</span><div class="mini"><button class="miniB" data-act="resetKeys">恢复默认键位</button></div></div>${acts}`; })()}
+      <div class="miniNote" style="margin-top:-3px">键位只影响 PC 键盘；聊天输入时不拦截。移动键默认为 WASD（方向键始终可用），冲刺 / 战术冲刺为 Shift（双击触发战术冲刺），Esc 暂停不参与改键。</div>
       <div class="setRow"><span>视野 FOV</span><div class="mini"><input type="range" min="60" max="95" step="1" value="${st.fov}" data-opt="fov"><b id="val_fov" style="width:34px;text-align:right">${st.fov}</b></div></div>
       <div class="setRow"><span>智能战斗强度</span><div class="mini"><input type="range" min="0.25" max="1" step="0.05" value="${st.smartPower}" data-opt="smartPower"><b id="val_smartPower" style="width:34px;text-align:right">${st.smartPower}</b></div></div>
       <div class="setRow" style="border-top:1px dashed rgba(255,255,255,.14);padding-top:8px;margin-top:2px"><span>音效（枪声 / 击杀 / 爆炸 / 换弹 / 投掷物）</span>${tg('sfx', st.sfx, '开启', '关闭')}</div>
@@ -3634,7 +3670,8 @@ const UI = G.UI = {
       if (Math.abs(dx) > 220 || Math.abs(dy) > 220) return;
       // 第 28 批：横屏旋转模式下，屏幕滑动增量换算为逻辑横屏视角增量
       const rd = G_.rotDelta(dx, dy);
-      if (G_.state === 'battle' && !G_.paused && G_.subState === 'playing') G_.lookBy(rd.dx * 1.7, rd.dy * 1.7, 1);
+      const _tsens = (G.S && G.S.settings && G.S.settings.touchSens != null) ? Math.max(0.4, Math.min(2.2, +G.S.settings.touchSens || 1)) : 1;   // 第 133 批：触屏滑动灵敏度
+      if (G_.state === 'battle' && !G_.paused && G_.subState === 'playing') G_.lookBy(rd.dx * 1.7 * _tsens, rd.dy * 1.7 * _tsens, 1);
       e.preventDefault();
     });
     const lookEnd = e => { if (e.pointerId === lookId) { lookId = null; try { lookZone.releasePointerCapture(e.pointerId); } catch (err) {} } };
@@ -4033,6 +4070,19 @@ const UI = G.UI = {
     }
     this.renderBoard();
   },
+  /* 第 133 批：训练场 · 武器试射 / 载具试驾 选择面板 */
+  openTrainArsenal() {
+    if (!(Game.cfg && Game.cfg.training)) return;
+    const ws = WEAPONS.filter(w => G.weaponUnlocked(w));
+    const btn = ws.map(w => `<button class="miniB" data-act="trainGun" data-val="${w.id}" style="margin:3px;min-width:112px">${escapeHtml(w.name)}<br><small style="color:var(--dim)">${escapeHtml(w.cls || '')}</small></button>`).join('');
+    this.openModal('🎯 训练场 · 武器试射', '点击武器立即换装（已解锁 ' + ws.length + ' 把，不影响战绩）', `<div style="display:flex;flex-wrap:wrap;justify-content:center;max-height:56vh;overflow:auto">${btn}</div>`, [{ label: '关闭', fn: () => this.closeModal() }]);
+  },
+  openTrainVehicles() {
+    if (!(Game.cfg && Game.cfg.training)) return;
+    const vs = (typeof VEHICLES !== 'undefined' ? VEHICLES : (G.VEHICLES || []));
+    const btn = vs.map(v => `<button class="miniB" data-act="trainVeh" data-val="${v.id}" style="margin:3px;min-width:118px">${escapeHtml(v.name || v.id)}<br><small style="color:var(--dim)">${escapeHtml(v.cls || (v.fly ? '空中载具' : '地面载具'))}</small></button>`).join('');
+    this.openModal('🚗 训练场 · 载具试驾', '点击在面前生成载具（走近按 F 上车，不影响战绩）', `<div style="display:flex;flex-wrap:wrap;justify-content:center;max-height:56vh;overflow:auto">${btn}</div>`, [{ label: '关闭', fn: () => this.closeModal() }]);
+  },
   pauseGame() {
     if (Game.state !== 'battle') return;
     if (this.chatTyping) this.closeChatInput(true);
@@ -4044,8 +4094,9 @@ const UI = G.UI = {
     const rankedMode = !!(Game.cfg && Game.cfg.ranked);
     const diffLabel = rankedMode ? '竞技规则' : '对局难度';
     const diffShown = rankedMode ? '标准竞技' : Game.diff.name;
-    const body = `<div class="setRow"><span>模式</span><b>${Game.mdef.name}</b></div>
+    const body = `<div class="setRow"><span>模式</span><b>${Game.cfg && Game.cfg.training ? '训练场' : Game.mdef.name}</b></div>
       <div class="setRow"><span>地图</span><b>${Game.map.meta.name}</b></div>
+      ${Game.cfg && Game.cfg.training ? `<div class="setRow"><span>🎯 训练场（不计入战绩 / 经验 / 任务 / 排行榜，可自由练习）</span><div class="mini"><button class="miniB" data-act="trainArsenal">武器试射</button><button class="miniB" data-act="trainVehicles">载具试驾</button><button class="miniB" data-act="trainStreaks">连杀全满</button></div></div>` : ''}
       <div class="setRow"><span>${diffLabel}</span><b>${diffShown}</b></div>
       <div class="setRow"><span>本局战绩</span><b>${p.kills} 杀 / ${p.deaths} 死 / ${p.headshots} 爆头</b></div>
       <div class="setRow"><span>当前连杀</span><b>${p.streak}${Game.noSkills ? ' · ⛔ 本模式技能禁用' : ''}</b></div>
