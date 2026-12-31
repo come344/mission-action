@@ -2,6 +2,17 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.59 / 第 153 批（删除生存模式）— 2027-01-01
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.59 / 第 153 批 / package 94.59.0**（基于 v94.58 `4f2fc89`） |
+| 模式池（`g1_data.js` / `02_ui.html` / `01_head.html` / `g5_ui.js`） | `MODES` 删除 `surv`，共 **14 种模式**（tdm/dom/sd/koth/kc/ffa/gg/sniper/melee/pistol/shotgun/roulette/war/armor），`G.MMAP` 无 `surv`；快速匹配静态文案改为「选择模式与地图 · 14 种模式 · 50 张地图」；部署页 `#modeChips` 由 MODES 生成 14 项；移除 `modeSub` surv 分支与 `01_head.html` `.qchip[data-mode="surv"]`；`startBattle` 内仅对显式旧调用 `cfg.mode==='surv'` 提供局部兼容 `mdef0`（不在 `MODES/MMAP`、UI 不可达），旧生存回归/引擎代码保留但关闭入口。 |
+| 依赖清理（`g1_data.js` / `g5_ui.js` / `g4_game.js`） | `TASK_POOL` `survWave` → `knifeKills`（近战武器击杀 2 人，奖励 450）；`WEEK_TASK_POOL` `wk_surv` → `wk_score`（本周累计据点/热点得分 1000 分，cp 150 + box 1）；`ACHS` `wave5/wave12` → `streak15` 连杀狂人（bestStreak≥10）/ `kills600` 传奇射手（kills≥250），保持 130 成就；`CARDS` 中 frostbyte/magical/crimsonmoon 去掉 `wave` 解锁，改 kills 100/20/80，保持 372 名片；战绩总览三处移除「生存最高波」；开箱说明去掉「生存」、通行证提示去掉「生存每波 +4」；`g4_game.js` 旧生存波次结算移除 `addDaily('survWave')`（仅保留内部 `bestWave` 记录）。 |
+| 测试 | 新增 `tests/regression/t198_batch153.mjs` 双端 **16/0**（源码清理、14 模式/无 surv/MMAP、快速匹配文案、部署页 14 模式条无 surv、372 名片/130 成就无生存文案与按击杀解锁、日常/周常无生存任务、TDM 可开战、截图）；同步更新 9 个历史模式计数测试 15→14：`t138` / `t139` / `t140` / `t145` / `t148` / `t154` / `t155` / `t191` / `t192`。 |
+| 构建 / 发布 | 产物 **3,259,411 字节**，sha256 `590012726d85623c1a2b63a08300410ec1e8d07f8f81559e4f5a8fe1d5793d1c`；release `7725524804782115792` 已 finished；线上 https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn。 |
+| 交接注意 | `MODES.length` 现为 14，任何新增/删除模式都要同步 `02_ui.html` 静态文案与 `t138/t139/t140/t145/t148/t154/t155/t191/t192` 的模式计数断言；`G.MMAP.surv` 必须保持 undefined，不要为旧测试把 surv 加回 MODES；旧生存专属测试（t109/t110/t111/t117/t122 等）直接传 `mode:'surv'` 依赖 `startBattle` 局部兼容定义与既有 `this.mode==='surv'` 引擎分支，若后续彻底清理引擎需同步改这些旧测试。 |
+
 ## 0. v94.58 / 第 152 批（二次元露脸角色眼睛可爱化）— 2027-01-01
 
 | 项目 | 值 |

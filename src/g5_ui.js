@@ -435,7 +435,6 @@ const UI = G.UI = {
       case 'pistol': return '4v4 · 手枪 ' + n + ' 杀';
       case 'shotgun': return '4v4 · 霰弹 ' + n + ' 杀';
       case 'roulette': return '4v4 · 每 20 秒轮盘换枪';
-      case 'surv': return '单人 · 无尽波次';
       case 'war': return '24 人 · 三方混战';
       case 'armor': return '16 人 · 装甲载具';
       default: return m.short || '';
@@ -820,7 +819,7 @@ const UI = G.UI = {
         <button class="drawBtn${boxes > 0 ? '' : ' no'}" data-act="openCrateFree"${boxes > 0 ? '' : ' disabled aria-disabled="true"'}>📦 开启军需箱${boxes > 0 ? '（免费 · 剩 ' + boxes + ' 个）' : '（暂无免费箱）'}</button>
         <button class="drawBtn alt${cp >= G.CP_CRATE_COST ? '' : ' no'}" data-act="openCrateCp"${cp >= G.CP_CRATE_COST ? '' : ' disabled aria-disabled="true"'}>💎 用 ${G.CP_CRATE_COST} CP 开启</button>
       </div>
-      <div class="miniNote">开箱概率：普通 55% / 精良 28% / 史诗 13% / 传说 4%（传说必出额外军需箱 + 高概率未拥有收藏）。每局结算（胜利 / 失败 / 平局 / 生存 / 排位）都送军需箱，MVP 与排位 / 大战场再额外多送。</div>
+      <div class="miniNote">开箱概率：普通 55% / 精良 28% / 史诗 13% / 传说 4%（传说必出额外军需箱 + 高概率未拥有收藏）。每局结算（胜利 / 失败 / 平局 / 排位）都送军需箱，MVP 与排位 / 大战场再额外多送。</div>
       ${log ? `<div class="secTitle" style="margin-top:6px">最近开箱记录</div><div class="drawLog">${log}</div>` : ''}`;
     this.openModal('军需箱', '每模式结算奖励 · 开箱得 CP / 双倍卡 / 稀有收藏', body, [{ label: '关闭', fn: () => this.closeModal() }]);
     ['btnCrate', 'btnCrateTop'].forEach(id => { const el = this.$(id); if (el) el.classList.add('sideOn'); });
@@ -1839,7 +1838,7 @@ const UI = G.UI = {
         ${cell('K/D', p.kd.toFixed(2))}${cell('爆头 / 爆头率', p.headshots + ' · ' + p.hsRate.toFixed(1) + '%')}${cell('命中率', p.accuracy.toFixed(1) + '%')}${cell('助攻', p.assists)}
         ${cell('最高连杀', p.bestStreak)}${cell('最高连胜', p.bestWinStreak)}${cell('排位场次 / 胜率', p.rankedMatches + ' 场 · ' + p.rankedWinRate.toFixed(1) + '%')}${cell('排位胜场', p.rankedWins)}
         ${cell('累计得分', p.totalScore)}${cell('据点占领', p.domCaptures)}${cell('安包 / 拆包', p.bombPlants + ' / ' + p.bombDefuses)}${cell('确认击杀', p.confirms)}
-        ${cell('每日任务完成', p.tasksDone)}${cell('游玩时长', timeStr)}${cell('生存最高波', p.bestWave)}${cell('双倍经验场次', p.doubleXpMatches)}
+        ${cell('每日任务完成', p.tasksDone)}${cell('游玩时长', timeStr)}${cell('双倍经验场次', p.doubleXpMatches)}
         ${cell('姿态击杀', p.stanceKills)}${cell('已解锁名片', cardsUn + ' / ' + CARDS.length)}${cell('成就达成', achsDone + ' / ' + ACHS.length)}
         ${cell('近' + recent.length + '场战绩', rw + ' 胜 · ' + rl + ' 负' + (rd ? ' · ' + rd + ' 平' : ''))}${cell('CP 点数', p.cp)}${cell('军需箱 / 累计开箱', p.boxes + ' / ' + p.cratesTotal)}${cell('抽奖次数', p.drawsTotal)}${cell('军衔无上限', '当前第 ' + p.level + ' 级 · ' + escapeHtml(p.rankName))}
         ${cell('本赛季', escapeHtml(p.seasonText))}${cell('本周榜单', escapeHtml(boardName) + ' 第 ' + p.boardRank + ' 名 · ' + escapeHtml(boardValTxt))}${cell('本周击杀', p.weeklyKills)}${cell('本周场次', p.weeklyMatches ? (p.weeklyMatches + ' 场') : '—')}
@@ -1899,7 +1898,7 @@ const UI = G.UI = {
         ${cell('K/D', kd.toFixed(2))}${cell('爆头 / 爆头率', (S.headshots || 0) + ' · ' + hsRate.toFixed(1) + '%')}${cell('命中率', acc.toFixed(1) + '%')}${cell('助攻', st.assists || 0)}
         ${cell('最高连杀', S.bestStreak || 0)}${cell('最高连胜', S.bestWinStreak || 0)}${cell('排位场次 / 胜率', (S.rankedMatches || 0) + ' 场 · ' + rankedRate.toFixed(1) + '%')}${cell('排位胜场', S.rankedWins || 0)}
         ${cell('累计得分', Math.round(st.totalScore || 0))}${cell('据点占领', st.domCaptures || 0)}${cell('安包 / 拆包', (st.bombPlants || 0) + ' / ' + (st.bombDefuses || 0))}${cell('确认击杀', st.confirms || 0)}
-        ${cell('每日任务完成', st.tasksDone || 0)}${cell('游玩时长', timeStr)}${cell('生存最高波', S.bestWave || 0)}${cell('双倍经验场次', st.doubleXpMatches || 0)}
+        ${cell('每日任务完成', st.tasksDone || 0)}${cell('游玩时长', timeStr)}${cell('双倍经验场次', st.doubleXpMatches || 0)}
         ${cell('姿态击杀', st.stanceKills || 0)}${cell('已解锁名片', cardsUn + ' / ' + CARDS.length)}${cell('成就达成', achsDone + ' / ' + ACHS.length)}
         ${cell('近8场战绩', recent.length ? (rw + ' 胜 · ' + rl + ' 负' + (rd ? ' · ' + rd + ' 平' : '')) : '暂无记录')}
         ${cell('CP 点数', Math.floor(S.cp || 0))}${cell('军需箱 / 累计开箱', (S.boxes || 0) + ' / ' + (S.cratesTotal || 0))}${cell('抽奖次数', (st.draws || 0))}${cell('军衔无上限', '当前第 ' + r.rank + ' 级 · ' + r.name)}
@@ -2632,7 +2631,7 @@ const UI = G.UI = {
         ? `<span class="bpOwned">✅ 已解锁</span><small>奖励已发放至 Lv.${Math.min(b.granted, G.BP_MAX_LV)}${b.extraGranted ? ' · 额外 ' + b.extraGranted + ' 份' : ''}</small>`
         : `<span class="bpOwned no">🔒 未解锁</span><button class="btn bpBuyBtn" data-act="bpBuy">💎 100 CP 购买赛季通行证</button><small>当前 CP ${Math.floor(S.cp || 0)} · 购买后立即补发 1–${b.lv} 级全部奖励</small>`}</div>
     </div>
-    <div class="bpTip">🎫 打「快速匹配 / 排位赛」（非训练场）获得赛季通行证经验：胜利 +60 起 · 击杀 +3 / 个 · 排位再 +35 · MVP +25 · 生存每波 +4；150 级满级后继续升级每次给随机奖励（稀有角色 / 高级武器 / 枪皮 / 名片 / CP / 军需箱）。每季 90 天，只显示当前赛季；S6 结束后赛季继续轮换，新赛季的名称与奖励表都会随机重新生成、各不相同；换季自动重置：上赛季等级归档、新赛季重新从 Lv.1 开始。</div>
+    <div class="bpTip">🎫 打「快速匹配 / 排位赛」（非训练场）获得赛季通行证经验：胜利 +60 起 · 击杀 +3 / 个 · 排位再 +35 · MVP +25 ；150 级满级后继续升级每次给随机奖励（稀有角色 / 高级武器 / 枪皮 / 名片 / CP / 军需箱）。每季 90 天，只显示当前赛季；S6 结束后赛季继续轮换，新赛季的名称与奖励表都会随机重新生成、各不相同；换季自动重置：上赛季等级归档、新赛季重新从 Lv.1 开始。</div>
     <div class="bpColl">
       <span>🎭 角色图鉴 <b>${col.chars.length}</b></span><span>🎨 枪皮图鉴 <b>${col.skins.length}</b></span><span>🖼 名片图鉴 <b>${col.cards.length}</b></span><span>🔫 提前解锁武器 <b>${col.weapons.length}</b></span>
       ${(col.weapons || []).length ? `<span class="bpWlist">本季提前解锁：${col.weapons.map(id => WMAP[id] ? WMAP[id].name : id).join(' / ')}（背包可直接装备）</span>` : ''}
@@ -2739,7 +2738,7 @@ const UI = G.UI = {
       cell('总场次', matches), cell('胜场 / 胜率', wins + ' · ' + wr.toFixed(1) + '%'), cell('K/D', kd.toFixed(2)), cell('总击杀 / 阵亡', kills + ' / ' + deaths),
       cell('爆头 / 爆头率', hs + ' · ' + hsR.toFixed(1) + '%'), cell('命中率', acc.toFixed(1) + '%'), cell('助攻', st.assists || 0), cell('最高连杀', S.bestStreak || 0),
       cell('最高连胜', S.bestWinStreak || 0), cell('排位场次 / 胜率', rM + ' 场 · ' + (rM ? (rW / rM * 100).toFixed(1) : '0.0') + '%'), cell('段位 / RP', tier.name + ' · ' + Math.round(S.rp || 0)), cell('游玩时长', timeStr),
-      cell('累计得分', Math.round(st.totalScore || 0)), cell('据点占领', st.domCaptures || 0), cell('安包 / 拆包', (st.bombPlants || 0) + ' / ' + (st.bombDefuses || 0)), cell('生存最高波', S.bestWave || 0)
+      cell('累计得分', Math.round(st.totalScore || 0)), cell('据点占领', st.domCaptures || 0), cell('安包 / 拆包', (st.bombPlants || 0) + ' / ' + (st.bombDefuses || 0))
     ].join('');
     const rowHtml = (name, pct, txt, wbar) => `<div style="display:flex;align-items:center;gap:8px;margin:5px 0;font-size:12px"><span style="flex:0 0 128px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(name)}</span><div style="flex:1;height:8px;background:rgba(255,255,255,.08);border-radius:4px;overflow:hidden"><i style="display:block;height:100%;width:${Math.max(0, Math.min(100, pct))}%;background:linear-gradient(90deg,#3a8fd0,#66d4ff)"></i></div><b style="flex:0 0 ${wbar || 118}px;text-align:right;font-size:11.5px;color:#cfe6ff">${escapeHtml(txt)}</b></div>`;
     const mp = Object.entries(st.modePlays || {}).sort((a, b) => b[1] - a[1]);

@@ -51,8 +51,8 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
     const dp = J(await ev(`JSON.stringify((()=>{ const chips=[...document.querySelectorAll('#modeChips .chip')]; return { screen:G.Game.state, on:document.getElementById('deploy').classList.contains('on'), n:chips.length, active:chips.filter(x=>x.classList.contains('on')).map(x=>x.dataset.mode) }; })())`));
     await ev(`document.querySelector('#modeChips .chip[data-mode="koth"]').click()`); await wait(100);
     const dp2 = J(await ev(`JSON.stringify((()=>({ mode:G.UI.deploy.mode, active:[...document.querySelectorAll('#modeChips .chip.on')].map(x=>x.dataset.mode), tag:document.getElementById('dpModeTag').innerText, title:document.getElementById('deployTitle').innerText }))())`));
-    chk(tag + ' 快速匹配进入部署页，15 种模式可直接在其中选择并刷新地图 / 规则',
-      dp.screen === 'deploy' && dp.on && dp.n === 15 && dp.active.join(',') === 'tdm' && dp2.mode === 'koth' && dp2.active.join(',') === 'koth' && /KOTH/.test(dp2.tag) && /热点/.test(dp2.title), { dp, dp2 });
+    chk(tag + ' 快速匹配进入部署页，14 种模式可直接在其中选择并刷新地图 / 规则',
+      dp.screen === 'deploy' && dp.on && dp.n === 14 && dp.active.join(',') === 'tdm' && dp2.mode === 'koth' && dp2.active.join(',') === 'koth' && /KOTH/.test(dp2.tag) && /热点/.test(dp2.title), { dp, dp2 });
     await ev(`document.getElementById('btnDeployBack').click()`); await wait(120);
 
     // 背包：每把武器按钮为「🔧 改装」

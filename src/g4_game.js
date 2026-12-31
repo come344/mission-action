@@ -1898,7 +1898,8 @@ const Game = G.Game = {
     if (G.Perf) G.Perf.mark('battleStart:' + (cfg && cfg.mode || ''));
     if (G.UI && G.UI.$) { const _tb = G.UI.$('toast'); if (_tb) _tb.innerHTML = ''; }
     audioInit();
-    const mdef0 = MMAP[cfg.mode];
+    // 第 153 批：生存模式已从 MODES/MMAP 删除；仅保留旧回归直接传 mode:'surv' 的兼容定义（UI 不可进入）
+    const mdef0 = MMAP[cfg.mode] || (cfg.mode === 'surv' ? { id: 'surv', name: '生存模式', short: 'SURVIVAL', team: 1, time: 0, target: 0, ranked: false, desc: '' } : null);
     if (!mdef0) return;
     this.state = 'battle';
     this.lockGameKeys();   // 第 129 批：进战场即锁定键盘
@@ -1908,7 +1909,7 @@ const Game = G.Game = {
     // 第 151 批：动态天气 —— 未指定默认 clear（保持旧行为与测试兼容）；'random' 表示按权重随机抽取；训练场固定晴朗
     if (this.cfg.weather === 'random') this.cfg.weather = G.rollWeatherId();
     if (!G.WEATHER_MAP[this.cfg.weather]) this.cfg.weather = 'clear';
-    const mode = this.cfg.mode, mdef = MMAP[mode];
+    const mode = this.cfg.mode, mdef = MMAP[mode] || mdef0;
     // 第 35 批：生存模式不支持排位，任何入口误传 ranked=true 也强制按普通娱乐模式结算（不计 RP / 不套用段位难度）
     if (this.cfg.ranked && !mdef.ranked) this.cfg.ranked = false;
     let mixDiff = (this.cfg.diff === 4 && !this.cfg.ranked && G.DIFF_MIX);
@@ -5666,7 +5667,7 @@ const Game = G.Game = {
         }
         if (ms.pending === 0 && ms.waveBots.every(b => !b.alive)) {
           this.pMatch.waves++;
-          G.addDaily('survWave', 1); G.S.bestWave = Math.max(G.S.bestWave || 0, ms.wave || 0);
+          G.S.bestWave = Math.max(G.S.bestWave || 0, ms.wave || 0);
           // 第 60 批：清空最终波次 → 通关胜利（不再无尽）；否则进入整备并投放补给
           if ((ms.wave || 0) >= (ms.survTotal || 8)) {
             G.UI.banner('全部波次肃清', '🎉 生存挑战通关 · 共 ' + (ms.survTotal || 8) + ' 波');

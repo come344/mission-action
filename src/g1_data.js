@@ -2860,7 +2860,7 @@ G.botLine = function (kind, lang) {
 const CARDS = [
   { id: 'nova', name: '星焰新锐', title: '新兵出道即巅峰', sig: '「别问，问就是天赋。」', c1: '#0b2e46', c2: '#170d38', c3: '#5fd6ff', cls: 'cd-nova', tag: '初始拥有', unlock: { rank: 1 } },
   { id: 'blaze', name: '赤焰狂潮', title: '火力全开', sig: '「我的字典里没有撤退。」', c1: '#5c160a', c2: '#1c0603', c3: '#ff8a3c', cls: 'cd-blaze', tag: '累计击杀 60', unlock: { kills: 60 } },
-  { id: 'frostbyte', name: '霜刃独行', title: '极地幽灵', sig: '「一枪，一命，一阵风。」', c1: '#0e3a52', c2: '#06131f', c3: '#8fe6ff', cls: 'cd-frost', tag: '生存 4 波', unlock: { wave: 4 } },
+  { id: 'frostbyte', name: '霜刃独行', title: '极地幽灵', sig: '「一枪，一命，一阵风。」', c1: '#0e3a52', c2: '#06131f', c3: '#8fe6ff', cls: 'cd-frost', tag: '累计击杀 100', unlock: { kills: 100 } },
   { id: 'venom', name: '幽绿毒蜂', title: '致命节奏', sig: '「比赛结束得比你想的快。」', c1: '#1d4a12', c2: '#081706', c3: '#9cff5a', cls: 'cd-venom', tag: '连胜 3 场', unlock: { winStreak: 3 } },
   { id: 'neon', name: '霓虹赛博', title: '未来战士', sig: '「电量 100%，状态 100%。」', c1: '#3a0f4c', c2: '#061a26', c3: '#ff5fd2', cls: 'cd-neon', tag: '军衔等级 5', unlock: { rank: 5 } },
   { id: 'goldwing', name: '鎏金指挥', title: '运筹帷幄', sig: '「胜利是计划好的。」', c1: '#5a4310', c2: '#1e1503', c3: '#ffd24a', cls: 'cd-gold', tag: '段位白金', unlock: { tier: 3 } },
@@ -2876,9 +2876,9 @@ const CARDS = [
   { id: 'mecha', name: '机甲少女', tag: '二次元 · 军衔等级 2', title: '第 7 号适格者', sig: '「同步率 100%，出击！」', c1: '#1a2c42', c2: '#06101c', c3: '#ff7a3c', cls: 'cd-mecha', em: '⚙', unlock: { rank: 2 } },
   { id: 'neko', name: '猫耳咖啡', tag: '二次元 · 军衔等级 3', title: '午后三点的猫', sig: '「喵？本店只接受爆头好评。」', c1: '#4a2c1e', c2: '#1a0d08', c3: '#ffc78f', cls: 'cd-neko', em: '🐱', unlock: { rank: 3 } },
   { id: 'railgun', name: '超电磁炮', tag: '二次元 · 爆头 10', title: '电击使 Level 5', sig: '「硬币抛出，就是判决。」', c1: '#0a2860', c2: '#040c22', c3: '#8fd2ff', cls: 'cd-railgun', em: '⚡', unlock: { headshots: 10 } },
-  { id: 'magical', name: '月下魔法少女', tag: '二次元 · 生存 2 波', title: '月光契约', sig: '「以月光之名，净化战场！」', c1: '#2e1658', c2: '#0b0620', c3: '#ffb3f2', cls: 'cd-magical', em: '☪', unlock: { wave: 2 } },
+  { id: 'magical', name: '月下魔法少女', tag: '二次元 · 累计击杀 20', title: '月光契约', sig: '「以月光之名，净化战场！」', c1: '#2e1658', c2: '#0b0620', c3: '#ffb3f2', cls: 'cd-magical', em: '☪', unlock: { kills: 20 } },
   { id: 'dragon', name: '龙魂觉醒', tag: '累计击杀 30', title: '苍穹龙吟', sig: '「龙有逆鳞，触之必杀。」', c1: '#4a1a08', c2: '#160602', c3: '#ff9d3c', cls: 'cd-dragon', em: '龍', unlock: { kills: 30 } },
-  { id: 'crimsonmoon', name: '血月猎手', tag: '生存 3 波', title: '红月降临', sig: '「月上中天，猎杀开始。」', c1: '#460810', c2: '#120204', c3: '#ff4d6b', cls: 'cd-crimsonmoon', em: '☾', unlock: { wave: 3 } },
+  { id: 'crimsonmoon', name: '血月猎手', tag: '累计击杀 80', title: '红月降临', sig: '「月上中天，猎杀开始。」', c1: '#460810', c2: '#120204', c3: '#ff4d6b', cls: 'cd-crimsonmoon', em: '☾', unlock: { kills: 80 } },
   { id: 'holo', name: '全息矩阵', tag: '军衔等级 4', title: '数字降维打击', sig: '「你的准星，在我的矩阵里。」', c1: '#06363e', c2: '#03131a', c3: '#3cffd2', cls: 'cd-holo', em: '◈', unlock: { rank: 4 } },
   { id: 'pixel', name: '像素战场', tag: '初始即可用', title: '8-bit 老兵', sig: '「READY? GAME ON!」', c1: '#2a2a5c', c2: '#0c0c1e', c3: '#ffe66b', cls: 'cd-pixel', em: '▦', unlock: { rank: 1 } }
 ];
@@ -3537,7 +3537,6 @@ const MODES = [
   { id: 'pistol', name: '手枪对决', short: 'PISTOL', team: 4, time: 300, target: 40, ranked: true, desc: '4v4 手枪对决：只准使用手枪（玩家使用背包副武器手枪，人机随机手枪），禁用技能与，先到 40 击杀获胜。' },
   { id: 'shotgun', name: '霰弹对决', short: 'SHOTGUN', team: 4, time: 300, target: 40, ranked: true, desc: '4v4 霰弹枪对决：全员仅使用霰弹枪（玩家优先使用背包主武器中的霰弹枪，否则随机霰弹枪；人机随机霰弹枪），禁用技能//被动，统一 100 生命，禁切配装与拾取非霰弹枪，先到 40 击杀获胜。' },
   { id: 'roulette', name: '轮盘大乱斗', short: 'ROULETTE', team: 4, time: 300, target: 40, ranked: true, desc: '4v4 同步轮盘：每 20 秒全场转盘一次，所有玩家与人机强制换成同一把随机武器（步枪/冲锋枪/霰弹/狙击/轻机枪/手枪/近战/火箭筒八类轮转），禁技能//被动/配件/配装切换与拾取，100 生命纯拼适应力，先到 40 击杀获胜。' },
-  { id: 'surv', name: '生存模式', short: 'SURVIVAL', team: 1, time: 0, target: 0, ranked: false, desc: '单人迎战一波波敌人围剿，撑得越久奖励越丰厚（娱乐模式，不参与排位）。' },
   { id: 'war', name: '大战场', short: 'WAR', team: 8, time: 600, target: 300, ranked: true, desc: '三方阵营 24 人混战：蓝隼特遣队（我方）／赤焰军团／沙暴佣兵 互相厮杀；占领 A~E 据点持续产分、空投武器箱争夺、战场散落武器与装备智能拾取；先到 300 分获胜。排位赛胜利 RP 与经验双倍。' }
 ,
   { id: 'armor', name: '装甲模式', short: 'ARMOR', team: 6, time: 600, target: 60, ranked: true, desc: '200×200 装甲大战场：蓝隼（我方 6 人含玩家）/ 赤焰（5 人）/ 沙暴（5 人）三方 16 人混战，9 种载具（主战坦克、武装直升机、步战车、突击车、火箭炮车、八轮步战车、自行高炮、舰载战机等）全部可驾驶，载具皮实至少能扛 3 发主炮，可智能攻击与跳车；可破坏建筑与树木；载具被摧毁 5 秒后原地刷新；所有角色随机携带火箭筒；先到 60 杀获胜，排位 RP 与经验双倍。' }
@@ -4911,7 +4910,7 @@ function getBotProfile(x, kind, wk) {
     i++;
   }
   // —— 常用模式 TOP3 ——
-  const mpool = MODES.filter(m => m && m.id !== 'surv' && m.id !== 'gg');
+  const mpool = MODES.filter(m => m && m.id !== 'gg');
   const mTop = [], mUsed = {};
   for (let i = 0, guard = 0; i < 3 && guard < 40; guard++) {
     const m = pick(mpool); if (!m || mUsed[m.id]) continue;
@@ -4970,7 +4969,7 @@ const TASK_POOL = [
   { key: 'wins', label: '赢得 1 场战斗', target: 1, reward: 520, metric: 'wins' },
   { key: 'matches', label: '完成 3 场战斗', target: 3, reward: 380, metric: 'matches' },
   { key: 'domCaptures', label: '占领 3 次据点', target: 3, reward: 480, metric: 'domCaptures' },
-  { key: 'survWave', label: '生存模式撑过 3 波', target: 3, reward: 500, metric: 'survWave' },
+  { key: 'knifeKills', label: '使用近战武器击杀 2 人', target: 2, reward: 450, metric: 'knifeKills' },
   { key: 'streak', label: '达成 4 连杀', target: 4, reward: 450, metric: 'streak' },
   { key: 'sniperKills', label: '使用狙击枪击杀 5 人', target: 5, reward: 470, metric: 'sniperKills' },
   { key: 'pistolKills', label: '使用手枪击杀 3 人', target: 3, reward: 430, metric: 'pistolKills' },
@@ -5022,7 +5021,7 @@ const WEEK_TASK_POOL = [
   { key: 'wk_dom', label: '本周占领 15 次据点', target: 15, metric: 'domCaptures', cp: 160, tokens: 1 },
   { key: 'wk_sniper', label: '本周使用狙击枪击杀 25 人', target: 25, metric: 'sniperKills', cp: 150 },
   { key: 'wk_pistol', label: '本周使用手枪击杀 20 人', target: 20, metric: 'pistolKills', cp: 140 },
-  { key: 'wk_surv', label: '本周生存模式撑过 20 波', target: 20, metric: 'survWave', cp: 150, box: 1 },
+  { key: 'wk_score', label: '本周累计据点/热点得分 1000 分', target: 1000, metric: 'score', cp: 150, box: 1 },
   { key: 'wk_grenade', label: '本周用手雷击杀 6 人', target: 6, metric: 'grenadeKills', cp: 140 },
   { key: 'wk_knife', label: '本周完成 30 次近战击杀', target: 30, metric: 'knifeKills', cp: 140 }
 ];
@@ -5073,8 +5072,8 @@ const ACHS = [
   { id: 'streak10', name: '连杀之神', icon: '⚡', desc: '单局达成 6 连杀', check: s => s.bestStreak >= 6 },
   { id: 'win1', name: '首胜', icon: '⚑', desc: '赢得第一场胜利', check: s => s.wins >= 1 },
   { id: 'win15', name: '常胜将军', icon: '♜', desc: '累计获胜 6 场', check: s => s.wins >= 6 },
-  { id: 'wave5', name: '求生意志', icon: '☣', desc: '生存模式撑过 3 波', check: s => s.bestWave >= 3 },
-  { id: 'wave12', name: '绝地幸存者', icon: '☢', desc: '生存模式撑过 8 波', check: s => s.bestWave >= 8 },
+  { id: 'streak15', name: '连杀狂人', icon: '⚡', desc: '单局达成 10 连杀', check: s => s.bestStreak >= 10 },
+  { id: 'kills600', name: '传奇射手', icon: '★', desc: '累计击杀 250 人', check: s => s.kills >= 250 },
   { id: 'gold', name: '黄金战士', icon: '◆', desc: '排位达到黄金段位', check: s => tierOf(s.rp).idx >= 2 },
   { id: 'plat', name: '白金指挥', icon: '✦', desc: '排位达到白金段位', check: s => tierOf(s.rp).idx >= 3 },
   { id: 'sniper20', name: '狙击大师', icon: '⌖', desc: '狙击枪累计击杀 10 人', check: s => s.stats.sniperKills >= 10 },

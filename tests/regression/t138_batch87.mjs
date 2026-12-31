@@ -144,7 +144,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
         pool: pool.length, allMelee: pool.length > 0 && pool.every(id => !!(WMAP[id] && WMAP[id].melee)), skillsOff: G.skillsOff('melee'),
         sub: G.UI.modeSub(m), hasChip: chips.includes('melee'), chips: chips.length, inRanked: ranked.includes('melee'), quickTxt: document.getElementById('btnQuick').innerText,
         allyWeapons: (r.allies || []).map(p => p.weapon), foeWeapons: (r.foes || []).map(p => p.weapon), allRosterMelee: [].concat(r.allies || [], r.foes || []).every(p => WMAP[p.weapon] && WMAP[p.weapon].melee) }; })())`));
-    chk(tag + ' 模式元数据：近战对决 / MELEE / 4v4 / 5 分钟 / 40 杀 / 排位可用，快速匹配部署页模式列表与大厅文案同步（15 种）', mp.id === 'melee' && mp.name === '近战对决' && mp.short === 'MELEE' && mp.team === 4 && mp.time === 300 && mp.target === 40 && mp.ranked && mp.n === 15 && mp.hasChip && mp.chips === 15 && /15 种模式 · 50 张地图/.test(mp.quickTxt || '') && mp.sub.includes('近战') && mp.inRanked, mp);
+    chk(tag + ' 模式元数据：近战对决 / MELEE / 4v4 / 5 分钟 / 40 杀 / 排位可用，快速匹配部署页模式列表与大厅文案同步（14 种）', mp.id === 'melee' && mp.name === '近战对决' && mp.short === 'MELEE' && mp.team === 4 && mp.time === 300 && mp.target === 40 && mp.ranked && mp.n === 14 && mp.hasChip && mp.chips === 14 && /14 种模式 · 50 张地图/.test(mp.quickTxt || '') && mp.sub.includes('近战') && mp.inRanked, mp);
     await ev(`document.getElementById('btnDeployBack').click()`); await wait(100);
     chk(tag + ' 近战武器池：全部为近战武器（' + mp.pool + ' 把）、技能关闭、部署预览玩家/人机武器全为近战', mp.pool >= 30 && mp.allMelee && mp.skillsOff && mp.allRosterMelee && mp.allyWeapons.length === 3 && mp.foeWeapons.length === 4, { pool: mp.pool, all: mp.allMelee, ally: mp.allyWeapons, foe: mp.foeWeapons });
 

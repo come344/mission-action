@@ -20,8 +20,8 @@ chk('源码：第 146 批两张装甲新图已登记（ARMOR_MAPS 末尾 armorvo
   && /armorvolcano: layArmorvolcano, armorspace: layArmorspace/.test(HTML)
   && /armorvolcano: 'industrial', armorspace: 'modern'/.test(HTML)
   && /火山口与熔岩裂谷/.test(HTML) && /火箭发射塔与总装厂房/.test(HTML));
-chk('源码：大厅静态文案同步 15 种模式 · 50 张地图，PIX_STYLE_MAP 共 50 键',
-  /选择模式与地图 · 15 种模式 · 50 张地图/.test(HTML)
+chk('源码：大厅静态文案同步 14 种模式 · 50 张地图，PIX_STYLE_MAP 共 50 键',
+  /选择模式与地图 · 14 种模式 · 50 张地图/.test(HTML)
   && ((HTML.match(/const PIX_STYLE_MAP = \{([\s\S]*?)\n\};/) || ['', ''])[1].match(/[A-Za-z0-9_]+\s*:\s*'[a-z]+'/g) || []).length === 50);
 
 const EXP = {
