@@ -25,7 +25,7 @@ async function run(tag, cfg) {
       const g = G.Game;
       g.startBattle({ mode: 'war', mapId: 'island', diff: 1, ranked: false, training: false });
       g.frozenAI = true; g.subState = 'playing'; g.countdown = 0; g.playerLocked = false; g.paused = false;
-      const out = {};
+      const out = { target: g.ms.target, timeLeft: Math.round(g.ms.timeLeft) };
       const zs = g.map.zones || [];
       out.zones = zs.length; out.big = !!g.map.big;
       out.allNeutral = zs.every(z => z.owner === -1);
@@ -88,6 +88,7 @@ async function run(tag, cfg) {
       }
       return out;
     })())`));
+    chk(tag + ' 大战场目标分已提高到 300、时长 600 秒（避免据点产分导致过快结束）', R.target === 300 && R.timeLeft === 600, R);
     chk(tag + ' 大战场 5 个中立据点已生成（A~E，含 3D 圈与字母）', R.zones === 5 && R.big && R.allNeutral && R.allMesh && R.names === 'ABCDE', R);
     chk(tag + ' 单独占点成功并 +2 分、圈变色为蓝方', R.zoneAOwner === 0 && R.capGain >= 2 && R.zoneAColor === 0x3ad7ff, R);
     chk(tag + ' 已占据点每 3 秒产 1 分（按占据点数）', R.ownCount >= 1 && R.tickGain === R.ownCount, R);
