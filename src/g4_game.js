@@ -475,6 +475,7 @@ const Game = G.Game = {
       o.g.position.y = o.base.y + Math.sin(this.menuT * 1.6 + o.ph) * 0.012;
       o.g.rotation.y = o.baseYaw + Math.sin(this.menuT * 0.7 + o.ph) * 0.05;
       if (G.updateOperatorBlink) G.updateOperatorBlink(o.g, dt);   // 第 148 批：大厅干员随机眨眼
+      if (G.updateOperatorHair) G.updateOperatorHair(o.g, dt, 0.9 + 0.35 * Math.sin(this.menuT * 0.8 + o.ph));   // 第 149 批：大厅发型随微风轻摆
     }
   },
 
@@ -6255,6 +6256,12 @@ const Game = G.Game = {
       const pm = this.player && this.player.mesh;
       if (pm) G.updateOperatorBlink(pm, dt);
       for (const a of this.actors || []) if (a.mesh && a.mesh !== pm) G.updateOperatorBlink(a.mesh, dt);
+    }
+    // 第 149 批：局内头发摆动（随移动速度增强，停止自动回落）
+    if (G.updateOperatorHair) {
+      const pm = this.player && this.player.mesh;
+      if (pm) G.updateOperatorHair(pm, dt, (this.player && this.player.speedNow) || 0);
+      for (const a of this.actors || []) if (a.mesh && a.mesh !== pm) G.updateOperatorHair(a.mesh, dt, a.speedNow || 0);
     }
     this.shake = Math.max(0, this.shake - dt * 2.0);
     // 第 83 批：2D 云片缓慢绕场漂移（只转一个 group，零额外 draw call）

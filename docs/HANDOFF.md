@@ -2,6 +2,18 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.55 / 第 149 批（二次元头发摆动 + 角色贴图高清细腻化）— 2026-12-31
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.55 / 第 149 批 / package 94.55.0**（分支 `feat/v94.23-ladder`，基于 v94.54 `de23ed9`） |
+| 头发摆动（`g2_world.js`） | `buildOperator` 在 `headG` 内把 `anime` 角色 `o.material === hairM` 的盒子移入 `hairSway` 组（位置 `(0,0.12,-0.015)`，重设局部坐标后 `mergeStaticMeshes(hairG)` 合为 1 网格）；`group.userData.hair = { grp, phase, t }`；其余单材质头配件用 `mergeStaticMeshes(headG, { skipGroups:[hairG] })` 合批，多材质头盒与 hairG 保留；`menuOnly` 合批 `skipGroups:[parts.head]`。新增 `G.updateOperatorHair(group, dt, speed)`：`wind = 0.65 + clamp(speed/6.4,0,1)*1.25`，X/Z 双频正弦 + 速度前倾偏置 `-sp*0.045`，非二次元/空对象返回 false/跳过。 |
+| 调用点（`g4_game.js`） | `updateMenu` `menuOps` 循环：`G.updateOperatorHair(o.g, dt, 0.9 + 0.35*Math.sin(...))`；`updateWorldFx` 开头：玩家 `this.player.mesh` 与 `actors[].mesh`（去重）传 `speedNow`。 |
+| 高清贴图（`g2_world.js`） | `opTexN()`：`(_PIX_TOUCH || quality==='low') ? 32 : 64`；`opPixelTex` 按 16 逻辑格 × U=N/16 重绘：uni/vest/skin/face/face_closed/helm/visor/boot/glove 渐变、织纹、高光、缝线、皮肤噪点等；`tex.magFilter=LinearFilter`、`minFilter=LinearMipmapLinearFilter`、`generateMipmaps=true`、`anisotropy=PIX_ANISO_EFF`；缓存键附 `@N`，`opMat` 缓存键附 `@opTexN()`；`__avg` 仍按底色 a。 |
+| 测试 | 新增 `tests/regression/t195_batch149.mjs` 双端 **15/0**；`t194` 更新为高清贴图像素/线性过滤断言 15/0；回归 `t116` 21/0、`t133` 40/0、`t165` 8/0、`t153` 14/0、`t155` 26/0、`t139` 43/0、`t183` 13/0、`t190` 9/0、`t191` 22/0、`t192` 28/0、`t193` 19/0、`t128` 50/0。截图 `tests/screenshots/t195_menu_pc.png` / `_mb.png`、`t195_lobby_anime_pc.png`。 |
+| 构建 / 发布 | 产物 **3,241,546 字节**，sha256 `7c59844d9c8f67b04fd4e063eed5ba7bf8a2926dd418a15605f5627a93971f1e`；release `7725464052809354535` 已 finished；线上 https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn。 |
+| 交接注意 | 头发只对 `anime:true` 且含 `hairM` 盒的角色生效（头盔/战术角色无）；`hairG` 不可被外层 `mergeStaticMeshes` 再合批（menuOnly 已跳过 head，战斗合批本就跳过 head）；改角色贴图分辨率/像素布局需同步 `t194`/`t195` 的逻辑坐标采样；低画质/手机走 32²（缓存键带分辨率，运行时切换画质后新构建角色/材质自动用新分辨率，旧角色保留旧贴图）；不要改 `LinearFilter` 回 `NearestFilter`（t116 只禁 minFilter=NearestFilter，但高清材质需线性过滤）。 |
+
 ## 0. v94.54 / 第 148 批（露脸二次元角色眨眼动画）— 2026-12-31
 
 | 项目 | 值 |

@@ -801,6 +801,19 @@ function texAvgColor(tex) {
 }
 let _lodMat = null;
 /* 将整个干员（身体 + 四肢 + 持枪姿态 + 枪械）烘焙为 1 个顶点色网格，供远距离 LOD 使用（1 次 draw call） */
+/* 第 149 批：角色头发摆动（仅二次元露脸角色的 hairG；按移动速度增强风摆，停止时回落，轻量无额外网格/材质） */
+G.updateOperatorHair = function (group, dt, speed) {
+  const h = group && group.userData && group.userData.hair;
+  if (!h || !h.grp) return false;
+  if (dt > 0) h.t += dt;
+  const sp = Math.max(0, Math.min(1, (speed || 0) / 6.4));
+  const wind = 0.65 + sp * 1.25;
+  const t = h.t || 0;
+  h.grp.rotation.x = (Math.sin(t * 2.15 + h.phase) * 0.036 + Math.sin(t * 5.3 + h.phase * 1.7) * 0.010) * wind - sp * 0.045;
+  h.grp.rotation.z = (Math.sin(t * 1.82 + h.phase + 1.1) * 0.044 + Math.sin(t * 4.4 + h.phase * 0.6) * 0.012) * wind;
+  return true;
+};
+
 function buildOperatorLOD(group) {
   group.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
@@ -3235,66 +3248,161 @@ function opShade(hex, f) {
   return (m(r) << 16) | (m(g) << 8) | m(b);
 }
 /* 16×16 硬边像素贴图（NearestFilter）：迷彩军服 / 战术背心 / 头盔 / 二次元正脸 / 护目镜等 */
+/* 第 149 批：角色材质细腻化 —— 高清贴图分辨率按设备降级（桌面 64×64 / 手机或低画质 32×32，原 16×16） */
+function opTexN() {
+  let lowQ = false;
+  try { const q = G.S && G.S.settings && G.S.settings.quality; lowQ = q === 'low'; } catch (e) {}
+  return (_PIX_TOUCH || lowQ) ? 32 : 64;
+}
+/* 高清程序化角色贴图（线性过滤 + mipmap）：布纹 / 皮革 / 金属高光 / 皮肤色阶，保留方块造型与像素级配色规则 */
 function opPixelTex(kind, a, b, seed) {
-  const key = kind + '|' + a + '|' + b + '|' + (seed || 0);
+  const N = opTexN();
+  const key = kind + '|' + a + '|' + b + '|' + (seed || 0) + '@' + N;
   let t = OP_TEX_CACHE.get(key); if (t) return t;
-  const cv = document.createElement('canvas'); cv.width = cv.height = 16;
+  const cv = document.createElement('canvas'); cv.width = cv.height = N;
   const c = cv.getContext('2d');
   const rng = mulberry32((a * 131 + b * 17 + (seed || 1) * 997) | 0);
-  const P = (x, y, col, w, h) => { c.fillStyle = '#' + ((col >>> 0) & 0xffffff).toString(16).padStart(6, '0'); c.fillRect(x, y, w || 1, h || 1); };
-  P(0, 0, a, 16, 16);
+  const U = N / 16;
+  const H = col => '#' + ((col >>> 0) & 0xffffff).toString(16).padStart(6, '0');
+  const P = (x, y, col, w, h) => { c.fillStyle = H(col); c.fillRect(Math.round(x * U), Math.round(y * U), Math.max(1, Math.round((w || 1) * U)), Math.max(1, Math.round((h || 1) * U))); };
+  const fa = (x, y, w, h, col, alpha) => { c.globalAlpha = alpha == null ? 1 : alpha; P(x, y, col, w, h); c.globalAlpha = 1; };
+  const grad = (c0, c1) => { const gr = c.createLinearGradient(0, 0, N * 0.35, N); gr.addColorStop(0, H(c0)); gr.addColorStop(1, H(c1)); c.fillStyle = gr; c.fillRect(0, 0, N, N); };
+  const weave = (step, alpha) => {
+    c.save();
+    for (let y = 0; y < N; y += step) { c.fillStyle = 'rgba(255,255,255,' + alpha + ')'; c.fillRect(0, y, N, 1); c.fillStyle = 'rgba(0,0,0,' + (alpha * 1.15) + ')'; c.fillRect(0, y + 1, N, 1); }
+    for (let x = 0; x < N; x += step) { c.fillStyle = 'rgba(0,0,0,' + (alpha * 0.55) + ')'; c.fillRect(x, 0, 1, N); }
+    c.restore();
+  };
+  const specks = (base, n, amt, alpha) => {
+    for (let i = 0; i < n; i++) {
+      const x = rng() * N, y = rng() * N, w = 1 + rng() * U * 0.8, h = 1 + rng() * U * 0.45;
+      const col = rng() < 0.5 ? opShade(base, -amt) : opShade(base, amt);
+      c.fillStyle = 'rgba(' + rgbOf(col).join(',') + ',' + alpha + ')';
+      c.fillRect(x, y, w, h);
+    }
+  };
+  const stitch = (x, y, w, col) => {
+    c.fillStyle = H(col);
+    const yPx = Math.round(y * U), hPx = Math.max(1, Math.round(U * 0.18));
+    for (let i = 0; i < w; i += 1.5) c.fillRect(Math.round((x + i) * U), yPx, Math.max(1, Math.round(U * 0.75)), hPx);
+  };
+  // 基础：渐变底色
+  grad(opShade(a, 0.12), opShade(a, -0.14));
   if (kind === 'uni') {
-    for (let i = 0; i < 30; i++) { const x = Math.floor(rng() * 16), y = Math.floor(rng() * 16); P(x, y, rng() < 0.5 ? opShade(a, -0.24) : opShade(a, 0.18), rng() < 0.45 ? 2 : 1, rng() < 0.45 ? 2 : 1); }
-    for (let y = 3; y < 16; y += 5) P(0, y, opShade(a, -0.3), 16, 1);
+    // 迷彩军服：渐变迷彩块 + 细密斜纹/织纹 + 缝线与口袋暗线
+    grad(opShade(a, 0.14), opShade(a, -0.14));
+    weave(Math.max(2, Math.round(N / 20)), 0.045);
+    for (let i = 0; i < 24; i++) {
+      const x = rng() * 15, y = rng() * 15, w = 1.1 + rng() * 2.5, h = 0.9 + rng() * 2.0;
+      const col = rng() < 0.5 ? opShade(a, -0.26) : opShade(a, 0.19);
+      fa(x, y, w, h, col, 0.4);
+    }
+    fa(0, 3.1, 16, 0.16, 0x000000, 0.2); fa(0, 3.42, 16, 0.12, opShade(a, 0.48), 0.32);
+    fa(9.6, 6.0, 5.8, 0.14, 0x000000, 0.22); stitch(10.0, 5.2, 4.8, opShade(a, 0.5));
     P(0, 15, b, 16, 1);
+    fa(0, 0, 16, 0.9, opShade(a, 0.24), 0.5);
+    specks(a, 20, 0.12, 0.15);
   } else if (kind === 'vest') {
-    P(0, 0, a, 16, 16);
-    for (let y = 0; y < 16; y += 4) P(0, y, opShade(a, -0.32), 16, 1);
-    P(2, 5, opShade(a, 0.2), 4, 5); P(10, 5, opShade(a, 0.2), 4, 5);
-    P(2, 6, b, 4, 1); P(10, 6, b, 4, 1);
-    P(7, 0, opShade(a, -0.46), 2, 16);
-    P(0, 15, opShade(a, -0.4), 16, 1);
-  } else if (kind === 'helm') {
-    for (let i = 0; i < 12; i++) P(Math.floor(rng() * 16), Math.floor(rng() * 16), opShade(a, 0.16), 2, 1);
-    P(0, 7, b, 16, 1); P(0, 13, opShade(a, -0.38), 16, 2); P(0, 0, opShade(a, 0.14), 16, 1);
+    // 战术背心：织带横条 + 胸袋 + 金属扣具高光 + 缝线
+    grad(opShade(a, 0.15), opShade(a, -0.22));
+    weave(3, 0.055);
+    for (let y = 0; y < 16; y += 4) { fa(0, y, 16, 0.55, opShade(a, -0.34), 0.72); fa(0, y + 0.55, 16, 0.22, opShade(a, 0.30), 0.38); }
+    fa(1.6, 4.2, 4.8, 4.8, opShade(a, -0.18), 0.55); fa(9.6, 4.2, 4.8, 4.8, opShade(a, -0.18), 0.55);
+    fa(1.9, 4.5, 4.2, 0.25, opShade(a, 0.4), 0.5); fa(9.9, 4.5, 4.2, 0.25, opShade(a, 0.4), 0.5);
+    P(2.4, 5.4, b, 2.3, 0.55); P(10.3, 5.4, b, 2.3, 0.55);
+    fa(2.6, 5.35, 1.0, 0.16, 0xffffff, 0.5); fa(10.5, 5.35, 1.0, 0.16, 0xffffff, 0.5);
+    fa(7.1, 0, 1.8, 16, opShade(a, -0.46), 0.78);
+    P(0, 15, opShade(a, -0.42), 16, 1);
+    stitch(0.5, 2.0, 15, opShade(a, 0.55));
+    stitch(0.5, 12.2, 15, opShade(a, 0.42));
   } else if (kind === 'skin') {
-    for (let i = 0; i < 8; i++) P(Math.floor(rng() * 16), Math.floor(rng() * 16), opShade(a, -0.08), 2, 2);
-    P(0, 14, opShade(a, -0.14), 16, 2);
-  } else if (kind === 'face') {
-    // 二次元像素正脸：大眼睛 + 瞳色 + 高光 + 腮红
-    P(2, 5, 0x1a1420, 4, 5); P(10, 5, 0x1a1420, 4, 5);
-    P(2, 6, b, 4, 3); P(10, 6, b, 4, 3);
-    P(3, 6, 0xffffff, 2, 2); P(11, 6, 0xffffff, 2, 2);
-    P(5, 8, opShade(b, -0.4), 1, 1); P(13, 8, opShade(b, -0.4), 1, 1);
-    P(1, 10, 0xff9db0, 2, 1); P(13, 10, 0xff9db0, 2, 1);
+    // 皮肤：柔和肤色渐变 + 毛孔细噪 + 边缘暖阴影，去掉块状像素斑
+    grad(opShade(a, 0.14), opShade(a, -0.11));
+    fa(0, 14.2, 16, 1.8, opShade(a, -0.14), 0.55);
+    fa(2.0, 1.8, 5.2, 1.5, opShade(a, 0.16), 0.3);
+    specks(a, 30, 0.05, 0.16);
+  } else if (kind === 'face' || kind === 'face_closed') {
+    // 二次元正脸：渐变肤色 + 腮红 + 高光虹膜/闭眼睫毛（像素取样点保持旧版逻辑坐标）
+    const closed = kind === 'face_closed';
+    grad(opShade(a, 0.13), opShade(a, -0.10));
+    // 腮红柔光
+    for (const bx of [3.0, 13.0]) {
+      const rg = c.createRadialGradient(bx * U, 10.5 * U, 0.2 * U, bx * U, 10.5 * U, 2.8 * U);
+      rg.addColorStop(0, 'rgba(255,150,175,0.55)'); rg.addColorStop(1, 'rgba(255,150,175,0)');
+      c.fillStyle = rg; c.fillRect((bx - 3) * U, 7.4 * U, 6 * U, 6.2 * U);
+    }
+    // 顶部发际/刘海投影
+    fa(0, 0, 16, 1.9, opShade(a, 0.0), 0.65); fa(0, 0, 16, 0.9, opShade(a, -0.16), 0.35);
+    // 嘴（保持深色小横线）
     P(7, 12, opShade(a, -0.5), 2, 1);
-    P(0, 0, a, 16, 2);
-  } else if (kind === 'face_closed') {
-    // 第 148 批：眨眼闭眼贴图（与 face 同肤色/腮红/嘴，眼睛像素改成闭眼睫毛弧线）
-    P(2, 7, 0x1a1420, 3, 1); P(4, 8, 0x1a1420, 1, 1); P(10, 7, 0x1a1420, 3, 1); P(12, 8, 0x1a1420, 1, 1);
-    P(3, 6, opShade(a, -0.35), 2, 1); P(11, 6, opShade(a, -0.35), 2, 1);
-    P(1, 10, 0xff9db0, 2, 1); P(13, 10, 0xff9db0, 2, 1);
-    P(7, 12, opShade(a, -0.5), 2, 1);
-    P(0, 0, a, 16, 2);
+    if (!closed) {
+      // 眉毛
+      fa(2.2, 4.0, 3.5, 0.42, opShade(a, -0.45), 0.72); fa(10.3, 4.0, 3.5, 0.42, opShade(a, -0.45), 0.72);
+      // 眼眶 + 虹膜渐变 + 瞳孔
+      P(2, 5, 0x1a1420, 4, 5); P(10, 5, 0x1a1420, 4, 5);
+      for (const ex of [2.25, 10.25]) {
+        const eg = c.createLinearGradient(ex * U, 5.6 * U, (ex + 3.5) * U, 9.3 * U);
+        eg.addColorStop(0, H(opShade(b, 0.3))); eg.addColorStop(0.55, H(b)); eg.addColorStop(1, H(opShade(b, -0.42)));
+        c.fillStyle = eg; c.fillRect(Math.round(ex * U), Math.round(5.65 * U), Math.round(3.5 * U), Math.round(3.7 * U));
+      }
+      P(3.35, 7.0, 0x16121c, 1.45, 1.45); P(11.35, 7.0, 0x16121c, 1.45, 1.45);
+      // 高光（主高光在 (3,6)-(5,8) 全白，保证材质/测试可辨）
+      P(2.8, 6.0, 0xffffff, 1.9, 2.0); P(10.8, 6.0, 0xffffff, 1.9, 2.0);
+      P(4.55, 8.05, 0xffffff, 0.85, 0.7); P(12.55, 8.05, 0xffffff, 0.85, 0.7);
+      // 上眼睑线加深
+      fa(2.0, 5.0, 4.0, 0.55, 0x1a1420, 0.95); fa(10.0, 5.0, 4.0, 0.55, 0x1a1420, 0.95);
+      // 腮红小条（延续旧版位置）
+      fa(1, 10, 2, 1, 0xff9db0, 0.75); fa(13, 10, 2, 1, 0xff9db0, 0.75);
+    } else {
+      // 闭眼：眼皮阴影 + 睫毛弧线（(3.5,7.5) 处为深色睫毛，不保留眼白高光）
+      fa(2.3, 6.05, 3.3, 0.9, opShade(a, -0.32), 0.85); fa(10.4, 6.05, 3.3, 0.9, opShade(a, -0.32), 0.85);
+      P(2, 7, 0x1a1420, 3, 1); P(4, 8, 0x1a1420, 1, 1);
+      P(10, 7, 0x1a1420, 3, 1); P(12, 8, 0x1a1420, 1, 1);
+      fa(1, 10, 2, 1, 0xff9db0, 0.75); fa(13, 10, 2, 1, 0xff9db0, 0.75);
+    }
+  } else if (kind === 'helm') {
+    // 头盔/帽子：硬壳渐变 + 细纹 + 漆面高光 + 金属/帽带
+    grad(opShade(a, 0.22), opShade(a, -0.22));
+    weave(Math.max(2, Math.round(N / 24)), 0.03);
+    specks(a, 26, 0.18, 0.2);
+    fa(0, 7, b, 16, 1, 0.9); fa(0, 7.85, 16, 0.26, 0xf0f0f0, 0.28);
+    P(0, 13, opShade(a, -0.38), 16, 2); P(0, 0, opShade(a, 0.16), 16, 0.7);
+    fa(3.5, 2.2, 4.5, 0.9, 0xffffff, 0.22); fa(11.3, 8.8, 2.4, 0.35, 0xffffff, 0.14);
   } else if (kind === 'visor') {
-    P(0, 0, 0x0c141c, 16, 16); P(0, 5, b, 16, 5); P(2, 6, 0xd9f6ff, 5, 1); P(0, 11, opShade(b, -0.55), 16, 2); P(2, 13, 0x0c141c, 12, 2);
+    // 护目镜：深色玻璃 + 青色扫描带渐变 + 斜向镜面反光
+    grad(0x182532, 0x070c12);
+    const vg = c.createLinearGradient(0, 5 * U, 0, 10 * U);
+    vg.addColorStop(0, H(opShade(b, 0.35))); vg.addColorStop(0.45, H(opShade(b, -0.1))); vg.addColorStop(1, H(opShade(b, -0.55)));
+    c.fillStyle = vg; c.fillRect(0, Math.round(5 * U), N, Math.round(5 * U));
+    c.save(); c.globalAlpha = 0.26; c.fillStyle = '#ffffff';
+    c.beginPath(); c.moveTo(2 * U, 5 * U); c.lineTo(6.2 * U, 5 * U); c.lineTo(3.5 * U, 10 * U); c.lineTo(0.5 * U, 10 * U); c.closePath(); c.fill(); c.restore();
+    fa(2, 6, 5, 0.7, 0xd9f6ff, 0.75);
+    P(0, 11, opShade(b, -0.55), 16, 2); P(2, 13, 0x0c141c, 12, 2);
   } else if (kind === 'boot') {
-    P(0, 0, a, 16, 16); P(0, 10, opShade(a, -0.38), 16, 6); P(0, 10, b, 16, 1); P(0, 14, opShade(a, -0.55), 16, 2);
+    // 战靴：皮革渐变 + 鞋头高光 + 缝线 + 鞋底
+    grad(opShade(a, 0.14), opShade(a, -0.3)); weave(3, 0.04);
+    P(0, 10, opShade(a, -0.42), 16, 6); P(0, 10, b, 16, 0.8); P(0, 14, opShade(a, -0.6), 16, 2);
+    stitch(0.5, 9.2, 15, opShade(a, 0.38)); fa(2, 2, 4, 1, 0xffffff, 0.14);
   } else if (kind === 'glove') {
-    P(0, 0, a, 16, 16); P(0, 3, opShade(a, 0.22), 16, 1); P(0, 9, opShade(a, -0.32), 16, 1); P(0, 14, b, 16, 2);
+    // 战术手套：皮革/织物 + 指节高光 + 缝线
+    grad(opShade(a, 0.13), opShade(a, -0.24)); weave(2, 0.05);
+    fa(0, 3, 16, 0.7, opShade(a, 0.25), 0.55); fa(0, 9, 16, 0.7, opShade(a, -0.35), 0.55);
+    P(0, 14, b, 16, 1.4); P(0, 15.2, opShade(a, -0.42), 16, 0.8);
+  } else {
+    grad(opShade(a, 0.1), opShade(a, -0.12)); weave(3, 0.03);
   }
+  c.globalAlpha = 1;
   const tex = new THREE.CanvasTexture(cv);
-  // 第 66 批：角色 16×16 贴图开启 mipmap + 各向异性 8x（远距离不再闪烁糊成噪点）
-  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = PIX_ANISO_EFF;
+  // 第 149 批：高清细致贴图用线性过滤 + mipmap 保平滑细节；各向异性沿用桌面 8x / 手机 4x
+  tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = PIX_ANISO_EFF;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  // 第 104 批性能修复：角色贴图以底色 a 为主（少量点缀 b/阴影），直接给出平均色缓存，
-  // 避免 buildOperatorLOD 的 texAvgColor 对每张 16×16 画布做 drawImage+getImageData（软件渲染每次同步读回约 40ms，开局会多花数秒）。
+  // 第 104 批性能：角色贴图以底色 a 为主，直接给出平均色缓存（低模 rig / LOD 顶点色取平均用）
   { const ac = rgbOf(a); tex.__avg = [ac[0] / 255, ac[1] / 255, ac[2] / 255]; }
   OP_TEX_CACHE.set(key, tex);
   return tex;
 }
 function opMat(kind, a, b, seed, emissive) {
-  const key = kind + '|' + a + '|' + b + '|' + (seed || 0) + '|' + (emissive != null ? 1 : 0);
+  const key = kind + '|' + a + '|' + b + '|' + (seed || 0) + '|' + (emissive != null ? 1 : 0) + '@' + opTexN();
   let m = OP_MAT_CACHE.get(key); if (m) return m;
   const opt = { map: opPixelTex(kind, a, b, seed) };
   if (emissive != null) { opt.emissive = new THREE.Color(emissive); opt.emissiveIntensity = 0.55; }
@@ -3784,6 +3892,21 @@ function buildOperator(opt) {
   }
   // 第 115 批：全角色 YSM 方块大头比例（头身比放大、像素脸/刘海更醒目）
   headG.scale.setScalar(1.22); headG.position.y = 1.74;
+  // 第 149 批：二次元头发独立毛束组（刘海/侧发/马尾/呆毛等以发根为轴轻摆，大厅与局内均生效）
+  let hairG = null;
+  if (anime) {
+    const hairKids = headG.children.filter(o => o.isMesh && o.material === hairM);
+    if (hairKids.length) {
+      hairG = new THREE.Group(); hairG.name = 'hairSway';
+      hairG.position.set(0, 0.12, -0.015);
+      for (const o of hairKids) { const px = o.position.x, py = o.position.y, pz = o.position.z; hairG.add(o); o.position.set(px - hairG.position.x, py - hairG.position.y, pz - hairG.position.z); }
+      headG.add(hairG);
+      try { mergeStaticMeshes(hairG); } catch (e) { /* 合并失败保留独立盒子 */ }
+      group.userData.hair = { grp: hairG, phase: (((opt.seed != null ? opt.seed : 0) * 0.73 + (opt.outfit != null ? opt.outfit : 0) * 0.41) % 6.283 + 6.283) % 6.283, t: 0 };
+    }
+  }
+  // 头部其余单材质配件合批（多材质头盒与 hairG 独立保留；大厅 menuOnly 跳过 head 后仍保持低 draw call）
+  try { mergeStaticMeshes(headG, hairG ? { skipGroups: [hairG] } : undefined); } catch (e) { /* 合批失败保留原网格 */ }
   group.add(headG); parts.head = headG;
 
   // 手臂（肩部为轴的两段式：上臂 → 前臂 → 像素手套，右手握握把、左手托护木）
@@ -3837,7 +3960,8 @@ function buildOperator(opt) {
   // 大厅展示模型（menuOnly）：不做动作，也不需要远距 LOD / 低模骨架 —— 跳过昂贵的整身烘焙（buildOperatorLOD 会逐张贴图取平均色），
   // 并把整身静态件按材质合批为少量网格，既省构建时间又降低大厅 draw call（第 49 批性能优化）
   if (opt.menuOnly) {
-    try { mergeStaticMeshes(group); } catch (e) { /* 合批失败保留原网格 */ }
+    // 第 149 批：保留头部（含可摆动头发 hairG，已在头内单独合批），其余身体件继续合批
+    try { mergeStaticMeshes(group, parts.head ? { skipGroups: [parts.head] } : undefined); } catch (e) { /* 合批失败保留原网格 */ }
     group.userData.hi = group.children.filter(c => c !== shadow && !c.isSprite);
   } else {
   // 第 19 批：整身单网格 LOD（远距离显示）→ 第 24 批改为「可动手脚低模」优先（远看也在走路），单网格 LOD 仅作降级备份

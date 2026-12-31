@@ -13,7 +13,7 @@ let pass = 0, fail = 0; const fails = [];
 const chk = (n, ok, info) => { console.log((ok ? '  PASS ' : '  FAIL ') + n + (ok ? '' : ' :: ' + JSON.stringify(info === undefined ? null : info).slice(0, 1600))); if (ok) pass++; else { fail++; fails.push(n); } };
 
 chk('源码：第 148 批眨眼系统接入（face_closed 贴图 + userData.blink + updateOperatorBlink + 大厅/局内调用）',
-  /kind === 'face_closed'/.test(HTML) && /else if \(kind === 'face_closed'\)/.test(HTML)
+  /kind === 'face_closed'/.test(HTML) && /kind === 'face_closed'/.test(HTML) && /kind === 'face' \|\| kind === 'face_closed'/.test(HTML)
   && /userData\.blink = \{ head, openM: faceM, closedM: closedFaceM/.test(HTML)
   && /G\.updateOperatorBlink = function \(group, dt\)/.test(HTML)
   && /G\.updateOperatorBlink\(o\.g, dt\)/.test(HTML)
@@ -43,14 +43,17 @@ async function run(tag, cfg) {
       out.menuOnly = { anime: op.userData.anime, hasBlink: !!bl, hasHead: !!(bl && bl.head), mats6: !!(bl && Array.isArray(bl.mats) && bl.mats.length === 6), faceMat: !!(bl && bl.openM && bl.closedM) };
       out.headKept = !!(bl && bl.mats[4] === bl.openM && bl.head.material === bl.mats && bl.head.parent && bl.head.visible !== false);
       const oc = bl.openM.map.image, cc = bl.closedM.map.image;
-      const opx = oc.getContext('2d').getImageData(3, 6, 1, 1).data;    // 睁眼：高光白
-      const cpx = cc.getContext('2d').getImageData(3, 6, 1, 1).data;    // 闭眼：眼皮阴影肤色
-      const cpx2 = cc.getContext('2d').getImageData(3, 7, 1, 1).data;   // 闭眼：深色睫毛线
-      const opx2 = oc.getContext('2d').getImageData(3, 7, 1, 1).data;
+      // 第 149 批：贴图升级为高清（桌面 64² / 手机 32²），按逻辑坐标 16 格中心取样
+      const smp = (cv2, lx, ly) => Array.from(cv2.getContext('2d').getImageData(Math.floor(lx / 16 * cv2.width), Math.floor(ly / 16 * cv2.height), 1, 1).data);
+      const opx = smp(oc, 3.5, 7.5);    // 睁眼：高光白
+      const cpx = smp(cc, 3.5, 6.5);    // 闭眼：眼皮阴影肤色
+      const cpx2 = smp(cc, 3.5, 7.5);   // 闭眼：深色睫毛线
+      const opx2 = smp(oc, 3.5, 6.5);
       out.tex = { diffMap: bl.openM.map !== bl.closedM.map, w: oc.width, h: oc.height,
-        open: Array.from(opx), closed: Array.from(cpx), lash: Array.from(cpx2), open7: Array.from(opx2),
+        open: opx, closed: cpx, lash: cpx2, open7: opx2,
         isWhiteOpen: opx[0] > 230 && opx[1] > 230 && opx[2] > 230, isDarkLash: cpx2[0] < 70 && cpx2[1] < 70 && cpx2[2] < 80,
-        eyeChanged: Array.from(opx2).join() !== Array.from(cpx).join() };
+        eyeChanged: opx2.join() !== cpx.join(),
+        linear: bl.openM.map.magFilter === THREE.LinearFilter && bl.openM.map.minFilter === THREE.LinearMipmapLinearFilter };
       const opT = G.buildOperator({ gender: 'male', outfit: tacIdx, weapon: 'm4a1', menuOnly: true, seed: 4 });
       out.tactical = { idx: tacIdx, anime: opT.userData.anime, hasBlink: !!opT.userData.blink };
 
@@ -111,8 +114,8 @@ async function run(tag, cfg) {
     chk(tag + ' 大厅/干员模型：二次元露脸角色带 blink 状态（头盒 6 面材质索引 4 可切），合批后头部仍在；非二次元头盔角色不带 blink',
       R.menuOnly.anime && R.menuOnly.hasBlink && R.menuOnly.hasHead && R.menuOnly.mats6 && R.menuOnly.faceMat && R.headKept
       && R.tactical.anime === false && R.tactical.hasBlink === false, R);
-    chk(tag + ' 闭眼贴图：face_closed 与 face 不同材质/贴图，16×16 睁眼高光白 → 闭眼肤色眼皮 + 深色睫毛',
-      R.tex.diffMap && R.tex.w === 16 && R.tex.h === 16 && R.tex.isWhiteOpen && R.tex.isDarkLash && R.tex.eyeChanged, R.tex);
+    chk(tag + ' 闭眼贴图：face_closed 与 face 不同材质/贴图，高清贴图（桌面 64²/手机 32²，线性过滤）睁眼高光白 → 闭眼肤色眼皮 + 深色睫毛',
+      R.tex.diffMap && R.tex.w === (cfg.m ? 32 : 64) && R.tex.h === R.tex.w && R.tex.isWhiteOpen && R.tex.isDarkLash && R.tex.eyeChanged && R.tex.linear, R.tex);
     chk(tag + ' 眨眼周期：next 归零闭眼 0.13s（切闭眼材质）→ 自动睁眼恢复睁眼材质，随机下次间隔 2.4–6.6s，不增减网格数',
       R.initial.closed === false && R.initial.openMat && R.initial.inRange
       && R.cycle.blinks === 1 && R.cycle.closedMat && R.cycle.closedDur >= 0.08 && R.cycle.closedDur <= 0.18

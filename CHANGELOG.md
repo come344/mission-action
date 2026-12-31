@@ -3,6 +3,13 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.55 — 第 149 批（2026-12-31，二次元头发摆动 + 服装/皮肤贴图高清细腻化）
+
+- **头发摆动（`g2_world.js` / `g4_game.js`）**：`buildOperator` 把 `anime` 角色的全部 `hairM` 发型/发饰盒移入 `hairSway` 组（轴心头部 `(0,0.12,-0.015)`、组内 `mergeStaticMeshes` 合为 1 网格），头部单材质配件在 `headG` 内合批，多材质头盒与 hairG 保持独立；`menuOnly` 合批 `skipGroups:[parts.head]` 不再把头发合走。新增 `G.updateOperatorHair(group, dt, speed)`：双频正弦 X/Z 摆动，速度 0→6.4m/s 风强 0.65→1.9 并有前倾偏置，停止回落，空对象/非二次元/dt≤0 安全跳过；`updateMenu` 大厅干员微风摆动，`updateWorldFx` 局内玩家与全部人机按 `speedNow` 摆动。
+- **高清角色贴图（`g2_world.js`）**：`opTexN()` 桌面 64×64 / 手机或低画质 32×32（原 16×16）；`opPixelTex` 重绘 uni（迷彩渐变+织纹+缝线）、vest（MOLLE 织带+胸袋+扣具金属高光）、skin（肤色渐变+毛孔细噪）、face/face_closed（渐变肤色+腮红柔光+虹膜渐变/瞳孔/高光、闭眼睫毛眼皮阴影）、helm（硬壳渐变+漆面高光+帽带）、visor（玻璃+青蓝扫描带+斜向反光）、boot/glove（皮革渐变+缝线）；`LinearFilter` + `LinearMipmapLinearFilter` + mipmap，各向异性桌面 8x/手机 4x；`opMat` 缓存键加入分辨率，`__avg` 与远距 LOD/rig 不变。
+- **测试**：新增 `tests/regression/t195_batch149.mjs` 双端 **15/0**；更新 `t194_batch148.mjs` 高清贴图断言 15/0；回归 `t116` 21/0、`t133` 40/0、`t165` 8/0、`t153` 14/0、`t155` 26/0、`t139` 43/0、`t183` 13/0、`t190` 9/0、`t191` 22/0、`t192` 28/0、`t193` 19/0、`t128` 50/0（并行负载下曾偶发 1 项超时，单跑通过）。
+- **构建 / 发布**：产物 3,241,546 字节，sha256 `7c59844d9c8f67b04fd4e063eed5ba7bf8a2926dd418a15605f5627a93971f1e`；release `7725464052809354535` 已 finished；package 94.55.0。
+
 ## v94.54 — 第 148 批（2026-12-31，露脸角色眨眼动画）
 
 - **闭眼贴图（`g2_world.js`）**：`opPixelTex` 新增 `face_closed` 16×16 贴图（与 `face` 同肤色/腮红/嘴，眼睛改为肤色眼皮阴影 + 深色睫毛弧线）；`buildOperator` 为 `anime` 露脸角色调用 `opMat('face_closed', ...)` 共享闭眼材质，并在 `group.userData.blink` 保存头盒 6 面材质数组 `mats`、`openM`、`closedM`、初始错峰 `next`（1.4–4.5s）、`closed/t/dur`。非二次元（头盔/护目镜/面罩）角色不创建 blink。
