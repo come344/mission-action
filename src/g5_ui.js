@@ -4546,11 +4546,10 @@ const UI = G.UI = {
       ctx.fillStyle = ctx.strokeStyle; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(z.name, X(z.x), Y(z.z));
     });
     // 第 128 批：大战场三据点（蓝=蓝隼 / 红=赤焰 / 黄=沙暴 / 灰=中立，外圈闪烁=争夺中）
-    if (G_.mode === 'war' && map.zones) map.zones.forEach((z, zi) => {
-      const locked = zi > ((G_.ms && G_.ms.warFront) || 0);   // 第 131 批：未解锁据点灰显
-      const zc = locked ? 'rgba(120,130,140,.38)' : (z.owner === 0 ? '#3ad7ff' : z.owner === 1 ? '#ff4b55' : z.owner === 2 ? '#ffd24a' : 'rgba(225,235,245,.75)');
-      ctx.strokeStyle = zc; ctx.lineWidth = locked ? 1.2 : 2;
-      if (!locked && ((z.wc && z.wc.some(n => n > 0) && z.owner !== z.wc.findIndex(n => n > 0)) || (z.pulse || 0) > 0.2)) ctx.setLineDash([3, 2]);
+    if (G_.mode === 'war' && map.zones) map.zones.forEach(z => {
+      const zc = z.owner === 0 ? '#3ad7ff' : z.owner === 1 ? '#ff4b55' : z.owner === 2 ? '#ffd24a' : 'rgba(225,235,245,.75)';
+      ctx.strokeStyle = zc; ctx.lineWidth = 2;
+      if ((z.wc && z.wc.some(n => n > 0) && z.owner !== z.wc.findIndex(n => n > 0)) || (z.pulse || 0) > 0.2) ctx.setLineDash([3, 2]);
       ctx.beginPath(); ctx.arc(X(z.x), Y(z.z), z.r * k, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = zc; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(z.name, X(z.x), Y(z.z));
     });
