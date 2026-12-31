@@ -55,7 +55,7 @@ const PIX_STYLE_MAP = {
   metro: 'concrete', bunker: 'concrete', armorvalley: 'concrete', factory: 'industrial',
   reactor: 'industrial', fortress: 'industrial', volcano: 'industrial', armorfield: 'industrial',
   airport: 'modern', casino: 'modern', megacity: 'modern', night: 'modern', hospital: 'modern',
-  stadium: 'modern'
+  stadium: 'modern', skycarrier: 'metal', amusepark: 'plaster'
 };
 function pixelStyleForMap(meta) {
   const id = (meta && meta.id) || '';
@@ -1634,7 +1634,8 @@ const DOM_EXTRA = {
   armorairbase: [[-0.31, 0.25], [0.31, 0.25]],
   campus: [[-0.30, 0.24], [0.30, 0.24]],
   skyport: [[-0.30, 0.24], [0.30, 0.24]],
-  armorsolar: [[-0.31, 0.25], [0.31, 0.25]]
+  armorsolar: [[-0.31, 0.25], [0.31, 0.25]],
+  skycarrier: [[-0.27, 0.30], [0.27, 0.30]], amusepark: [[-0.27, 0.28], [0.27, 0.28]]
 };
 G.DOM_EXTRA = DOM_EXTRA;
 function _buildMapInner(mapId, big, opt) {
@@ -1716,11 +1717,13 @@ function _buildMapInner(mapId, big, opt) {
     armordunes: layArmordunes, armorruins: layArmorruins, armorjungle: layArmorjungle,
     oldtown: layOldtown, armorairbase: layArmorairbase, campus: layCampus, skyport: laySkyport, armorsolar: layArmorsolar,
     hospital: layHospital, museum: layMuseum, railway: layRailway, shipyard: layShipyard, farmland: layFarmland,
-    resort: layResort, stadium: layStadium, armorvalley: layArmorvalley, armornaval: layArmornaval
+    resort: layResort, stadium: layStadium, armorvalley: layArmorvalley, armornaval: layArmornaval,
+    skycarrier: laySkycarrier, amusepark: layAmusepark
   }[meta.id] || layTrain;
   theme(B, S, B.rng);
   // 第 22 批：主题建筑之后，按固定网格补建带门 / 窗 / 屋顶的正规建筑与前院（自动避开已有建筑、出生走廊、停机坪）
-  const districtPlaced = opt.noDistrict ? 0 : B.addDistrict(meta.id, S);
+  // 第 141 批：天空母舰 / 星环游乐园为主题专用布局，不再叠加通用网格建筑
+  const districtPlaced = (opt.noDistrict || meta.id === 'skycarrier' || meta.id === 'amusepark') ? 0 : B.addDistrict(meta.id, S);
   // 第 13 批：统一像素材质（布局中的纯色装饰方块 → 像素贴图方块）
   const pixelized = pixelizeGroup(g);
   // 第 19 批：静态地图网格按材质 + 空间分块合批（可破坏物 destId 保留独立），大幅降低 draw call，同时保留视锥裁剪
@@ -6204,4 +6207,218 @@ function layArmorsolar(B, S, R) {
       [[-50, -2], [50, 2], [-24, 34], [24, -34]].forEach((q, i) => b.tryCrate(q[0], q[1], 2.0, 1.8, i % 2 ? 0x7a5c3a : 0x5a6470));
     }
   });
+}
+
+
+/* ============================================================
+ * 第 141 批：2 张新常规地图（标准/排位地图池）
+ *  - 天空母舰 skycarrier（88×88）：云海航母甲板 / 飞行跑道 / 舰桥 / 两条连接天桥 / 机库 / 停机坪舰载机
+ *  - 星环游乐园 amusepark（92×92）：摩天轮 / 过山车 / 旋转木马 / 鬼屋 / 碰碰车场 / 中心星环广场
+ * ============================================================ */
+function laySkycarrier(B, S, R) {
+  const steel = 0x8a97a3, steelD = 0x58646f, deck = 0x555f68, deckD = 0x434c54, run = 0x3e464e, white = 0xd9dee1, yellow = 0xe6bf46, red = 0xc44a3a, iron = 0x343c44;
+  // 整块飞行甲板铺装（略高于地面，避免共面）
+  B.addBox(0, 0, S * 0.92, S * 0.92, 0.06, deck, { kind: 'floor', noCollide: true });
+  // 甲板边缘黄黑警戒带
+  for (let i = 0; i < 18; i++) {
+    const z = -37.4 + i * 4.4, c = i % 2 ? yellow : 0x272c31;
+    B.addBox(-39.6, z, 1.6, 2.2, 0.03, c, { kind: 'floor', noCollide: true, y: 0.06 });
+    B.addBox(39.6, z, 1.6, 2.2, 0.03, c, { kind: 'floor', noCollide: true, y: 0.06 });
+  }
+  // 纵向飞行跑道 + 中心虚线 + 两端斑马线 + 跑道边灯
+  B.addBox(-3, 0, 17, 72, 0.08, run, { kind: 'floor', noCollide: true });
+  for (let z = -32; z <= 32; z += 8) B.addBox(-3, z, 0.62, 3.6, 0.03, white, { kind: 'floor', noCollide: true, y: 0.085 });
+  for (let i = 0; i < 6; i++) {
+    B.addBox(-11 + i * 3.1, -34.6, 1.4, 2.8, 0.03, white, { kind: 'floor', noCollide: true, y: 0.085 });
+    B.addBox(-11 + i * 3.1, 34.6, 1.4, 2.8, 0.03, white, { kind: 'floor', noCollide: true, y: 0.085 });
+  }
+  for (let z = -30; z <= 30; z += 10) for (const x of [-12.3, 6.3]) {
+    const l = new THREE.Mesh(UNIT_SPH, mat(0xffd66a, { emissive: 0xffb43a, ei: 0.9 })); l.scale.setScalar(0.32); l.position.set(x, 0.42, z); B.group.add(l);
+  }
+  // 东侧舰桥主塔：主楼 + 上层指挥室 + 发光舷窗带 + 桅杆雷达 + 红色航标灯
+  if (B.rectFree(24.5, -8, 11, 20, 1.5)) {
+    B.addBuilding({ x: 24.5, z: -8, w: 11, d: 20, h: 11.5, color: steel, roof: steelD, floor: 0x525d67, doors: { w: true, n: true, s: true }, winW: 2.2 });
+    B.addBox(24.5, -8, 8.4, 15, 3.2, steelD, { y: 11.5, noCollide: true });
+    B.addBox(24.5, -11.5, 6.2, 5.6, 2.4, 0x6b7884, { y: 14.7, noCollide: true });
+    B.addBox(18.92, -8, 0.14, 17.6, 1.5, 0x8fe6ff, { y: 8.2, noCollide: true, emissive: true, ei: 0.7 });
+    B.addBox(24.5, -12.6, 8.46, 0.14, 1.5, 0x8fe6ff, { y: 8.2, noCollide: true, emissive: true, ei: 0.66 });
+    B.addCyl(24.5, -8, 0.16, 7.4, steelD, { kind: 'pillar', y: 17.1, noCollide: true });
+    const dish = new THREE.Mesh(UNIT_CYL, mat(0xcdd6dc, { emissive: 0x8fa8ba, ei: 0.2 })); dish.scale.set(3.4, 0.18, 1.25); dish.position.set(24.5, 22.6, -8); dish.rotation.x = 0.38; B.group.add(dish);
+    const bc = new THREE.Mesh(UNIT_SPH, mat(0xff5a4a, { emissive: 0xff4030, ei: 0.95 })); bc.scale.setScalar(0.36); bc.position.set(24.5, 24.9, -8); B.group.add(bc);
+  }
+  // 两条连接天桥：从舰桥南北两端通向两座悬空警戒平台（含栏杆、支撑柱、发光观察窗）
+  for (const sgn of [-1, 1]) {
+    const pz = sgn < 0 ? -28 : 12, bz = (sgn < 0 ? -18 : 2) + sgn * 4.6;
+    B.addBox(24.5, bz, 2.6, 9.0, 0.42, steelD, { y: 5.6, noCollide: true });
+    B.addBox(23.1, bz, 0.14, 9.0, 0.55, steel, { y: 6.02, noCollide: true });
+    B.addBox(25.9, bz, 0.14, 9.0, 0.55, steel, { y: 6.02, noCollide: true });
+    B.addBox(24.5, pz, 6.2, 6.2, 0.45, steelD, { y: 5.4, noCollide: true });
+    B.addCyl(24.5, pz, 0.55, 5.4, steel, { kind: 'pillar' });
+    B.addBox(24.5, pz, 0.16, 6.2, 0.5, steel, { y: 5.85, noCollide: true });
+    B.addBox(21.4, pz, 0.16, 6.2, 0.7, steel, { y: 5.85, noCollide: true });
+    B.addBox(27.6, pz, 0.16, 6.2, 0.7, steel, { y: 5.85, noCollide: true });
+    B.addBox(24.5, pz - 3.1, 6.2, 0.16, 0.7, steel, { y: 5.85, noCollide: true });
+    B.addBox(24.5, pz + 3.1, 6.2, 0.16, 0.7, steel, { y: 5.85, noCollide: true });
+    const gl = new THREE.Mesh(UNIT_BOX, mat(0x8fe6ff, { emissive: 0x5fd8ff, ei: 0.6 })); gl.scale.set(2.2, 0.5, 0.18); gl.position.set(24.5, 7.3, pz - sgn * 3.15); B.group.add(gl);
+  }
+  // 西侧机库（大门朝东，面向甲板）+ 屋顶天窗
+  if (B.rectFree(-25, 18, 18, 13, 1.5)) {
+    B.addBuilding({ x: -25, z: 18, w: 18, d: 13, h: 7.2, color: 0x82909c, roof: steelD, floor: 0x555f68, doors: { e: true, n: true }, winW: 2.4 });
+    B.addBox(-25, 18, 14, 0.95, 0.2, 0x9fe6ff, { y: 7.26, noCollide: true, emissive: true, ei: 0.5 });
+    B.addBox(-16.5, 18, 0.22, 9.0, 5.6, iron, { y: 0.4, noCollide: true });
+    B.addBox(-16.38, 18, 0.16, 7.6, 0.5, yellow, { y: 5.5, noCollide: true });
+  }
+  // 停机坪 + 停放的舰载机 / 舰载直升机（装饰实体带碰撞）
+  const pad = (x, z) => {
+    B.addCyl(x, z, 4.7, 0.03, yellow, { kind: 'floor', noCollide: true, y: 0.085 });
+    B.addCyl(x, z, 4.2, 0.035, run, { kind: 'floor', noCollide: true, y: 0.088 });
+    B.addBox(x - 1.1, z, 0.5, 2.6, 0.03, white, { kind: 'floor', noCollide: true, y: 0.1 });
+    B.addBox(x + 1.1, z, 0.5, 2.6, 0.03, white, { kind: 'floor', noCollide: true, y: 0.1 });
+    B.addBox(x, z, 2.7, 0.5, 0.03, white, { kind: 'floor', noCollide: true, y: 0.1 });
+  };
+  const parkedJet = (x, z, col) => {
+    B.addBox(x, z, 1.7, 7.2, 1.25, col, { kind: 'solid' });
+    B.addBox(x, z - 4.1, 1.1, 1.6, 0.72, col, { kind: 'solid' });
+    B.addBox(x, z + 0.7, 7.4, 1.5, 0.28, col, { y: 0.72, noCollide: true });
+    B.addBox(x, z + 3.1, 2.9, 0.8, 0.22, col, { y: 0.95, noCollide: true });
+    B.addBox(x, z + 3.45, 0.22, 1.1, 1.7, col, { y: 1.2, noCollide: true });
+    B.addBox(x, z - 3.3, 1.0, 1.4, 0.32, 0x2c3a44, { y: 1.25, noCollide: true });
+    const ck = new THREE.Mesh(UNIT_BOX, mat(0x66d8ff, { emissive: 0x4fc8ff, ei: 0.65 })); ck.scale.set(0.95, 0.3, 1.3); ck.position.set(x, 1.86, z - 2.4); B.group.add(ck);
+    B.addCyl(x, z + 2.0, 0.62, 0.55, iron, { kind: 'pillar' });
+  };
+  const parkedHeli = (x, z, col) => {
+    B.addBox(x, z, 2.2, 4.8, 1.5, col, { kind: 'solid' });
+    B.addBox(x, z + 3.4, 0.65, 2.8, 0.65, col, { y: 0.75, noCollide: true });
+    B.addBox(x, z + 4.9, 0.25, 1.2, 1.3, col, { y: 0.85, noCollide: true });
+    const rotor = new THREE.Mesh(UNIT_BOX, mat(0x2a3036)); rotor.scale.set(9.4, 0.16, 0.5); rotor.position.set(x, 2.66, z); rotor.rotation.y = 0.5; B.group.add(rotor);
+    B.addCyl(x, z, 0.22, 1.1, iron, { y: 1.5, kind: 'pillar', noCollide: true });
+    B.addBox(x - 1.25, z, 0.3, 3.4, 0.22, iron, { y: 0.18, noCollide: true });
+    B.addBox(x + 1.25, z, 0.3, 3.4, 0.22, iron, { y: 0.18, noCollide: true });
+    const ck = new THREE.Mesh(UNIT_BOX, mat(0x66d8ff, { emissive: 0x4fc8ff, ei: 0.6 })); ck.scale.set(1.5, 0.5, 0.4); ck.position.set(x, 1.5, z - 1.75); B.group.add(ck);
+  };
+  pad(-25, -25); parkedJet(-25, -25, 0x7f93a4);
+  pad(13, -31); parkedJet(13, -31, 0x8d6a5a);
+  pad(-25, 33); parkedHeli(-25, 33, 0x4f6a52);
+  pad(14, 28); parkedHeli(14, 28, 0x6a5e50);
+  // 舰载机偏流板（跑道南端）
+  B.addBox(-3, 37, 15, 0.9, 3.2, steelD, { kind: 'solid' });
+  B.addBox(-3, 37, 13, 0.16, 0.5, yellow, { y: 3.2, noCollide: true });
+  // 甲板掩体：沙袋 / 弹药箱 / 油桶 / 拦阻索装饰
+  [[-13.5, -12, 4.6, true], [12, 8, 4.6, false], [-13, 8, 4.4, false], [9.5, 22, 4.6, true], [-10, -30, 4.6, false], [8, -10, 4.4, true]].forEach(b => B.trySandbag(b[0], b[1], b[2], 1.15, b[3]));
+  [[-19, -6, 2.2, 1.7, yellow], [-17, 8, 2.0, 1.6, red], [16, 13, 2.2, 1.7, 0x566472], [8.5, -21, 2.3, 1.8, yellow], [-33, 8, 2.0, 1.6, red], [-8, 24, 2.2, 1.8, 0x566472]].forEach(c => B.tryCrate(c[0], c[1], c[2], c[3], c[4]));
+  [[-34, 11], [-17.5, 26], [19, 35], [-36, -13], [30, 34], [19, -22]].forEach((q, i) => B.tryCyl(q[0], q[1], 0.52, 1.15, i % 2 ? red : 0x4a5a66));
+  for (let z = -16; z <= 16; z += 16) { B.addBox(-3, z, 0.22, 17.5, 0.03, 0x2c3238, { kind: 'floor', noCollide: true, y: 0.09 }); }
+}
+
+function layAmusepark(B, S, R) {
+  const pave = 0x9a8f7e, plaza = 0x6d6a7a, rose = 0xd85a6a, pink = 0xe86a9a, cyan = 0x35c6d6, gold = 0xf0c04a, purple = 0x5a3a6a, cream = 0xf0e0c0, red = 0xc84a3a, green = 0x4a8a4a, iron = 0x3a4048, blue = 0x3a6a9a;
+  // 地面：中心广场 + 十字主路
+  B.addBox(0, 4, 26, 30, 0.07, plaza, { kind: 'floor', noCollide: true });
+  B.addBox(0, 4, 74, 5.6, 0.06, pave, { kind: 'floor', noCollide: true });
+  B.addBox(0, 0, 5.6, 78, 0.06, pave, { kind: 'floor', noCollide: true });
+  // 中心「星环」地标（发光同心圆环，地面装饰）
+  const ringFloor = (ro, ri, col, ei) => { const m = new THREE.Mesh(new THREE.RingGeometry(ri, ro, 44), mat(col, ei ? { emissive: col, ei } : {})); m.rotation.x = -Math.PI / 2; m.position.set(0, 0.115, 4); B.group.add(m); };
+  ringFloor(9.4, 8.4, gold, 0.22); ringFloor(7.8, 6.8, pink, 0.18); ringFloor(5.4, 4.8, cyan, 0.4); ringFloor(2.4, 1.9, gold, 0.25);
+  // 摩天轮「星环之眼」（北侧，高 28m 地标；带碰撞的 A 字支架）
+  const fx = 0, fz = -28, R1 = 12.4, hy = 15.8;
+  const wheelRing = new THREE.Mesh(new THREE.TorusGeometry(R1, 0.55, 8, 44), mat(cyan, { emissive: cyan, ei: 0.4 })); wheelRing.position.set(fx, hy, fz); B.group.add(wheelRing);
+  const wheelRing2 = new THREE.Mesh(new THREE.TorusGeometry(R1 * 0.6, 0.28, 6, 36), mat(pink, { emissive: pink, ei: 0.32 })); wheelRing2.position.set(fx, hy, fz + 0.26); B.group.add(wheelRing2);
+  const hub = new THREE.Mesh(UNIT_CYL, mat(cream)); hub.scale.set(2.5, 1.8, 2.5); hub.rotation.x = Math.PI / 2; hub.position.set(fx, hy, fz); B.group.add(hub);
+  const showHub = new THREE.Mesh(UNIT_CYL, mat(gold, { emissive: gold, ei: 0.45 })); showHub.scale.set(1.4, 2.0, 1.4); showHub.rotation.x = Math.PI / 2; showHub.position.set(fx, hy, fz); B.group.add(showHub);
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * TAU;
+    const spoke = new THREE.Mesh(UNIT_BOX, mat(0xd9dee1)); spoke.scale.set(R1, 0.18, 0.18); spoke.position.set(fx + Math.cos(a) * R1 / 2, hy + Math.sin(a) * R1 / 2, fz - 0.18); spoke.rotation.z = a; B.group.add(spoke);
+    const gc = [gold, rose, cyan, pink][i % 4];
+    const gond = new THREE.Mesh(UNIT_BOX, mat(gc, { emissive: gc, ei: 0.22 })); gond.scale.set(2.0, 1.7, 1.9); gond.position.set(fx + Math.cos(a) * (R1 + 1.05), hy + Math.sin(a) * (R1 + 1.05) - 0.35, fz); B.group.add(gond);
+    const hanger = new THREE.Mesh(UNIT_BOX, mat(iron)); hanger.scale.set(0.14, 1.05, 0.14); hanger.position.set(fx + Math.cos(a) * (R1 + 1.05), hy + Math.sin(a) * (R1 + 0.4), fz); B.group.add(hanger);
+  }
+  for (const sx of [-6.8, 6.8]) {
+    B.addCyl(fx + sx, fz, 0.45, hy, iron, { kind: 'pillar' });
+    const legLen = Math.hypot(6.8, hy), legA = Math.atan2(hy, 6.8);
+    const leg = new THREE.Mesh(UNIT_BOX, mat(0x8a97a3)); leg.scale.set(legLen, 0.34, 0.42); leg.position.set(fx + sx / 2, hy / 2, fz - 0.55); leg.rotation.z = sx < 0 ? legA : Math.PI - legA; B.group.add(leg);
+  }
+  B.addBox(fx, fz - 0.9, 14.6, 0.5, 0.5, 0x8a97a3, { y: 4.2, noCollide: true });
+  B.addBox(fx, fz + 5.0, 11.5, 2.4, 0.25, cyan, { y: 3.0, noCollide: true, emissive: true, ei: 0.35 });   // 入口雨棚
+  // 过山车「星环飞车」：西侧环形起伏轨道 + 双色轨道 + 枕木 + 支撑柱
+  const cx = -22, cz = -12, rx = 4.8, rz = 19.4, N = 40;
+  for (let i = 0; i < N; i++) {
+    const t = i / N * TAU, t2 = (i + 1) / N * TAU;
+    const x1 = cx + Math.cos(t) * rx, z1 = cz + Math.sin(t) * rz, y1 = 5.6 + 3.0 * Math.sin(t * 2);
+    const x2 = cx + Math.cos(t2) * rx, z2 = cz + Math.sin(t2) * rz, y2 = 5.6 + 3.0 * Math.sin(t2 * 2);
+    const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2, my = (y1 + y2) / 2;
+    const len = Math.hypot(x2 - x1, z2 - z1), ang = Math.atan2(z2 - z1, x2 - x1);
+    const seg = new THREE.Mesh(UNIT_BOX, mat(i % 2 ? red : gold, { emissive: i % 2 ? 0x4a1810 : 0x4a3a10, ei: 0.16 })); seg.scale.set(len + 0.3, 0.3, 0.95); seg.position.set(mx, my, mz); seg.rotation.y = -ang; B.group.add(seg);
+    const tie = new THREE.Mesh(UNIT_BOX, mat(cream)); tie.scale.set(0.35, 0.14, 1.5); tie.position.set(mx, my - 0.1, mz); tie.rotation.y = -ang; B.group.add(tie);
+    if (i % 5 === 0) B.addCyl(x1, z1, 0.18, y1 - 0.2, iron, { kind: 'pillar' });
+  }
+  // 过山车列车（轨道上 3 节车厢，纯装饰）
+  for (let k = 0; k < 3; k++) {
+    const t = 0.6 + k * 0.105, xx = cx + Math.cos(t) * rx, zz = cz + Math.sin(t) * rz, yy = 5.6 + 3.0 * Math.sin(t * 2) + 0.45;
+    const car = new THREE.Mesh(UNIT_BOX, mat([gold, red, cyan][k], { emissive: [gold, red, cyan][k], ei: 0.22 })); car.scale.set(1.3, 0.85, 1.1); car.position.set(xx, yy, zz); car.rotation.y = -(t + Math.PI / 2); B.group.add(car);
+  }
+  // 鬼屋（东北）：深紫主楼 + 双尖塔 + 发光窗与招牌
+  if (B.rectFree(23, -12, 13, 12, 1.5)) {
+    B.addBuilding({ x: 23, z: -12, w: 13, d: 12, h: 7.2, color: purple, roof: 0x2a2038, floor: 0x4a4258, doors: { s: true, w: true }, winW: 2.2 });
+    [[17.4, -17.4], [28.6, -17.4]].forEach((p, i) => {
+      B.addCyl(p[0], p[1], 1.05, 9.6 + i * 0.8, 0x4a2e5a, { kind: 'pillar' });
+      const cone = new THREE.Mesh(UNIT_CONE, mat(0x2a2038)); cone.scale.set(3.0, 2.2, 3.0); cone.position.set(p[0], 10.4 + i * 0.8, p[1]); B.group.add(cone);
+    });
+    B.addBox(23, -5.94, 4.0, 0.14, 1.4, pink, { y: 3.3, noCollide: true, emissive: true, ei: 0.6 });
+    B.addBox(16.44, -12, 0.14, 4.4, 1.4, cyan, { y: 3.3, noCollide: true, emissive: true, ei: 0.55 });
+    B.addBox(23, -5.9, 6.4, 0.2, 1.0, 0x2a2038, { y: 5.6, noCollide: true });
+    const sign = new THREE.Mesh(UNIT_BOX, mat(rose, { emissive: rose, ei: 0.55 })); sign.scale.set(4.6, 0.55, 0.18); sign.position.set(23, 5.75, -5.86); B.group.add(sign);
+  }
+  // 旋转木马（东南）：圆台 + 中心柱 + 锥顶 + 金环 + 木马与立杆
+  const mx0 = 17, mz0 = 28;
+  B.addCyl(mx0, mz0, 6.1, 0.18, cream, { kind: 'floor', noCollide: true, y: 0.05 });
+  B.addCyl(mx0, mz0, 5.0, 0.05, pink, { kind: 'floor', noCollide: true, y: 0.23 });
+  B.addCyl(mx0, mz0, 0.55, 3.6, cream, { kind: 'pillar' });
+  B.addCyl(mx0, mz0, 6.9, 0.28, gold, { kind: 'floor', noCollide: true, y: 3.55 });
+  const topCone = new THREE.Mesh(UNIT_CONE, mat(pink, { emissive: pink, ei: 0.16 })); topCone.scale.set(14.0, 2.8, 14.0); topCone.position.set(mx0, 5.2, mz0); B.group.add(topCone);
+  const topBall = new THREE.Mesh(UNIT_SPH, mat(gold, { emissive: gold, ei: 0.5 })); topBall.scale.setScalar(0.9); topBall.position.set(mx0, 7.0, mz0); B.group.add(topBall);
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * TAU, hx = mx0 + Math.cos(a) * 4.2, hz = mz0 + Math.sin(a) * 4.2, hc = [gold, cyan, pink, cream][i % 4];
+    const pole = new THREE.Mesh(UNIT_CYL, mat(gold, { emissive: gold, ei: 0.25 })); pole.scale.set(0.1, 2.6, 0.1); pole.position.set(hx, 1.55, hz); B.group.add(pole);
+    const horse = new THREE.Mesh(UNIT_BOX, mat(hc, { emissive: hc, ei: 0.14 })); horse.scale.set(1.5, 0.8, 0.55); horse.position.set(hx, 1.55 + (i % 2 ? 0.25 : -0.2), hz); horse.rotation.y = -a; B.group.add(horse);
+    const head = new THREE.Mesh(UNIT_BOX, mat(hc)); head.scale.set(0.4, 0.65, 0.42); head.position.set(hx + Math.cos(a) * 0.65, 2.15 + (i % 2 ? 0.25 : -0.2), hz + Math.sin(a) * 0.65); B.group.add(head);
+  }
+  // 碰碰车场（西南）：蓝色地台 + 带缺口的红白围栏 + 6 辆碰碰车 + 轮胎堆
+  const bx = -22, bz = 17;
+  B.addBox(bx, bz, 14.5, 10.5, 0.08, blue, { kind: 'floor', noCollide: true });
+  for (const zz of [11.8, 22.2]) for (const sx of [-1, 1]) B.addBox(bx + sx * 3.7, zz, 7.1, 0.36, 0.85, sx > 0 ? cream : red, { kind: 'crate' });
+  for (const xx of [bx - 7.25, bx + 7.25]) for (const sz of [-1, 1]) B.addBox(xx, bz + sz * 2.75, 0.36, 5.9, 0.85, sz > 0 ? red : cream, { kind: 'crate' });
+  [[-25.5, 14.5, gold], [-21.4, 14.2, pink], [-18.2, 16.0, cyan], [-25.0, 19.4, red], [-20.6, 20.2, green], [-17.4, 19.0, gold]].forEach((c, i) => {
+    const car = new THREE.Mesh(UNIT_BOX, mat(c[2], { emissive: c[2], ei: 0.16 })); car.scale.set(2.1, 0.75, 1.35); car.position.set(c[0], 0.68, c[1]); car.rotation.y = i * 0.55; B.group.add(car);
+    const seat = new THREE.Mesh(UNIT_BOX, mat(0x2a2e34)); seat.scale.set(1.1, 0.5, 0.8); seat.position.set(c[0], 1.25, c[1]); seat.rotation.y = i * 0.55; B.group.add(seat);
+    const ant = new THREE.Mesh(UNIT_CYL, mat(iron)); ant.scale.set(0.08, 1.6, 0.08); ant.position.set(c[0] + 0.6, 1.5, c[1] + 0.3); B.group.add(ant);
+    const tip = new THREE.Mesh(UNIT_SPH, mat(gold, { emissive: gold, ei: 0.7 })); tip.scale.setScalar(0.22); tip.position.set(c[0] + 0.6, 2.35, c[1] + 0.3); B.group.add(tip);
+  });
+  [[bx - 6.4, bz - 4.2], [bx + 6.4, bz + 4.2], [bx + 6.2, bz - 4.1]].forEach((p, i) => B.tryCyl(p[0], p[1], 0.52, 0.8, i % 2 ? 0x2a2e34 : red));
+  // 南入口「星环门」：双柱 + 发光圆环 + 横梁
+  [[-4.2, 37], [4.2, 37]].forEach(p => B.addCyl(p[0], p[1], 0.5, 5.2, purple, { kind: 'pillar' }));
+  B.addBox(0, 37, 10.4, 0.8, 0.8, cyan, { y: 5.2, noCollide: true, emissive: true, ei: 0.35 });
+  const gateRing = new THREE.Mesh(new THREE.TorusGeometry(2.7, 0.34, 8, 30), mat(gold, { emissive: gold, ei: 0.45 })); gateRing.position.set(0, 7.6, 37); B.group.add(gateRing);
+  // 售票亭 / 小吃摊（南侧两座 · 带条纹遮阳篷）
+  for (const sx of [-10.5, 10.5]) {
+    if (!B.rectFree(sx, 34, 4.6, 3.4, 1.2)) continue;
+    B.addBuilding({ x: sx, z: 34, w: 4.6, d: 3.4, h: 2.9, color: cream, roof: sx < 0 ? red : cyan, floor: 0x7a7068, doors: { n: true }, winW: 1.8 });
+    for (let k = 0; k < 3; k++) B.addBox(sx - 2.0 + k * 2.0, 31.9, 2.0, 1.8, 0.14, k % 2 ? cream : (sx < 0 ? red : cyan), { y: 3.0, noCollide: true });
+  }
+  // 中央广场周边：路灯 / 长椅 / 沙袋 / 气球摊 / 木箱与彩树
+  const lamp = (x, z, c) => {
+    if (!B.rectFree(x, z, 0.8, 0.8, 0.3)) return;
+    B.addCyl(x, z, 0.13, 3.8, iron, { kind: 'pillar' });
+    const l = new THREE.Mesh(UNIT_SPH, mat(c, { emissive: c, ei: 0.85 })); l.scale.setScalar(0.48); l.position.set(x, 4.05, z); B.group.add(l);
+  };
+  [[-9.5, -9], [9.5, -9], [-9.5, 17], [9.5, 17], [-20, 4], [20, 4], [0, 20], [0, -11]].forEach((p, i) => lamp(p[0], p[1], i % 3 === 0 ? gold : (i % 3 === 1 ? pink : cyan)));
+  [[-7.6, 8.0, 0, 0], [7.6, 8.0, 0, 0], [-7.6, 0.0, 0, 0], [7.6, 0.0, 0, 0]].forEach(p => { B.addBox(p[0], p[1], 3.0, 0.8, 0.45, 0x7a5c3a, { kind: 'crate' }); B.addBox(p[0], p[1] - 0.38, 3.0, 0.16, 0.7, 0x7a5c3a, { y: 0.45, noCollide: true }); });
+  [[-11.5, 5.2, 4.4, true], [11.5, 2.6, 4.4, true], [-5, -12, 4.8, false], [5, 12, 4.6, false], [-14, 26, 4.4, true], [26, 18, 4.4, false], [-14, -24, 4.4, false], [14, 4, 4.2, true]].forEach(b => B.trySandbag(b[0], b[1], b[2], 1.15, b[3]));
+  [[-15, 4, 2.0, 1.7, red], [15, 12, 2.0, 1.6, cyan], [5, -14, 2.2, 1.7, gold], [-6, 24, 2.0, 1.6, pink], [30, 2, 2.0, 1.7, 0x7a5c3a], [-30, -2, 2.1, 1.7, 0x7a5c3a], [12, -20, 2.0, 1.6, purple], [-11, 30, 1.9, 1.5, blue]].forEach(c => B.tryCrate(c[0], c[1], c[2], c[3], c[4]));
+  // 气球架（彩球串，纯装饰）
+  [[-13, 31.5], [13, 31.5], [6, 21], [-6, 21]].forEach((p, i) => {
+    if (!B.rectFree(p[0], p[1], 0.6, 0.6, 0.2)) return;
+    B.addCyl(p[0], p[1], 0.06, 2.5, iron, { kind: 'pillar', noCollide: true });
+    [[0, 0.0, pink], [0.45, -0.3, cyan], [-0.4, -0.25, gold]].forEach((b, k) => { const s = new THREE.Mesh(UNIT_SPH, mat(b[2], { emissive: b[2], ei: 0.35 })); s.scale.setScalar(0.52); s.position.set(p[0] + b[0], 2.9 + k * 0.35, p[1] + b[1]); B.group.add(s); });
+  });
+  [[-35, -34], [35, -34], [-35, 34], [35, 34], [-10, -12], [10, -24], [-33, 6], [33, -6]].forEach(p => B.tryTree(p[0], p[1], 3.4, 1.5, 0x4f8a42));
 }
