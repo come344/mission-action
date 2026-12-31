@@ -1690,8 +1690,8 @@ const Game = G.Game = {
   },
   /* ============================ 配置 / 名单 ============================ */
   // 第 82 批：装甲模式总人数 30 → 16（蓝隼 6 人含玩家 / 赤焰 5 / 沙暴 5，按 200×200 装甲图精简，交火更集中）
-  allyCount() { const m = this.cfg.mode; return (m === 'ffa' || m === 'gg') ? 0 : (m === 'surv' ? 1 : (m === 'war' ? 7 : (m === 'armor' ? 5 : 3))); },   // 第 59 批：生存模式配 1 名智能 AI 队友
-  foeCount() { const m = this.cfg.mode; return (m === 'ffa' || m === 'gg') ? 7 : (m === 'surv' ? 0 : (m === 'war' ? 8 : (m === 'armor' ? 5 : 4))); },
+  allyCount() { const m = this.cfg.mode; return (m === 'ffa' || m === 'gg') ? 0 : (m === 'surv' ? 1 : (m === 'infect' ? 7 : (m === 'war' ? 7 : (m === 'armor' ? 5 : 3)))); },   // 第 59 批：生存模式配 1 名智能 AI 队友；第 154 批：守卫战 3 名 AI 队友 / 感染模式 7 名人类队友
+  foeCount() { const m = this.cfg.mode; return (m === 'ffa' || m === 'gg') ? 7 : ((m === 'surv' || m === 'guard') ? 0 : (m === 'infect' ? 2 : (m === 'war' ? 8 : (m === 'armor' ? 5 : 4)))); },
   /* 第 25 批：军备竞赛统一规则 —— 固定瞄具（狙击枪用高倍镜，其余机瞄），不再随机配镜 */
   ggOptic(id) { const w = WMAP[id]; return (w && !w.melee && w.zoom > 2) ? 'sniper' : 'iron'; },
   makeProfile(isAlly) {
@@ -1754,7 +1754,7 @@ const Game = G.Game = {
     const nA = this.allyCount(), nB = this.foeCount();
     const allies = [], foes = [];
     for (let i = 0; i < nA; i++) { const p = this.makeProfile(cfg.mode === 'surv'); if (cfg.mode === 'sniper') p.weapon = choice(MODE_WEAPON.sniper); if (cfg.mode === 'gg') p.weapon = MODE_WEAPON.gg[0]; if (cfg.mode === 'melee') p.weapon = choice(MODE_WEAPON.melee); if (cfg.mode === 'pistol') p.weapon = choice(MODE_WEAPON.pistol); if (cfg.mode === 'shotgun') p.weapon = choice(MODE_WEAPON.shotgun); allies.push(p); }
-    for (let i = 0; i < nB; i++) { const p = this.makeProfile(); if (cfg.mode === 'melee') p.weapon = choice(MODE_WEAPON.melee); if (cfg.mode === 'pistol') p.weapon = choice(MODE_WEAPON.pistol); if (cfg.mode === 'shotgun') p.weapon = choice(MODE_WEAPON.shotgun); foes.push(p); }
+    for (let i = 0; i < nB; i++) { const p = this.makeProfile(); if (cfg.mode === 'melee') p.weapon = choice(MODE_WEAPON.melee); if (cfg.mode === 'pistol') p.weapon = choice(MODE_WEAPON.pistol); if (cfg.mode === 'shotgun') p.weapon = choice(MODE_WEAPON.shotgun); if (cfg.mode === 'infect') p.weapon = 'knife'; foes.push(p); }
     const third = [];
     if (cfg.mode === 'war') for (let i = 0; i < 8; i++) third.push(this.makeProfile());
     if (cfg.mode === 'armor') for (let i = 0; i < 5; i++) third.push(this.makeProfile());   // 第 82 批：沙暴 5 人（三方 16 人）
@@ -1861,6 +1861,7 @@ const Game = G.Game = {
       this.map = null;
     }
     while (this.fxGroup.children.length) this.fxGroup.remove(this.fxGroup.children[0]);
+    this.guardBaseView = null;   // 第 154 批：守卫战基地核心视觉随战斗清理
     while (this.wzGroup.children.length) this.wzGroup.remove(this.wzGroup.children[0]);
     FX.reset();
     if (this.viewRoot) { try { if (G.disposeViewmodel) G.disposeViewmodel(this.viewRoot); } catch (e) { } _free(this.viewRoot); this.camera.remove(this.viewRoot); this.viewRoot = null; }
@@ -1961,8 +1962,16 @@ const Game = G.Game = {
       round: 1, winsA: 0, winsB: 0, roundPhase: 'live', bomb: null, roundEndT: 0, roundTime: 0, roundWinner: 0, roundReason: '',
       wave: 0, waveBots: [], phase: 'inter', interT: 2.6, pending: 0, spawnT: 0, plantSite: 0, defuseProg: 0, defuser: null, survLives: 5, allyLives: 5, survTotal: (mode === 'surv' ? rndInt(6, 10) : 0),
       kothIdx: 0, kothT: 30, kothOwner: 0, kothProg: [0, 0], kothTick: 0,
-      warScores: [0, 0, 0], warSpawns: null, warWanted: -1, warZoneTick: 0
+      warScores: [0, 0, 0], warSpawns: null, warWanted: -1, warZoneTick: 0, guard: null, infect: null
     };
+    // 第 154 批：PVE 合作守卫战 / 感染模式 模式状态
+    if (mode === 'guard') {
+      const b0 = (map.nav && map.nav.nearestOpen) ? map.nav.nearestOpen(0, 0, 6) : { x: 0, z: 0 };
+      this.ms.guard = { wave: 0, phase: 'inter', interT: 3.2, pending: 0, spawnT: 0, waveBots: [], bosses: [], total: 15, baseHp: 1000, baseMax: 1000, baseX: b0.x, baseZ: b0.z };
+    } else if (mode === 'infect') {
+      const d0 = (map.nav && map.nav.nearestOpen) ? map.nav.nearestOpen(0, 0, 5) : { x: 0, z: 0 };
+      this.ms.infect = { defX: d0.x, defZ: d0.z, converted: 0, startHumans: 8, startInfect: 2 };
+    }
     if (mode === 'roulette') this.initRoulette(); else this.roulette = null;   // 第 104 批：轮盘大乱斗
     if (this.cfg.training) this.ms.timeLeft = 99999;   // 第 133 批：训练场不计时结束
     // 大战场：三方出生点（蓝=spawns.a / 红=spawns.b / 黄=围绕据点外围生成）
@@ -2120,6 +2129,14 @@ const Game = G.Game = {
       // 第 59 批：生存模式 —— 1 名智能 AI 队友（随机角色 / 随机枪皮肤，可用技能、连杀与投掷物）
       roster.allies.forEach((prof) => { const b = mk(prof, 0, DIFFS[clamp(diffIdx + 1, 0, 3)]); b.isSurvAlly = true; this.survAlly = b; });
     }
+    else if (mode === 'guard') {
+      // 第 154 批：PVE 合作守卫战 —— 3 名智能 AI 队友与玩家并肩守卫基地，可用技能 / 连杀
+      roster.allies.forEach((prof) => { const b = mk(prof, 0, DIFFS[clamp(diffIdx + (Math.random() < 0.5 ? 0 : 1), 0, 3)]); b.isGuardAlly = true; });
+    } else if (mode === 'infect') {
+      // 第 154 批：感染模式 —— 玩家 + 7 名人类队友持枪防守，2 名感染者持近战武器扩散
+      roster.allies.forEach((prof) => { const b = mk(prof, 0, DIFFS[clamp(diffIdx, 0, 3)]); b.isHuman = true; });
+      roster.foes.forEach((prof) => { const b = mk(prof, 1, diff); b._infect = true; b._infectSpeed = 1.26; b.setWeapon('knife', [], 'iron'); b.maxHp = 130; b.hp = 130; b.perks = []; b.botSkills = null; b.nadeSkill = false; b.tacSkill = false; b.botStreaks.length = 0; });
+    }
     else if (this.ffa) {
       // 个人战：散布在各出生点
       const pool = map.spawns.a.concat(map.spawns.b).slice();
@@ -2141,6 +2158,42 @@ const Game = G.Game = {
       if (this.survAlly) { this.survAlly.respawnAt(sp2.x, sp2.z, dirToYaw(-sp.x, -sp.z)); this.survAlly.spawnProtect = 3; }
       this.ms.phase = 'inter'; this.ms.interT = 3.2;
       G.UI.banner('生存模式 · 坚守阵地', '❤ 玩家复活 5 次 · 队友复活 5 次 · 每波肃清后投放武器与补给箱');
+    } else if (mode === 'guard') {
+      // 第 154 批：PVE 合作守卫战 —— 基地中央布防，3 名 AI 队友环绕基地出生
+      const gd = this.ms.guard;
+      player.respawnFull(gd.baseX + 2.2, gd.baseZ + 2.0, dirToYaw(-gd.baseX, -gd.baseZ));
+      let ai = 0;
+      for (const a of this.actors) {
+        if (a.isPlayer) continue;
+        const ang = 2.4 + (ai++) * 2.05, rr = 3.6 + (ai % 2) * 0.8;
+        a.respawnAt(gd.baseX + Math.cos(ang) * rr, gd.baseZ + Math.sin(ang) * rr, dirToYaw(gd.baseX - a.pos.x, gd.baseZ - a.pos.z));
+        a.spawnProtect = 3;
+      }
+      this.buildGuardBaseView();
+      this.spawnGuardVehicle('jeep', gd.baseX + 6.5, gd.baseZ + 4.5, dirToYaw(-gd.baseX, -gd.baseZ), 0, false);
+      this.spawnGuardVehicle('tank', gd.baseX - 7.5, gd.baseZ + 5.5, dirToYaw(gd.baseX, -gd.baseZ), 0, false);
+      G.UI.banner('PVE 合作守卫战', '与 3 名 AI 队友守卫基地 · 抵御 15 波敌军 · 第 5 / 10 / 15 波坦克 / 直升机 Boss');
+    } else if (mode === 'infect') {
+      // 第 154 批：感染模式 —— 人类围绕防守点布防，初始感染者在远端出生并冲来
+      const inf = this.ms.infect;
+      player.respawnFull(inf.defX + rnd(-1.2, 1.2), inf.defZ + rnd(-1.2, 1.2), 0);
+      let hi = 0;
+      for (const a of this.actors) {
+        if (a.isPlayer || a.team !== 0) continue;
+        const ang = (hi++) * 1.35 + rnd(0, 0.5), rr = rnd(2.4, 4.4);
+        a.respawnAt(inf.defX + Math.cos(ang) * rr, inf.defZ + Math.sin(ang) * rr, rnd(TAU));
+        a.spawnProtect = 2.5;
+      }
+      const pool = (map.spawns.a || []).concat(map.spawns.b || []);
+      const far = (pool.length ? pool : [{ x: inf.defX + 20, z: inf.defZ + 20 }]).map(sp => ({ sp, d: dist2(sp.x, sp.z, inf.defX, inf.defZ) + rnd(0, 12) })).sort((x, y) => y.d - x.d);
+      let fi = 0;
+      for (const a of this.actors) {
+        if (a.team !== 1) continue;
+        const sp = far[Math.min(fi++, far.length - 1)].sp;
+        a.respawnAt(sp.x + rnd(-1, 1), sp.z + rnd(-1, 1), dirToYaw(inf.defX - sp.x, inf.defZ - sp.z));
+        a.spawnProtect = 1.2;
+      }
+      G.UI.banner('感染模式', '开局 2 名感染者持近战感染人类 · 人类持枪守住阵地 · 全灭感染者或人类全员感染即分胜负');
     } else if (this.ffa) {
       const pool = map.spawns.a.concat(map.spawns.b);
       const shuffled = [];
@@ -4053,6 +4106,11 @@ const Game = G.Game = {
     victim.alive = false; victim.deaths++; victim.streak = 0; victim.deadT = 0; victim.corpseT = 0;
     victim.reloading = false; victim.reloadT = 0; victim.respawnT = 0; victim.speedNow = 0; victim.vel.x = 0; victim.vel.z = 0; victim.target = null;
     victim.medT = 0; if (victim._medProp) victim._medProp.visible = false; if (victim.isPlayer) this.hideFpMed();
+    // 第 154 批：感染模式 —— 感染者用近战击杀人类后，人类 1.8 秒后转化为感染者继续扩散
+    if (this.mode === 'infect' && killer && killer !== victim && victim.team === 0 && victim.isBot && killer.team === 1 && (opts.melee || (killer.wdef && killer.wdef.melee))) {
+      victim._infectConvert = 1.8; victim._infectX = victim.pos.x; victim._infectZ = victim.pos.z;
+      if (G.UI && G.UI.toast) G.UI.toast('🧟 ' + killer.name + ' 用近战感染了 ' + victim.name + '！');
+    }
     if (victim.isPlayer) { this.pMatch.deaths++; victim.fireHeld = false; victim.adsHeld = false; victim.smartTarget = null; if (victim.mesh) victim.mesh.visible = false; this._pDeathT = this.time || 0; this._pDeathBy = killer || null; }
     // 助攻
     if (victim.hits && victim.hits.length) {
@@ -4516,6 +4574,13 @@ const Game = G.Game = {
       G.UI.setSpectate(null);
       return;
     }
+    // 第 154 批：感染模式 —— 玩家（人类）阵亡后不复活，转入观战看队友继续防守；人类全灭即判负
+    if (this.mode === 'infect') {
+      if (this.startSpectate()) return;
+      this.subState = 'deadwait'; this.playerLocked = true; this.frozenAI = false;
+      G.UI.setSpectate(null);
+      return;
+    }
     this.subState = 'respawning'; this.respawnT = 3.0; this.playerLocked = true;
     G.UI.showSpawnOv('重新部署', 3.0, 3.0);
   },
@@ -4697,6 +4762,14 @@ const Game = G.Game = {
   pickSpawn(exclude) {
     const team = (this._spawnTeam != null) ? this._spawnTeam : (exclude ? (exclude.team || 0) : 0);
     this._spawnTeam = undefined;
+    // 第 154 批：合作守卫战 —— 玩家与 AI 队友均在基地核心附近重新部署
+    if (this.mode === 'guard' && this.ms && this.ms.guard && team === 0) {
+      const gd = this.ms.guard, ang = rnd(TAU), rr = rnd(2.2, 4.6);
+      let sx = gd.baseX + Math.cos(ang) * rr, sz = gd.baseZ + Math.sin(ang) * rr;
+      const half = (this.map.size || 120) / 2 - 4; sx = clamp(sx, -half, half); sz = clamp(sz, -half, half);
+      if (G.collideStep) { const res = G.collideStep(this.map, sx, sz, 0.46, sx, sz); sx = res.x; sz = res.z; }
+      return { x: sx, z: sz };
+    }
     let pool;
     if (this.ffa || this.mode === 'surv') pool = (this.map.spawns.a || []).concat(this.map.spawns.b || []);
     else if (team === 1) pool = (this.map.spawns.b || []).slice();
@@ -4813,7 +4886,7 @@ const Game = G.Game = {
     return pick;
   },
   updateRespawns(dt) {
-    const allow = this.mode !== 'surv' && this.mode !== 'sd';
+    const allow = this.mode !== 'surv' && this.mode !== 'sd' && this.mode !== 'infect';
     for (const a of this.actors) {
       if (!a.alive) {
         a.corpseT = (a.corpseT || 0) + dt;
@@ -4841,7 +4914,7 @@ const Game = G.Game = {
           }
           continue;
         }
-        if (a.isBot && allow) {
+        if (a.isBot && allow && !a.waveMob) {
           a.respawnT = (a.respawnT || 0) + dt;
           if (a.respawnT >= 3.4 && this.subState !== 'killcam' && this.subState !== 'ended') {
             this._spawnTeam = a.team;
@@ -5362,6 +5435,179 @@ const Game = G.Game = {
     sfx(winnerTeam === 0 ? 'rank' : 'uitwo');
   },
 
+  /* ---------------- 第 154 批：PVE 合作守卫战 ---------------- */
+  buildGuardBaseView() {
+    const gd = this.ms && this.ms.guard; if (!gd || !this.fxGroup) return;
+    const grp = new THREE.Group(); grp.position.set(gd.baseX, 0, gd.baseZ);
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0x35d8ff });
+    const core = new THREE.Mesh(UNIT_BOX, coreMat); core.scale.set(1.15, 1.15, 1.15); core.position.y = 1.0; grp.add(core);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(5.2, 5.85, 44), new THREE.MeshBasicMaterial({ color: 0x35d8ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.07; grp.add(ring);
+    const beam = new THREE.Mesh(UNIT_CYL, new THREE.MeshBasicMaterial({ color: 0x7fe8ff, transparent: true, opacity: 0.16, depthWrite: false }));
+    beam.scale.set(0.32, 14, 0.32); beam.position.y = 7; grp.add(beam);
+    this.fxGroup.add(grp); this.guardBaseView = { grp, core, ring, beam };
+  },
+  spawnGuardVehicle(typeId, x, z, yaw, team, boss) {
+    const def = VMAP[typeId] || VMAP.jeep; if (!def || !this.map) return null;
+    const lim = (this.map.size || 120) / 2 - 6;
+    x = clamp(x, -lim, lim); z = clamp(z, -lim, lim);
+    if (this.map.nav && this.map.nav.nearestOpen) { const op = this.map.nav.nearestOpen(x, z, 4); if (op) { x = op.x; z = op.z; } }
+    if (!this.vehicles) this.vehicles = [];
+    const built = this.buildVehicleMesh(def, team), grp = built.group;
+    const spawnY = (def.fly && !def.vtol) ? def.alt : 0;
+    grp.position.set(x, spawnY, z); grp.rotation.y = yaw || 0; this.scene.add(grp);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(def.radius + 0.65, def.radius + 1.05, 26), new THREE.MeshBasicMaterial({ color: G.teamHex(team), transparent: true, opacity: boss ? 0.75 : 0.42, side: THREE.DoubleSide, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.08, z); ring.userData.col = G.teamHex(team); this.scene.add(ring);
+    const hp = boss ? (def.id === 'tank' ? def.hp * 0.55 : def.hp * 1.25) : def.hp;
+    const v = {
+      id: (this.vehicles.reduce((m, vv) => Math.max(m, vv.id || 0), -1) + 1), def, type: def.id, team, ownerTeam: team,
+      spawnX: x, spawnZ: z, spawnYaw: yaw || 0, spawnY: 0, padY: 0, pos: new THREE.Vector3(x, spawnY, z),
+      air: !!(def.fly && !def.vtol), liftT: 0, landY: null, spoolT: 0, rkAmmo: (G.ROCKET_POD ? G.ROCKET_POD.mag : 12), rkCd: 0, rkReload: 0,
+      yaw: yaw || 0, aimYaw: yaw || 0, aimPitch: 0, faceYaw: null, hp, maxHp: hp, alive: true, driver: null,
+      group: grp, parts: built, ring, vel: { x: 0, z: 0 }, speedNow: 0, fireCd: 0.4, mainCd: 1.0, mgCd: 0, hellfireCd: 0,
+      burstLeft: 0, burstT: 0, selWeapon: 1, zoomOn: false, zoomK: 0, lockTarget: null, lockType: null, lockT: 0, lockProg: 0, locked: false, lockName: '',
+      respawnT: 0, hitFlash: 0, engineT: 0, stuckT: 0, aiT: 0.15, pMoveX: 0, pMoveZ: 0, pManual: false, pThrottle: 0, pSteer: 0, ctrlX: 0, ctrlZ: 0,
+      dmgFxT: 0, lastAttacker: null, lastHitT: -99, _guardBoss: !!boss,
+      hitC() { return { x: v.pos.x, y: v.pos.y + (def.fly ? 1.1 : 1.25), z: v.pos.z }; },
+      dist2D(xx, zz) { return Math.hypot(v.pos.x - xx, v.pos.z - zz); }
+    };
+    this.vehicles.push(v); return v;
+  },
+  startGuardWave(n) {
+    const gd = this.ms.guard; gd.wave = n; gd.phase = 'live';
+    const bossWave = (n === 5 || n === 10 || n === 15);
+    const count = bossWave ? (n === 15 ? 4 : 3) : Math.min(10, 3 + Math.ceil(n * 0.72));
+    gd.pending = count; gd.spawnT = 0.25; gd.waveBots = []; gd.bosses = [];
+    if (n === 5) this.spawnGuardBoss('tank');
+    else if (n === 10) this.spawnGuardBoss('heli');
+    else if (n === 15) { this.spawnGuardBoss('tank'); this.spawnGuardBoss('heli'); }
+    const tip = n === 5 ? ' · ⚠ 坦克 Boss 来袭！' : n === 10 ? ' · ⚠ 武装直升机 Boss 来袭！' : n === 15 ? ' · ⚠ 最终波：坦克 + 直升机双 Boss！' : (n >= 11 ? ' · 敌军精锐' : '');
+    G.UI.banner('第 ' + n + ' / ' + gd.total + ' 波 来袭', '敌军 ' + count + ' 人 · 守住基地' + tip);
+    sfx('uitwo');
+  },
+  spawnGuardBot() {
+    const gd = this.ms.guard, map = this.map, wv = Math.max(1, gd.wave || 1);
+    const ref = { x: gd.baseX, z: gd.baseZ };
+    const pool = (map.spawns.a || []).concat(map.spawns.b || []);
+    const far = pool.map(sp => ({ sp, d: dist2(sp.x, sp.z, ref.x, ref.z) + rnd(0, 10) })).sort((a, b) => b.d - a.d);
+    const sp = (far.length ? far[rndInt(0, Math.min(3, far.length - 1))].sp : { x: rnd(-20, 20), z: rnd(-20, 20) });
+    const prof = this.makeProfile();
+    let wpool = wv <= 2 ? ['m4a1', 'mp5', 'uzi', 'ak47'] : wv <= 4 ? ['m4a1', 'mp5', 'ak47', 'm870', 'uzi', 'scarl'] : wv <= 7 ? ['m4a1', 'ak47', 'scarl', 'mp5', 'm870', 'm249', 'm24'] : ['ak47', 'scarl', 'm249', 'm24', 'awm', 'm870', 'm4a1', 'w59_ar07', 'w59_sr12', 'w59_lmg05'];
+    if (wv >= 6 && Math.random() < 0.14) wpool = ['w59_rl03', 'w59_rl18', 'rpg7'].filter(id => WMAP[id]);
+    prof.weapon = wpool[rndInt(0, wpool.length - 1)];
+    const skill = Object.assign({}, this.mixDiff ? choice(DIFFS) : DIFFS[clamp(this.diffIdx, 0, 3)]);
+    const b = new Actor(this, { name: prof.name, team: 1, gender: prof.gender, outfit: prof.outfit, level: prof.level, rankIdx: prof.rankIdx, weapon: prof.weapon, skill, skin: null, feelPref: prof.feelPref });
+    b.nadeSkill = false; b.tacSkill = false; b.botStreaks.length = 0;
+    b.mods = G.baseMods(); b.metaLv = null;
+    const hpMul = 1 + Math.min(2.2, (wv - 1) * 0.12);
+    b.maxHp = Math.round(100 * hpMul); b.hp = b.maxHp; b.dmgScale = 1 + Math.min(1.0, (wv - 1) * 0.055); b.rateScale = 1 / (1 + Math.min(0.45, (wv - 1) * 0.03));
+    b.waveMob = true; b.isGuardEnemy = true;
+    if (b.markOwnWeapon) b.markOwnWeapon();
+    this.actors.push(b); gd.waveBots.push(b);
+    b.respawnAt(sp.x + rnd(-1.5, 1.5), sp.z + rnd(-1.5, 1.5), dirToYaw(ref.x - sp.x, ref.z - sp.z));
+    if (b.plate) b.plate.visible = false;
+    b.respawnT = -1; b.spawnProtect = 0.6;
+  },
+  spawnGuardBoss(kind) {
+    const gd = this.ms.guard, map = this.map, ref = { x: gd.baseX, z: gd.baseZ };
+    const pool = (map.spawns.a || []).concat(map.spawns.b || []);
+    let cand = pool.map(sp => ({ sp, d: Math.hypot(sp.x - ref.x, sp.z - ref.z) })).filter(o => o.d >= 22).sort((a, b) => Math.abs(a.d - 38) - Math.abs(b.d - 38));
+    if (!cand.length) cand = pool.map(sp => ({ sp, d: Math.hypot(sp.x - ref.x, sp.z - ref.z) })).sort((a, b) => b.d - a.d);
+    const sp = (cand[0] || { sp: { x: clamp(ref.x + 30, -40, 40), z: clamp(ref.z + 30, -40, 40) } }).sp;
+    const x = sp.x, z = sp.z, yaw = dirToYaw(ref.x - x, ref.z - z);
+    const v = this.spawnGuardVehicle(kind, x, z, yaw, 1, true);
+    if (!v) return null;
+    const prof = this.makeProfile();
+    const b = new Actor(this, { name: prof.name, team: 1, gender: prof.gender, outfit: prof.outfit, level: prof.level, rankIdx: prof.rankIdx, weapon: 'm4a1', skill: DIFFS[clamp(this.diffIdx, 0, 3)], skin: null, feelPref: prof.feelPref });
+    b.perks = []; b.mods = G.baseMods(); b.metaLv = null; b.nadeSkill = false; b.tacSkill = false; b.botStreaks.length = 0; b.waveMob = true; b.isGuardBoss = true;
+    if (b.markOwnWeapon) b.markOwnWeapon();
+    b.respawnAt(x, z, yaw);
+    this.actors.push(b); gd.waveBots.push(b);
+    if (b.plate) b.plate.visible = false;
+    b.respawnT = -1; b.spawnProtect = 0;
+    v._guardBoss = true; v._guardDriver = b;
+    this.enterVehicle(b, v);
+    b.spawnProtect = 0; v._guardBoss = true;
+    gd.bosses.push(v);
+    G.UI.toast((kind === 'tank' ? '🚜 坦克 Boss' : '🚁 武装直升机 Boss') + ' 正在逼近基地！');
+    sfx(kind === 'tank' ? 'vehBoom' : 'heli');
+    return v;
+  },
+  updateGuard(dt) {
+    const gd = this.ms && this.ms.guard; if (!gd) return;
+    const view = this.guardBaseView;
+    if (view) {
+      const hpK = clamp(gd.baseHp / gd.baseMax, 0, 1);
+      view.core.material.color.setHex(hpK > 0.5 ? 0x35d8ff : hpK > 0.25 ? 0xffc04a : 0xff4455);
+      view.ring.material.opacity = 0.35 + 0.25 * Math.abs(Math.sin(this.time * 2.6));
+      view.core.position.y = 1.0 + Math.sin(this.time * 2.2) * 0.1;
+    }
+    if (gd.phase === 'inter') {
+      gd.interT -= dt;
+      if (gd.interT <= 0) this.startGuardWave(gd.wave + 1);
+      return;
+    }
+    if (gd.pending > 0) {
+      gd.spawnT -= dt;
+      if (gd.spawnT <= 0) { gd.spawnT = 0.5; gd.pending--; this.spawnGuardBot(); }
+    }
+    // 敌人贴近基地核心 → 持续破坏基地
+    let dmg = 0;
+    for (const a of this.actors) {
+      if (!a.alive || a.team !== 1) continue;
+      const dd = Math.hypot(a.pos.x - gd.baseX, a.pos.z - gd.baseZ);
+      const isVeh = !!a.vehicle;
+      const rad = isVeh ? ((a.vehicle.def.radius || 2) + 4.5) : 6.2;
+      if (dd <= rad) dmg += dt * (isVeh ? 16 : 4.5);
+    }
+    if (dmg > 0) gd.baseHp = Math.max(0, gd.baseHp - dmg);
+    if (gd.baseHp <= 0) {
+      G.UI.banner('基地被摧毁', '💥 合作守卫战失败 · 基地核心已被敌军摧毁');
+      sfx('boom'); this.shake = Math.max(this.shake, 1.1);
+      this.endMatch(false, { reason: '基地核心被摧毁' }); return;
+    }
+    const botsLeft = gd.waveBots.filter(b => b.alive).length + gd.pending;
+    const bossesLeft = (gd.bosses || []).filter(v => v.alive).length;
+    if (botsLeft === 0 && bossesLeft === 0) {
+      this.pMatch.waves++;
+      const w = gd.wave || 1;
+      if (w >= gd.total) {
+        G.UI.banner('全部 15 波肃清', '🎉 合作守卫战胜利 · 基地守住啦！');
+        sfx('rank');
+        this.endMatch(true, { reason: '合作守卫战通关' });
+      } else {
+        gd.phase = 'inter'; gd.interT = 5.0;
+        gd.baseHp = Math.min(gd.baseMax, gd.baseHp + 100);
+        for (const a of this.actors) { if (a.alive && a.team === 0) a.hp = Math.min(a.maxHp, a.hp + 45); }
+        this.spawnWaveSupply();
+        G.UI.banner('第 ' + w + ' / ' + gd.total + ' 波 已肃清', '🛠 基地修复 +100 · 补给装甲已投放 · 下一波即将来袭');
+        sfx('rank');
+      }
+    }
+  },
+  /* ---------------- 第 154 批：感染模式 ---------------- */
+  updateInfect(dt) {
+    const inf = this.ms && this.ms.infect; if (!inf) return;
+    this.ms.timeLeft -= dt;
+    // 被感染者 1.8 秒后转化为感染者，加入扩散
+    for (const a of this.actors) {
+      if (!a || a.alive || !(a._infectConvert > 0)) continue;
+      a._infectConvert -= dt;
+      if (a._infectConvert > 0) continue;
+      a.team = 1; a._infect = true; a._infectSpeed = 1.26; a._infectConvert = 0;
+      a.maxHp = 130; a.hp = 130; a.perks = []; a.mods = G.baseMods(); a.lootHp = 0;
+      a.botSkills = null; a.nadeSkill = false; a.tacSkill = false; a.botStreaks.length = 0; a.streaksReady = [];
+      if (a.markOwnWeapon) { a._ownWeapon = 'knife'; a._pickedWeapon = false; }
+      const rx = isFinite(a._infectX) ? a._infectX : inf.defX, rz = isFinite(a._infectZ) ? a._infectZ : inf.defZ;
+      a.respawnAt(rx + rnd(-0.8, 0.8), rz + rnd(-0.8, 0.8), rnd(TAU));
+      a.setWeapon('knife', [], 'iron');
+      a.color = '#ff5560'; a.spawnProtect = 1.2;
+      inf.converted = (inf.converted || 0) + 1;
+      G.UI.toast('🧟 ' + a.name + ' 已被感染，转为感染者继续扩散！');
+      if (a.plate) a.plate.visible = false;
+    }
+  },
+
   /* ---------------- 生存模式 ---------------- */
   startWave(n) {
     const ms = this.ms; ms.wave = n; ms.phase = 'live';
@@ -5409,8 +5655,9 @@ const Game = G.Game = {
     if (!map || !p) return;
     const poolW = WEAPONS.filter(w => w && !w.melee && (w.cls === '步枪' || w.cls === '冲锋枪' || w.cls === '散弹枪' || w.cls === '狙击枪' || w.cls === '轻机枪' || w.cls === '射手步枪' || w.cls === '火箭筒'));
     const half = (map.size || 120) / 2 - 4;
-    const baseX = p.pos.x, baseZ = p.pos.z;
-    // 2 个武器箱 + 2 个补给箱，围绕玩家 4.5~9m 的合理落点投放
+    const baseX = (this.mode === 'guard' && this.ms && this.ms.guard) ? this.ms.guard.baseX : p.pos.x;
+    const baseZ = (this.mode === 'guard' && this.ms && this.ms.guard) ? this.ms.guard.baseZ : p.pos.z;
+    // 2 个武器箱 + 2 个补给箱，围绕玩家（守卫战围绕基地）4.5~9m 的合理投放
     for (let k = 0; k < 4; k++) {
       const type = k < 2 ? 'weapon' : 'supply';
       let px = baseX, pz = baseZ;
@@ -5504,7 +5751,7 @@ const Game = G.Game = {
         this.removeSupplyDrop(d); continue;
       }
       if (!active) continue;
-      for (const a of [this.player, this.survAlly]) {
+      for (const a of (this.mode === 'guard' ? this.actors.filter(x => x.team === 0) : [this.player, this.survAlly])) {
         if (!a || !a.alive) continue;
         if (dist2(a.pos.x, a.pos.z, d.x, d.z) <= 2.2) {
           if (this.takeSupplyDrop(a, d)) { this.removeSupplyDrop(d); break; }
@@ -5516,7 +5763,7 @@ const Game = G.Game = {
   /* ---------------- 模式回合更新 ---------------- */
   updateMode(dt) {
     const ms = this.ms, mode = this.mode, map = this.map, p = this.player;
-    if (mode !== 'sd' && mode !== 'surv') this.updateAirdrop(dt);
+    if (mode !== 'sd' && mode !== 'surv' && mode !== 'guard' && mode !== 'infect') this.updateAirdrop(dt);
     if (mode === 'roulette') this.updateRoulette(dt);   // 第 104 批：轮盘大乱斗每 20 秒同步转盘
     if (mode === 'war' || mode === 'armor') this.updateWar(dt);
     if (mode === 'dom') {
@@ -5656,6 +5903,10 @@ const Game = G.Game = {
           else { ms.round++; this.startRound(false); }
         }
       }
+    } else if (mode === 'guard') {
+      this.updateGuard(dt);
+    } else if (mode === 'infect') {
+      this.updateInfect(dt);
     } else if (mode === 'surv') {
       if (ms.phase === 'inter') {
         ms.interT -= dt;
@@ -5723,6 +5974,16 @@ const Game = G.Game = {
       if (sc[0] >= ms.target) return this.endMatch(true);
       if (foeTop >= ms.target) return this.endMatch(false);
       if (timeUp) this.endMatch(sc[0] > foeTop, { draw: sc[0] === foeTop });
+    } else if (mode === 'infect') {
+      const hum = this.actors.filter(a => a.alive && a.team === 0).length;
+      const infAlive = this.actors.filter(a => a.alive && a.team === 1).length;
+      const pending = this.actors.filter(a => !a.alive && a._infectConvert > 0).length;
+      if (hum === 0 && pending === 0) return this.endMatch(false, { reason: '人类全员被感染' });
+      if (infAlive === 0 && pending === 0) return this.endMatch(true, { reason: '感染者全部被肃清' });
+      if (timeUp) {
+        if (hum > 0) return this.endMatch(true, { reason: '人类坚守到时间结束' });
+        return this.endMatch(false, { reason: '人类全员被感染' });
+      }
     }
   },
 
@@ -7436,7 +7697,7 @@ const Game = G.Game = {
         if (!nearEnemy) return { x: _iv.x, z: _iv.z };
       }
     }
-    if (this.airdrop && mode !== 'sd' && mode !== 'surv' && (actor.id % 2 === 0)) {
+    if (this.airdrop && mode !== 'sd' && mode !== 'surv' && mode !== 'guard' && mode !== 'infect' && (actor.id % 2 === 0)) {
       const ad = this.airdrop, dd = dist2(actor.pos.x, actor.pos.z, ad.x, ad.z);
       if (dd < 38 && dd > 2.4 && !g.inEnemyHome(actor.team, ad.x, ad.z, 1.0)) {
         const nearEnemy = t && t.alive && g.time - actor.lastSeenT < 1.6 && dist2(actor.pos.x, actor.pos.z, t.pos.x, t.pos.z) < 12;
@@ -7448,6 +7709,37 @@ const Game = G.Game = {
     if (!homeObjectiveMode) {
       const esc = g.exitEnemyHomeGoal(actor);
       if (esc) return esc;
+    }
+    if (mode === 'guard') {
+      // 第 154 批：PVE 合作守卫 —— 敌军向基地核心推进；AI 队友守基地 / 捡补给，看到敌人时追击
+      const gd = ms.guard;
+      if (actor.team === 1) {
+        if (t && t.alive) return this.jitterNear(t.pos.x, t.pos.z, 1.6, actor);
+        return this.jitterNear(gd.baseX, gd.baseZ, 2.0, actor);
+      }
+      if (actor.isGuardAlly && g.supplyDrops && g.supplyDrops.length) {
+        let best = null, bd = 1e9;
+        for (const d of g.supplyDrops) { const dd = dist2(actor.pos.x, actor.pos.z, d.x, d.z); if (dd < bd) { bd = dd; best = d; } }
+        if (best && bd < 28) return { x: best.x, z: best.z };
+      }
+      if (t && t.alive && dist2(actor.pos.x, actor.pos.z, t.pos.x, t.pos.z) < 18) return this.jitterNear(t.pos.x, t.pos.z, 2.4, actor);
+      return this.jitterNear(gd.baseX, gd.baseZ, 5.2, actor);
+    }
+    if (mode === 'infect') {
+      // 第 154 批：感染模式 —— 感染者主动扑向最近人类；人类在防守点附近持枪固守
+      const inf = ms.infect;
+      if (actor.team === 1) {
+        let best = null, bd = 1e9;
+        for (const o of this.actors) {
+          if (!o.alive || o.team !== 0) continue;
+          const dd = dist2(actor.pos.x, actor.pos.z, o.pos.x, o.pos.z);
+          if (dd < bd) { bd = dd; best = o; }
+        }
+        if (best) return this.jitterNear(best.pos.x, best.pos.z, 0.9, actor);
+        return null;
+      }
+      if (t && t.alive && dist2(actor.pos.x, actor.pos.z, t.pos.x, t.pos.z) < 15) return this.jitterNear(t.pos.x, t.pos.z, 2.0, actor);
+      return this.jitterNear(inf.defX, inf.defZ, 4.8, actor);
     }
     if (mode === 'war' || mode === 'armor') {
       if (mode === 'armor' && actor.vehGoal && this.time < actor.vehGoal.until) return { x: actor.vehGoal.x, z: actor.vehGoal.z };
@@ -7690,8 +7982,19 @@ const Game = G.Game = {
       a = ms.wave; b = this.actors.filter(o => o.team === 1 && o.alive).length + (ms.pending || 0);
       time = ms.phase === 'inter' ? '整备 ' + Math.max(0, Math.ceil(ms.interT)) + 's' : '第 ' + ms.wave + '/' + (ms.survTotal || 8) + ' 波';
       obj = (ms.phase === 'inter' ? '下一波即将来袭 · 抓紧补给' : '清除本波敌人（剩余 ' + b + '）') + ' · 总波数 ' + (ms.survTotal || 8) + ' · ❤ 复活 ' + (ms.survLives || 0) + '/5 · 队友 ' + (ms.allyLives || 0) + '/5';
+    } else if (mode === 'guard') {
+      const gd = ms.guard || { wave: 0, total: 15, baseHp: 1000, baseMax: 1000, phase: 'live', pending: 0, waveBots: [], bosses: [], interT: 0 };
+      b = (gd.waveBots || []).filter(o => o.alive).length + (gd.pending || 0) + (gd.bosses || []).filter(v => v.alive).length;
+      a = gd.wave;
+      time = gd.phase === 'inter' ? '整备 ' + Math.max(0, Math.ceil(gd.interT)) + 's' : '第 ' + gd.wave + '/' + gd.total + ' 波';
+      obj = '🛡 合作守卫战 · 基地核心 ' + Math.ceil(Math.max(0, gd.baseHp)) + ' / ' + gd.baseMax + ' · ' + (gd.phase === 'inter' ? '下一波即将来袭 · 抓紧补给' : '清除敌军（剩余 ' + b + '）') + ' · 第 5 / 10 / 15 波 Boss';
+    } else if (mode === 'infect') {
+      const hum = this.actors.filter(o => o.alive && o.team === 0).length;
+      const infN = this.actors.filter(o => o.alive && o.team === 1).length + this.actors.filter(o => !o.alive && o._infectConvert > 0).length;
+      a = hum; b = infN; time = fmtTime(ms.timeLeft);
+      obj = '🧟 感染模式 · 人类 ' + hum + ' · 感染者 ' + infN + ' · 感染者近战感染人类，人类持枪守住阵地';
     }
-    let label = mode === 'surv' ? '波次/剩余' : '比分';
+    let label = mode === 'surv' ? '波次/剩余' : mode === 'guard' ? '波次/剩余' : mode === 'infect' ? '人类/感染' : '比分';
     return { a, b, time, obj, label };
   },
 
@@ -7703,6 +8006,8 @@ const Game = G.Game = {
     if (mode === 'ffa') { let top = 0; for (const a of this.actors) if (a !== p && a.kills > top) top = a.kills; return [p ? p.kills : 0, top]; }
     if (mode === 'gg') { const n = MODE_WEAPON.gg.length; return [p ? Math.min(n, p.ggLevel + 1) : 1, n]; }
     if (mode === 'surv') return [ms.wave || 1, this.actors.filter(a => a.team === 1 && a.alive).length + (ms.pending || 0)];
+    if (mode === 'guard') { const gd = ms.guard || {}; return [gd.wave || 1, (gd.pending || 0) + this.actors.filter(a => a.team === 1 && a.alive).length + ((gd.bosses || []).filter(v => v.alive).length)]; }
+    if (mode === 'infect') return [this.actors.filter(a => a.alive && a.team === 0).length, this.actors.filter(a => a.alive && a.team === 1).length];
     return [Math.floor(ms.scoreA || 0), Math.floor(ms.scoreB || 0)];
   },
   recordReplayTick(force) {
@@ -7760,7 +8065,7 @@ const Game = G.Game = {
     // ---------- 经验明细 ----------
     const lines = [];
     let base = mode === 'surv' ? 40 : (win ? 150 : (opts.draw ? 90 : 70));
-    lines.push({ k: mode === 'surv' ? '生存结算' : (opts.draw ? '平局' : win ? '胜利' : '失败'), v: base });
+    lines.push({ k: mode === 'surv' ? '生存结算' : mode === 'guard' ? '守卫结算' : mode === 'infect' ? '感染对决' : (opts.draw ? '平局' : win ? '胜利' : '失败'), v: base });
     if (pm.kills > 0) lines.push({ k: '击杀 ×' + pm.kills, v: pm.kills * 10 });
     if (pm.headshots > 0) lines.push({ k: '爆头 ×' + pm.headshots, v: pm.headshots * 4 });
     if (pm.assists > 0) lines.push({ k: '助攻 ×' + pm.assists, v: pm.assists * 5 });
@@ -7770,6 +8075,8 @@ const Game = G.Game = {
     if (pm.plants > 0) lines.push({ k: '安放炸弹 ×' + pm.plants, v: pm.plants * 60 });
     if (pm.defuses > 0) lines.push({ k: '拆除炸弹 ×' + pm.defuses, v: pm.defuses * 60 });
     if (mode === 'surv') lines.push({ k: '生存波数 ×' + pm.waves, v: pm.waves * 55 });
+    if (mode === 'guard') lines.push({ k: '守卫波数 ×' + pm.waves, v: pm.waves * 45 });
+    if (mode === 'infect' && ms.infect) lines.push({ k: '感染人数 ×' + (ms.infect.converted || 0), v: (ms.infect.converted || 0) * 35 });
     const raw = lines.reduce((s, l) => s + l.v, 0);
     const diffMul = diff.xp, trainMul = cfg.training ? 0.5 : 1, boost = !!G.S.boostNext;
     const warRankMul = ((mode === 'war' || mode === 'armor') && cfg.ranked) ? 2 : 1; // 大战场 / 装甲模式排位：经验 ×2
@@ -7804,6 +8111,7 @@ const Game = G.Game = {
     cpGain = Math.max(5, cpGain);
     let crateGain = cfg.training ? 1 : (1 + (win ? 1 : 0) + (isMvp ? 1 : 0) + ((mode === 'war' || mode === 'armor') && cfg.ranked ? 1 : 0));
     if (mode === 'surv') crateGain = Math.min(6, 1 + Math.floor(pm.waves / 4));
+    if (mode === 'guard') crateGain = Math.min(6, 1 + Math.floor(pm.waves / 3));
     if (opts.draw) crateGain = Math.max(1, crateGain - 1);
     S.cp = (S.cp || 0) + cpGain; S.cpTotal = (S.cpTotal || 0) + cpGain; st.cpTotal = (st.cpTotal || 0) + cpGain;
     S.boxes = (S.boxes || 0) + crateGain; S.cratesTotal = (S.cratesTotal || 0) + crateGain; st.crates = (st.crates || 0) + crateGain;
@@ -7838,7 +8146,7 @@ const Game = G.Game = {
     const tasksDone = d.items.filter(it => it.progress >= it.target && !it.claimed).map(it => it.label);
     G.persist();
     // ---------- 排行榜 ----------
-    const rows = (mode === 'surv' ? this.actors.filter(a => a.isPlayer || a.isSurvAlly) : this.actors).map(a => ({
+    const rows = ((mode === 'surv' || mode === 'guard') ? this.actors.filter(a => a.isPlayer || (mode === 'surv' ? a.isSurvAlly : a.isGuardAlly)) : this.actors).map(a => ({
       id: a.id, name: a.name, isPlayer: a.isPlayer, team: a.team, ally: a.isPlayer || this.ffa || a.team === 0, teamName: a.isPlayer || this.ffa ? '' : (TEAMS[a.team] ? TEAMS[a.team].short : ''),
       kills: a.kills, deaths: a.deaths, assists: a.assists, headshots: a.headshots, score: a.score,
       level: a.level, rankName: a.rankName, tierLabel: a.tierLabel || '', tierColor: a.tierColor || '', tierIdx: a.tierIdx != null ? a.tierIdx : -1, rp: a.rp || 0, weapon: a.weapon, ggLevel: a.ggLevel
@@ -7850,10 +8158,14 @@ const Game = G.Game = {
     else if (mode === 'ffa') { let top = 0; this.actors.forEach(a => { if (a.kills > top) top = a.kills; }); scoreText = pm.kills + ' 杀 · 全场最高 ' + top; }
     else if (mode === 'gg') scoreText = '武器等级 ' + Math.min(p.ggLevel + 1, MODE_WEAPON.gg.length) + ' / ' + MODE_WEAPON.gg.length;
     else if (mode === 'surv') scoreText = '通过 ' + pm.waves + ' / ' + (ms.survTotal || 8) + ' 波' + (win ? ' · 全部肃清' : ' · 挑战失败');
+    else if (mode === 'guard') { const gd = ms.guard || {}; scoreText = '守卫 ' + pm.waves + ' / ' + (gd.total || 15) + ' 波 · 基地核心 ' + Math.ceil(Math.max(0, gd.baseHp || 0)) + ' / ' + (gd.baseMax || 1000) + (win ? ' · 守卫成功' : ' · 基地失守'); }
+    else if (mode === 'infect') { const hum = this.actors.filter(a => a.alive && a.team === 0).length, infN = this.actors.filter(a => a.alive && a.team === 1).length; scoreText = '人类 ' + hum + ' : 感染者 ' + infN + ' · 感染扩散 ' + ((ms.infect && ms.infect.converted) || 0) + ' 人'; }
     else if (mode === 'war' || mode === 'armor') { const sc = ms.warScores || [0, 0, 0]; scoreText = '蓝隼 ' + sc[0] + ' : 赤焰 ' + sc[1] + ' : 沙暴 ' + sc[2]; }
     // 标题
     let title = opts.draw ? '平局' : win ? '胜利' : '失败';
     if (mode === 'surv') title = (win && !opts.draw) ? '通关胜利' : '挑战失败';
+    else if (mode === 'guard') title = win ? '守卫成功' : '基地失守';
+    else if (mode === 'infect') title = win ? '人类胜利' : '感染者胜利';
     // 第 10 批：保存对战记录 + 战术回放
     let _rec = null;
     try {

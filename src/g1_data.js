@@ -1846,7 +1846,7 @@ G.STREAKS = STREAKS;
 /* 第 121 批：人机连杀奖励随机池（人机达成连杀后从该池随机抽取） */
 G.BOT_STREAK_POOL = ['sentry', 'heli', 'drones', 'emp', 'mortar', 'arty', 'airstrike'];
 /* 爆破 / 军备 / 狙击 三类竞技模式禁用全部主动技能（连杀奖励 / 脉冲扫描 / 投掷物） */
-G.NO_SKILL_MODES = ['sd', 'gg', 'sniper', 'melee', 'pistol', 'shotgun', 'roulette'];   // 第 104 批：轮盘大乱斗同样禁用全部技能 / 投掷物 / 连杀
+G.NO_SKILL_MODES = ['sd', 'gg', 'sniper', 'melee', 'pistol', 'shotgun', 'roulette', 'infect'];   // 第 104 批：轮盘大乱斗同样禁用全部技能 / 投掷物 / 连杀；第 154 批：感染模式禁用技能
 G.skillsOff = function (mode) { return G.NO_SKILL_MODES.indexOf(mode) >= 0; };
 
 /* 第 113 批：系统彻底删除（保留连杀技能节奏常量）；第 121 批：连杀冷却平衡（玩家/人机统一节奏） */
@@ -3539,7 +3539,9 @@ const MODES = [
   { id: 'roulette', name: '轮盘大乱斗', short: 'ROULETTE', team: 4, time: 300, target: 40, ranked: true, desc: '4v4 同步轮盘：每 20 秒全场转盘一次，所有玩家与人机强制换成同一把随机武器（步枪/冲锋枪/霰弹/狙击/轻机枪/手枪/近战/火箭筒八类轮转），禁技能//被动/配件/配装切换与拾取，100 生命纯拼适应力，先到 40 击杀获胜。' },
   { id: 'war', name: '大战场', short: 'WAR', team: 8, time: 600, target: 300, ranked: true, desc: '三方阵营 24 人混战：蓝隼特遣队（我方）／赤焰军团／沙暴佣兵 互相厮杀；占领 A~E 据点持续产分、空投武器箱争夺、战场散落武器与装备智能拾取；先到 300 分获胜。排位赛胜利 RP 与经验双倍。' }
 ,
-  { id: 'armor', name: '装甲模式', short: 'ARMOR', team: 6, time: 600, target: 60, ranked: true, desc: '200×200 装甲大战场：蓝隼（我方 6 人含玩家）/ 赤焰（5 人）/ 沙暴（5 人）三方 16 人混战，9 种载具（主战坦克、武装直升机、步战车、突击车、火箭炮车、八轮步战车、自行高炮、舰载战机等）全部可驾驶，载具皮实至少能扛 3 发主炮，可智能攻击与跳车；可破坏建筑与树木；载具被摧毁 5 秒后原地刷新；所有角色随机携带火箭筒；先到 60 杀获胜，排位 RP 与经验双倍。' }
+  { id: 'armor', name: '装甲模式', short: 'ARMOR', team: 6, time: 600, target: 60, ranked: true, desc: '200×200 装甲大战场：蓝隼（我方 6 人含玩家）/ 赤焰（5 人）/ 沙暴（5 人）三方 16 人混战，9 种载具（主战坦克、武装直升机、步战车、突击车、火箭炮车、八轮步战车、自行高炮、舰载战机等）全部可驾驶，载具皮实至少能扛 3 发主炮，可智能攻击与跳车；可破坏建筑与树木；载具被摧毁 5 秒后原地刷新；所有角色随机携带火箭筒；先到 60 杀获胜，排位 RP 与经验双倍。' },
+  { id: 'guard', name: '合作守卫战', short: 'GUARD', team: 4, time: 0, target: 15, ranked: false, desc: 'PVE 合作守卫：1 名玩家 + 3 名 AI 队友守卫基地，抵御 15 波敌军，第 5 / 10 / 15 波迎战坦克 / 武装直升机 Boss；基地被毁即失败，肃清全部 15 波获胜。' },
+  { id: 'infect', name: '感染模式', short: 'INFECT', team: 10, time: 300, target: 0, ranked: false, desc: '10 人感染对决：开局 2 名感染者持近战感染人类，人类持枪防守；被感染者会转化为感染者继续扩散，肃清全部感染者或人类全员感染即分胜负。' }
 ];
 /* 大战场模式专属 5 张地图池 */
 const WAR_MAPS = ['island', 'ruins', 'ski', 'quarry', 'vineyard', 'oldtown', 'skyport', 'resort', 'stadium', 'stormbridge', 'icecamp'];   // 第 145 批：大战场新增「跨海大桥·风暴湾」「极地破冰科考站」，共 11 张大战场图   // 第 88 批：大战场新增第 7 图「云港物流城」   // 第 86 批：大战场新增第 6 张图「临河古镇」（1.45 倍超宽城镇图，含钟楼/商铺/民居等合理建筑）

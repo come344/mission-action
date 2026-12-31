@@ -15,7 +15,7 @@ const chk = (n, ok, info) => { console.log((ok ? '  PASS ' : '  FAIL ') + n + (o
 const MODES_SRC = (HTML.match(/const MODES = \[([\s\S]*?)\n\];/) || ['', ''])[1];
 chk('源码：MODES 已移除 surv（14 个模式定义），快速匹配文案同步 14 种模式 · 50 张地图',
   MODES_SRC.length > 0 && !/id:\s*'surv'/.test(MODES_SRC)
-  && /选择模式与地图 · 14 种模式 · 50 张地图/.test(HTML)
+  && /选择模式与地图 · 16 种模式 · 50 张地图/.test(HTML)
   && !/选择模式与地图 · 15 种模式/.test(HTML)
   && !/qchip\[data-mode="surv"\]/.test(HTML));
 chk('源码：生存模式相关任务/成就/名片解锁/统计文案已清理（周常/日常/成就/名片/战绩面板无残留）',
@@ -59,10 +59,10 @@ async function run(tag, cfg) {
     })()`);
 
     chk(tag + ' 模式池：仅 14 种模式，MODES/MMAP 无 surv，快速匹配大厅文案已同步 14 种模式 · 50 张地图',
-      R.modes === 14 && !R.modeHasSurv && !R.mmapHasSurv && R.ids.length === 14 && R.ids.join(',') === 'tdm,dom,sd,koth,kc,ffa,gg,sniper,melee,pistol,shotgun,roulette,war,armor'
-      && /14 种模式 · 50 张地图/.test(R.quickBtn), R);
+      R.modes === 16 && !R.modeHasSurv && !R.mmapHasSurv && R.ids.length === 16 && R.ids.join(',') === 'tdm,dom,sd,koth,kc,ffa,gg,sniper,melee,pistol,shotgun,roulette,war,armor,guard,infect'
+      && /16 种模式 · 50 张地图/.test(R.quickBtn), R);
     chk(tag + ' 部署页：模式条 14 个、无生存模式可选，默认可选团队死斗',
-      R.deploy.n === 14 && R.deploy.ids.length === 14 && !R.deploy.hasSurv && !R.deploy.ids.includes('surv') && R.deploy.mode === 'tdm', R.deploy);
+      R.deploy.n === 16 && R.deploy.ids.length === 16 && !R.deploy.hasSurv && !R.deploy.ids.includes('surv') && R.deploy.mode === 'tdm', R.deploy);
     chk(tag + ' 名片/成就：总数不变（372 名片 / 130 成就），无生存模式文案；3 张旧生存解锁名片改按累计击杀解锁',
       R.cards === 372 && R.cardSurv === 0 && R.achs === 130 && R.achSurv === 0 && R.achNew
       && R.cardUnlock.frost && !R.cardUnlock.magic0 && R.cardUnlock.magic20 && R.cardUnlock.crimson80, { cards: R.cards, cardSurv: R.cardSurv, achs: R.achs, achSurv: R.achSurv, achNew: R.achNew, cu: R.cardUnlock });

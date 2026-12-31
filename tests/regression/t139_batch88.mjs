@@ -20,7 +20,7 @@ const ev = null;
 // ---------- 静态源码检查 ----------
 chk('源码：第 88 批 3 张新地图与手枪模式元数据已注册', /id: 'campus', name: '星海大学城'/.test(HTML) && /id: 'skyport', name: '云港物流城'/.test(HTML) && /id: 'armorsolar', name: '曜日光伏站·装甲战场'/.test(HTML) && /id: 'pistol', name: '手枪对决'/.test(HTML));
 chk('源码：新三图布局函数 + 主题表注册；隐藏奖励相关实现已从公开产物移除', /layCampus\s*\(B, S, R\)/.test(HTML) && /laySkyport\s*\(B, S, R\)/.test(HTML) && /layArmorsolar\s*\(B, S, R\)/.test(HTML) && !/HIDDEN_CARDS\s*=/.test(HTML) && !/spawnHiddenCache\s*\(/.test(HTML) && !/updateHiddenCache\s*\(/.test(HTML) && !/grantHiddenReward\s*\(/.test(HTML) && !/openHidden\s*\(/.test(HTML));
-chk('源码：快速匹配静态文案同步 15 种模式 / 50 张地图（第146批装甲图扩池），且无隐藏发现按钮', /选择模式与地图 · 14 种模式 · 50 张地图/.test(HTML) && /id="modeChips"/.test(HTML) && !/id="btnHidden"/.test(HTML) && !/hiddenBadge/.test(HTML));
+chk('源码：快速匹配静态文案同步 15 种模式 / 50 张地图（第146批装甲图扩池），且无隐藏发现按钮', /选择模式与地图 · 16 种模式 · 50 张地图/.test(HTML) && /id="modeChips"/.test(HTML) && !/id="btnHidden"/.test(HTML) && !/hiddenBadge/.test(HTML));
 
 for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 390, m: true, tag: '手机' }]) {
   const b = await launch({ width: cfg.w, height: cfg.h, mobile: cfg.m });
@@ -72,7 +72,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
       const hb=document.getElementById('btnHidden'); const hbVis=!!(hb && hb.offsetParent!==null);
       return { n:G.MODES.length, chips:chips.length, hasPistol:chips.includes('pistol'), hasMelee:chips.includes('melee'), ranked:G.MODES.filter(x=>x.ranked).map(x=>x.id).includes('pistol'),
         name:m.name, team:m.team, time:m.time, target:m.target, sub:G.UI.modeSub(m), hasHidBtn:!!hb, hbVis, badge:document.getElementById('hiddenBadge')?document.getElementById('hiddenBadge').textContent:'' }; })())`));
-    chk(tag + ' 快速匹配部署页 14 种模式（含霰弹对决 / 手枪对决 / 近战对决）且手枪对决可排位', lob.n === 14 && lob.chips === 14 && lob.hasPistol && lob.hasMelee && lob.ranked && lob.name === '手枪对决' && lob.team === 4 && lob.time === 300 && lob.target === 40 && /手枪/.test(lob.sub || ''), lob);
+    chk(tag + ' 快速匹配部署页 14 种模式（含霰弹对决 / 手枪对决 / 近战对决）且手枪对决可排位', lob.n === 16 && lob.chips === 16 && lob.hasPistol && lob.hasMelee && lob.ranked && lob.name === '手枪对决' && lob.team === 4 && lob.time === 300 && lob.target === 40 && /手枪/.test(lob.sub || ''), lob);
     await ev(`document.getElementById('btnDeployBack').click()`); await wait(100);
     chk(tag + ' 大厅已无「❓ 隐藏发现」按钮与角标，侧栏入口数量正常', !lob.hasHidBtn && !lob.hbVis && lob.badge === '', lob);
 

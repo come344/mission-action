@@ -609,7 +609,7 @@ Object.assign(Game, {
   destroyVehicle(v, attacker) {
     if (!v.alive) return;
     const def = v.def, x = v.pos.x, y = v.pos.y, z = v.pos.z;
-    v.alive = false; v.hp = 0; v.respawnT = G.VEH_RESPAWN_T || 5;
+    v.alive = false; v.hp = 0; v.respawnT = v._guardBoss ? 1e9 : (G.VEH_RESPAWN_T || 5);
     v.group.visible = false;
     if (v.ring) { v.ring.material.opacity = 0.16; }
     // 大爆炸特效 + 音效
@@ -1029,7 +1029,7 @@ Object.assign(Game, {
       const lowHp = v.hp < v.maxHp * 0.33;
       const stuck = v.stuckT > 2.1;
       const enemyClose = !def.fly && best && bd < 8.5 && Math.random() < 0.55;
-      if (lowHp || stuck || enemyClose) {
+      if (!v._guardBoss && (lowHp || stuck || enemyClose)) {
         this.exitVehicle(bot, false, true);
         if (lowHp && Math.random() < 0.6) this.queueChat(bot, 'tauntAlly', rnd(0.2, 0.9));
         return;
@@ -1648,6 +1648,7 @@ Object.assign(Game, {
     if (this.actors && this.subState === 'playing') {
       for (const a of this.actors) {
         if (!a.isBot) continue;
+        if (this.mode === 'guard' || this.mode === 'infect') continue;   // 第 154 批：守卫战队友不抢车离岗 / 感染模式无载具需求
         if (!a.alive || a.vehicle) { a._climbBot = null; continue; }
         if (a.vehGoal && a.vehGoal.veh) {
           const gv = a.vehGoal.veh;
@@ -1698,6 +1699,7 @@ Object.assign(Game, {
     for (const v of vs) {
       const def = v.def;
       if (!v.alive) {
+        if (v._guardBoss) continue;
         v.respawnT -= dt;
         if (v.ring) { const sc = 1 + 0.1 * Math.sin(this.time * 6); v.ring.scale.set(sc, sc, 1); v.ring.rotation.z += dt * 0.9; }
         if (v.respawnT <= 0) this.respawnVehicle(v);

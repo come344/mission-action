@@ -2,6 +2,18 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.60 / 第 154 批（PVE 合作守卫战 + 感染模式）— 2027-01-01
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.60 / 第 154 批 / package 94.60.0**（基于 v94.59 `b56659f`） |
+| 模式池（`g1_data.js` / `02_ui.html` / `g5_ui.js`） | `MODES` 增至 **16 种**：在 armor 后新增 `guard` 合作守卫战（GUARD，team 4，time 0，target 15，ranked false）与 `infect` 感染模式（INFECT，team 10，time 300，target 0，ranked false）；快速匹配静态文案改为「16 种模式 · 50 张地图」；`G.NO_SKILL_MODES` 加入 `infect`；`allyCount` 守卫 3 / 感染 7，`foeCount` 守卫 0 / 感染 2；`rollRoster` 感染敌方强制 `knife`；部署页 `modeSub`、`buildDeployChips.subOf`、`refreshDeploy` 敌方名单/人数均增加两模式文案。 |
+| 合作守卫战（`g4_game.js` / `g3_actors.js` / `g4_vehicles.js`） | `ms.guard = { wave,total(15),phase,interT,pending,spawnT,waveBots,bosses,baseHp(1000),baseMax(1000),baseX,baseZ }`；开局 3 名 `isGuardAlly` 队友 + 玩家在基地附近，生成 `buildGuardBaseView()` 蓝色核心/环/光柱与 2 辆己方载具（jeep + tank，`spawnGuardVehicle`）；`updateGuard` 整备→`startGuardWave(n)`：普通波 `min(10,3+ceil(n*0.72))` 人、Boss 波 5 坦克（0.55×HP）/10 武装直升机（1.25×HP）/15 双 Boss；`spawnGuardBoss` 创建 AI 司机 bot 并 `enterVehicle`，Boss `_guardBoss` 不重生/不跳车/不弃车，`gd.bosses` 与 `waveBots` 同步判定清波；`spawnGuardBot` 随波次成长且禁技能；敌步兵贴基地 4.5/s、载具 16/s 扣耐久，基地归零判负；清波 +100 核心 +45 队友回血 + 基地附近补给箱，第 15 波清空判胜；守卫战/感染模式 bot 不抢车载具；守卫战队 1 敌人禁技能；HUD/`replayScoreSnapshot`/`endMatch` 全套守卫战文案与结算（守卫波数 ×45、箱子上限、仅玩家/守卫队友上榜）。 |
+| 感染模式（`g4_game.js` / `g3_actors.js`） | `ms.infect = { defX,defZ,converted,startHumans(8),startInfect(2) }`；玩家 + 7 名 `isHuman` 持枪队友 vs 2 名 `_infect` 匕首感染者（130 血、`_infectSpeed=1.26`、无技能/投掷）；`onKill` 感染者近战击杀 team0 bot 置 `_infectConvert=1.8`（玩家不转化），`updateInfect` 倒计时后将 victim 转 team1、130 血、`setWeapon('knife')`、清空技能/连杀、`respawnAt` 原地并 `spawnProtect=1.2`、`converted++`；`updateRespawns` 对 infect 禁用自动复活；`endKillcam` 玩家阵亡转观战/等待；`checkMatchEnd` 人类 0 且无 pending → 感染者胜，感染者 0 且无 pending → 人类胜，超时人类存活 → 人类胜；HUD 显示人类/感染比分，结算感染扩散人数 ×35 经验与「人类胜利 / 感染者胜利」。 |
+| 测试 | 新增 `tests/regression/t199_batch154.mjs` 双端 **25/0**（源码、16 模式与部署页、守卫开局/波次生成/基地扣血/坦克 Boss 0.55× 击毁不重生/武直 Boss 升空/双 Boss/通关结算、感染开局/1.8 秒转化/二次扩散/双胜负结算、截图 `t199_guard_*`/`t199_infect_*`）；同步历史模式计数 14→16：`t138` / `t139` / `t140` / `t145` / `t148` / `t154` / `t155` / `t191` / `t192` / `t198`；回归通过 `t198` 16/0、`t148` 13/0、`t139` 43/0、`t155` 26/0、`t154` 28/0、`t138` 34/0、`t145` 28/0、`t191` 22/0、`t192` 28/0。 |
+| 构建 / 发布 | 产物 **3,283,493 字节**，sha256 `ca1ec71ca048e3c79afbe86e72fa8a391c280b0ad8175b5330adaeb8fb22e86a`；release `7725531257631591643` 已 finished；线上 https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn。 |
+| 交接注意 | `MODES.length` 现为 16，新增/删除模式需同步 `02_ui.html` 静态文案与 `t138/t139/t140/t145/t148/t154/t155/t191/t192/t198` 模式计数；`guard` 时间 0 不参与 `checkMatchEnd` 的 timeUp（仅由 `updateGuard` 判定胜负），`infect` 靠 `checkMatchEnd` 的 infect 分支；`updateRespawns` 对 infect 全局 `allow=false` 依赖 `updateInfect` 的 `respawnAt` 完成转化，不能改回自动复活；守卫战 Boss `_guardBoss` 在 `destroyVehicle` 设 `respawnT=1e9` 且 `updateVehicles` 跳过刷新，`updateBotVehicle` 禁止 Boss 跳车/弃车；`g3_actors.updateBotSkills` 对 `surv/guard` 的 team!==0 禁用技能；旧生存内部兼容分支仍保留供 t109/t110/t111/t117/t122。 |
+
 ## 0. v94.59 / 第 153 批（删除生存模式）— 2027-01-01
 
 | 项目 | 值 |

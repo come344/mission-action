@@ -49,7 +49,7 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
     })())`));
     chk(tag + ' 大厅背景：明亮室内训练场（无吊灯/聚光灯；嵌顶方灯 3；靶位 4；灰墙/军绿地板/深灰顶），快速匹配文案已同步 15 种模式',
       !!lobby.mr && lobby.mr.style === 'indoor-training-range' && lobby.mr.dark === false && lobby.mr.lamps.length === 0 && lobby.mr.spotlights === 0 && lobby.mr.ceilingPanels === 3 && lobby.mr.panels.length === 3 && lobby.mr.targets === 4 && lobby.bg === '15181d'
-      && /14 种模式 · 50 张地图/.test(lobby.quick), lobby);
+      && /16 种模式 · 50 张地图/.test(lobby.quick), lobby);
     await b.shot(SHOT + 't155_menu_' + (cfg.m ? 'touch' : 'pc') + '.png');
 
     // 部署页 14 种模式含轮盘大乱斗
@@ -58,7 +58,7 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
     await ev(`document.querySelector('#modeChips .chip[data-mode="roulette"]').click()`); await wait(120);
     const dp2 = J(await ev(`JSON.stringify((()=>({ mode:G.UI.deploy.mode, active:[...document.querySelectorAll('#modeChips .chip.on')].map(x=>x.dataset.mode), tag:document.getElementById('dpModeTag').innerText, title:document.getElementById('deployTitle').innerText, info:G.UI.modeSub(G.MMAP.roulette) }))())`));
     chk(tag + ' 部署页 14 种模式，轮盘大乱斗可选（4v4 / 轮盘换枪，模式说明同步）',
-      dp.screen === 'deploy' && dp.n === 14 && dp.modes.includes('roulette') && dp2.mode === 'roulette' && dp2.active.join(',') === 'roulette' && /ROULETTE/.test(dp2.tag) && /轮盘大乱斗/.test(dp2.title) && /每 20 秒轮盘换枪/.test(dp2.info), { dp: { n: dp.n }, dp2 });
+      dp.screen === 'deploy' && dp.n === 16 && dp.modes.includes('roulette') && dp2.mode === 'roulette' && dp2.active.join(',') === 'roulette' && /ROULETTE/.test(dp2.tag) && /轮盘大乱斗/.test(dp2.title) && /每 20 秒轮盘换枪/.test(dp2.info), { dp: { n: dp.n }, dp2 });
     await ev(`document.getElementById('btnDeployBack').click()`); await wait(120);
 
     if (!cfg.m) {
@@ -182,7 +182,7 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
       const stOk = rou.stageTests.length === 8 && rou.stageTests.every(x => x.ok && !x.err);
       const catKinds = { melee: rou.stageTests.filter(x => x.melee).length, rocket: rou.stageTests.filter(x => x.rocket).length };
       chk('轮盘大乱斗：轮盘大乱斗模式元数据正确（roulette / 轮盘大乱斗 / 4v4 / 300s / 40 杀 / 排位）且 8 类轮盘无相邻重复',
-        rou.modes === 14 && rou.mode && rou.mode.id === 'roulette' && rou.mode.name === '轮盘大乱斗' && rou.mode.team === 4 && rou.mode.time === 300 && rou.mode.target === 40 && rou.mode.ranked === true
+        rou.modes === 16 && rou.mode && rou.mode.id === 'roulette' && rou.mode.name === '轮盘大乱斗' && rou.mode.team === 4 && rou.mode.time === 300 && rou.mode.target === 40 && rou.mode.ranked === true
         && rou.seqLen >= 16 && rou.keys8.length === 8 && new Set(rou.keys8).size === 8 && rou.adj, { modes: rou.modes, mode: rou.mode && rou.mode.id, keys8: rou.keys8, adj: rou.adj });
       chk('轮盘大乱斗统一规则：开局全员同款武器 / 三槽一致 / 100 生命 / 禁海克斯·技能 / 禁配装切换 / 禁拾取',
         rou.all0 && rou.p0slots.every(w => w === rou.p0slots[0]) && rou.hp0 && rou.noHex && rou.fair && rou.noSkills && rou.lock.includes('轮盘大乱斗') && rou.pick === false,
