@@ -1640,7 +1640,7 @@ const Game = G.Game = {
     if (this._nadeHand) this._nadeHand.visible = false;
     this.hideFpMed();   // 第 47 批：退出战斗时清理第一人称打针/投掷手模
     this.actors = []; this.projectiles = []; this.helis = []; this.artillery = []; this.fxZones = [];
-    this.rockets = []; this.drones = []; this.turrets = []; this.jets = []; this.empRings = [];
+    this.rockets = []; this.drones = []; this.turrets = []; this.jets = []; this.empRings = []; this.streakProps = [];   // 第 138 批：连杀技能高清贴图实体（侦察机 / 干扰机 / EMP 装置 / 迫击炮管等）
     for (const d of (this.ammoDrops || [])) if (d.grp && d.grp.parent) d.grp.parent.remove(d.grp);
     this.ammoDrops = [];
     for (const gd of (this.gunDrops || [])) { if (gd.grp) { _free(gd.grp); if (gd.grp.parent) gd.grp.parent.remove(gd.grp); } }
@@ -3269,18 +3269,93 @@ const Game = G.Game = {
     }
   },
   /* ---------- 新技能 1：蜂群无人机（自动追踪电击） ---------- */
+  /* ============ 第 138 批：连杀技能高清贴图实体（侦察无人机 / 干扰机 / EMP 装置 / 迫击炮管 / 落点炮弹） ============ */
+  spawnReconDrone(owner, jammer) {
+    if (!this.streakProps) this.streakProps = [];
+    const grp = new THREE.Group();
+    const baseKind = jammer ? 'jammer' : 'uav', wingKind = jammer ? 'jammerWing' : 'uavWing';
+    const bodyCol = jammer ? 0x23282e : 0xc9d3d8, wingCol = jammer ? 0x3a4048 : 0x8fa0aa;
+    const body = new THREE.Mesh(UNIT_BOX, streakMat(baseKind, bodyCol)); body.scale.set(0.55, 0.22, 1.3); grp.add(body);
+    const wing = new THREE.Mesh(UNIT_BOX, streakMat(wingKind, wingCol)); wing.scale.set(3.1, 0.08, 0.5); wing.position.z = 0.1; grp.add(wing);
+    const tail = new THREE.Mesh(UNIT_BOX, streakMat(baseKind, bodyCol)); tail.scale.set(1.0, 0.07, 0.32); tail.position.z = 0.78; grp.add(tail);
+    const vfin = new THREE.Mesh(UNIT_BOX, streakMat(wingKind, wingCol)); vfin.scale.set(0.07, 0.34, 0.32); vfin.position.set(0, 0.2, 0.8); grp.add(vfin);
+    let dish = null;
+    if (jammer) {
+      dish = new THREE.Mesh(UNIT_CYL, streakMat('jammerDish', 0xb87333)); dish.scale.set(0.52, 0.07, 0.52); dish.position.set(0, -0.2, 0); dish.rotation.x = 0.45; grp.add(dish);
+      const mast = new THREE.Mesh(UNIT_CYL, streakMat('jammer', 0x3a4048)); mast.scale.set(0.05, 0.5, 0.05); mast.position.set(0, 0.28, 0.5); grp.add(mast);
+    } else {
+      const pod = new THREE.Mesh(UNIT_CYL, streakMat('drone', 0x2a3238)); pod.rotation.x = Math.PI / 2; pod.scale.set(0.2, 0.7, 0.2); pod.position.set(0, -0.16, 0); grp.add(pod);
+    }
+    const eye = new THREE.Mesh(UNIT_SPH, new THREE.MeshBasicMaterial({ color: jammer ? 0xff5a3a : 0x66d8ff })); eye.scale.setScalar(0.13); eye.position.set(0, -0.04, -0.68); grp.add(eye);
+    grp.position.set(owner.pos.x + 3, 11, owner.pos.z + 3);
+    this.fxGroup.add(grp);
+    this.streakProps.push({ kind: jammer ? 'jammer' : 'uav', grp, dish, eye, owner, t: 0, life: 15, ang: rnd(0, TAU), r: jammer ? 5.4 : 6.6, y: jammer ? 9.6 : 11.6 });
+  },
+  spawnEmpDevice(owner) {
+    if (!this.streakProps) this.streakProps = [];
+    const grp = new THREE.Group();
+    const base = new THREE.Mesh(UNIT_CYL, streakMat('emp', 0x2c343a)); base.scale.set(0.7, 0.34, 0.7); base.position.y = 0.17; grp.add(base);
+    const core = new THREE.Mesh(UNIT_SPH, new THREE.MeshBasicMaterial({ color: 0x66e0ff })); core.scale.setScalar(0.28); core.position.y = 0.55; grp.add(core);
+    const ringM = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.045, 6, 20), new THREE.MeshBasicMaterial({ color: 0x8feaff })); ringM.rotation.x = Math.PI / 2; ringM.position.y = 0.55; grp.add(ringM);
+    grp.position.set(owner.pos.x, 0, owner.pos.z);
+    this.fxGroup.add(grp);
+    this.streakProps.push({ kind: 'emp', grp, core, ring: ringM, owner, t: 0, life: 2.2, ang: 0, r: 0, y: 0 });
+  },
+  spawnMortarTubes(owner) {
+    if (!this.streakProps) this.streakProps = [];
+    const fx = -Math.sin(owner.yaw || 0), fz = -Math.cos(owner.yaw || 0);
+    const grp = new THREE.Group();
+    for (const sx of [-0.75, 0.75]) {
+      const tube = new THREE.Mesh(UNIT_CYL, streakMat('mortar', 0x4a5638)); tube.scale.set(0.24, 1.7, 0.24); tube.rotation.x = -0.5; tube.rotation.z = sx * 0.12; tube.position.set(sx, 0.74, 0); grp.add(tube);
+      const bip = new THREE.Mesh(UNIT_BOX, streakMat('mortar', 0x3a4046)); bip.scale.set(0.08, 0.8, 0.08); bip.position.set(sx, 0.38, 0.28); grp.add(bip);
+      const plate = new THREE.Mesh(UNIT_CYL, streakMat('mortar', 0x3a4046)); plate.scale.set(0.5, 0.08, 0.5); plate.position.set(sx, 0.04, -0.25); grp.add(plate);
+    }
+    grp.position.set(owner.pos.x + fx * 1.6, 0, owner.pos.z + fz * 1.6);
+    grp.rotation.y = owner.yaw || 0;
+    this.fxGroup.add(grp);
+    this.streakProps.push({ kind: 'mortar', grp, owner, t: 0, life: 7.5, ang: 0, r: 0, y: 0 });
+  },
+  updateStreakProps(dt) {
+    const ps = this.streakProps; if (!ps || !ps.length) return;
+    for (let i = ps.length - 1; i >= 0; i--) {
+      const pr = ps[i]; pr.t += dt;
+      if (pr.kind === 'uav' || pr.kind === 'jammer') {
+        const o = pr.owner;
+        if (!o) { this.fxGroup.remove(pr.grp); ps.splice(i, 1); continue; }
+        pr.ang += dt * (pr.kind === 'jammer' ? 1.2 : 0.85);
+        const cx = o.pos.x + Math.cos(pr.ang) * pr.r, cz = o.pos.z + Math.sin(pr.ang) * pr.r;
+        pr.grp.position.set(cx, pr.y + Math.sin(pr.t * 2.1) * 0.25, cz);
+        pr.grp.rotation.set(0, -pr.ang + Math.PI / 2, Math.sin(pr.t * 2.6) * 0.14);
+        if (pr.dish) { pr.dish.rotation.y += dt * 4.5; pr.dish.rotation.x = 0.45 + Math.sin(pr.t * 5) * 0.2; }
+        if (pr.eye) pr.eye.scale.setScalar(0.11 + 0.05 * Math.abs(Math.sin(pr.t * 6)));
+      } else if (pr.kind === 'emp') {
+        pr.grp.rotation.y += dt * 5;
+        const k = Math.max(0.001, 1 - pr.t / pr.life);
+        pr.grp.scale.setScalar(0.6 + 0.4 * Math.min(1, pr.t * 6));
+        if (pr.core) pr.core.scale.setScalar(0.22 + 0.12 * Math.abs(Math.sin(pr.t * 18)) * k);
+      } else if (pr.kind === 'mortar') {
+        if (pr.t < 0.8) pr.grp.position.x += Math.sin(pr.t * 60) * 0.004;   // 开火后座抖动
+      }
+      if (pr.t >= pr.life) { this.fxGroup.remove(pr.grp); ps.splice(i, 1); }
+    }
+  },
   spawnDrones(owner) {
     if (!this.drones) this.drones = [];
     const n = owner.isBot ? 3 : 6;
     for (let i = 0; i < n; i++) {
       const grp = new THREE.Group();
-      const body = new THREE.Mesh(UNIT_BOX, mat(0x2a3238)); body.scale.set(0.32, 0.1, 0.42); grp.add(body);
-      const arm = new THREE.Mesh(UNIT_BOX, mat(0x151b20)); arm.scale.set(0.62, 0.03, 0.08); arm.position.y = 0.05; grp.add(arm);
-      const arm2 = new THREE.Mesh(UNIT_BOX, mat(0x151b20)); arm2.scale.set(0.08, 0.03, 0.62); arm2.position.y = 0.05; grp.add(arm2);
+      // 第 138 批：蜂群无人机改用高清碳纤维贴图材质 + 4 旋翼
+      const body = new THREE.Mesh(UNIT_BOX, streakMat('drone', 0x2a3238)); body.scale.set(0.32, 0.1, 0.42); grp.add(body);
+      const arm = new THREE.Mesh(UNIT_BOX, streakMat('droneDark', 0x151b20)); arm.scale.set(0.62, 0.03, 0.08); arm.position.y = 0.05; grp.add(arm);
+      const arm2 = new THREE.Mesh(UNIT_BOX, streakMat('droneDark', 0x151b20)); arm2.scale.set(0.08, 0.03, 0.62); arm2.position.y = 0.05; grp.add(arm2);
+      const rotors = [];
+      for (const rp of [[-0.29, 0.075, -0.29], [0.29, 0.075, -0.29], [-0.29, 0.075, 0.29], [0.29, 0.075, 0.29]]) {
+        const rm = new THREE.Mesh(UNIT_CYL, streakMat('droneRotor', 0x1a2026)); rm.scale.set(0.24, 0.012, 0.24); rm.position.set(rp[0], rp[1], rp[2]); grp.add(rm); rotors.push(rm);
+      }
       const eye = new THREE.Mesh(UNIT_SPH, new THREE.MeshBasicMaterial({ color: owner.isBot ? 0xff6a5a : 0x7fe8ff })); eye.scale.setScalar(0.12); eye.position.set(0, -0.03, -0.22); grp.add(eye);
       grp.position.set(owner.pos.x + rnd(-1, 1), owner.pos.y + 2.4, owner.pos.z + rnd(-1, 1));
       this.fxGroup.add(grp);
-      this.drones.push({ owner, grp, eye, ang: (i / n) * TAU, r: 2.0 + (i % 2) * 0.7, y: 2.2 + (i % 3) * 0.25, t: 0, life: owner.isBot ? 6.5 : 8, cd: rnd(0.15, 0.55) });
+      this.drones.push({ owner, grp, eye, rotors, ang: (i / n) * TAU, r: 2.0 + (i % 2) * 0.7, y: 2.2 + (i % 3) * 0.25, t: 0, life: owner.isBot ? 6.5 : 8, cd: rnd(0.15, 0.55) });
     }
   },
   updateDrones(dt) {
@@ -3295,6 +3370,7 @@ const Game = G.Game = {
       d.grp.position.z = lerp(d.grp.position.z, tz, k);
       d.grp.position.y = o.pos.y + d.y + Math.sin(d.t * 5 + i) * 0.12;
       d.grp.rotation.y += dt * 4;
+      if (d.rotors) for (const rm of d.rotors) rm.rotation.y += dt * 55;   // 第 138 批：旋翼高速旋转
       d.cd -= dt;
       if (d.cd <= 0) {
         let tgt = null, bd = 28;
@@ -3322,11 +3398,14 @@ const Game = G.Game = {
     let px = owner.pos.x + fx * 1.2, pz = owner.pos.z + fz * 1.2;
     if (this.map.nav && this.map.nav.nearestOpen) { const pt = this.map.nav.nearestOpen(px, pz, 2.5); px = pt.x; pz = pt.z; }
     const grp = new THREE.Group();
-    const base = new THREE.Mesh(UNIT_CYL, mat(0x3a4147)); base.scale.set(0.9, 0.32, 0.9); base.position.y = 0.16; grp.add(base);
-    const post = new THREE.Mesh(UNIT_CYL, mat(0x2c3238)); post.scale.set(0.5, 0.55, 0.5); post.position.y = 0.55; grp.add(post);
+    // 第 138 批：哨戒机枪换高清金属贴图材质（警示斜纹 / 散热栅格 / 装甲护盾 / 弹药箱）
+    const base = new THREE.Mesh(UNIT_CYL, streakMat('turretBase', 0x3a4147)); base.scale.set(0.9, 0.32, 0.9); base.position.y = 0.16; grp.add(base);
+    const post = new THREE.Mesh(UNIT_CYL, streakMat('turret', 0x2c3238)); post.scale.set(0.5, 0.55, 0.5); post.position.y = 0.55; grp.add(post);
     const head = new THREE.Group(); head.position.y = 0.98;
-    const body = new THREE.Mesh(UNIT_BOX, mat(owner.isBot ? 0x4a3a38 : 0x44525c)); body.scale.set(0.5, 0.34, 0.58); head.add(body);
-    const barrel = new THREE.Mesh(UNIT_CYL, mat(0x1d2328)); barrel.rotation.x = Math.PI / 2; barrel.scale.set(0.13, 0.72, 0.13); barrel.position.set(0, 0.04, 0.5); head.add(barrel);
+    const body = new THREE.Mesh(UNIT_BOX, streakMat('turretBody', owner.isBot ? 0x4a3a38 : 0x44525c)); body.scale.set(0.5, 0.34, 0.58); head.add(body);
+    const shield = new THREE.Mesh(UNIT_BOX, streakMat('turret', 0x4d5860)); shield.scale.set(0.68, 0.46, 0.08); shield.position.set(0, 0.04, -0.32); head.add(shield);
+    const ammo = new THREE.Mesh(UNIT_BOX, streakMat('turretBody', 0x6a5a3a)); ammo.scale.set(0.22, 0.3, 0.3); ammo.position.set(0.38, -0.06, 0.02); head.add(ammo);
+    const barrel = new THREE.Mesh(UNIT_CYL, streakMat('turretBody', 0x1d2328)); barrel.rotation.x = Math.PI / 2; barrel.scale.set(0.13, 0.72, 0.13); barrel.position.set(0, 0.04, 0.5); head.add(barrel);
     const eye = new THREE.Mesh(UNIT_SPH, new THREE.MeshBasicMaterial({ color: owner.isBot ? 0xff5a4a : 0x6ff0c0 })); eye.scale.setScalar(0.12); eye.position.set(0, 0.14, 0.24); head.add(eye);
     grp.add(head);
     grp.position.set(px, 0, pz);
@@ -3372,6 +3451,7 @@ const Game = G.Game = {
     const isP = !!owner.isPlayer, rad = 16;
     FX.flash(owner.pos.x, 1.5, owner.pos.z, 18, 0.42);
     FX.burst(owner.pos.x, 1.2, owner.pos.z, 36, 0x66e0ff, 13, 0.08, 0.6, { up: 0.3 });
+    this.spawnEmpDevice(owner);   // 第 138 批：高清贴图 EMP 发生器实体
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.6, 1.1, 44), new THREE.MeshBasicMaterial({ color: 0x66e0ff, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2; ring.position.set(owner.pos.x, 0.14, owner.pos.z); this.fxGroup.add(ring);
     if (!this.empRings) this.empRings = [];
@@ -3409,6 +3489,7 @@ const Game = G.Game = {
     const tg = this.actors.filter(a => a.alive && this.isEnemy(owner, a))
       .sort((a, b) => dist2(a.pos.x, a.pos.z, owner.pos.x, owner.pos.z) - dist2(b.pos.x, b.pos.z, owner.pos.x, owner.pos.z)).slice(0, isP ? 4 : 3);
     if (!tg.length) return false;
+    this.spawnMortarTubes(owner);   // 第 138 批：高清贴图迫击炮管实体
     const n = isP ? 10 : 6;
     for (let k = 0; k < n; k++) {
       const t = tg[k % tg.length];
@@ -3435,10 +3516,11 @@ const Game = G.Game = {
     for (let j = 0; j < 3; j++) {
       const grp = new THREE.Group();
       const col = isP ? 0x7f98b0 : 0x8a5a50;
-      const fus = new THREE.Mesh(UNIT_CYL, mat(col)); fus.rotation.x = Math.PI / 2; fus.scale.set(0.55, 5.2, 0.55); grp.add(fus);
-      const wing = new THREE.Mesh(UNIT_BOX, mat(col)); wing.scale.set(4.8, 0.12, 1.25); wing.position.z = 0.2; grp.add(wing);
-      const tail = new THREE.Mesh(UNIT_BOX, mat(0x2a3036)); tail.scale.set(1.9, 0.1, 0.6); tail.position.z = 2.4; grp.add(tail);
-      const fin = new THREE.Mesh(UNIT_BOX, mat(0x2a3036)); fin.scale.set(0.12, 1.15, 0.9); fin.position.set(0, 0.58, 2.4); grp.add(fin);
+      // 第 138 批：战机三机编队换高清迷彩/机徽/面板线贴图材质
+      const fus = new THREE.Mesh(UNIT_CYL, streakMat('jet', col)); fus.rotation.x = Math.PI / 2; fus.scale.set(0.55, 5.2, 0.55); grp.add(fus);
+      const wing = new THREE.Mesh(UNIT_BOX, streakMat('jetWing', col)); wing.scale.set(4.8, 0.12, 1.25); wing.position.z = 0.2; grp.add(wing);
+      const tail = new THREE.Mesh(UNIT_BOX, streakMat('jet', 0x2a3036)); tail.scale.set(1.9, 0.1, 0.6); tail.position.z = 2.4; grp.add(tail);
+      const fin = new THREE.Mesh(UNIT_BOX, streakMat('jet', 0x2a3036)); fin.scale.set(0.12, 1.15, 0.9); fin.position.set(0, 0.58, 2.4); grp.add(fin);
       const flame = new THREE.Mesh(UNIT_SPH, new THREE.MeshBasicMaterial({ color: 0xffb050, transparent: true, opacity: 0.85 })); flame.scale.set(0.36, 0.36, 1.15); flame.position.z = 3.15; grp.add(flame);
       const side = (j - 1) * 7.5;
       grp.position.set(cx - dx * (span * 0.95 + 34) - dz * side, 22 + j * 1.7, cz - dz * (span * 0.95 + 34) + dx * side);
@@ -3463,6 +3545,7 @@ const Game = G.Game = {
     this.updateDrones(dt);
     this.updateTurrets(dt);
     this.updateJets(dt);
+    this.updateStreakProps(dt);   // 第 138 批：连杀高清贴图实体更新（侦察机/干扰机环绕、EMP 装置、迫击炮后座）
   },
   losBetween(x1, y1, z1, x2, y2, z2) {
     const dx = x2 - x1, dy = y2 - y1, dz = z2 - z1, L = Math.hypot(dx, dy, dz) || 1;
@@ -3869,10 +3952,10 @@ const Game = G.Game = {
     const _sk = STREAKS.find(q => q.id === id);
     const _ac = () => { if (G.UI && G.UI.actionCard) G.UI.actionCard(p, '连杀奖励', (_sk && _sk.name) || id); };
     if (id === 'uav') {
-      p.uavT = 15;
+      p.uavT = 15; this.spawnReconDrone(p, false);   // 第 138 批：高清贴图侦察无人机实体
       G.UI.toast('📡 无人侦察机已上线：持续 15 秒扫描小地图，全部敌人位置显示在小地图'); if (G.UI.banner) G.UI.banner('无人机已启动', '持续 15 秒 · 小地图显示全部敌人', 2600); sfx('sonar'); _ac();
     } else if (id === 'counteruav') {
-      p.counterUavT = 15;
+      p.counterUavT = 15; this.spawnReconDrone(p, true);   // 第 138 批：高清贴图反侦察干扰机实体
       for (const a of this.actors) { if (a === p || !a.isBot || !this.isEnemy(p, a)) continue; a.scanT = 0; }
       G.UI.toast('🛰 反侦察机已上线：干扰敌方无人机侦察 15 秒'); if (G.UI.banner) G.UI.banner('反无人机已启动', '干扰敌方侦察 15 秒', 2600); sfx('counteruav'); _ac();
     } else if (id === 'sentry') {
@@ -5858,8 +5941,21 @@ const Game = G.Game = {
     if (!this.artillery.length) return;
     for (let i = this.artillery.length - 1; i >= 0; i--) {
       const s = this.artillery[i]; s.t -= dt;
+      // 第 138 批：炮弹 / 航弹高清贴图落点模型（落地前 0.6 秒从高空砸向目标点）
+      if (s.t <= 0.6 && s.t > 0) {
+        if (!s.grp) {
+          const isBomb = !!s.airstrike;
+          const m = new THREE.Mesh(UNIT_CYL, streakMat(isBomb ? 'bomb' : 'shell', isBomb ? 0x4a4f44 : 0x9a8a5a));
+          m.scale.set(isBomb ? 0.3 : 0.16, isBomb ? 1.15 : 0.72, isBomb ? 0.3 : 0.16);
+          m.rotation.x = isBomb ? 0.18 : 0.32; m.rotation.z = isBomb ? 0 : 0.2;
+          this.fxGroup.add(m); s.grp = m;
+        }
+        const k = clamp(1 - s.t / 0.6, 0, 1);
+        s.grp.position.set(s.x - (s.airstrike ? 1.0 : 0.35) * (1 - k), 26 * (1 - k) + 0.45, s.z - (s.airstrike ? 0.7 : 0.25) * (1 - k));
+      }
       if (s.t <= 0) {
         this.artillery.splice(i, 1);
+        if (s.grp) { this.fxGroup.remove(s.grp); s.grp = null; }
         const _wid = s.airstrike ? 'streak_airstrike' : (s.mortar ? 'streak_mortar' : 'streak_arty');   // 第 137 批：三种炮击落点使用各自专属爆炸音
         this.explodeAt(s.x, 0.4, s.z, 6.5, 115, s.owner || this.player, _wid, { explosive: false, fx: 1.3 });
       }
@@ -5868,13 +5964,15 @@ const Game = G.Game = {
   spawnHeli(owner) {
     const p = owner && owner.isBot ? owner : this.player;
     const g = new THREE.Group();
-    const body = new THREE.Mesh(UNIT_BOX, mat(0x2c3a33)); body.scale.set(1.3, 1.1, 3.4); g.add(body);
-    const cockpit = new THREE.Mesh(UNIT_BOX, mat(0x14242c)); cockpit.scale.set(1.05, 0.7, 1.0); cockpit.position.set(0, 0.15, -1.9); g.add(cockpit);
-    const tail = new THREE.Mesh(UNIT_BOX, mat(0x2c3a33)); tail.scale.set(0.3, 0.35, 2.6); tail.position.set(0, 0.25, 2.8); g.add(tail);
-    const fin = new THREE.Mesh(UNIT_BOX, mat(0x2c3a33)); fin.scale.set(0.12, 1.1, 0.8); fin.position.set(0, 0.8, 4.0); g.add(fin);
-    const rotor = new THREE.Mesh(UNIT_BOX, mat(0x14181c)); rotor.scale.set(7.4, 0.05, 0.32); rotor.position.set(0, 0.85, 0); g.add(rotor);
-    const trotor = new THREE.Mesh(UNIT_BOX, mat(0x14181c)); trotor.scale.set(0.08, 1.5, 0.2); trotor.position.set(0, 0.9, 4.1); g.add(trotor);
-    const gun = new THREE.Mesh(UNIT_BOX, mat(0x14181c)); gun.scale.set(0.18, 0.18, 0.9); gun.position.set(0, -0.62, -1.2); g.add(gun);
+    // 第 138 批：武装直升机换高清丛林迷彩 / 座舱玻璃 / 面板线贴图材质 + 火箭巢
+    const body = new THREE.Mesh(UNIT_BOX, streakMat('heli', 0x2c3a33)); body.scale.set(1.3, 1.1, 3.4); g.add(body);
+    const cockpit = new THREE.Mesh(UNIT_BOX, streakMat('heliGlass', 0x14242c)); cockpit.scale.set(1.05, 0.7, 1.0); cockpit.position.set(0, 0.15, -1.9); g.add(cockpit);
+    const tail = new THREE.Mesh(UNIT_BOX, streakMat('heli', 0x2c3a33)); tail.scale.set(0.3, 0.35, 2.6); tail.position.set(0, 0.25, 2.8); g.add(tail);
+    const fin = new THREE.Mesh(UNIT_BOX, streakMat('heli', 0x2c3a33)); fin.scale.set(0.12, 1.1, 0.8); fin.position.set(0, 0.8, 4.0); g.add(fin);
+    for (const sx of [-1, 1]) { const pod = new THREE.Mesh(UNIT_CYL, streakMat('turretBase', 0x3a4147)); pod.rotation.x = Math.PI / 2; pod.scale.set(0.34, 1.0, 0.34); pod.position.set(sx * 0.92, -0.22, -0.5); g.add(pod); }
+    const rotor = new THREE.Mesh(UNIT_BOX, streakMat('droneDark', 0x14181c)); rotor.scale.set(7.4, 0.05, 0.32); rotor.position.set(0, 0.85, 0); g.add(rotor);
+    const trotor = new THREE.Mesh(UNIT_BOX, streakMat('droneDark', 0x14181c)); trotor.scale.set(0.08, 1.5, 0.2); trotor.position.set(0, 0.9, 4.1); g.add(trotor);
+    const gun = new THREE.Mesh(UNIT_BOX, streakMat('turretBody', 0x14181c)); gun.scale.set(0.18, 0.18, 0.9); gun.position.set(0, -0.62, -1.2); g.add(gun);
     g.position.set(p.pos.x + 6, 13.5, p.pos.z - 4);
     this.fxGroup.add(g);
     const botOwner = p.isBot;
