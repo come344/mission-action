@@ -218,6 +218,8 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
           g.updatePlayerVehicle(0.016, p); const cd = new THREE.Vector3(); g.camera.getWorldDirection(cd);
           const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw); const camDot = cd.x * fx + cd.z * fz;
           if (touch) { g.input.joyY = 1; g.input.joyX = 0; g.updatePlayerVehicle(0.016, p); } else { g.keys['KeyW'] = true; g.updatePlayerVehicle(0.016, p); }
+          // 第 146 批：VTOL 直升机登机后有 0.55 秒旋翼起转（第 123 批垂直起降机制），先让旋翼完成起转再测前进位移，避免把起转等待误判为不前进
+          if (v.def.vtol) { for (let i = 0; i < 14; i++) g.updateVehicles(0.05); }
           const x0 = v.pos.x, z0 = v.pos.z; for (let i = 0; i < 12; i++) g.updateVehicles(0.05);
           const fwd = (v.pos.x - x0) * fx + (v.pos.z - z0) * fz;
           if (touch) { g.input.joyY = 0; g.updatePlayerVehicle(0.016, p); } else { g.keys['KeyW'] = false; g.updatePlayerVehicle(0.016, p); }
