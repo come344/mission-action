@@ -44,7 +44,7 @@ try {
     const side=[...document.querySelectorAll('#menu .mSide .mSideBtn')].map(x=>x.id);
     return {side, n:side.length, noMeta:!document.getElementById('btnMeta'), hasBM:side.includes('btnBM')};
   })())`));
-  chk('大厅侧栏：强化养成板块已删除（无 btnMeta），其余入口正常', lob.noMeta && !lob.side.includes('btnMeta') && (lob.n === 12 || (lob.n === 13 && lob.side.includes('btnStats'))) && lob.hasBM, lob);
+  chk('大厅侧栏：强化养成板块已删除（无 btnMeta），其余入口正常', lob.noMeta && !lob.side.includes('btnMeta') && lob.n === 13 && lob.side.includes('btnStats') && lob.hasBM, lob);
 
   const gs = J(await ev(`JSON.stringify((()=>{
     const U=G.UI, S=G.S; const out={};

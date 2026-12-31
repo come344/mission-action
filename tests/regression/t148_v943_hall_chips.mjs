@@ -18,7 +18,7 @@ const chk = (name, ok, info) => { console.log((ok ? '  PASS ' : '  FAIL ') + nam
 
 chk('源码：大厅左下模式面板与模式格容器已删除，快速匹配静态文案提示点击选择模式',
   !/id="modePanel"/.test(HTML) && !/id="quickModes"/.test(HTML) && !/class="modePanel"/.test(HTML)
-  && /id="btnQuick"[\s\S]*?15 种模式 · 44 张地图/.test(HTML) && /id="modeChips"/.test(HTML));
+  && /id="btnQuick"[\s\S]*?15 种模式 · 50 张地图/.test(HTML) && /id="modeChips"/.test(HTML));
 
 async function run(tag, cfg) {
   console.log('==== ' + tag + ' ====');
@@ -35,7 +35,7 @@ async function run(tag, cfg) {
       return { modePanel: !!(document.querySelector('.modePanel') || document.getElementById('modePanel')), chips: document.querySelectorAll('.qchip').length,
         quick: q ? q.innerText : '' };
     })())`));
-    chk(tag + ' 大厅不再显示「全部模式」板块与 15 个模式格', !res.modePanel && res.chips === 0 && /点击选择/.test(res.quick) && /15 种模式 · 44 张地图/.test(res.quick), res);
+    chk(tag + ' 大厅不再显示「全部模式」板块与 15 个模式格', !res.modePanel && res.chips === 0 && /点击选择/.test(res.quick) && /15 种模式 · 50 张地图/.test(res.quick), res);
 
     await ev(`document.getElementById('btnQuick').click()`); await wait(180);
     const dp = J(await ev(`JSON.stringify((()=>{ const chips=[...document.querySelectorAll('#modeChips .chip')]; return { screen:G.Game.state, on:document.getElementById('deploy').classList.contains('on'), n:chips.length, active:chips.filter(x=>x.classList.contains('on')).map(x=>x.dataset.mode) }; })())`));

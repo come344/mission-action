@@ -31,7 +31,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
       return { side, allVis:side.every(vis), hasBM:side.includes('btnBM'), n:side.length,
         bmLabel:(document.getElementById('btnBM')||{}).textContent||'', passDot:!!document.getElementById('passDot'), achDot:!!document.getElementById('achDot'), achBadge:!!document.getElementById('achBadge'),
         bmCss:getComputedStyle(document.getElementById('btnBM')).borderColor, bmDisplay:getComputedStyle(document.getElementById('btnBM')).display }; })())`));
-    chk(tag + ' 大厅 12 个侧栏入口含黑市（第111批已移除强化养成），全部在视口内可见（手机无裁切；第103批已移除独立枪械改装入口）', lob.allVis && lob.hasBM && lob.n === 12 && !lob.side.includes('btnMeta') && !lob.side.includes('btnGunsmith') && /黑市/.test(lob.bmLabel), lob);
+    chk(tag + ' 大厅 13 个侧栏入口含黑市/战绩（第111批已移除强化养成），全部在视口内可见（手机无裁切；第103批已移除独立枪械改装入口）', lob.allVis && lob.hasBM && lob.n === 13 && lob.side.includes('btnStats') && !lob.side.includes('btnMeta') && !lob.side.includes('btnGunsmith') && /黑市/.test(lob.bmLabel), lob);
     chk(tag + ' 黑市 CSS 实际生效（#btnBM 有非默认边框样式），通行证/成就红点元素存在', lob.bmCss && lob.bmCss !== 'rgb(0, 0, 0)' && lob.bmDisplay !== 'inline' && lob.passDot && lob.achDot && lob.achBadge, lob);
 
     // 打开黑市 UI 并截图
@@ -116,7 +116,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
       const jet=G.VMAP.jet||{}; const slots=Object.fromEntries(vids.map(id=>[id,(G.VEH_WEAPONS[id]||[]).map(x=>x.name)]));
       const sfx=['apc','spaa','jet'].every(id=>G.VEH_SFX[id]&&G.VEH_SFX[id].engine&&G.VEH_SFX[id].fire);
       return { maps, meta, vs, jetFly:jet.fly===true, jetAlt:jet.alt, slots, sfx, dry:typeof G.buildVehicleMesh==='function' }; })())`));
-    chk(tag + ' 内容扩展：44 图含 9 张新图、3 种新载具定义/武器槽/独立音效齐全', cnt.maps === 44 && cnt.meta.length === 9 && cnt.vs.length === 3 && cnt.jetFly && cnt.sfx && cnt.slots.apc && cnt.slots.apc.length === 2 && cnt.slots.spaa.length === 2 && cnt.slots.jet.length === 3, cnt);
+    chk(tag + ' 内容扩展：当前 50 图含第 98 批 9 张新图、3 种新载具定义/武器槽/独立音效齐全', cnt.maps === 50 && cnt.meta.length === 9 && cnt.vs.length === 3 && cnt.jetFly && cnt.sfx && cnt.slots.apc && cnt.slots.apc.length === 2 && cnt.slots.spaa.length === 2 && cnt.slots.jet.length === 3, cnt);
 
     const armNav = J(await ev(`JSON.stringify((()=>{ const m=G.buildMap('armornaval'); const pads=(m.vehPads||[]).map(p=>({ type:p.type||p[2], y:(p.y!=null?p.y:p[4]||0) }));
       const jets=pads.filter(p=>p.type==='jet'); const m2=G.buildMap('railway'); const badSpawn=[]; for(const k of ['a','b','c']) for(const sp of (m2.spawns[k]||[])){ const r=G.collideStep(m2,sp.x,sp.z,0.46,sp.x,sp.z); if(Math.hypot(r.x-sp.x,r.z-sp.z)>0.05) badSpawn.push(k+':'+sp.x.toFixed(1)+','+sp.z.toFixed(1)); }

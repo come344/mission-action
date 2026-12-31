@@ -42,7 +42,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
     })())`));
     chk(tag + ' 大厅：右侧无枪械改装、左下无模式板块 / 模式格，快速匹配提示选择模式',
       !lob.hasGS && !lob.hasMode && lob.chips === 0 && lob.side.slice(0, 2).join(',') === 'btnChar,btnLoadout'
-      && !lob.side.includes('btnGunsmith') && /点击选择/.test(lob.quick) && /44 张地图/.test(lob.quick), lob);
+      && !lob.side.includes('btnGunsmith') && /点击选择/.test(lob.quick) && /50 张地图/.test(lob.quick), lob);
     chk(tag + ' 黑市入口与其他侧栏按钮统一黑色底（背景 / 渐变 / 文字色一致，非橙色高亮）',
       lob.bmBg === lob.refBg && lob.bmImg === lob.refImg && lob.bmColor === lob.refColor && /rgba\(20, 28, 36/.test(lob.bmBg), lob);
 
@@ -69,9 +69,9 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
       return { on:document.getElementById('modal').classList.contains('on'), title:document.getElementById('modalTitle').innerText, sub:document.getElementById('modalSub').innerText, foot:document.getElementById('modalFoot').innerText,
         wid:G.UI.gsWid, active:G.UI.gsSlot, tabs, opts:mb.querySelectorAll('[data-act="gsPick"]').length, ol:!!ol, noGunSel:mb.innerText.indexOf('选择枪械')<0 && mb.querySelectorAll('[data-act="gsGun"]').length===0,
         pv:!!(pv&&pv.raf&&pv.gun), wide:document.querySelector('#modal .modalBox').classList.contains('wideGs'), ret:!!G.UI._gsReturnToLoadout }; })())`));
-    chk(tag + ' 点开武器「🔧 改装」打开该枪改装界面（默认配件分类、10 分类（第111批新增三色技能）、预览与属性正常、关闭回背包）',
+    chk(tag + ' 点开武器「🔧 改装」打开该枪改装界面（默认配件分类、11 分类（三色技能 + 皮肤 + 连杀技能）、预览与属性正常、关闭回背包）',
       gs.on && /枪械改装/.test(gs.title) && /关闭后返回背包/.test(gs.sub) && /返回背包/.test(gs.foot) && gs.wid === 'm4a1' && gs.active === 'optic'
-      && gs.tabs.join(',') === 'optic,muzzle,barrel,grip,mag,stock,skillB,skillG,skillR,skins' && gs.opts >= 10 && gs.ol && gs.noGunSel && gs.pv && gs.wide && gs.ret, gs);
+      && gs.tabs.join(',') === 'optic,muzzle,barrel,grip,mag,stock,skillB,skillG,skillR,skins,streaks' && gs.opts >= 10 && gs.ol && gs.noGunSel && gs.pv && gs.wide && gs.ret, gs);
 
     // 选择配件后：配件列表 / 弹窗滚动位置保持，配置写入
     const pick = J(await ev(`JSON.stringify((()=>{ const mb=document.getElementById('modalBody'); const ol=mb.querySelector('.gsOptList'); const mmax=Math.max(0,mb.scrollHeight-mb.clientHeight); mb.scrollTop=Math.min(88,mmax);

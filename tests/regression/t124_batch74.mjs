@@ -105,7 +105,7 @@ try {
     out.pvSize = pv?{ w:Math.round(pv.getBoundingClientRect().width), h:Math.round(pv.getBoundingClientRect().height) }:null;
     out.pvCanvas = !!(cv&&cv.width===640&&cv.height===340);
     out.pvOps = !!(pv&&pv.querySelector('.gsPvOps'));
-    out.tabsInL = !!(L&&L.querySelector('.gsSlotTabs')&&L.querySelectorAll('[data-act="gsSlot"]').length===10);
+    out.tabsInL = !!(L&&L.querySelector('.gsSlotTabs')&&L.querySelectorAll('[data-act="gsSlot"]').length===11);
     out.statsInL = !!(L&&L.querySelector('.gsStats'));
     out.optsInL = !!(L&&L.querySelector('.gsOptList')&&L.querySelectorAll('[data-act="gsPick"]').length>=5);
     out.noChips = !document.querySelector('#modalBody .gsChips') && !document.querySelector('#modalBody .gsArrow');

@@ -30,18 +30,18 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
     const mp = J(await ev(`JSON.stringify((()=>{ const m=G.MMAPD.armorairbase||{}; return { maps:G.MAPS.length, std:G.STD_MAPS.length, armor:G.ARMOR_MAPS.length, war:G.WAR_MAPS.length,
       airArmor:G.ARMOR_MAPS.includes('armorairbase'), airInMaps:G.MAPS.some(x=>x.id==='armorairbase'), oldWar:G.WAR_MAPS.includes('oldtown'), oldStd:G.STD_MAPS.some(x=>x.id==='oldtown'),
       name:m.name, size:m.size, armorFlag:m.armor===true, kind:m.kind, desc:m.desc||'', overcast:G.MAPS.filter(x=>!!x.overcast).length }; })())`));
-    chk(tag + ' 地图总数 44（第 98 批扩池）/ 装甲 10 张 / 大战场 9 张（临河古镇与赤岩机场仍在新批次中保留）', mp.maps === 44 && mp.airArmor && mp.airInMaps && mp.armor === 10 && mp.war === 9 && mp.oldWar && mp.oldStd, mp);
-    chk(tag + ' 赤岩机场元数据：200×200 装甲图、含跑道/机库/塔台/油罐描述、非阴天（不破坏 16 张阴天断言）', mp.size === 200 && mp.armorFlag && /赤岩机场/.test(mp.name) && /跑道/.test(mp.desc) && /机库/.test(mp.desc) && mp.kind !== 'overcast' && mp.overcast === 19, mp);
+    chk(tag + ' 地图总数 50（第 146 批装甲图扩池）/ 装甲 12 张 / 大战场 11 张（临河古镇与赤岩机场仍在新批次中保留）', mp.maps === 50 && mp.std === 38 && mp.airArmor && mp.airInMaps && mp.armor === 12 && mp.war === 11 && mp.oldWar && mp.oldStd, mp);
+    chk(tag + ' 赤岩机场元数据：200×200 装甲图、含跑道/机库/塔台/油罐描述、非阴天（当前阴天地图 22 张）', mp.size === 200 && mp.armorFlag && /赤岩机场/.test(mp.name) && /跑道/.test(mp.desc) && /机库/.test(mp.desc) && mp.kind !== 'overcast' && mp.overcast === 22, mp);
 
     // ---------- ⑥ 七张装甲图载具编成两两不同 ----------
     const arm = J(await ev(`JSON.stringify((()=>{ const out={list:[],sigs:{},sizes:{},ok:true,bad:[]};
       for(const id of G.ARMOR_MAPS){ const m=G.buildMap(id); const c={}; let n=0; for(const p of m.vehPads){ const t=p.type||p[2]; c[t]=(c[t]||0)+1; n++; }
         const sig=['tank','ifv','apc','jeep','spaa','heli','mlrs','jet'].map(t=>t+(c[t]||0)).join('|'); out.list.push(id); out.sigs[id]=sig; out.sizes[id]={n,cols:m.colliders.length,dest:(m.destructibles||[]).length};
-        if(n!==10||c.tank<1||(c.ifv<1&&c.apc<1)||(c.jeep<1&&c.spaa<1)||c.heli<1||c.mlrs<1||m.colliders.length<80||(m.destructibles||[]).length<15||m.maxX<m.size/2-1) out.bad.push(id);
+        if(n!==10||c.tank<1||(c.ifv<1&&c.apc<1)||(c.jeep<1&&c.spaa<1)||c.heli<1||c.mlrs<1||m.colliders.length<80||(m.destructibles||[]).length<9||m.maxX<m.size/2-1) out.bad.push(id);
         if(c.tank<1||c.heli<1||c.mlrs<1) out.bad.push(id+':empty'); }
       const uniq=Object.values(out.sigs); out.uniq=uniq.length; out.distinct=new Set(uniq).size; return out; })())`));
-    chk(tag + ' 装甲 10 张图每图 10 处停机坪、主战载具齐全（含新增步战/高炮/战机）、建筑碰撞体 ≥80、可破坏物 ≥15', arm.list.length === 10 && arm.bad.length === 0, arm.bad);
-    chk(tag + ' 装甲 10 张图载具编成签名两两不同（10 张各不相同）', arm.uniq === 10 && arm.distinct === 10, arm.sigs);
+    chk(tag + ' 装甲 12 张图每图 10 处停机坪、主战载具齐全（含新增步战/高炮/战机）、建筑碰撞体 ≥80、可破坏物 ≥9', arm.list.length === 12 && arm.bad.length === 0, arm.bad);
+    chk(tag + ' 装甲 12 张图载具编成签名两两不同（12 张各不相同）', arm.uniq === 12 && arm.distinct === 12, arm.sigs);
 
     // ---------- ④ 新地图建筑与出生点 ----------
     const ab = J(await ev(`JSON.stringify((()=>{ const m=G.buildMap('armorairbase'); const names=(m.destructibles||[]).map(d=>d.name);

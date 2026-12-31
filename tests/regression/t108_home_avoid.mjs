@@ -74,9 +74,9 @@ try {
     g.map=old.map; g.ms=old.ms; g.mode=old.mode; g.ffa=old.ffa; g.time=old.time;
     return out;
   })())`));
-  chk('44 张地图（含第 98 批 9 张新图）全部生成双方出生基地胶囊（覆盖全部本家出生点，半径 8~16m 且不越界）', mapRes.n === 44 && mapRes.bad.length === 0 && mapRes.ownBad.length === 0 && mapRes.ranges[0] >= 8 && mapRes.ranges[1] <= 16, mapRes);
-  chk('44 张地图中心点不在任何一方敌方基地保护区内', mapRes.centerIn.length === 0, mapRes.centerIn);
-  chk('44 张地图双方 frontlineGoal 落点都在敌方基地保护区之外', mapRes.frontIn.length === 0, mapRes.frontIn);
+  chk('50 张地图（含第 146 批装甲图扩池）全部生成双方出生基地胶囊（覆盖全部本家出生点，半径 8~16m 且不越界）', mapRes.n === 50 && mapRes.bad.length === 0 && mapRes.ownBad.length === 0 && mapRes.ranges[0] >= 8 && mapRes.ranges[1] <= 16, mapRes);
+  chk('50 张地图中心点不在任何一方敌方基地保护区内', mapRes.centerIn.length === 0, mapRes.centerIn);
+  chk('50 张地图双方 frontlineGoal 落点都在敌方基地保护区之外', mapRes.frontIn.length === 0, mapRes.frontIn);
   chk('装甲 200×200 地图三方基地：team0/1 都避开 C，team2 只避开 A/B', Object.keys(mapRes.sizes).some(s => +s === 200) && mapRes.bad.every(b => !/C$/.test(b.why || '')), mapRes.bad);
 
   // ---------- 3. clampPursuitGoal / 横穿绕行 / 误入退出 ----------

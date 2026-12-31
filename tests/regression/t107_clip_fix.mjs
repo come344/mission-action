@@ -212,7 +212,7 @@ try {
     }
     out.bad=out.bad.slice(0,8); return out;
   })())`));
-  chk('全部 44 张地图（含第 98 批 5 张常规图 + 2 张大战场图 + 2 张装甲图）的出生点均满足 0.46m 人物净空（不会一出生就卡墙/穿墙）', mapRes.n === 44 && mapRes.bad.length === 0 && mapRes.cols > 2500, mapRes);
+  chk('全部 50 张地图（含第 146 批装甲图扩池）的出生点均满足 0.46m 人物净空（不会一出生就卡墙/穿墙）', mapRes.n === 50 && mapRes.bad.length === 0 && mapRes.cols > 2500, mapRes);
 
   // 恢复
   await p.ev(`(()=>{const g=G.Game,p=g.player; g.map.colliders=window._origCols; g.paused=false; g.frozenAI=false; p.smart=window._origSmart.smart; p.autoBattle=window._origSmart.auto; p.autoPath=window._origSmart.ap; G.S.settings.thirdPerson=false; g.keys={}; p.stance='stand'; p.slideT=0; p.vaultT=0;})()`);

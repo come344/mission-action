@@ -69,6 +69,8 @@ try {
     const checkMap = (id, big) => {
       try {
         const map = G.buildMap(id, big); const v = G.validateMapConnectivity(map);
+        // 第 149 批：校验完立即释放地图几何/专属贴图，避免 50 图 + 11 大战场加宽版连续构建时显存与 GC 堆积超时
+        try { if (map && map.group && G.disposeMapGroup) G.disposeMapGroup(map.group); } catch (e2) { }
         if (v.ok) mapOk++; else { mapBad++; badMaps.push({ id:id + (big?'#war':''), issues:v.issues }); }
         return v;
       } catch (e) { mapBad++; badMaps.push({ id:id + (big?'#war':''), issues:[String(e.message || e)] }); }

@@ -104,8 +104,8 @@ async function run(tag, cfg) {
       UI.closeModal();
       return {tabs,firstPick,noGun,noOld,slotsReady,pickInL,pv,noSelectTxt,opts,tabOn,saved,onNow,pvAfter,activeAfter:G.UI.gsSlot};
     })())`));
-    chk(tag + ' 枪械改装弹窗：六类配件 + 三色技能 + 皮肤标签（第111批新增蓝绿红技能），无选择枪械、无旧横向配件条',
-      gs.slotsReady === 10 && gs.tabs.map(x=>x.id).join(',') === 'optic,muzzle,barrel,grip,mag,stock,skillB,skillG,skillR,skins' && gs.noGun === 0 && gs.noOld === 0 && gs.noSelectTxt === true, { tabs: gs.tabs, noGun: gs.noGun, noOld: gs.noOld, noSelectTxt: gs.noSelectTxt });
+    chk(tag + ' 枪械改装弹窗：六类配件 + 三色技能 + 皮肤 + 连杀技能标签（第142批新增连杀分类），无选择枪械、无旧横向配件条',
+      gs.slotsReady === 11 && gs.tabs.map(x=>x.id).join(',') === 'optic,muzzle,barrel,grip,mag,stock,skillB,skillG,skillR,skins,streaks' && gs.noGun === 0 && gs.noOld === 0 && gs.noSelectTxt === true, { tabs: gs.tabs, noGun: gs.noGun, noOld: gs.noOld, noSelectTxt: gs.noSelectTxt });
     chk(tag + ' 配件板块在原选择枪械左栏位置：上方标签 + 下方选项列表（默认瞄准镜 ≥20 项），模型预览保留',
       gs.pickInL && gs.firstPick >= 20 && gs.pv, { firstPick: gs.firstPick, pickInL: gs.pickInL, pv: gs.pv });
     chk(tag + ' 点开「枪口」标签：下方只列枪口配件，点选消音器立即生效并持久化，预览重建',

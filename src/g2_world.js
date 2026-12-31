@@ -6874,6 +6874,9 @@ function layStormbridge(B0, S, R) {
     parapetZ(-20, -5, sx * 15); parapetZ(5, 20, sx * 15);
   }
   parapetX(-15, 15, -20); parapetX(-15, 15, 20);
+  // 第 149 批严格检查：外海为不可达水域（护栏外），补无网格碰撞块，避免开放海面把主战区可达覆盖率拉到 60% 门禁边缘
+  [[0, -35, 48, 30], [0, 35, 48, 30], [-19.5, -12.5, 9, 15], [-19.5, 12.5, 9, 15], [19.5, -12.5, 9, 15], [19.5, 12.5, 9, 15]]
+    .forEach(q => B0.addColBox(q[0] * k, q[1] * k, q[2] * k, q[3] * k, 1.2, 'water'));
   // 西港：主仓库（东门 + 南北门 + 雨棚）/ 北仓 / 南仓 / 岗亭
   if (B.rectFree(-42, 0, 10, 18, 1.6)) {
     B.addBuilding({ x: -42, z: 0, w: 10, d: 18, h: 6.6, color: cream, roof: roofD, floor: 0x727a82, doors: { e: true, n: true, s: true }, inner: { axis: 'z', dx: 0, dz: 0 }, winW: 2.6 });
