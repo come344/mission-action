@@ -1349,6 +1349,7 @@ const Game = G.Game = {
     return { tag, text: txt, channel: mch, target: nm };
   },
   botEvent(actor, kind, channel) {
+    if (this.cfg && this.cfg.training) return false;   // 第 136 批：训练场取消人机聊天
     if (!actor || actor.isPlayer) return false;
     if (!this.player) return false;
     if (this.mode === 'surv') return false;   // 生存模式关闭人机聊天与语音
@@ -1409,6 +1410,7 @@ const Game = G.Game = {
     return true;
   },
   queueChat(actor, kind, delay, reply, channel) {
+    if (this.cfg && this.cfg.training) return;   // 第 136 批：训练场取消人机聊天（含手动添加的人机，不排队任何发言/回复）
     if (!this.chatQueue) this.chatQueue = [];
     this.chatQueue.push({ t: this.time + (delay == null ? rnd(0.6, 2.4) : delay), actor, kind, reply: !!reply, channel: channel === 'team' ? 'team' : 'all', tries: 0 });
   },
@@ -1434,6 +1436,7 @@ const Game = G.Game = {
     return true;
   },
   updateChat(dt) {
+    if (this.cfg && this.cfg.training) { if (this.chatQueue) this.chatQueue.length = 0; return; }   // 第 136 批：训练场人机不主动闲聊 / 报点 / 回复
     if (this.mode === 'surv') { if (this.chatQueue) this.chatQueue.length = 0; return; }
     if (this.chatQueue && this.chatQueue.length) {
       for (let i = this.chatQueue.length - 1; i >= 0; i--) {
