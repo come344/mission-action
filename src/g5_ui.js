@@ -1408,7 +1408,7 @@ const UI = G.UI = {
     /* 第 48 批：榜单卡片 → 玩家 / 人机档案 */
     if (act === 'profileMe') { this.boardTab = parseInt(val, 10) || 0; this._profileFromBoard = this.boardTab; this.openProfile(); return; }
     if (act === 'botProfile') { this.openBotProfile(val); return; }
-    if (act === 'settingsTab') { this.settingsTab = parseInt(val, 10) === 1 ? 1 : 0; this.keepScroll(() => this.openSettings()); return; }
+    if (act === 'settingsTab') { const _t = parseInt(val, 10); this.settingsTab = (_t === 1 || _t === 2) ? _t : 0; this.keepScroll(() => this.openSettings()); return; }
     if (act.indexOf('acc') === 0) { this.accAct(act, val, el); return; }   // 第 26 批：账号与云同步操作
     if (act === 'bpBuy') {
       const res = G.bpBuy(S);
@@ -2800,11 +2800,17 @@ const UI = G.UI = {
     const st = G.S.settings;
     // 第 79 批：音量大小（0–100，默认 100）
     const vol = (typeof st.volume === 'number' && isFinite(st.volume)) ? Math.max(0, Math.min(100, Math.round(st.volume))) : 100;
-    const tab = this.settingsTab === 1 ? 1 : 0;
+    const tab = (this.settingsTab === 1 || this.settingsTab === 2) ? this.settingsTab : 0;   // 第 139 批：新增第 3 栏「PC 键位设置」
     const tg = (act, on, l1, l2, v1 = true, v2 = false) => `<div class="mini"><button class="miniB${on ? ' on' : ''}" data-act="setOpt" data-val="${act}" data-opt="${v1 ? 1 : 0}">${l1}</button><button class="miniB${on ? '' : ' on'}" data-act="setOpt" data-val="${act}" data-opt="${v2 ? 1 : 0}">${l2}</button></div>`;
     const autoOnCount = ASSIST_KEYS.filter(k => this.assistOn(k)).length;
     const dp = (G.deviceProfile ? G.deviceProfile() : null);
     const devNote = dp ? `${dp.touch ? '📱' : '🖥'} 本机检测：${dp.specText}（${dp.tierLabel}） → 推荐默认：${dp.recText}。` : '';
+    // 第 139 批：PC 键位自定义独立成第 3 栏，不再挤在游戏设置里
+    const keyBody = `
+      <div class="miniNote" style="color:#bff3ff;border:1px solid rgba(99,226,255,.3);padding:7px 9px;background:rgba(99,226,255,.06)">⌨ PC 键位自定义：点击右侧键位按钮 → 直接按下新键即可绑定；按 <b>Esc</b> 取消本次改绑；若新键已被其它动作占用会自动互换。</div>
+      <div class="setRow"><span>⌨ 当前键位一览（共 ${(G.KEY_ACTIONS || []).length} 项 · 点击键位修改）</span><div class="mini"><button class="miniB" data-act="resetKeys">恢复默认键位</button></div></div>
+      ${(G.KEY_ACTIONS || []).map(a => { const waiting = this._bindAction === a.id; return `<div class="setRow"><span>⌨ ${a.name}</span><div class="mini"><button class="miniB${waiting ? ' on' : ''}" data-act="bindKey" data-val="${a.id}" style="min-width:86px">${waiting ? '按下新键…' : escapeHtml(G.keyLabel(G.keybindOf(a.id)))}</button></div></div>`; }).join('')}
+      <div class="miniNote" style="margin-top:-3px">键位只影响 PC 键盘；聊天输入时不拦截。移动键默认为 WASD（方向键始终可用），冲刺 / 战术冲刺为 Shift（双击触发战术冲刺），Esc 暂停不参与改键。</div>`;
     const gameBody = `
       <div class="setRow" style="border:1px solid rgba(99,226,255,.28);background:rgba(99,226,255,.05);border-radius:8px;padding:7px 9px;margin-bottom:6px"><span>♻️ 还原默认设置 <span style="font-size:9px;color:var(--dim)">（按本机性能自动适配 · 不删存档 / 账号 / 外观）</span></span><div class="mini"><button class="miniB" data-act="restoreSettings" style="border-color:rgba(99,226,255,.6);color:#bff3ff;white-space:nowrap">♻️ 还原默认值</button></div></div>
       <div class="miniNote" style="margin-top:-3px">${devNote}点击「还原默认值」会重新检测当前设备并按推荐配置重置全部游戏设置（灵敏度 / FOV / 辅助开关 / 画质 / 帧数 / 分辨率 / 省电 / 触屏布局等）。</div>
@@ -2822,8 +2828,6 @@ const UI = G.UI = {
       <div class="setRow"><span>📱 触屏滑动灵敏度</span><div class="mini"><input type="range" min="0.4" max="2.2" step="0.05" value="${st.touchSens != null ? st.touchSens : 1}" data-opt="touchSens"><b id="val_touchSens" style="width:34px;text-align:right">${st.touchSens != null ? st.touchSens : 1}</b></div></div>
       <div class="setRow"><span>📱 陀螺仪瞄准（开镜 1:1 · 腰射 45%，默认关闭）</span>${tg('gyroAim', !!st.gyroAim, '开启', '关闭')}</div>
       <div class="setRow"><span>📱 陀螺仪灵敏度</span><div class="mini"><input type="range" min="0.3" max="2.5" step="0.05" value="${st.gyroSens != null ? st.gyroSens : 1}" data-opt="gyroSens"><b id="val_gyroSens" style="width:34px;text-align:right">${st.gyroSens != null ? st.gyroSens : 1}</b></div></div>
-      ${(() => { const acts = (G.KEY_ACTIONS || []).map(a => { const waiting = this._bindAction === a.id; return `<div class="setRow"><span>⌨ ${a.name}</span><div class="mini"><button class="miniB${waiting ? ' on' : ''}" data-act="bindKey" data-val="${a.id}" style="min-width:86px">${waiting ? '按下新键…' : escapeHtml(G.keyLabel(G.keybindOf(a.id)))}</button></div></div>`; }).join(''); return `<div class="setRow" style="border-top:1px dashed rgba(255,255,255,.14);padding-top:8px;margin-top:2px"><span>⌨ PC 键位自定义（点击键位 → 按下新键；Esc 取消，冲突自动交换）</span><div class="mini"><button class="miniB" data-act="resetKeys">恢复默认键位</button></div></div>${acts}`; })()}
-      <div class="miniNote" style="margin-top:-3px">键位只影响 PC 键盘；聊天输入时不拦截。移动键默认为 WASD（方向键始终可用），冲刺 / 战术冲刺为 Shift（双击触发战术冲刺），Esc 暂停不参与改键。</div>
       <div class="setRow"><span>视野 FOV</span><div class="mini"><input type="range" min="60" max="95" step="1" value="${st.fov}" data-opt="fov"><b id="val_fov" style="width:34px;text-align:right">${st.fov}</b></div></div>
       <div class="setRow"><span>智能战斗强度</span><div class="mini"><input type="range" min="0.25" max="1" step="0.05" value="${st.smartPower}" data-opt="smartPower"><b id="val_smartPower" style="width:34px;text-align:right">${st.smartPower}</b></div></div>
       <div class="setRow" style="border-top:1px dashed rgba(255,255,255,.14);padding-top:8px;margin-top:2px"><span>音效（枪声 / 击杀 / 爆炸 / 换弹 / 投掷物）</span>${tg('sfx', st.sfx, '开启', '关闭')}</div>
@@ -2857,9 +2861,10 @@ const UI = G.UI = {
     const tabBar = `<div class="setTabs">
       <button class="setTab${tab === 0 ? ' on' : ''}" data-act="settingsTab" data-val="0">🎮 游戏设置</button>
       <button class="setTab${tab === 1 ? ' on' : ''}" data-act="settingsTab" data-val="1">☁ 账号与云同步${accOn ? ' · 已登录' : ''}</button>
+      <button class="setTab${tab === 2 ? ' on' : ''}" data-act="settingsTab" data-val="2">⌨ 键位设置</button>
     </div>`;
-    const body = tabBar + (tab === 1 ? this.accBody() : gameBody);
-    const sub = tab === 1 ? '注册账号 / 密码登录 / 记住密码 / 忘记密码找回 / 绑定邮箱 / 电脑手机云同步' : '所有自动辅助默认关闭 · 只能在这里手动开启';
+    const body = tabBar + (tab === 1 ? this.accBody() : (tab === 2 ? keyBody : gameBody));
+    const sub = tab === 1 ? '注册账号 / 密码登录 / 记住密码 / 忘记密码找回 / 绑定邮箱 / 电脑手机云同步' : (tab === 2 ? 'PC 键位自定义 · 点击键位 → 按下新键' : '所有自动辅助默认关闭 · 只能在这里手动开启');
     this.openModal('设置', sub, body, [{ label: '完成', fn: () => { this.resetArmed = false; this.closeModal(); this.refreshMenu(); } }]);
   },
 

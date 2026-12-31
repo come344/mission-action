@@ -75,9 +75,14 @@ async function run(tag, cfg) {
       out.adsRatio = d1 > 0 ? d2 / d1 : 0;
       p.adsK = 0; S.settings.adsSens = 1;
       // 设置页控件 + 键位按钮
-      UI.openSettings();
+      UI.settingsTab = 0; UI.openSettings();
       const sb = mb();
-      out.setCtl = /data-opt="adsSens"/.test(sb) && /data-opt="touchSens"/.test(sb) && /data-opt="gyroSens"/.test(sb) && /data-act="setOpt" data-val="gyroAim"/.test(sb) && (sb.match(/data-act="bindKey"/g) || []).length === (G.KEY_ACTIONS || []).length && /data-act="resetKeys"/.test(sb);
+      // 第 139 批：键位自定义移到独立第 3 栏，游戏设置栏不再包含键位按钮
+      const sbKeyMovedOut = (sb.match(/data-act="bindKey"/g) || []).length === 0;
+      UI.settingsTab = 2; UI.openSettings();
+      const sbK = mb();
+      out.setCtl = /data-opt="adsSens"/.test(sb) && /data-opt="touchSens"/.test(sb) && /data-opt="gyroSens"/.test(sb) && /data-act="setOpt" data-val="gyroAim"/.test(sb) && sbKeyMovedOut && (sbK.match(/data-act="bindKey"/g) || []).length === (G.KEY_ACTIONS || []).length && /data-act="resetKeys"/.test(sbK);
+      UI.settingsTab = 0; UI.openSettings();
       // 滑块输入回调
       const fakeIn = (opt, val) => { UI.onModalInput({ target: { id: '', dataset: { opt }, value: String(val) } }); };
       fakeIn('adsSens', 1.5); fakeIn('touchSens', 1.3); fakeIn('gyroSens', 1.7);
