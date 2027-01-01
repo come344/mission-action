@@ -2,6 +2,20 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.64 / 第 158 批（低模美术试点：Ravenfield 风格，仅换外观）— 2027-01-01
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.64 / 第 158 批 / package 94.64.0**（基于 v94.63 `320e49c`） |
+| 试点范围与开关 | `G.ART_STYLE` 保留历史字段 `characters:'ysm' / guns:'tacz' / scenes:'polygon' / lighting:'lightweight-pbr'`，新增 `lowpoly:'ravenfield'` 与 `lowpolyPilot:{soldiers:'tactical', guns:['m4a1','ak47'], vehicles:['jeep','tank']}`。全部非二次元战术干员、M4A1/AK-47、jeep/tank 走低模；二次元角色、其它枪械、其它载具保持原路径。**只换外观，不改任何数值 / 物理 / 碰撞 / 单文件结构**。 |
+| 公共低模件（`g2_world.js`） | `LP_BOX`（手写切角方块，44 三角面、平直法线、全局共享）、`LP_DOME`（半球场）、`lpColMat(color, glow, emColor)`（Lambert 平直纯色缓存；自发光 `new THREE.Color(color).multiplyScalar(gq/100)`，**gq 是 0~100 整数，务必除以 100，否则颜色发白**）、`lpPbrMat(color, roughness, metalness, role)`、`lpBasicMat`。 |
+| 战术低模士兵（`buildOperator` / `buildOperatorRig`） | `const lowpoly = !anime`：全部战术角色改用纯色平直低模材质 + `LP_BOX`，头盔/防毒面具加 `LP_DOME` 多面体圆顶、鼻梁/耳朵细节，头部基础盒 0.27×0.28×0.26；`userData` 保留 `style:'ysm'`、`headScale:1.22`、`gear`、`rig` 兼容字段（t165/t133/t138 依赖），新增 `lowpoly:true`、`visualStyle:'lowpoly'`；rig 标 `root.userData.lowpoly`；二次元角色原像素贴图 / 眨眼 / 头发摆动不变。 |
+| 低模枪械（`buildGun`） | 仅 `m4a1` / `ak47`：`lowpolyGunMats(skin,w)` 生成 6+ PBR 材质桶（body/sec/metal/acc/wood/rubber/dark，roughness≤0.75、metal/acc metalness≥0.5），`add` 改用 `LP_BOX`；AK 追加木质护木/枪托/握把 + 导气管 + 弧形弹匣，M4 追加缓冲管/伸缩托/橡胶握把腮托/护木散热片/枪带环；保留原瞄具 / 配件 / 变体 / `mag` / `muzzle` / `sight`；`userData.style` 仍写 `'tacz'`（t166 依赖）并加 `lowpoly:true` / `visualStyle:'lowpoly'`。 |
+| 低模载具（`g4_vehicles.js`） | 新增 `buildLowPolyVehiclePilot(def,team)`，`Game.buildVehicleMesh` 对 `jeep` / `tank` 开头直接分支返回切角低模车体 + 8 边圆柱轮 / 炮管纯色 PBR 平直着色；tank 炮塔 `(0,1.58,-0.15)`、muzzle `(0,0.36,-4.55)`、wheels 16；jeep 炮塔 `(0,1.78,0.78)`、muzzle `(0,0.6,-1.72)`、wheels 8；静态件合批后 `buildOperatorLOD` 写 `lod`；`group.userData.lowpoly=true / modelStyle='ravenfield'`；其它载具不变。 |
+| 测试 | 新增 `tests/regression/t203_batch158.mjs` 双端 **18/0**（含训练场暂停后自建场景渲染的 6 张展厅截图 `t203_lowpoly_{soldiers,guns,vehicles}_{pc,mb}.png`）；回归 `t165` 8/0、`t166` 6/0、`t133` 40/0、`t130` 22/0、`t132` 31/0、`t138` 34/0、`t128` 50/0、`t155` 26/0、`t194` 15/0、`t195` 15/0、`t197` 15/0；`check.sh` 通过。 |
+| 构建 / 发布 | 产物 **3,329,858 字节**，sha256 `feaab867f01a40ce5dcc79f35801ddad5d6fb773e71ebce28ede57bec9c7a992`；release `7725708972850826474` 已 finished；线上 https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn。 |
+| 交接注意 | **当前是试点阶段，尚未全量替换**：等用户看双端截图并确认风格后，再按「分 3~4 批全量替换」推进（建议先扩战术干员全枪 / 全载具的批量改造，再逐类开 `ART_STYLE.lowpolyPilot` 开关）。历史测试兼容硬约束不可破坏：`t165` 断言 `op.userData.style==='ysm'`、`rig.root.userData.style==='ysm'`、`parts.head.scale.x===1.22`、`scenes==='polygon'`、`lighting==='lightweight-pbr'`、`characters==='ysm'`；`t166` 断言全部非近战 `buildGun().userData.style==='tacz'` 且 m4a1 `std>=6 && rough>=6 && metal>=2 && meshes>=5`；`t133` 断言 `gear.vest` 3 款 / `gear.pack` 4 款 / `minMesh>=20` / `rigMeshes>=11`；`t130/t132` 断言坦克轮组 16 / 吉普 8 / ifv 12 / mlrs 12 / heli 0。后续全量替换时保留这些 `userData` 字段（或同步更新测试断言），二次元角色默认不动。 |
+
 ## 0. v94.63 / 第 157 批（确认击杀/狗牌模式全地图检查与修复）— 2027-01-01
 
 | 项目 | 值 |

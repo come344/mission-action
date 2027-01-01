@@ -3,6 +3,16 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.64 — 第 158 批（2027-01-01，低模美术试点：战地模拟器 Ravenfield 风格，仅换外观不改数值）
+
+- **试点范围（`g2_world.js` / `g4_vehicles.js`）**：`G.ART_STYLE` 保留历史字段 `characters:'ysm' / guns:'tacz' / scenes:'polygon' / lighting:'lightweight-pbr'`，新增 `lowpoly:'ravenfield'` 与 `lowpolyPilot:{soldiers:'tactical', guns:['m4a1','ak47'], vehicles:['jeep','tank']}`；本次只改 2~3 名战术低模士兵（全部非二次元战术干员）、M4A1 / AK-47、吉普 / 主战坦克，二次元角色、其余枪械、其余载具保持原样，全部数值 / 物理 / 碰撞 / 单文件结构不变。
+- **低模公共件**：新增手写切角方块几何 `LP_BOX`（44 三角面平直法线共享）、半球场 `LP_DOME`、材质缓存 `lpColMat`（Lambert 平直纯色，修复自发光倍率 `gq/100` 导致色彩发白的问题）、`lpPbrMat`（Standard 平直纯色金属/粗糙分层）、`lpBasicMat`。
+- **战术低模士兵（`buildOperator` / `buildOperatorRig`）**：非二次元角色全部改用纯色平直着色低模材质与 `LP_BOX`、头盔/防毒面具加多面体圆顶、鼻梁/耳朵细节，头部基础盒 0.27×0.28×0.26；`userData` 保留 `style:'ysm' / headScale:1.22 / gear / rig` 兼容字段，新增 `lowpoly:true / visualStyle:'lowpoly'`；二次元角色贴图、眨眼、头发摆动完全不变。
+- **低模枪械（`buildGun`）**：仅 `m4a1` / `ak47` 走低模路径：6+ PBR 材质桶（body/sec/metal/acc/wood/rubber/dark，哑光与金属层次），保留原瞄具 / 配件 / 弹匣 / 枪口 / 变体逻辑；AK 追加木质护木/枪托/握把 + 导气管 + 弧形弹匣，M4 追加缓冲管/伸缩托/橡胶握把/护木散热片/枪带环；`userData` 仍写 `style:'tacz'` 并加 `lowpoly:true`。
+- **低模载具（`buildLowPolyVehiclePilot`）**：`buildVehicleMesh` 对 `jeep` / `tank` 分支返回切角低模车体 + 8 边圆柱轮 / 炮管纯色 PBR 平直着色；严格保留原炮塔/炮口枢轴、`wheels` 16/8、`lod`、炮塔随动与碰撞体积；其余 `ifv/heli/mlrs/spaa/apc/jet` 不变。
+- **测试**：新增 `tests/regression/t203_batch158.mjs` 双端 **18/0**（美术标记、低模材质/兼容 metadata、二次元不受影响、M4/AK PBR 桶、glock/mp5 原样、坦克/吉普轮组 16/8、ifv/heli 不变，并输出双端 6 张展厅截图 `t203_lowpoly_{soldiers,guns,vehicles}_{pc,mb}.png`）；回归 `t165` 8/0、`t166` 6/0、`t133` 40/0、`t130` 22/0、`t132` 31/0、`t138` 34/0、`t128` 50/0、`t155` 26/0、`t194` 15/0、`t195` 15/0、`t197` 15/0 全部通过；`check.sh` 通过。
+- **构建 / 发布**：产物 3,329,858 字节，sha256 `feaab867f01a40ce5dcc79f35801ddad5d6fb773e71ebce28ede57bec9c7a992`；release `7725708972850826474` 已 finished；package 94.64.0。试点已上线，待用户看双端截图 / 进游戏确认风格后再分 3~4 批全量替换。
+
 ## v94.63 — 第 157 批（2027-01-01，确认击杀/狗牌模式全地图检查与修复：双方人机都能捡到敌方军牌）
 
 - **问题定位**：对 38 张标准地图的狗牌模式实测发现，天空母舰等开阔地图人机交火时只会原地横移（`updateBot` 的 `inCombat` 分支完全忽略寻路目标），远处敌牌不会被捡；原选牌评分 `敌牌 d-26 / 队友牌 d*0.6` 又让身边队友牌抢走注意力，且 44m 外敌牌直接放弃；基地内掉落的军牌被 `inEnemyHome` 过滤、障碍内的牌可能永远不可达。

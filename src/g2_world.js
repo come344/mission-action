@@ -26,6 +26,76 @@ G.mat = mat;
 G.ART_STYLE = { characters: 'ysm', scenes: 'polygon', lighting: 'lightweight-pbr', guns: 'tacz', version: 'v96' };   // 第 115/116 批美术风格标记
 
 /* ============================================================
+ * 第 158 批（v94.64）：Ravenfield 式低多边形硬边军事风试点 —— 公共几何 / 材质
+ *  - LP_BOX：切角低模方块（6 八边面 + 12 斜边 + 8 角三角，44 三角面，平直法线）
+ *  - 人物战术干员 / M4A1 / AK-47 / 吉普 / 坦克 使用纯色平直着色 PBR/Lambert 材质（无像素贴图）
+ *  - 二次元角色、其余枪械与载具保持不变；旧版 style / ART_STYLE 字段保留兼容历史系统与回归
+ * ============================================================ */
+function _lpMakeChamferBox() {
+  const h = 0.5, q = 0.5 - 0.16, pos = [];
+  const addTri = (a, b, c, hint) => {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    if (nx * hint[0] + ny * hint[1] + nz * hint[2] < 0) { const t = b; b = c; c = t; }
+    pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+  };
+  const quad = (a, b, c, d, hint) => { addTri(a, b, c, hint); addTri(a, c, d, hint); };
+  // 6 个内缩正面
+  quad([h, -q, -q], [h, q, -q], [h, q, q], [h, -q, q], [1, 0, 0]);
+  quad([-h, -q, -q], [-h, q, -q], [-h, q, q], [-h, -q, q], [-1, 0, 0]);
+  quad([-q, h, -q], [q, h, -q], [q, h, q], [-q, h, q], [0, 1, 0]);
+  quad([-q, -h, -q], [q, -h, -q], [q, -h, q], [-q, -h, q], [0, -1, 0]);
+  quad([-q, -q, h], [q, -q, h], [q, q, h], [-q, q, h], [0, 0, 1]);
+  quad([-q, -q, -h], [q, -q, -h], [q, q, -h], [-q, q, -h], [0, 0, -1]);
+  // 12 条切角棱（每棱一个四边形）
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+    quad([sx * h, sy * q, -q], [sx * h, sy * q, q], [sx * q, sy * h, q], [sx * q, sy * h, -q], [sx, sy, 0]);
+    quad([sx * h, -q, sy * q], [sx * h, q, sy * q], [sx * q, q, sy * h], [sx * q, -q, sy * h], [sx, 0, sy]);
+    quad([-q, sy * h, sx * q], [q, sy * h, sx * q], [q, sy * q, sx * h], [-q, sy * q, sx * h], [0, sy, sx]);
+  }
+  // 8 个切角三角
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1])
+    addTri([sx * h, sy * q, sz * q], [sx * q, sy * h, sz * q], [sx * q, sy * q, sz * h], [sx, sy, sz]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
+  g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox();
+  g.__shared = true; return g;
+}
+const LP_BOX = _lpMakeChamferBox();
+const LP_DOME = new THREE.SphereGeometry(0.5, 8, 4, 0, Math.PI * 2, 0, Math.PI * 0.58); LP_DOME.__shared = true;
+const _LP_COL_MATS = new Map(), _LP_PBR_MATS = new Map(), _LP_BASIC_MATS = new Map();
+function lpColMat(color, glow, emColor) {
+  color = (color >>> 0) & 0xffffff; const gq = Math.round((glow == null ? 0.10 : glow) * 100), ec = emColor != null ? ((emColor >>> 0) & 0xffffff) : 0;
+  const key = color + '|' + gq + '|' + ec;
+  if (!_LP_COL_MATS.has(key)) {
+    const m = new THREE.MeshLambertMaterial({ color, flatShading: true });
+    if (ec) { m.emissive = new THREE.Color(ec); m.emissiveIntensity = 0.5; }
+    else if (gq > 0) { m.emissive = new THREE.Color(color).multiplyScalar(gq / 100); }
+    m.__shared = true; m.userData.lpRole = 'char'; _LP_COL_MATS.set(key, m);
+  }
+  return _LP_COL_MATS.get(key);
+}
+function lpPbrMat(color, roughness, metalness, role) {
+  color = (color >>> 0) & 0xffffff; const r = roughness == null ? 0.72 : roughness, mt = metalness == null ? 0.12 : metalness;
+  const key = color + '|' + r + '|' + mt + '|' + (role || '');
+  if (!_LP_PBR_MATS.has(key)) {
+    const m = new THREE.MeshStandardMaterial({ color, roughness: r, metalness: mt, flatShading: true });
+    if (role === 'acc') { m.emissive = new THREE.Color(color); m.emissiveIntensity = 0.22; }
+    m.__shared = true; if (role) m.userData.lpRole = role; _LP_PBR_MATS.set(key, m);
+  }
+  return _LP_PBR_MATS.get(key);
+}
+function lpBasicMat(color) {
+  color = (color >>> 0) & 0xffffff;
+  if (!_LP_BASIC_MATS.has(color)) { const m = new THREE.MeshBasicMaterial({ color }); m.__shared = true; _LP_BASIC_MATS.set(color, m); }
+  return _LP_BASIC_MATS.get(color);
+}
+G.ART_STYLE.lowpoly = 'ravenfield';
+G.ART_STYLE.lowpolyPilot = { soldiers: 'tactical', guns: ['m4a1', 'ak47'], vehicles: ['jeep', 'tank'] };
+
+/* ============================================================
  * 第 13 批：像素方块风材质系统（参考《像素射击》《迷你世界》）
  * 每张地图先产出「三视图」（tools/map_threeview.html 生成像素风正/侧/俯视图），
  * 再按三视图里的体块 + 配色落地：16 色阶以内的像素格贴图、硬边描边、暗缝、高光块。
@@ -3763,7 +3833,9 @@ function buildOperatorRig(of, gender, gear) {
   const mUni = rigMat(of.uni), mVest = rigMat(of.vest), mHelm = rigMat(of.helm), mBoot = rigMat(mixColor(of.helm, 0x000000, 0.36)), mDark = rigMat(0x1a2026);
   const hairC = of.hair != null ? of.hair : of.helm;
   const mHair = rigMat(hairC);
-  const box = (parent, w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(UNIT_BOX, mat); m.scale.set(w, h, d); m.position.set(x || 0, y || 0, z || 0); parent.add(m); return m; };
+  // 第 158 批：战术角色远距低模同步改用切角低模方块 + 小头盔圆顶；二次元仍用原方块骨架
+  const _rigGeo = of.anime ? UNIT_BOX : LP_BOX;
+  const box = (parent, w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(_rigGeo, mat); m.scale.set(w, h, d); m.position.set(x || 0, y || 0, z || 0); parent.add(m); return m; };
   // 躯干 + 战术背心 + 骨盆（第 87 批：角色正面为 -Z，背心前板与背包按真实前后方向摆放；整体下移避免挡脸）
   box(root, 0.5 * s, 0.5, 0.3, mUni, 0, 1.3, 0);
   box(root, 0.54 * s, 0.38, 0.35, mVest, 0, 1.32, 0);
@@ -3792,6 +3864,8 @@ function buildOperatorRig(of, gender, gear) {
   } else {
     box(root, 0.3, 0.3, 0.29, mHelm, 0, 1.7, 0);
     box(root, 0.09, 0.08, 0.04, mDark, 0, 1.71, -0.155);
+    const dm = new THREE.Mesh(LP_DOME, mHelm); dm.scale.set(0.38, 0.3, 0.37); dm.position.set(0, 1.76, 0); root.add(dm);
+    const ns = new THREE.Mesh(LP_BOX, rigMat(of.skin)); ns.scale.set(0.055, 0.08, 0.07); ns.position.set(0, 1.68, -0.155); root.add(ns);
   }
   // 双腿（髋部枢轴 y=0.9，与精细模型同位置 → 走路时整条腿前后摆动）
   const legs = [];
@@ -3819,7 +3893,8 @@ function buildOperatorRig(of, gender, gear) {
   box(gun, 0.072, 0.2, 0.24, gm2, 0, -0.12, 0.05);
   root.add(gun);
   root.userData.shoes = of.anime ? animeShoePick(of, (gear && gear.seed) || 0) : null;
-  root.userData.style = 'ysm';
+  root.userData.style = 'ysm';   // 历史兼容字段（t165 等回归沿用）
+  root.userData.lowpoly = !of.anime; root.userData.visualStyle = of.anime ? 'anime' : 'lowpoly';
   return { root, parts: { legs, arms, gun, head: null, gunHand: null }, gun };
 }
 
@@ -3829,24 +3904,26 @@ function buildOperator(opt) {
   const of = OUTFITS[clamp(opt.outfit || 0, 0, OUTFITS.length - 1)] || OUTFITS[0];
   const group = new THREE.Group();
   const female = gender === 'female', anime = !!of.anime;
+  const lowpoly = !anime;   // 第 158 批：战术干员统一改为 Ravenfield 式低多边形硬边军事风（二次元保持原样）
   const s = female ? 0.93 : 1.0;
-  // 像素方块材质（硬边 16×16 贴图，全部走缓存复用）
-  const uniM = opMat('uni', of.uni, of.accent, 11);
-  const vestM = opMat('vest', of.vest, of.accent, 12);
-  const skinM = opMat('skin', of.skin, of.skin, 13);
-  const helmM = opMat('helm', of.helm, of.accent, 14);
-  const accM = opMat('uni', of.accent, of.accent, 15, 0x2a1500);
-  const bootM = opMat('boot', opShade(of.helm, -0.22), of.accent, 16);
-  const gloveM = opMat('glove', opShade(of.vest, -0.08), of.accent, 17);
-  const beardM = opMat('uni', of.hair != null ? of.hair : 0x35281c, of.accent, 27);   // 第 16 批：胡须 / 发色
-  const hairM = opMat('uni', of.hair != null ? of.hair : of.helm, of.accent, 18);
-  const faceM = opMat('face', of.skin, of.eye != null ? of.eye : 0x3fb8ff, 19);
+  // 材质：二次元角色沿用高清像素贴图；战术干员改用无贴图纯色平直着色低模材质（缓存共享）
+  const uniM = lowpoly ? lpColMat(of.uni, 0.10) : opMat('uni', of.uni, of.accent, 11);
+  const vestM = lowpoly ? lpColMat(of.vest, 0.10) : opMat('vest', of.vest, of.accent, 12);
+  const skinM = lowpoly ? lpColMat(of.skin, 0.16) : opMat('skin', of.skin, of.skin, 13);
+  const helmM = lowpoly ? lpColMat(of.helm, 0.12) : opMat('helm', of.helm, of.accent, 14);
+  const accM = lowpoly ? lpColMat(of.accent, 0.30) : opMat('uni', of.accent, of.accent, 15, 0x2a1500);
+  const bootM = lowpoly ? lpColMat(opShade(of.helm, -0.26), 0.08) : opMat('boot', opShade(of.helm, -0.22), of.accent, 16);
+  const gloveM = lowpoly ? lpColMat(opShade(of.vest, -0.16), 0.08) : opMat('glove', opShade(of.vest, -0.08), of.accent, 17);
+  const beardM = lowpoly ? lpColMat(of.hair != null ? of.hair : 0x35281c, 0.08) : opMat('uni', of.hair != null ? of.hair : 0x35281c, of.accent, 27);   // 第 16 批：胡须 / 发色
+  const hairM = lowpoly ? lpColMat(of.hair != null ? of.hair : of.helm, 0.08) : opMat('uni', of.hair != null ? of.hair : of.helm, of.accent, 18);
+  const faceM = lowpoly ? lpColMat(of.skin, 0.16) : opMat('face', of.skin, of.eye != null ? of.eye : 0x3fb8ff, 19);
   const closedFaceM = anime ? opMat('face_closed', of.skin, of.eye != null ? of.eye : 0x3fb8ff, 19) : null;   // 第 148 批：露脸角色闭眼材质（共享缓存）
-  const visorM = opMat('visor', 0x101820, 0x63e2ff, 20, 0x0a3546);
+  const visorM = lowpoly ? lpColMat(0x111b22, 0.45, 0x1e5f73) : opMat('visor', 0x101820, 0x63e2ff, 20, 0x0a3546);
   const parts = { legs: [], arms: [], head: null, gunHand: null };
   const _shoePick = anime ? animeShoePick(of, opt.seed != null ? opt.seed : 0) : null;
+  const _bodyGeo = lowpoly ? LP_BOX : UNIT_BOX;
   const box = (parent, w, h, d, mat, x, y, z, rx, ry, rz) => {
-    const m = new THREE.Mesh(UNIT_BOX, mat); m.scale.set(w, h, d); m.position.set(x || 0, y || 0, z || 0); if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz; parent.add(m); return m;
+    const m = new THREE.Mesh(_bodyGeo, mat); m.scale.set(w, h, d); m.position.set(x || 0, y || 0, z || 0); if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz; parent.add(m); return m;
   };
 
   // 骨盆 + 战术腰带（银扣 / 腿挂枪套 / 弹匣袋）
@@ -3882,11 +3959,11 @@ function buildOperator(opt) {
    *   背心 0 轻型胸挂 / 1 防弹插板背心 / 2 重型突击背心；背包 0 水袋包 / 1 突击包 / 2 大型行军包 / 3 战术电台包 */
   const gearSeed = (((opt.outfit | 0) * 131 + ((opt.seed | 0) * 17) + (female ? 7 : 0) + ((of.vest & 0xff) * 3) + ((of.helm & 0xff) * 5)) >>> 0);
   const vestStyle = gearSeed % 3, packStyle = (gearSeed >> 3) % 4;
-  const gearM = opMat('uni', opShade(of.vest, -0.28), of.accent, 30);                       // 织带 / 插板滚边
-  const strapM = opMat('uni', mixColor(of.vest, 0x14181c, 0.34), of.accent, 31);            // 肩带 / 护肩
-  const packM = opMat('uni', mixColor(of.vest, of.helm, 0.38), of.accent, 32);              // 背包主色
-  const packDk = opMat('uni', opShade(mixColor(of.vest, of.helm, 0.38), -0.32), of.accent, 33);  // 背包盖 / 侧袋
-  const packAcc = opMat('uni', of.accent, of.accent, 34, 0x2a1500);                        // 搭扣 / 拉链亮色
+  const gearM = lowpoly ? lpColMat(opShade(of.vest, -0.24), 0.08) : opMat('uni', opShade(of.vest, -0.28), of.accent, 30);                       // 织带 / 插板滚边
+  const strapM = lowpoly ? lpColMat(mixColor(of.vest, 0x14181c, 0.34), 0.08) : opMat('uni', mixColor(of.vest, 0x14181c, 0.34), of.accent, 31);            // 肩带 / 护肩
+  const packM = lowpoly ? lpColMat(mixColor(of.vest, of.helm, 0.38), 0.10) : opMat('uni', mixColor(of.vest, of.helm, 0.38), of.accent, 32);              // 背包主色
+  const packDk = lowpoly ? lpColMat(opShade(mixColor(of.vest, of.helm, 0.38), -0.30), 0.08) : opMat('uni', opShade(mixColor(of.vest, of.helm, 0.38), -0.32), of.accent, 33);  // 背包盖 / 侧袋
+  const packAcc = lowpoly ? lpColMat(of.accent, 0.30) : opMat('uni', of.accent, of.accent, 34, 0x2a1500);                        // 搭扣 / 拉链亮色
   if (vestStyle === 0) {
     // 轻型胸挂：前胸挂板 + 双肩 H 带 + 腰封（前 = -Z；肩带外移不遮脸）
     box(group, 0.42 * s, 0.26, 0.05, gearM, 0, 1.32, -0.2);
@@ -3960,8 +4037,8 @@ function buildOperator(opt) {
   headG.position.y = 1.7;
   headG.rotation.y = Math.PI;   // 第 14 批修正：枪口 / 前进方向为 -Z，头部细节建在 +Z，整体旋转 180° 让正脸、刘海、护目镜朝前
   const faceMats = anime ? [skinM, skinM, hairM, skinM, faceM, hairM] : null;
-  const head = new THREE.Mesh(UNIT_BOX, anime ? faceMats : skinM);
-  head.scale.set(0.3, 0.3, 0.29); headG.add(head);
+  const head = new THREE.Mesh(anime ? UNIT_BOX : _bodyGeo, anime ? faceMats : skinM);
+  head.scale.set(lowpoly ? 0.27 : 0.3, lowpoly ? 0.28 : 0.3, lowpoly ? 0.26 : 0.29); headG.add(head);
   if (anime) {
     box(headG, 0.33, 0.12, 0.33, hairM, 0, 0.14, 0);                   // 头顶（第 106 批：略缩，避免与 bob/ahoge/wolf 发型外罩共面）
     box(headG, 0.31, 0.075, 0.05, hairM, 0, 0.085, 0.16);              // 齐刘海
@@ -4102,7 +4179,7 @@ function buildOperator(opt) {
       box(headG, 0.37, 0.055, 0.37, helmM, 0, 0.035, 0);
       box(headG, 0.28, 0.23, 0.1, accM, 0, -0.03, 0.13);
       box(headG, 0.22, 0.075, 0.05, visorM, 0, 0.045, 0.17);
-      const gmM = opMat('uni', 0x8a949c, of.accent, 29);
+      const gmM = lowpoly ? lpColMat(0x7f8a92, 0.12) : opMat('uni', 0x8a949c, of.accent, 29);
       for (const sx of [-1, 1]) { const fl = new THREE.Mesh(UNIT_CYL, gmM); fl.rotation.x = Math.PI / 2; fl.scale.set(0.11, 0.085, 0.11); fl.position.set(sx * 0.125, -0.095, 0.17); headG.add(fl); }
       box(headG, 0.07, 0.07, 0.07, gmM, 0, -0.105, 0.19);
     } else if (hat === 'visor') {
@@ -4144,6 +4221,18 @@ function buildOperator(opt) {
       }
     }
   }
+  // 第 158 批：战术低模头部细节 —— 切角面部 + 鼻梁 / 耳朵 + 多面体头盔圆顶（硬边低模军事风）
+  if (lowpoly) {
+    const hatL = of.hat || 'helmet';
+    if (hatL === 'helmet' || hatL === 'gasmask') {
+      const dome = new THREE.Mesh(LP_DOME, helmM); dome.scale.set(0.415, 0.36, 0.405); dome.position.set(0, 0.085, -0.015); headG.add(dome);
+    }
+    if (hatL === 'helmet' || hatL === 'cap' || hatL === 'boonie' || hatL === 'beret' || hatL === 'headset') {
+      box(headG, 0.058, 0.082, 0.07, skinM, 0, -0.028, 0.155);   // 鼻梁
+      const earM = hatL === 'boonie' ? skinM : skinM;
+      box(headG, 0.042, 0.085, 0.06, earM, -0.148, -0.005, 0.0); box(headG, 0.042, 0.085, 0.06, earM, 0.148, -0.005, 0.0);
+    }
+  }
   // 第 115 批：全角色 YSM 方块大头比例（头身比放大、像素脸/刘海更醒目）
   headG.scale.setScalar(1.22); headG.position.y = 1.74;
   // 第 149 批：二次元头发独立毛束组（刘海/侧发/马尾/呆毛等以发根为轴轻摆，大厅与局内均生效）
@@ -4167,7 +4256,7 @@ function buildOperator(opt) {
   const _fwd = new THREE.Vector3(0, 0, 1), _dv = new THREE.Vector3();
   const seg = (grp, ax, ay, az, bx, by, bz, tx, ty, material) => {
     const dx = bx - ax, dy = by - ay, dz = bz - az, len = Math.hypot(dx, dy, dz);
-    const m = new THREE.Mesh(UNIT_BOX, material);
+    const m = new THREE.Mesh(_bodyGeo, material);
     m.scale.set(tx, ty, len); m.position.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
     m.quaternion.setFromUnitVectors(_fwd, _dv.set(dx / len, dy / len, dz / len));
     grp.add(m); return m;
@@ -4180,14 +4269,14 @@ function buildOperator(opt) {
       seg(sh, 0, 0, 0, 0.02, -0.24, -0.04, 0.17, 0.18, uniM);
       box(sh, 0.175, 0.075, 0.185, accM, 0.02, -0.17, -0.03);   // 臂环
       seg(sh, 0.02, -0.24, -0.04, -0.13, -0.36, -0.26, 0.155, 0.165, gloveM);
-      const glove = new THREE.Mesh(UNIT_BOX, gloveM);
+      const glove = new THREE.Mesh(_bodyGeo, gloveM);
       glove.scale.set(0.15, 0.14, 0.18); glove.position.set(-0.13, -0.36, -0.26); sh.add(glove);
       parts.gunHand = glove;
     } else {
       seg(sh, 0, 0, 0, 0.14, -0.24, -0.12, 0.17, 0.18, uniM);
       box(sh, 0.175, 0.075, 0.185, accM, 0.08, -0.14, -0.07);
       seg(sh, 0.14, -0.24, -0.12, 0.36, -0.28, -0.46, 0.155, 0.165, gloveM);
-      const glove = new THREE.Mesh(UNIT_BOX, gloveM);
+      const glove = new THREE.Mesh(_bodyGeo, gloveM);
       glove.scale.set(0.15, 0.13, 0.2); glove.position.set(0.36, -0.28, -0.46); sh.add(glove);
     }
     group.add(sh); parts.arms.push(sh);
@@ -4238,6 +4327,7 @@ function buildOperator(opt) {
   group.userData.parts = parts;
   group.userData.gender = gender;
   group.userData.outfit = of.name; group.userData.anime = anime; group.userData.style = 'ysm'; group.userData.poly = true;
+  group.userData.lowpoly = lowpoly; group.userData.visualStyle = lowpoly ? 'lowpoly' : 'anime';   // 第 158 批：低模战术风 / 二次元原风格
   group.userData.gear = { vest: vestStyle, pack: packStyle };   // 第 82 批：战斗背心 / 战术背包款式（0-2 / 0-3）
   group.userData.shoes = _shoePick ? { idx: _shoePick.idx, style: _shoePick.style, name: _shoePick.name, count: 2 } : null;   // 第 104 批：二次元专属鞋
   if (anime && faceMats && closedFaceM) {
@@ -4575,6 +4665,30 @@ function applyWeaponVariant(g, w, add, mats, ctx) {
   add(g, A, pw, ph, pd, wide * 0.5 + 0.006, 0.005, len * 0.03);
 }
 
+
+/* 第 158 批（v94.64）：M4A1 / AK-47 低多边形硬边 PBR 材质组（纯色无贴图、平直着色；缓存共享）
+ * 6+ 个材质分区 → 合批后仍保留足够 PBR 金属/哑光层次，兼容 t166 的 TaCZ PBR 断言与旧 userData.style 标记 */
+const _LP_GUN_MATS = new Map();
+function lowpolyGunMats(sk, w) {
+  const key = sk.id + '|lp|' + (w.id === 'ak47' ? 'ak' : 'm4');
+  let m = _LP_GUN_MATS.get(key); if (m) return m;
+  const mk = (color, roughness, metalness, role, emissiveHex) => {
+    const mat = new THREE.MeshStandardMaterial({ color, roughness, metalness, flatShading: true });
+    if (emissiveHex != null) { mat.emissive = new THREE.Color(emissiveHex); mat.emissiveIntensity = 0.24; }
+    mat.__shared = true; mat.userData.lpRole = role; return mat;
+  };
+  m = {
+    body: mk(mixColor(sk.a, 0x20272d, 0.18), 0.66, 0.26, 'body', sk.dyn ? sk.d : null),
+    sec: mk(mixColor(sk.b, 0x39424a, 0.22), 0.72, 0.16, 'sec'),
+    metal: mk(mixColor(sk.c, 0x8e99a3, 0.58), 0.28, 0.85, 'metal'),
+    acc: mk(mixColor(sk.d, 0x3a434b, 0.34), 0.46, 0.55, 'acc'),
+    wood: mk(mixColor(0x7f4f2d, sk.b, 0.12), 0.64, 0.05, 'wood'),
+    rubber: mk(0x1b1f22, 0.72, 0.06, 'rubber'),
+    dark: mk(mixColor(sk.a, 0x0b0e11, 0.52), 0.68, 0.22, 'dark'),
+    glow: new THREE.MeshBasicMaterial({ color: sk.d })
+  };
+  m.glow.__shared = true; _LP_GUN_MATS.set(key, m); return m;
+}
 function buildGun(wid, skinArg, opticId, attsArg) {
   const w = WMAP[wid] || WMAP.m4a1;
   // 瞄具：未指定时狙击枪默认高倍镜、其余默认机瞄
@@ -4585,11 +4699,13 @@ function buildGun(wid, skinArg, opticId, attsArg) {
   const g = new THREE.Group();
   // 第 16 批：皮肤材质（100 款像素贴图皮肤 / 未装备时为原厂涂装，仍按品质着色点缀）
   const skin = resolveGunSkin(skinArg, w);
-  const SM = skinMats(skin);
+  // 第 158 批：M4A1 / AK-47 试点低多边形硬边 PBR 枪模（切角低模方块 + 纯色平直着色；其余枪械仍用 TaCZ 贴图材质）
+  const lowpolyGun = !w.melee && (w.id === 'm4a1' || w.id === 'ak47');
+  const SM = lowpolyGun ? lowpolyGunMats(skin, w) : skinMats(skin);
   const bodyM = SM.body, secM = SM.sec, metal = SM.metal, accM = SM.acc;
-  // 像素方块部件（按真实尺寸缩放 + 像素贴图平铺）
+  // 像素方块部件（按真实尺寸缩放 + 像素贴图平铺）；低模试点枪使用切角低模几何
   const add = (par, mat, ww, hh, dd, x, y, z, rx, ry, rz) => {
-    const m = new THREE.Mesh(skinGeo(ww, hh, dd), mat);
+    const m = new THREE.Mesh(lowpolyGun ? LP_BOX : skinGeo(ww, hh, dd), mat);
     m.scale.set(ww, hh, dd);   // 第 16 批修复：skinGeo 只负责 UV 平铺，几何尺寸必须按 w/h/d 缩放（否则变成 1m 方块）
     m.position.set(x || 0, y || 0, z || 0);
     if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz;
@@ -4690,6 +4806,37 @@ function buildGun(wid, skinArg, opticId, attsArg) {
     add(mag, metal, 0.038, 0.075, 0.064, 0, -0.145, -0.032, -0.34, 0, 0);
     add(mag, accM, 0.044, 0.018, 0.074, 0, -0.012, 0.004, -0.16, 0, 0);
     add(g, metal, 0.052, 0.03, 0.055, 0.004, 0.024, 0.045);          // 抛壳窗
+    // 第 158 批：低模试点 —— M4A1（缓冲管 / 伸缩托 / 橡胶握把与腮托 / 护木散热片）与 AK-47（木质护木 / 枪托 / 握把 + 导气管 + 弧形弹匣）
+    if (lowpolyGun) {
+      const rubber = SM.rubber, dark = SM.dark, wood = SM.wood;
+      if (w.id === 'ak47') {
+        add(g, wood, 0.08, 0.088, 0.25, 0, 0.006, -0.33);
+        add(g, wood, 0.066, 0.08, 0.2, 0, -0.002, 0.24, 0.02, 0, 0);
+        add(g, wood, 0.068, 0.108, 0.04, 0, -0.012, 0.355);
+        add(g, wood, 0.052, 0.13, 0.065, 0, -0.1, 0.085, 0.3, 0, 0);
+        add(g, metal, 0.03, 0.03, 0.24, 0, 0.052, -0.37);
+        add(g, metal, 0.05, 0.072, 0.05, 0, 0.05, -0.5);
+        add(g, dark, 0.07, 0.045, 0.1, 0, 0.045, -0.22);
+        add(g, rubber, 0.05, 0.028, 0.1, 0, 0.052, 0.25);
+        add(g, metal, 0.014, 0.04, 0.05, 0.036, 0.02, 0.045);
+        if (mag) {
+          add(mag, metal, 0.044, 0.11, 0.068, 0, -0.175, -0.07, -0.52, 0, 0);
+          add(mag, dark, 0.048, 0.025, 0.072, 0, -0.228, -0.118, -0.52, 0, 0);
+          add(mag, accM, 0.046, 0.018, 0.07, 0, -0.124, -0.038, -0.38, 0, 0);
+        }
+      } else {
+        add(g, metal, 0.038, 0.038, 0.2, 0, 0.018, 0.27);
+        add(g, rubber, 0.058, 0.1, 0.06, 0, -0.018, 0.36);
+        add(g, rubber, 0.046, 0.13, 0.062, 0, -0.1, 0.085, 0.3, 0, 0);
+        add(g, rubber, 0.05, 0.032, 0.1, 0, 0.052, 0.25);
+        for (const dz of [-0.25, -0.31, -0.37, -0.43]) add(g, dark, 0.07, 0.022, 0.04, 0, 0.008, dz);
+        add(g, dark, 0.044, 0.03, 0.062, 0, -0.032, -0.05);
+        add(g, metal, 0.012, 0.06, 0.03, 0, -0.016, -0.55);
+        add(g, dark, 0.032, 0.02, 0.07, 0, -0.16, -0.06);
+        add(g, dark, 0.018, 0.03, 0.05, 0.035, 0.02, 0.045);
+        if (mag) add(mag, dark, 0.044, 0.022, 0.068, 0, -0.176, -0.03, -0.34, 0, 0);
+      }
+    }
   } else if (cls === '冲锋枪') {
     add(g, bodyM, 0.06, 0.086, 0.27, 0, 0.004, -0.01);
     add(g, secM, 0.056, 0.048, 0.15, 0, -0.05, -0.02);
@@ -5021,7 +5168,8 @@ function buildGun(wid, skinArg, opticId, attsArg) {
   g.userData.optic = opId;
   g.userData.mag = mag;
   g.userData.skin = skin.id;
-  g.userData.style = 'tacz';   // 第 116 批：TaCZ 风格现代战术枪械
+  g.userData.style = 'tacz';   // 第 116 批：TaCZ 风格现代战术枪械（历史兼容字段）
+  if (lowpolyGun) { g.userData.lowpoly = true; g.userData.visualStyle = 'lowpoly'; }   // 第 158 批：低模试点枪
   // 第 116 批：TaCZ 风格现代战术细节层（顶部导轨齿 / 机匣销钉 / 拉机柄 / 快慢机 / 枪托缓冲垫 / 侧导轨战术盒）
   if (cls === '手枪') {
     for (let i = 0; i < 5; i++) add(g, accM, 0.006, 0.012, 0.012, 0, 0.042, -len * 0.36 + i * 0.026);   // 套筒防滑纹

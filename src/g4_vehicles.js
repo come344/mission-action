@@ -165,9 +165,166 @@ function addVehicleDetails(grp, turret, def, wheels, P, put, lamp, pixelCyl, pix
   }
 }
 
+
+/* ============================================================
+ * 第 158 批（v94.64）：Ravenfield 式低多边形硬边军事风试点 —— 吉普 / 主战坦克
+ *  - 切角低模方块 + 8 边圆柱 / 锥体，纯色 PBR 平直着色，无像素贴图
+ *  - 保持原载具尺寸、炮塔/炮口/车轮枢轴、轮组数量（tank 16 / jeep 8，轮 + 毂）、LOD 与合批
+ * ============================================================ */
+function buildLowPolyVehiclePilot(def, team) {
+  const ac = team === 0 ? 0x3ad7ff : team === 1 ? 0xff5560 : team === 2 ? 0xffd24a : 0xcfd6dd;
+  const grp = new THREE.Group(); grp.userData.lowpoly = true; grp.userData.modelStyle = 'ravenfield';
+  const turret = new THREE.Group(); grp.add(turret);
+  const muzzle = new THREE.Object3D(); turret.add(muzzle);
+  const wheels = [];
+  const P = (par, geo, mat, w, h, d, x, y, z, rx, ry, rz) => {
+    const m = new THREE.Mesh(geo, mat); m.scale.set(w, h, d); m.position.set(x || 0, y || 0, z || 0);
+    if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz; par.add(m); return m;
+  };
+  const box = (par, w, h, d, mat, x, y, z, rx, ry, rz) => P(par, LP_BOX, mat, w, h, d, x, y, z, rx, ry, rz);
+  const cyl = (par, rad, h, mat, x, y, z, rx, ry, rz) => P(par, UNIT_CYL, mat, rad * 2, h, rad * 2, x, y, z, rx, ry, rz);
+  const lamp = (par, w, h, d, color, x, y, z) => P(par, LP_BOX, lpBasicMat(color), w, h, d, x, y, z);
+  if (def.id === 'tank') {
+    const hullM = lpPbrMat(0x5e694a, 0.78, 0.1, 'veh'), hullD = lpPbrMat(0x414937, 0.8, 0.1, 'veh');
+    const turM = lpPbrMat(0x687351, 0.76, 0.12, 'veh'), turD = lpPbrMat(0x48513c, 0.8, 0.1, 'veh');
+    const trackM = lpPbrMat(0x1c2022, 0.84, 0.08, 'veh'), steelM = lpPbrMat(0x8d969e, 0.34, 0.68, 'veh');
+    const tireM = lpPbrMat(0x16191b, 0.88, 0.03, 'veh'), hubM = lpPbrMat(0x9aa3aa, 0.4, 0.55, 'veh');
+    const glassM = lpPbrMat(0x15232c, 0.24, 0.35, 'veh'), accM = lpPbrMat(ac, 0.5, 0.32, 'veh');
+    for (const sx of [-1, 1]) {
+      // 履带：内侧承重梁 + 上/下履带条 + 前/后斜向履带包角 + 翼子板 + 侧装甲板
+      box(grp, 0.62, 0.92, 5.0, trackM, sx * 1.5, 0.62, 0);
+      box(grp, 0.86, 0.18, 5.15, trackM, sx * 1.68, 1.16, 0);
+      box(grp, 0.86, 0.16, 5.05, trackM, sx * 1.68, 0.13, 0);
+      box(grp, 0.86, 0.2, 1.25, trackM, sx * 1.68, 0.62, -2.38, -0.55, 0, 0);
+      box(grp, 0.86, 0.2, 1.25, trackM, sx * 1.68, 0.62, 2.38, 0.55, 0, 0);
+      box(grp, 0.12, 0.46, 2.9, hullM, sx * 1.86, 1.4, 0.2);
+      box(grp, 0.95, 0.1, 1.2, hullD, sx * 1.72, 1.16, -2.05, -0.12, 0, 0);
+      box(grp, 0.95, 0.1, 1.05, hullD, sx * 1.72, 1.16, 2.1, 0.12, 0, 0);
+      // 4 个负重轮（轮胎 + 外侧轮毂，随速度滚动；每侧 8 → 全车 16，保持 t130 轮组断言）
+      for (const z of [-1.8, -0.6, 0.6, 1.8]) {
+        wheels.push(cyl(grp, 0.53, 0.26, tireM, sx * 2.02, 0.55, z, 0, 0, Math.PI / 2));
+        wheels.push(cyl(grp, 0.28, 0.12, hubM, sx * 2.16, 0.55, z, 0, 0, Math.PI / 2));
+      }
+      box(grp, 0.34, 0.34, 0.7, hullD, sx * 1.98, 1.35, 2.25);
+      box(grp, 0.04, 0.14, 0.72, accM, sx * 1.52, 1.04, -1.5);
+      box(grp, 0.04, 0.12, 0.55, accM, sx * 1.52, 1.07, 1.6);
+      box(grp, 0.24, 0.2, 0.55, trackM, sx * 1.15, 1.2, 2.45);
+      box(grp, 0.12, 0.12, 0.26, steelM, sx * 0.62, 0.8, -2.64);
+    }
+    // 车体：下车体 + 上车体 + 首上斜甲 + 首下 / 尾部斜板 + 发动机舱格栅 + 驾驶舱盖
+    box(grp, 2.75, 0.5, 4.7, hullD, 0, 0.62, 0.05);
+    box(grp, 3.02, 0.78, 3.45, hullM, 0, 1.06, 0.5);
+    box(grp, 2.92, 0.26, 1.55, hullM, 0, 1.13, -1.98, -0.42, 0, 0);
+    box(grp, 2.78, 0.34, 0.55, hullD, 0, 0.82, -2.42, 0.35, 0, 0);
+    box(grp, 2.82, 0.26, 0.7, hullD, 0, 1.1, 2.22, 0.32, 0, 0);
+    box(grp, 2.15, 0.08, 1.05, steelM, 0, 1.48, 1.38);
+    for (const dz of [-0.36, -0.12, 0.12, 0.36]) box(grp, 1.96, 0.045, 0.1, trackM, 0, 1.53, 1.38 + dz);
+    box(grp, 0.72, 0.08, 0.68, hullD, -0.22, 1.49, -1.02);
+    box(grp, 0.44, 0.07, 0.07, glassM, -0.22, 1.54, -1.35);
+    box(grp, 0.5, 0.09, 0.5, hullD, 0.72, 1.49, -0.82);
+    lamp(grp, 0.3, 0.2, 0.1, 0xfff1c4, -1.06, 1.27, -2.46);
+    lamp(grp, 0.3, 0.2, 0.1, 0xfff1c4, 1.06, 1.27, -2.46);
+    box(grp, 0.36, 0.2, 0.08, trackM, -1.06, 1.27, -2.53);
+    box(grp, 0.36, 0.2, 0.08, trackM, 1.06, 1.27, -2.53);
+    // 炮塔（枢轴沿用原坐标 0,1.58,-0.15；muzzle 在炮口）
+    turret.position.set(0, 1.58, -0.15);
+    cyl(turret, 0.72, 0.16, turD, 0, 0.02, 0.05);
+    box(turret, 2.12, 0.46, 2.35, turM, 0, 0.28, 0.08);
+    box(turret, 1.9, 0.34, 0.9, turM, 0, 0.4, -1.02, -0.26, 0, 0);
+    box(turret, 1.72, 0.4, 0.7, turD, 0, 0.3, 1.38);
+    for (const sx of [-1, 1]) {
+      box(turret, 0.28, 0.3, 1.5, turD, sx * 1.02, 0.3, 0.25);
+      box(turret, 0.04, 0.12, 0.95, accM, sx * 1.18, 0.3, 0.1);
+      for (let k = 0; k < 3; k++) cyl(turret, 0.065, 0.3, trackM, sx * 1.02, 0.5, -0.3 - k * 0.2, 0, 0, sx * 0.5);
+    }
+    cyl(turret, 0.3, 0.14, turD, 0.42, 0.6, 0.48);
+    box(turret, 0.5, 0.06, 0.5, turM, 0.42, 0.68, 0.48);
+    box(turret, 0.18, 0.12, 0.18, glassM, 0.52, 0.56, -0.55);
+    box(turret, 0.14, 0.28, 0.14, glassM, 0.06, 0.56, -0.72);
+    box(turret, 0.78, 0.44, 0.46, turD, 0, 0.36, -1.2);
+    cyl(turret, 0.11, 3.3, steelM, 0, 0.36, -2.86, Math.PI / 2, 0, 0);
+    cyl(turret, 0.15, 0.55, hullD, 0, 0.36, -2.2, Math.PI / 2, 0, 0);
+    cyl(turret, 0.15, 0.5, hullD, 0, 0.36, -3.35, Math.PI / 2, 0, 0);
+    box(turret, 0.32, 0.26, 0.5, trackM, 0, 0.36, -4.28);
+    box(turret, 0.2, 0.06, 0.08, accM, 0, 0.51, -4.15);
+    cyl(turret, 0.035, 0.95, trackM, 0.32, 0.48, -1.5, Math.PI / 2, 0, 0);
+    box(turret, 0.5, 0.28, 0.32, hullD, -0.55, 0.35, 1.76);
+    box(turret, 0.5, 0.28, 0.32, hullD, 0.25, 0.35, 1.76);
+    cyl(turret, 0.018, 1.5, trackM, -0.78, 1.1, 0.95, 0, 0, 0.08);
+    muzzle.position.set(0, 0.36, -4.55);
+  } else { // jeep 突击车
+    const bodyM = lpPbrMat(0x6c7751, 0.76, 0.12, 'veh'), bodyD = lpPbrMat(0x4a533b, 0.8, 0.1, 'veh');
+    const seatM = lpPbrMat(0x2a2e2c, 0.86, 0.04, 'veh'), steelM = lpPbrMat(0x555d63, 0.34, 0.68, 'veh');
+    const darkM = lpPbrMat(0x1b1e20, 0.8, 0.1, 'veh'), tireM = lpPbrMat(0x16191b, 0.88, 0.03, 'veh');
+    const hubM = lpPbrMat(0x9aa3aa, 0.4, 0.55, 'veh'), glassM = lpPbrMat(0x16242d, 0.25, 0.35, 'veh');
+    const accM = lpPbrMat(ac, 0.5, 0.32, 'veh');
+    box(grp, 1.55, 0.24, 3.35, darkM, 0, 0.58, 0);
+    box(grp, 1.98, 0.5, 2.35, bodyM, 0, 0.92, 0.45);
+    box(grp, 1.86, 0.28, 1.3, bodyM, 0, 1.19, -1.12, 0.05, 0, 0);
+    box(grp, 1.6, 0.12, 0.18, bodyD, 0, 1.34, -1.72);
+    box(grp, 1.5, 0.46, 0.12, darkM, 0, 1.02, -1.82);
+    for (let i = -2; i <= 2; i++) box(grp, 0.08, 0.36, 0.05, steelM, i * 0.24, 1.03, -1.89);
+    box(grp, 2.06, 0.18, 0.18, darkM, 0, 0.64, -1.95);
+    cyl(grp, 0.14, 0.36, steelM, 0, 0.76, -1.92, 0, 0, Math.PI / 2);
+    for (const sx of [-1, 1]) {
+      box(grp, 0.34, 0.12, 1.05, bodyD, sx * 0.96, 1.02, -1.18);
+      box(grp, 0.34, 0.12, 1.05, bodyD, sx * 0.96, 1.02, 1.2);
+      box(grp, 0.28, 0.2, 0.1, lpBasicMat(0xfff1c4), sx * 0.68, 1.14, -1.8);
+      box(grp, 0.32, 0.24, 0.08, darkM, sx * 0.68, 1.14, -1.84);
+      box(grp, 0.03, 0.12, 1.25, accM, sx * 1.0, 1.05, 0.25);
+      box(grp, 0.07, 0.62, 0.07, darkM, sx * 0.82, 1.66, -0.3, -0.14, 0, 0);
+      box(grp, 0.56, 0.58, 0.16, seatM, sx * 0.45, 1.38, 0.32, -0.1, 0, 0);
+      box(grp, 0.58, 0.14, 0.55, seatM, sx * 0.45, 1.1, 0.22);
+      cyl(grp, 0.045, 1.0, darkM, sx * 0.78, 1.42, 1.0);
+      cyl(grp, 0.045, 1.1, darkM, sx * 0.78, 1.4, 1.55, -0.65, 0, 0);
+      box(grp, 0.26, 0.44, 0.18, bodyD, sx * 0.72, 1.2, 1.84);
+      box(grp, 0.16, 0.1, 0.06, lpBasicMat(0xff4b3a), sx * 0.78, 1.06, 1.83);
+    }
+    box(grp, 1.68, 0.08, 1.7, bodyD, 0, 1.0, 0.55);
+    box(grp, 1.62, 0.28, 0.2, bodyD, 0, 1.3, -0.35);
+    cyl(grp, 0.22, 0.06, darkM, -0.42, 1.4, -0.12, 1.0, 0, 0);
+    box(grp, 1.4, 0.16, 0.52, seatM, 0, 1.12, 1.22);
+    box(grp, 1.4, 0.48, 0.14, seatM, 0, 1.35, 1.42, -0.08, 0, 0);
+    box(grp, 1.72, 0.07, 0.07, darkM, 0, 1.96, -0.34);
+    box(grp, 1.56, 0.5, 0.035, glassM, 0, 1.66, -0.3, -0.14, 0, 0);
+    cyl(grp, 0.045, 1.6, darkM, 0, 1.94, 1.0, 0, 0, Math.PI / 2);
+    cyl(grp, 0.42, 0.24, tireM, 0, 1.22, 1.98, Math.PI / 2, 0, 0);
+    cyl(grp, 0.2, 0.26, hubM, 0, 1.22, 1.98, Math.PI / 2, 0, 0);
+    // 4 个车轮（轮胎 + 外侧轮毂；每轮 2 件 → 全车 8，保持 t130 轮组断言）
+    for (const sx of [-1, 1]) for (const zz of [-1.18, 1.2]) {
+      wheels.push(cyl(grp, 0.53, 0.42, tireM, sx * 1.06, 0.52, zz, 0, 0, Math.PI / 2));
+      wheels.push(cyl(grp, 0.25, 0.1, hubM, sx * 1.29, 0.52, zz, 0, 0, Math.PI / 2));
+    }
+    // 车载 12.7mm 重机枪（枢轴沿用 0,1.78,0.78；带护盾 / 弹箱 / 弹链）
+    turret.position.set(0, 1.78, 0.78);
+    cyl(turret, 0.1, 0.55, darkM, 0, 0.16, 0);
+    box(turret, 0.3, 0.18, 0.3, steelM, 0, 0.44, 0);
+    box(turret, 0.24, 0.24, 0.72, darkM, 0, 0.58, -0.18);
+    cyl(turret, 0.042, 1.3, steelM, 0, 0.6, -1.05, Math.PI / 2, 0, 0);
+    cyl(turret, 0.075, 0.5, darkM, 0, 0.6, -0.72, Math.PI / 2, 0, 0);
+    box(turret, 0.72, 0.42, 0.05, bodyD, 0, 0.58, -0.42);
+    box(turret, 0.26, 0.24, 0.32, bodyD, 0.3, 0.45, 0.02);
+    box(turret, 0.12, 0.06, 0.18, accM, 0.3, 0.59, 0.02);
+    box(turret, 0.08, 0.05, 0.5, steelM, 0.12, 0.61, -0.2);
+    muzzle.position.set(0, 0.6, -1.72);
+  }
+  // 合批（保留炮塔 / 车轮独立转动），再烘焙整身 LOD
+  try {
+    mergeStaticMeshes(grp, { skipGroups: [turret].concat(wheels) });
+    mergeStaticMeshes(turret);
+  } catch (e) { /* 合批失败保留独立网格 */ }
+  try {
+    const lodm = buildOperatorLOD(grp); grp.add(lodm);
+    grp.userData.lod = lodm; grp.userData.hi = grp.children.filter(c => c !== lodm);
+  } catch (e) { /* LOD 构建失败则始终显示精细模型 */ }
+  return { group: grp, turret, muzzle, rotor: null, rotor2: null, wheels };
+}
+
 Object.assign(Game, {
   /* ---------------- 载具外观：像素方块模型（车头 / 炮口朝 -Z） ---------------- */
   buildVehicleMesh(def, team) {
+    // 第 158 批：吉普 / 主战坦克试点 Ravenfield 式低多边形硬边军事风（其余载具保持原像素方块模型）
+    if (def && (def.id === 'jeep' || def.id === 'tank')) return buildLowPolyVehiclePilot(def, team);
     const ac = team === 0 ? 0x3ad7ff : team === 1 ? 0xff5560 : team === 2 ? 0xffd24a : 0xcfd6dd;
     const grp = new THREE.Group();
     // 第 106 批：载具使用专属「vehicle」贴图（装甲迷彩/铆钉/散热槽/轮胎纹），不再与建筑砖墙/木板/地砖共用贴图
