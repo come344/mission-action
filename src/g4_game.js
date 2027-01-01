@@ -7183,12 +7183,15 @@ const Game = G.Game = {
     const hL = vm.userData.handL;
     if (hL) {
       const _hLX = vm.userData.handLX != null ? vm.userData.handLX : -0.12;
-      const _relY = (p.reloading ? magDrop * 0.16 + Math.sin(clamp(1 - p.reloadT / (p.reloadT0 || 1), 0, 1) * Math.PI) * 0.07 : 0);
-      const _relZ = (p.reloading ? magDrop * 0.16 : 0);
+      // 第 175 批：左手支点由枪型 supportGrip 决定（护木/前握把/手枪双手托握）；换弹时手随持枪下移并略向下收，不反向抬高
+      const _rsw = p.reloading ? Math.sin(clamp(1 - p.reloadT / (p.reloadT0 || 1), 0, 1) * Math.PI) : 0;
+      const _relY = p.reloading ? -(magDrop * 0.075 + _rsw * 0.030) : 0;
+      const _relZ = p.reloading ? (magDrop * 0.14 + _rsw * 0.015) : 0;
       hL.position.x = _hLX - _oneF * 0.10;
-      hL.position.y = (vm.userData.handLY || -0.13) + _relY - _oneF * 0.12;
-      hL.position.z = (vm.userData.handLZ || 0.1) - _relZ - _oneF * 0.12;
-      hL.visible = _oneF < 0.55;   // 单手举枪时左臂完全放下隐藏；双手拿枪时左手保持原先托枪位置
+      hL.position.y = (vm.userData.handLY != null ? vm.userData.handLY : -0.13) + _relY - _oneF * 0.12;
+      hL.position.z = (vm.userData.handLZ != null ? vm.userData.handLZ : 0.1) + _relZ - _oneF * 0.12;
+      const _hlStyle = vm.userData.handLStyle || 'fore';
+      hL.visible = _hlStyle !== 'none' && _oneF < 0.55;   // 单手举枪时左臂完全放下隐藏；双手拿枪时左手贴在护木/握把支点
     }
     if (p.swingT > 0 && w.melee) {
       const k = 1 - clamp(p.swingT / 0.28, 0, 1);

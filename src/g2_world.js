@@ -6278,6 +6278,29 @@ function buildRealGunModel(g, w, add, mats, spec) {
   return { len, thick, wide, muzzleY, muzzleZ, mag };
 }
 
+/* 第 175 批：第一人称左手握枪支点（枪械局部坐标：x 左右 / y 上下 / z 前后，hw 为护木半宽；style=fore 托前护木 / pistol 双手握持 / none 近战隐藏） */
+function gunSupportGrip(kind, cls, len, wide) {
+  const T = {
+    ar_m4: [0, -0.035, -0.33, 0.045], ar_ak: [0, -0.028, -0.31, 0.045], ar_scar: [0, -0.049, -0.37, 0.045], ar_bullpup: [0, -0.060, -0.30, 0.040],
+    smg_mp5: [0, -0.112, -0.25, 0.024, 'vgrip'], smg_uzi: [0, -0.060, -0.105, 0.038], smg_p90: [0, -0.088, -0.095, 0.047], smg_vector: [0, -0.060, -0.24, 0.043],
+    smg_mp7: [0, -0.118, -0.20, 0.022, 'vgrip'], smg_tommy: [0, -0.152, -0.23, 0.027, 'vgrip'], smg_bizon: [0, -0.145, -0.24, 0.045, 'vgrip'], smg_mac10: [0, -0.060, -0.095, 0.042],
+    smg_ump: [0, -0.052, -0.235, 0.042], smg_generic: [0, -0.060, -0.14, 0.042],
+    shotgun_pump: [0, -0.065, -0.27, 0.042], shotgun_semi: [0, -0.055, -0.34, 0.045], shotgun_double: [0, -0.088, -0.13, 0.040],
+    shotgun_judge: [-0.006, -0.075, 0.018, 0.030, 'pistol'],
+    sniper_bolt: [0, -0.030, -0.30, 0.038], sniper_classic: [0, -0.026, -0.32, 0.040], sniper_heavy: [0, -0.036, -0.23, 0.045],
+    dmr_modern: [0, -0.032, -0.29, 0.043], dmr_classic: [0, -0.032, -0.29, 0.043], dmr_svd: [0, -0.032, -0.29, 0.043], dmr_vss: [0, -0.028, -0.31, 0.042],
+    lmg_m249: [0, -0.040, -0.32, 0.048], lmg_m60: [0, -0.040, -0.32, 0.048], lmg_mg42: [0, -0.040, -0.32, 0.048], lmg_ak: [0, -0.040, -0.32, 0.048], lmg_generic: [0, -0.040, -0.32, 0.048],
+    rpg7: [0, -0.132, -0.14, 0.030, 'vgrip'], at4: [0, -0.128, -0.14, 0.030, 'vgrip'], carl: [0, -0.128, -0.14, 0.030, 'vgrip'], m202: [0, -0.172, -0.10, 0.030, 'vgrip'],
+    launcher_clu: [0, -0.120, -0.12, 0.028, 'vgrip'], launcher_tube: [0, -0.132, -0.12, 0.028, 'vgrip']
+  };
+  let a = T[kind];
+  if (!a && (cls === '手枪' || /^pistol_/.test(kind || ''))) a = [-0.006, -0.075, 0.018, 0.030, 'pistol'];
+  if (!a && cls === '火箭筒') a = [0, -0.13, -0.13, 0.030];
+  if (!a) a = [0, -0.05, -(len || 0.6) * 0.40, 0.042];
+  return { x: a[0], y: a[1], z: a[2], hw: a[3], style: a[4] || 'fore' };
+}
+G.gunSupportGrip = gunSupportGrip;
+
 function buildGun(wid, skinArg, opticId, attsArg) {
   const w = WMAP[wid] || WMAP.m4a1;
   // 瞄具：未指定时狙击枪默认高倍镜、其余默认机瞄
@@ -6356,6 +6379,7 @@ function buildGun(wid, skinArg, opticId, attsArg) {
     g.userData.muzzle = new THREE.Object3D(); g.userData.muzzle.position.set(0, 0, -mLen); g.add(g.userData.muzzle);
     g.userData.sight = new THREE.Vector3(0, 0, mReach);
     g.userData.len = mLen; g.userData.skin = skin.id; g.userData.optic = 'iron'; g.userData.mag = null; g.userData.visualStyle = 'ravenfield-chamfer'; g.userData.chamferHi = true;
+    g.userData.supportGrip = { x: 0, y: 0, z: 0, hw: 0.03, style: 'none' };
     applyWeaponVariant(g, w, add, { bodyM, secM, metal, accM }, { melee: true, len: mLen, reach: mReach });
     mergeGunParts(g);   // 第 19 批：枪身刚性部件按材质合批
     return g;
@@ -6402,6 +6426,23 @@ function buildGun(wid, skinArg, opticId, attsArg) {
   }
   // ===== 瞄具模型（随机瞄具系统）=====
   const topY = thick * 0.72, lensM = new THREE.MeshLambertMaterial({ color: 0x0b2a35, emissive: 0x3ad7ff, emissiveIntensity: 0.35, transparent: true, opacity: 0.38, depthWrite: false });
+  // 第 175 批：记录握持区段（supportGrip 前后各 5.5cm）的真实包围盒，供第一人称左手按枪型贴合护木/护手（仅在合并、加瞄具前统计）
+  try {
+    const _sgm = gunSupportGrip(realSpec.kind, cls, len, wide);
+    if ((_sgm.style || 'fore') === 'fore') {
+      g.updateMatrixWorld(true);
+      const _sb = new THREE.Box3(), _gb = new THREE.Box3(); _gb.makeEmpty();
+      g.traverse(o => {
+        if (!o.isMesh || !o.geometry) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        _sb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+        if (_sb.max.z < _sgm.z - 0.055 || _sb.min.z > _sgm.z + 0.055) return;
+        if (_sb.max.y > _sgm.y + 0.145) return; // 排除高置提把/附件
+        _gb.union(_sb);
+      });
+      if (!_gb.isEmpty()) g.userData.gripBox = { minX: _gb.min.x, maxX: _gb.max.x, minY: _gb.min.y, maxY: _gb.max.y };
+    }
+  } catch (e) { }
   const dotM = (c) => new THREE.MeshBasicMaterial({ color: c });
   const _newOpen = (opId === 'micro' || opId === 'reflex' || opId === 'rv' || opId === 'nvg' || opId === 'o59_canted' || opId === 'o59_dotx' || opId === 'o59_wide' || opId === 'o59_ironx' || opId === 'o59_quad');
   const _newScope = (opId === '2x' || opId === 'lpv' || opId === 'prism' || opId === 'thermal' || opId === 'o59_2xhd' || opId === 'o59_3xhd' || opId === 'o59_4xhd' || opId === 'o59_5xhd' || opId === 'o59_8xhd');
@@ -6561,6 +6602,7 @@ function buildGun(wid, skinArg, opticId, attsArg) {
   g.userData.skin = skin.id;
   g.userData.style = 'tacz'; g.userData.visualStyle = 'ravenfield-chamfer'; g.userData.chamferHi = true;   // 第 116 批：TaCZ 风格现代战术枪械
   g.userData.realModel = realSpec.kind; g.userData.realName = realSpec.label;   // 第 162 批：现实原型枪械模型
+  g.userData.supportGrip = gunSupportGrip(realSpec.kind, cls, len, wide);       // 第 175 批：第一人称左手支点
   // 第 116 批：TaCZ 风格现代战术细节层（顶部导轨齿 / 机匣销钉 / 拉机柄 / 快慢机 / 枪托缓冲垫 / 侧导轨战术盒）
   if (cls === '手枪') {
     for (let i = 0; i < 5; i++) add(g, accM, 0.006, 0.012, 0.012, 0, 0.042, -len * 0.36 + i * 0.026);   // 套筒防滑纹
@@ -6601,7 +6643,7 @@ function buildViewmodel(wid, skinColor, opticId, attsArg) {
   root.userData.gun = gun;
   // 手臂（第 109 批：共用材质/火光几何体，避免每次切枪重复创建）
   const _vmSleeveM = G._vmSleeveMat || (G._vmSleeveMat = new THREE.MeshLambertMaterial({ color: 0x2f3a44 }));
-  const _vmGloveM = G._vmGloveMat || (G._vmGloveMat = new THREE.MeshLambertMaterial({ color: 0x1c242b }));
+  const _vmGloveM = G._vmGloveMat || (G._vmGloveMat = new THREE.MeshLambertMaterial({ color: 0x3b4334 }));
   const _vmFlashGeo = G._vmFlashGeo || (G._vmFlashGeo = (() => { const fg = new THREE.PlaneGeometry(0.4, 0.4); fg.__shared = true; return fg; })());
   _vmSleeveM.__shared = true; _vmGloveM.__shared = true;
   const sleeve = new THREE.Mesh(CH_BOX, _vmSleeveM);
@@ -6620,18 +6662,115 @@ function buildViewmodel(wid, skinColor, opticId, attsArg) {
   root.userData.handR = sleeve; root.userData.gloveR = handR;
   root.userData.handRY = sleeve.position.y; root.userData.handRZ = sleeve.position.z; root.userData.handRX = sleeve.rotation.x;
   root.userData.gloveRY = handR.position.y; root.userData.gloveRZ = handR.position.z;
-  // 第 162 批：左手托前护木 —— 手掌 + 四指 + 拇指整体编组，换弹时随 handL 一起移动
-  const handL = new THREE.Group(); handL.position.set(-0.12, -0.13, 0.1); root.add(handL);
-  const sleeve2 = new THREE.Mesh(CH_BOX, _vmSleeveM);
-  sleeve2.scale.set(0.07, 0.07, 0.3); sleeve2.rotation.set(0.4, 0.25, 0); handL.add(sleeve2);
-  const palmL = new THREE.Mesh(CH_BOX, _vmGloveM); palmL.scale.set(0.085, 0.085, 0.095); palmL.position.set(0.0, 0.005, -0.14); handL.add(palmL);
-  for (let f = 0; f < 4; f++) {
-    const fg = new THREE.Mesh(CH_BOX, _vmGloveM); fg.scale.set(0.018, 0.026, 0.075);
-    fg.position.set((f - 1.5) * 0.021 - 0.005, 0.045, -0.195); fg.rotation.x = 0.55; handL.add(fg);
+  // 第 175 批：第一人称左手合理握枪姿势（按枪型独立建模，不再悬空；手套两段配色便于看清手指）
+  //  - fore：长枪/霰弹枪托握护木——掌心贴枪身左侧，四指并拢越过护木顶面向右扣住，拇指沿左上侧前伸，小臂从左下斜入
+  //  - vgrip：MP5/MP7/汤姆逊等竖前握把及火箭筒前握把——掌心包左侧，四指上下排列绕前侧扣到右侧，拇指绕后侧
+  //  - pistol：手枪双手托握——左手掌背贴握把左侧，四指并排横扣握把前侧，拇指贴套筒下左前伸
+  //  - none：近战/刀械第一人称不出现托枪左手
+  const _vmBox = (par, mat, w, h, d, x, y, z, rx, ry, rz) => {
+    const m = new THREE.Mesh(CH_BOX, mat); m.scale.set(w, h, d); m.position.set(x, y, z);
+    if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz;
+    par.add(m); return m;
+  };
+  const _vmGlovePadM = G._vmGlovePadMat || (G._vmGlovePadMat = new THREE.MeshLambertMaterial({ color: 0x849268 }));
+  _vmGlovePadM.__shared = true;
+  const _sup = gun.userData.supportGrip || { x: 0, y: -0.05, z: -(gun.userData.len || 0.6) * 0.40, hw: 0.042, style: 'fore' };
+  const _supRoot = { x: 1.35 * _sup.x, y: -0.02 + 1.35 * _sup.y, z: 1.35 * _sup.z, hw: 1.35 * _sup.hw, style: _sup.style || 'fore' };
+  const handL = new THREE.Group(); handL.position.set(_supRoot.x, _supRoot.y, _supRoot.z); root.add(handL);
+  const _foreDir = new THREE.Vector3(-0.56, -0.40, 0.75).normalize();
+  const _vmQuatZ = new THREE.Vector3(0, 0, 1);
+  const _vmGripLimb = (wrist, dir, cuffW, cuffH, slW, slH, slLen) => {
+    const cuff = _vmBox(handL, _vmGloveM, cuffW, cuffH, 0.056, wrist.x + dir.x * 0.020, wrist.y + dir.y * 0.020, wrist.z + dir.z * 0.020);
+    cuff.quaternion.setFromUnitVectors(_vmQuatZ, dir);
+    const sl = _vmBox(handL, _vmSleeveM, slW, slH, slLen, wrist.x + dir.x * (0.028 + slLen * 0.5), wrist.y + dir.y * (0.028 + slLen * 0.5), wrist.z + dir.z * (0.028 + slLen * 0.5));
+    sl.quaternion.setFromUnitVectors(_vmQuatZ, dir);
+  };
+  if (_supRoot.style === 'pistol') {
+    // 手枪：握把在枪局部 (0,-.085,.022) 略后倾；handL 原点在握把左后下方
+    // 左手掌背/大鱼际贴握把左侧（近镜头侧可见）
+    _vmBox(handL, _vmGloveM, 0.044, 0.106, 0.090, -0.050, -0.018, 0.006, -0.12, 0.02, -0.06);
+    _vmBox(handL, _vmGlovePadM, 0.014, 0.066, 0.064, -0.075, -0.015, 0.004, -0.12, 0.02, -0.06);
+    // 掌根向手腕收拢
+    _vmBox(handL, _vmGloveM, 0.050, 0.058, 0.078, -0.041, -0.062, 0.032, -0.26, 0, 0.10);
+    // 四指上下排列，从掌背绕到握把前侧（-Z）横扣，指尖勾向右侧
+    const fys = [0.014, -0.010, -0.034, -0.058];
+    for (let f = 0; f < 4; f++) {
+      const fy = fys[f], fz = -0.043 + (0.010 - fy) * 0.14;
+      _vmBox(handL, _vmGlovePadM, 0.078, 0.021, 0.024, -0.002, fy, fz, -0.14, 0, -0.04);
+      _vmBox(handL, _vmGloveM, 0.022, 0.020, 0.036, 0.034, fy, fz + 0.028, -0.14, 0.25, 0);
+    }
+    // 拇指沿握把左侧、套筒下方向前指
+    _vmBox(handL, _vmGloveM, 0.032, 0.036, 0.068, -0.049, 0.022, -0.032, 0.06, 0.02, 0.06);
+    _vmBox(handL, _vmGlovePadM, 0.028, 0.028, 0.046, -0.042, 0.034, -0.077, 0.02, 0.18, 0);
+    _vmGripLimb(new THREE.Vector3(-0.050, -0.064, 0.042), _foreDir.clone(), 0.082, 0.072, 0.080, 0.080, 0.38);
+  } else if (_supRoot.style === 'vgrip') {
+    // 竖前握把：握把横截面约 ±gw，高约 0..0.115m（相对 handL 原点）
+    const gw = Math.max(0.024, Math.min(_supRoot.hw, 0.040));
+    const gh = 0.115;
+    // 掌背贴握把左侧（加厚并外移，近镜头侧清楚可见）
+    _vmBox(handL, _vmGloveM, 0.046, 0.096, 0.098, -gw - 0.032, gh * 0.52, 0.002, 0, 0, -0.05);
+    _vmBox(handL, _vmGlovePadM, 0.014, 0.064, 0.074, -gw - 0.061, gh * 0.54, 0.002, 0, 0, -0.05);
+    // 掌根收窄
+    _vmBox(handL, _vmGloveM, 0.048, 0.050, 0.078, -gw - 0.025, gh * 0.25, 0.014, 0.08, 0, 0.08);
+    // 四指自上而下排列，从掌背左侧绕前侧（-Z）横扣到右侧
+    const ys = [0.100, 0.077, 0.054, 0.031];
+    for (let f = 0; f < 4; f++) {
+      const yi = ys[f];
+      _vmBox(handL, _vmGlovePadM, 0.024, 0.022, 0.036, -gw - 0.007, yi, -gw + 0.004, 0, 0.35, 0);
+      _vmBox(handL, _vmGlovePadM, gw * 2 + 0.018, 0.022, 0.024, 0, yi, -gw - 0.011, 0, 0, 0);
+      _vmBox(handL, _vmGloveM, 0.022, 0.021, 0.036, gw + 0.007, yi, -gw + 0.007, 0, 0.35, 0);
+    }
+    // 拇指从上方向后绕住握把后侧
+    _vmBox(handL, _vmGloveM, 0.030, 0.044, 0.050, -gw - 0.026, 0.078, gw + 0.006, -0.35, 0, -0.10);
+    _vmBox(handL, _vmGlovePadM, 0.028, 0.040, 0.028, -gw - 0.009, 0.104, gw * 0.55, -0.20, 0, 0.05);
+    _vmGripLimb(new THREE.Vector3(-gw - 0.027, 0.032, gw + 0.020), _foreDir.clone(), 0.088, 0.078, 0.086, 0.086, 0.40);
+  } else if (_supRoot.style !== 'none') {
+    // 长枪/霰弹枪：护木区段按真实包围盒贴合（未包围则用默认 0.115m）
+    const gb = gun.userData.gripBox;
+    let gw = Math.min(_supRoot.hw, 0.042), bottom = 0.008, top = 0.115;
+    if (gb) {
+      const hLy = handL.position.y;
+      bottom = Math.max(0.002, (-0.02 + 1.35 * gb.minY) - hLy);
+      top = (-0.02 + 1.35 * gb.maxY) - hLy;
+      const gx = 1.35 * Math.max(Math.abs(gb.minX), Math.abs(gb.maxX));
+      gw = Math.max(0.024, Math.min(0.044, gx));
+    }
+    if (top - bottom < 0.080) top = bottom + 0.080;
+    const span = top - bottom;
+    const palmH = Math.max(0.096, Math.min(0.122, span - 0.010));
+    const palmY = top - palmH * 0.5 - 0.008;
+    const palmBottom = palmY - palmH * 0.5;
+    const heelH = Math.max(0.042, Math.min(0.064, (palmBottom - bottom) + 0.026));
+    const heelY = bottom + heelH * 0.5;
+    // 掌背（加厚外移，贴住护木左侧且向近镜头侧突出）
+    _vmBox(handL, _vmGloveM, 0.050, palmH, 0.106, -gw - 0.033, palmY, 0.002, -0.03, 0, -0.06);
+    // 手背防护垫（亮灰蓝，分层更清楚）
+    _vmBox(handL, _vmGlovePadM, 0.014, palmH * 0.62, 0.080, -gw - 0.065, palmY + 0.004, 0.002, -0.03, 0, -0.06);
+    // 掌根/大鱼际向手腕收窄
+    _vmBox(handL, _vmGloveM, 0.050, heelH, 0.088, -gw - 0.026, heelY, 0.028, 0.08, 0, 0.08);
+    // 拇指：沿护木左上侧前伸扣住（外移，形成清楚轮廓）
+    _vmBox(handL, _vmGloveM, 0.034, 0.054, 0.042, -gw - 0.032, top - 0.082, -0.012, 0.14, 0.04, -0.16);
+    _vmBox(handL, _vmGlovePadM, 0.030, 0.030, 0.072, -gw - 0.025, top - 0.037, -0.058, -0.10, 0.02, -0.05);
+    // 四指：掌指关节跨过左上棱，指背横越顶面，指尖向下扣住右侧面
+    const zs = [-0.039, -0.013, 0.013, 0.039];
+    const topW = Math.min(0.108, gw * 2 + 0.020);
+    for (let f = 0; f < 4; f++) {
+      const zi = zs[f];
+      _vmBox(handL, _vmGlovePadM, 0.044, 0.026, 0.023, -gw - 0.017, top - 0.007, zi, 0, 0, -0.55);
+      _vmBox(handL, _vmGlovePadM, topW, 0.026, 0.022, 0.001, top + 0.017, zi, 0, 0, -0.04);
+      _vmBox(handL, _vmGloveM, 0.024, 0.048, 0.021, gw + 0.006, top - 0.006, zi, 0, 0, 0.16);
+      _vmBox(handL, _vmGloveM, 0.012, 0.012, 0.026, -gw + 0.032, top + 0.035, zi, 0, 0, 0);
+    }
+    // 腕口 + 小臂自左下斜入
+    _vmGripLimb(new THREE.Vector3(-gw - 0.030, bottom + 0.012, 0.068), _foreDir.clone(), 0.094, 0.082, 0.090, 0.090, 0.44);
+  } else {
+    // 近战：第一人称左手不托枪，仅保留隐藏占位
+    _vmBox(handL, _vmGloveM, 0.08, 0.08, 0.08, 0, -0.1, 0);
   }
-  const thL = new THREE.Mesh(CH_BOX, _vmGloveM); thL.scale.set(0.026, 0.032, 0.06); thL.position.set(0.052, 0.02, -0.175); thL.rotation.z = -0.45; handL.add(thL);
+  handL.userData.rig = _supRoot.style;
   handL.userData.hand = { palm: true, fingers: 4, thumb: 1, side: 'L' };
-  root.userData.handL = handL; root.userData.handLY = handL.position.y; root.userData.handLZ = handL.position.z; root.userData.handLX = handL.position.x;
+  root.userData.handL = handL; root.userData.handLY = _supRoot.y; root.userData.handLZ = _supRoot.z; root.userData.handLX = _supRoot.x;
+  root.userData.handLStyle = _supRoot.style; root.userData.supportGrip = _supRoot;
   root.userData.handPalm = true; root.userData.hands = { left: true, right: true, palms: 2, fingers: 8, thumbs: 2 };
   // 枪口火光
   const flash = new THREE.Mesh(_vmFlashGeo,
@@ -6639,7 +6778,8 @@ function buildViewmodel(wid, skinColor, opticId, attsArg) {
   flash.position.copy(gun.userData.muzzle.position);
   gun.userData.muzzle.parent.add(flash);
   root.userData.flash = flash;
-  root.userData.basePos = new THREE.Vector3(0.24, -0.2, -0.42);
+  // 第 175 批：手枪双手托握时枪身略抬高内收，让双手与握把完整进入画面
+  root.userData.basePos = _supRoot.style === 'pistol' ? new THREE.Vector3(0.205, -0.155, -0.40) : new THREE.Vector3(0.24, -0.2, -0.42);
   // 第 7 / 9 批：按瞄具类型调整开镜枪模位置 —— 镂空红点/全息/微红点/反射/竞速镜中心精确对到屏幕中心
   const _op = gun.userData.optic || 'iron';
   const _opDef = OPTICS[_op] || {};

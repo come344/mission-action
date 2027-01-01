@@ -2,6 +2,15 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.81 / 第 175 批（第一人称左手合理握枪姿势）— 2027-01-01
+- 文件：`src/g2_world.js`（`gunSupportGrip` 增加 `vgrip` 姿态、`buildGun` 记录握持区段包围盒 `gripBox`、`buildViewmodel` 左手 rig 重写）、`src/g4_game.js`（`syncViewmodel` 左手换弹下移后收/近战隐藏/冲刺联动）、`package.json` 94.81.0、新增 `tests/regression/t216_batch175.mjs` 13/0。
+- 需求：1P 左手设计合理握枪姿势，替换旧版与枪型无关、悬空画面底部中央的左手。
+- 修改：① `G.gunSupportGrip` 为 MP5/MP7/汤姆逊/PP-19 及火箭筒（RPG-7/AT4/卡尔/M202 等）返回 `style:'vgrip'`；其余长枪/霰弹枪/狙击 `fore`，手枪与霰弹手枪 `pistol`，近战 `none`。② `buildGun` 在合并/加瞄具前遍历未合并枪体网格，按支点 `z±0.055`、`y≤support.y+0.145` 记录 `gun.userData.gripBox={minX,maxX,minY,maxY}`，左手按真实护木宽高包握。③ `buildViewmodel` 左手重写：两段橄榄绿手套材质 `_vmGloveMat`(0x3b4334)/`_vmGlovePadMat`(0x849268) 区分指背/手背甲片与深色枪身；`fore` 为护木 C 型托握（掌背+亮护垫+掌根+拇指两段+四指每指 4 件含顶面指尖+腕口/小臂，共 23 子节点），`vgrip` 四指上下分层绕竖前握把（19 子节点），`pistol` 左手托握（掌背+四指横扣+拇指+腕口/小臂，15 子节点），`none` 仅占位。④ 手枪 viewmodel `basePos` 改 `(0.205,-0.155,-0.40)` 略抬高内收让双手入画，ADS 位置不变。⑤ `syncViewmodel` 换弹时左手随身下移并向后收（`_relZ` 用 `+`），近战隐藏（`_hlStyle!=='none'`）、单手冲刺隐藏。
+- 兼容：`handL.userData.rig/hand` 与 `vm.userData.handPalm` 等既有字段保持；t205 对 `handPalm`/`handL.children.length≥6` 的断言满足（近战为 1，t205 只测 M4A1）。
+- 截图：`tests/screenshots/t216_hand_m4a1_pc.png`（M4A1 护木托握）、`t216_hand_mp5_pc.png`（MP5 竖前握把包握）、`t216_hand_glock_pc.png`（Glock 双手托握）。
+- 验证：t216 13/0；回归子集 t205/t105/t111/t112/t106 全部通过（t106 单跑 37/0；首轮受残留测试浏览器占满 CPU 影响超时，清理后通过）。
+- 发布：release 7725878453744160009，产物 3474741 字节。
+
 ## 0. v94.80 / 第 174 批（取消军需箱开箱时间限制）— 2027-01-01
 - 文件：`src/g1_data.js`（`dailyFreeCrateInfo`/`claimDailyFreeCrate` 去掉每日刷新计算与 claimed 校验）、`src/g5_ui.js`（`refreshMenu` 军需箱徽标文案、`openCrate()` 免费条去倒计时/禁用、`doClaimDailyCrate` toast）、`package.json` 94.80.0、新增 `tests/regression/t215_batch174.mjs` 20/0、同步旧测试 `tests/regression/t173_batch125.mjs`。
 - 需求：取消军需箱开箱时间（原每日免费军需箱「每天 0 点刷新 / 距刷新 X 小时 Y 分 / 已领取禁用」时间门槛）。
