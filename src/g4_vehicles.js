@@ -737,11 +737,11 @@ function _vBuildM151(c) {
   put(grp, P(1.55, 0.13, 0.14, metal), 0, 0.62, -1.78);
   for (const sx of [-1, 1]) {
     put(grp, P(0.24, 0.1, 1.28, body), sx * 0.7, 0.82, -1.05);
-    // 第 169 批：吉普轮胎再放大 —— M151 直径 0.42→0.62m、胎宽 0.26→0.36m，轮心落地 y=0.325（原 0.42 悬空），轮组仍 8 旋转件
-    _vWheel(grp, put, vCyl, wheels, sx * 0.87, 0.325, -1.15, 0.62, 0.36, tire, 0x666d70);
-    _vWheel(grp, put, vCyl, wheels, sx * 0.87, 0.325, -1.15, 0.62, 0.36, tire, 0x70777a, true);
-    _vWheel(grp, put, vCyl, wheels, sx * 0.87, 0.325, 1.15, 0.62, 0.36, tire, 0x666d70);
-    _vWheel(grp, put, vCyl, wheels, sx * 0.87, 0.325, 1.15, 0.62, 0.36, tire, 0x70777a, true);
+    // 第 179 批：吉普轮胎直径再放大（胎宽保持 0.36m 不变）—— M151 直径 0.62→0.72m，轮心落地 y=0.375，轮组仍 8 旋转件
+    _vWheel(grp, put, vCyl, wheels, sx * 0.87, 0.375, -1.15, 0.72, 0.36, tire, 0x666d70);
+    _vWheel(grp, put, vCyl, wheels, sx * 0.87, 0.375, -1.15, 0.72, 0.36, tire, 0x70777a, true);
+    _vWheel(grp, put, vCyl, wheels, sx * 0.87, 0.375, 1.15, 0.72, 0.36, tire, 0x666d70);
+    _vWheel(grp, put, vCyl, wheels, sx * 0.87, 0.375, 1.15, 0.72, 0.36, tire, 0x70777a, true);
     cyl(grp, 0.13, 0.07, 0xfff2c4, sx * 0.56, 0.95, -1.63, Math.PI / 2);
     cyl(grp, 0.08, 0.08, 0x2a3034, sx * 0.56, 0.95, -1.60, Math.PI / 2);
     put(grp, P(0.18, 0.06, 0.5, ac, 'stripe'), sx * 0.73, 0.93, -1.05);
@@ -794,11 +794,11 @@ function _vBuildGaz69(c) {
   put(grp, P(1.5, 0.13, 0.14, metal), 0, 0.64, -1.76);
   for (const sx of [-1, 1]) {
     put(grp, P(0.24, 0.1, 1.28, body), sx * 0.7, 0.84, -1.0);
-    // 第 169 批：吉普轮胎再放大 —— GAZ-69 直径 0.43→0.64m、胎宽 0.25→0.36m，轮心落地 y=0.33，轮组仍 8 旋转件
-    _vWheel(grp, put, vCyl, wheels, sx * 0.88, 0.33, -1.2, 0.64, 0.36, tire, 0x666d70);
-    _vWheel(grp, put, vCyl, wheels, sx * 0.88, 0.33, -1.2, 0.64, 0.36, tire, 0x70777a, true);
-    _vWheel(grp, put, vCyl, wheels, sx * 0.88, 0.33, 1.2, 0.64, 0.36, tire, 0x666d70);
-    _vWheel(grp, put, vCyl, wheels, sx * 0.88, 0.33, 1.2, 0.64, 0.36, tire, 0x70777a, true);
+    // 第 179 批：吉普轮胎直径再放大（胎宽保持 0.36m 不变）—— GAZ-69 直径 0.64→0.74m，轮心落地 y=0.385，轮组仍 8 旋转件
+    _vWheel(grp, put, vCyl, wheels, sx * 0.88, 0.385, -1.2, 0.74, 0.36, tire, 0x666d70);
+    _vWheel(grp, put, vCyl, wheels, sx * 0.88, 0.385, -1.2, 0.74, 0.36, tire, 0x70777a, true);
+    _vWheel(grp, put, vCyl, wheels, sx * 0.88, 0.385, 1.2, 0.74, 0.36, tire, 0x666d70);
+    _vWheel(grp, put, vCyl, wheels, sx * 0.88, 0.385, 1.2, 0.74, 0.36, tire, 0x70777a, true);
     // 圆形大灯（方块圆筒 + 灯罩）
     cyl(grp, 0.15, 0.08, 0xfff2c4, sx * 0.58, 1.06, -1.61, Math.PI / 2);
     cyl(grp, 0.19, 0.05, bodyL, sx * 0.58, 1.06, -1.57, Math.PI / 2);

@@ -2,6 +2,14 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.85 / 第 179 批（吉普车轮胎再放大、宽度不变）— 2027-01-02
+- 文件：`src/g4_vehicles.js`（`_vBuildM151` / `_vBuildGaz69` 四主轮参数）、`package.json` 94.85.0、新增 `tests/regression/t220_batch179.mjs` 6/0、同步 `tests/regression/t210_batch169.mjs`。
+- 需求：吉普车轮胎再大一点，宽度不变。
+- 修改：M151 四轮 `0.72 × 0.36`、轮心 y=0.375（原 0.62×0.36 / 0.325）；GAZ-69 四轮 `0.74 × 0.36`、轮心 y=0.385（原 0.64×0.36 / 0.33）；两者触地间隙保持 0.015m，`_vWheel` 同步 `userData.wheelD`，轮组数量/位置不变。
+- 截图：`tests/screenshots/t220_jeep_big_tires_pc.png`。
+- 验证：t220 6/0；t210 7/0。
+- 发布：release 7725906107537001696 finished，产物 3484896 字节。
+
 ## 0. v94.84 / 第 178 批（修复已完成成就反复弹窗）— 2027-01-02
 - 文件：`src/g1_data.js`（`defaultSave`/`loadSave` 新增 `achSeen` 已确认集合与陈旧 `achNew/achQueue` 清理）、`src/g5_ui.js`（`_autoPopups` 过滤合法/未确认成就，展示即写 `achSeen`/清 `achNew`/persist；`openAch` 写 `achSeen`）、`src/g6_account.js`（`mergeSaves` 合并 `achSeen` 并过滤陈旧通知）、`package.json` 94.84.0、新增 `tests/regression/t219_batch178.mjs` 10/0。
 - 根因：成就解锁弹窗 `S.achQueue.splice` 后未 persist，且云端合并 `achNew/achQueue` 直接取并集，导致已完成提示刷新/同步后复活反复弹。

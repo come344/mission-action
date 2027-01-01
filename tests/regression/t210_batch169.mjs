@@ -13,11 +13,11 @@ const J = s => JSON.parse(s);
 let pass = 0, fail = 0; const fails = [];
 const chk = (n, ok, info) => { console.log((ok ? '  PASS ' : '  FAIL ') + n + (ok ? '' : ' :: ' + JSON.stringify(info === undefined ? null : info).slice(0, 1600))); if (ok) pass++; else { fail++; fails.push(n); } };
 
-chk('源码：M151 轮胎 0.62×0.36 落地 y=0.325 / GAZ-69 轮胎 0.64×0.36 落地 y=0.33 / Tunguska 改用 _vTankTrack 连续履带 + 8 齿链轮（旧双履带盒移除）',
-  /_vWheel\(grp, put, vCyl, wheels, sx \* 0\.87, 0\.325, -1\.15, 0\.62, 0\.36/.test(HTML)
-  && /_vWheel\(grp, put, vCyl, wheels, sx \* 0\.87, 0\.325, 1\.15, 0\.62, 0\.36/.test(HTML)
-  && /_vWheel\(grp, put, vCyl, wheels, sx \* 0\.88, 0\.33, -1\.2, 0\.64, 0\.36/.test(HTML)
-  && /_vWheel\(grp, put, vCyl, wheels, sx \* 0\.88, 0\.33, 1\.2, 0\.64, 0\.36/.test(HTML)
+chk('源码（第 179 批更新）：M151 轮胎直径 0.72×0.36 落地 y=0.375 / GAZ-69 轮胎 0.74×0.36 落地 y=0.385 / Tunguska 改用 _vTankTrack 连续履带 + 8 齿链轮（旧双履带盒移除）',
+  /_vWheel\(grp, put, vCyl, wheels, sx \* 0\.87, 0\.375, -1\.15, 0\.72, 0\.36/.test(HTML)
+  && /_vWheel\(grp, put, vCyl, wheels, sx \* 0\.87, 0\.375, 1\.15, 0\.72, 0\.36/.test(HTML)
+  && /_vWheel\(grp, put, vCyl, wheels, sx \* 0\.88, 0\.385, -1\.2, 0\.74, 0\.36/.test(HTML)
+  && /_vWheel\(grp, put, vCyl, wheels, sx \* 0\.88, 0\.385, 1\.2, 0\.74, 0\.36/.test(HTML)
   && /_vTankTrack\(c, sx, \{ x: 1\.58, w: 0\.46, len: 4\.95, yBot: 0\.11, yTop: 0\.87, track, tread: 0x3a4146 \}\);/.test(HTML)
   && /sprocketTeeth = 8; grp\.userData\.track\.roadWheels = 5/.test(HTML)
   && !/P\(0\.44, 0\.32, 5\.05, track, 'pillar'\)/.test(HTML) && !/P\(0\.44, 0\.18, 5\.08, track, 'pillar'\)/.test(HTML));
@@ -48,10 +48,10 @@ try {
     };
     return { m151: inspect('jeep', 0), gaz69: inspect('jeep', 1), tunguska: inspect('spaa', 1), lavad: inspect('spaa', 0) };
   })())`));
-  chk('蓝方 M151：轮胎直径 0.62m / 胎宽 0.36m（原 0.42×0.26），四轮落地（触地间隙 |y-r/2| ≤ 0.04）轮组仍 8',
-    d.m151.model === 'M151 MUTT' && d.m151.wheels === 8 && d.m151.tireR === 0.62 && d.m151.tireW === 0.36 && Math.abs(d.m151.minBottom) <= 0.04, d.m151);
-  chk('红方 GAZ-69：轮胎直径 0.64m / 胎宽 0.36m（原 0.43×0.25），四轮落地（触地间隙 |y-r/2| ≤ 0.04）轮组仍 8',
-    d.gaz69.model === 'GAZ-69' && d.gaz69.wheels === 8 && d.gaz69.tireR === 0.64 && d.gaz69.tireW === 0.36 && Math.abs(d.gaz69.minBottom) <= 0.04, d.gaz69);
+  chk('蓝方 M151：轮胎直径 0.72m / 胎宽 0.36m（第 179 批只放大直径、宽度不变），四轮落地（触地间隙 |y-r/2| ≤ 0.04）轮组仍 8',
+    d.m151.model === 'M151 MUTT' && d.m151.wheels === 8 && d.m151.tireR === 0.72 && d.m151.tireW === 0.36 && Math.abs(d.m151.minBottom) <= 0.04, d.m151);
+  chk('红方 GAZ-69：轮胎直径 0.74m / 胎宽 0.36m（第 179 批只放大直径、宽度不变），四轮落地（触地间隙 |y-r/2| ≤ 0.04）轮组仍 8',
+    d.gaz69.model === 'GAZ-69' && d.gaz69.wheels === 8 && d.gaz69.tireR === 0.74 && d.gaz69.tireW === 0.36 && Math.abs(d.gaz69.minBottom) <= 0.04, d.gaz69);
   chk('红方 2K22 Tunguska：连续履带环 + 齿块（宽 0.46m / 上下包角 / 2 链轮×8 齿 / 5 路轮）元数据齐全，轮组仍 10、雷达保留',
     d.tunguska.model === '2K22 Tunguska' && d.tunguska.wheels === 10 && d.tunguska.rotor && d.tunguska.track
     && d.tunguska.track.style === 'continuous-cleats' && d.tunguska.track.loop === true && d.tunguska.track.cleats === true && d.tunguska.track.width === 0.46
