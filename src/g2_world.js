@@ -955,6 +955,8 @@ G.disposeMapGroup = function (group) {
     for (const m of ms) {
       if (!m || doneMat.has(m)) continue; doneMat.add(m);
       if (m.map && m.map.__owned && !doneTex.has(m.map)) { doneTex.add(m.map); try { m.map.dispose(); } catch (e) { } }
+      // 第 172 批：同步回收高清地形法线贴图，避免切换地图显存累积
+      if (m.normalMap && m.normalMap.__owned && !doneTex.has(m.normalMap)) { doneTex.add(m.normalMap); try { m.normalMap.dispose(); } catch (e) { } }
       if (!m.__shared) { try { m.dispose(); } catch (e) { } }
     }
   });
@@ -3712,7 +3714,9 @@ function layRiverbend(B, S, R) {
   B.terrainInfo = { riverCx: riverbendRiverCx, hills: RIVERBEND_HILLS, hillPads: RIVERBEND_HILL_PADS, waterY: waterY };
 
   // ---- 1. 低多边形地形网格（非索引三角面 → 每面纯色 + 平直法线；顶点高度取真实 terrainH）----
-  const seg = 46;
+  // 第 172 批：地形网格加密（低画质 56 / 触屏 60 / 桌面 76 段），配合高清地表贴图与法线细节，仍保持平直着色切角低模风格
+  let _qT = 'mid'; try { _qT = (G.S && G.S.settings && G.S.settings.quality) || 'mid'; } catch (e) {}
+  const seg = _qT === 'low' ? 56 : (_PIX_TOUCH ? 60 : 76);
   let tg = new THREE.PlaneGeometry(S, S, seg, seg);
   tg.rotateX(-Math.PI / 2);
   tg = tg.toNonIndexed();
@@ -3730,22 +3734,45 @@ function layRiverbend(B, S, R) {
     };
     const colAt = (x, z, h) => {
       const cxr = riverbendRiverCx(z), d = Math.abs(x - cxr), rv = hash2(x, z);
+      // 第 172 批：地形坡度（中心差分）驱动裸岩/崖壁混合，高清材质下坡面不再是整片草色
+      const gx = (terrainH(x + 0.55, z) - terrainH(x - 0.55, z)) / 1.1, gz = (terrainH(x, z + 0.55) - terrainH(x, z - 0.55)) / 1.1;
+      const slope = Math.hypot(gx, gz);
+      const rn = vnoise(x, z, 3.2, 4.4), rn2 = vnoise(x * 0.42, z * 1.35, 2.1, 8.3);
+      const rockC = mixColor(mixColor(0x8d897a, 0x666557, rn), 0x747b62, clamp((h - 2.0) * 0.24, 0, 0.35));
+      const rockStrata = mixColor(rockC, 0x9a9585, clamp((rn2 - 0.46) * 1.4, 0, 0.5));
       let c;
-      if (d < 3.9) c = mixColor(0x67604c, 0x46554f, clamp((3.9 - d) / 3.9, 0, 1) * 0.85 + rv * 0.1);
-      else if (d < 6.4) c = mixColor(0xb2a27b, 0x8f8767, rv * 0.5 + vnoise(x, z, 2.8, 2.1) * 0.28);
-      else if (h > 2.55) {
-        const rn = vnoise(x, z, 3.2, 4.4);
-        c = mixColor(mixColor(0x8d897a, 0x666557, rn), 0x747b62, clamp((h - 2.55) * 0.3, 0, 0.35));
+      if (d < 3.9) {
+        // 河床：湿泥 + 青灰卵石 + 深水藻斑
+        const wet = vnoise(x, z, 1.8, 12.4), peb = vnoise(x, z, 0.95, 15.7);
+        c = mixColor(0x67604c, 0x46554f, clamp((3.9 - d) / 3.9, 0, 1) * 0.85 + rv * 0.08);
+        c = mixColor(c, 0x748078, clamp((peb - 0.56) * 1.5, 0, 0.45));
+        if (wet > 0.64) c = mixColor(c, 0x3a4d44, (wet - 0.64) * 1.3);
+      } else if (d < 6.4) {
+        // 河滩：浅色细砂 + 卵石带 + 潮湿暗边
+        const peb2 = vnoise(x, z, 1.3, 18.2), bankN = vnoise(x, z, 2.8, 2.1);
+        c = mixColor(0xbca979, 0x948a6a, rv * 0.42 + bankN * 0.34);
+        if (peb2 > 0.62) c = mixColor(c, 0x8a8a80, clamp((peb2 - 0.62) * 1.8, 0, 0.55));
+        if (d > 5.5) c = mixColor(c, 0x8c916a, clamp((d - 5.5) / 0.9, 0, 1) * 0.4);
+      } else if (h > 2.55) {
+        c = rockStrata;
+        // 峰顶残草/苔藓斑块（增加岩顶层次）
+        const moss = vnoise(x, z, 1.8, 21.3);
+        if (moss > 0.69 && slope < 0.72) c = mixColor(c, 0x68795a, clamp((moss - 0.69) * 1.7, 0, 0.55));
+        if (rn2 > 0.62) c = mixColor(c, 0xa19b88, (rn2 - 0.62) * 0.8);
       } else if (h > 0.38) {
-        const n1 = vnoise(x, z, 9.5, 3.2), n2 = vnoise(x, z, 3.8, 7.1), sl = clamp((h - 0.38) / 2.1, 0, 1);
+        const n1 = vnoise(x, z, 9.5, 3.2), n2 = vnoise(x, z, 3.8, 7.1), n4 = vnoise(x, z, 1.45, 23.6), sl = clamp((h - 0.38) / 2.1, 0, 1);
         c = mixColor(mixColor(0x6e8b53, 0x597648, n1), mixColor(0x7e9b5c, 0x62814b, n2), 0.35 + 0.3 * n2);
         if (n1 > 0.68) c = mixColor(c, 0x8d8b60, (n1 - 0.68) * 1.1);       // 坡地枯草斑
-        if (sl > 0.32) c = mixColor(c, 0x7b7f6c, (sl - 0.32) * 0.62);       // 靠近山顶过渡裸岩
+        if (n4 > 0.58) c = mixColor(c, 0x5b7a47, (n4 - 0.58) * 0.7);        // 坡面深绿草簇
+        if (sl > 0.32) c = mixColor(c, 0x7b7f6c, (sl - 0.32) * 0.5);        // 靠近山顶过渡裸岩
+        const rockW = clamp((slope - 0.38) * 1.05 + (h - 2.1) * 0.16, 0, 0.82);
+        if (rockW > 0) c = mixColor(c, rockStrata, rockW);                  // 陡坡裸岩露头
       } else {
-        const n1 = vnoise(x, z, 11.0, 1.3), n2 = vnoise(x, z, 4.6, 5.7), n3 = vnoise(x, z, 19.0, 9.4);
+        const n1 = vnoise(x, z, 11.0, 1.3), n2 = vnoise(x, z, 4.6, 5.7), n3 = vnoise(x, z, 19.0, 9.4), n4 = vnoise(x, z, 1.7, 25.1);
         c = mixColor(mixColor(0x6f9254, 0x5c7e49, clamp(n1 * 0.72 + n2 * 0.34, 0, 1)), 0x80a460, clamp((n3 - 0.42) * 1.15, 0, 0.55)); // 阳光浅绿
         if (n2 > 0.71) c = mixColor(c, 0x96915f, clamp((n2 - 0.71) * 2.1, 0, 0.55));   // 枯黄草斑（大块平滑过渡）
         if (n1 < 0.34) c = mixColor(c, 0x4d7040, clamp((0.34 - n1) * 1.7, 0, 0.5));     // 茂密深绿草窝
+        if (n4 > 0.6) c = mixColor(c, 0x7da05c, (n4 - 0.6) * 0.55);                    // 细腻亮草小斑
         if (rv > 0.90) c = mixColor(c, 0x79a05e, 0.22);                                 // 偶发嫩草亮点
       }
       return c;
@@ -3764,36 +3791,114 @@ function layRiverbend(B, S, R) {
     tg.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
     tg.computeVertexNormals(); tg.computeBoundingSphere(); tg.computeBoundingBox();
   }
-  // 第 167 批：程序化草坪细节贴图（512² 无缝平铺 12×12：大尺度柔和明暗草斑 + 细密草叶短纹），与顶点色相乘并作轻微凹凸
+  // 第 172 批：高清地表材质 —— 程序化 1024²（桌面高画质 2048² / 低画质与省电 512²）无缝地表细节贴图 + Sobel 法线贴图
+  //    · 多尺度柔和草斑 / 苔藓 / 枯草 / 泥土斑块（低对比，近景细腻、远景不破坏顶点色分区）
+  //    · 数千条弯曲草叶长纹 + 密集短绒纤维 + 草尖高光 / 三叶草与野花微点 / 土粒（按贴图分辨率等比加密）
+  //    · 法线贴图由高清贴图亮度 Sobel 生成，让平直着色地形在近景光照下呈现真实草叶/颗粒起伏
   const grassTex = (() => {
-    const TS = 512, cv = document.createElement('canvas'); cv.width = cv.height = TS; const g = cv.getContext('2d');
-    g.fillStyle = '#eef2e7'; g.fillRect(0, 0, TS, TS);
+    let q = 'mid'; try { q = (G.S && G.S.settings && G.S.settings.quality) || 'mid'; } catch (e) {}
+    const lowQ = q === 'low';
+    const TS = lowQ ? 512 : (_PIX_TOUCH ? 1024 : (q === 'high' ? 2048 : 1024));
+    const k = TS / 512;
+    const cv = document.createElement('canvas'); cv.width = cv.height = TS; const g = cv.getContext('2d');
+    g.fillStyle = '#edf1e4'; g.fillRect(0, 0, TS, TS);
     let sd = 1671; const gr = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
     const wrapDraw = (x, y, pad, fn) => { for (let dx = -TS; dx <= TS; dx += TS) for (let dy = -TS; dy <= TS; dy += TS) { const px = x + dx, py = y + dy; if (px + pad < 0 || px - pad > TS || py + pad < 0 || py - pad > TS) continue; fn(px, py); } };
-    // 大尺度草色斑块（多层，边缘柔和）
-    for (let i = 0; i < 90; i++) {
-      const x = gr() * TS, y = gr() * TS, r = 22 + gr() * 58, light = gr() > 0.48;
+    // 1) 大尺度柔和草色明暗斑块（低对比，衔接顶点色色块）
+    const patchCols = ['rgba(255,255,226,', 'rgba(56,96,46,', 'rgba(176,166,104,', 'rgba(96,132,74,', 'rgba(40,72,38,'];
+    for (let i = 0; i < 120; i++) {
+      const x = gr() * TS, y = gr() * TS, r = (24 + gr() * 62) * k, col = patchCols[Math.floor(gr() * patchCols.length)], al = 0.045 + gr() * 0.065;
       wrapDraw(x, y, r, (px, py) => {
         const rad = g.createRadialGradient(px, py, 0, px, py, r);
-        rad.addColorStop(0, light ? 'rgba(255,255,228,0.11)' : 'rgba(64,100,50,0.10)'); rad.addColorStop(1, 'rgba(0,0,0,0)');
+        rad.addColorStop(0, col + al.toFixed(3) + ')'); rad.addColorStop(0.62, col + (al * 0.45).toFixed(3) + ')'); rad.addColorStop(1, col + '0)');
         g.fillStyle = rad; g.fillRect(px - r, py - r, r * 2, r * 2);
       });
     }
-    // 细密草叶短纹（明暗两色，低对比度避免平铺重复感）
-    for (let i = 0; i < 4200; i++) {
-      const x = gr() * TS, y = gr() * TS, len = 4 + gr() * 10, ang = -1.2 + gr() * 2.4;
-      const st = gr() > 0.55 ? 'rgba(255,252,228,' + (0.06 + gr() * 0.09).toFixed(3) + ')' : 'rgba(56,90,44,' + (0.05 + gr() * 0.09).toFixed(3) + ')';
-      const lw = 0.8 + gr() * 1.2, ex = Math.cos(ang) * len, ey = Math.sin(ang) * len;
-      wrapDraw(x, y, len + 2, (px, py) => { g.strokeStyle = st; g.lineWidth = lw; g.beginPath(); g.moveTo(px, py); g.lineTo(px + ex, py + ey); g.stroke(); });
+    // 2) 中型草簇/苔藓/枯草小斑（增加近景层次）
+    for (let i = 0; i < 300; i++) {
+      const x = gr() * TS, y = gr() * TS, rx = (7 + gr() * 20) * k, ry = rx * (0.45 + gr() * 0.55), rot = gr() * Math.PI, col = patchCols[Math.floor(gr() * patchCols.length)], al = 0.04 + gr() * 0.07;
+      wrapDraw(x, y, rx + 2, (px, py) => {
+        g.save(); g.translate(px, py); g.rotate(rot);
+        const rad = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+        rad.addColorStop(0, col + al.toFixed(3) + ')'); rad.addColorStop(1, col + '0)');
+        g.fillStyle = rad; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); g.fill(); g.restore();
+      });
     }
-    // 零星草尖亮点与泥土小点
-    for (let i = 0; i < 420; i++) {
-      const x = gr() * TS, y = gr() * TS, sz = 1 + gr() * 2.2, st = gr() > 0.55 ? 'rgba(255,250,224,0.16)' : 'rgba(58,92,46,0.15)';
-      wrapDraw(x, y, 3, (px, py) => { g.fillStyle = st; g.fillRect(px, py, sz, sz); });
+    // 3) 弯曲草叶长纹（明/暗/枯黄绿三系，按分辨率加密；部分用二次曲线更自然）
+    const bladeCols = ['rgba(255,252,226,', 'rgba(48,84,38,', 'rgba(28,58,26,', 'rgba(168,170,96,', 'rgba(104,136,74,'];
+    const bladeN = Math.min(46000, Math.round(4200 * k * k));
+    g.lineCap = 'round';
+    for (let i = 0; i < bladeN; i++) {
+      const x = gr() * TS, y = gr() * TS, len = (3.2 + gr() * 8.8) * k, ang = -1.35 + gr() * 2.7;
+      const col = bladeCols[Math.floor(gr() * bladeCols.length)], al = 0.075 + gr() * 0.18;
+      const lw = (0.62 + gr() * 1.25) * k, ex = Math.cos(ang) * len, ey = Math.sin(ang) * len;
+      const curved = gr() > 0.42, cx = ex * 0.5 + (-ey) * (gr() - 0.5) * 0.55, cy = ey * 0.5 + ex * (gr() - 0.5) * 0.55;
+      wrapDraw(x, y, len + lw + 3, (px, py) => {
+        g.strokeStyle = col + al.toFixed(3) + ')'; g.lineWidth = lw; g.beginPath(); g.moveTo(px, py);
+        if (curved) g.quadraticCurveTo(px + cx, py + cy, px + ex, py + ey); else g.lineTo(px + ex, py + ey);
+        g.stroke();
+      });
     }
-    const t = new THREE.CanvasTexture(cv); t.name = 'riverbendGrassDetail'; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(12, 12); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+    // 4) 密集短绒纤维（细碎草丝，近景颗粒感）
+    const fuzzN = Math.min(60000, Math.round(5600 * k * k));
+    for (let i = 0; i < fuzzN; i++) {
+      const x = gr() * TS, y = gr() * TS, len = (1.0 + gr() * 2.6) * k, ang = -1.4 + gr() * 2.8;
+      const light = gr() > 0.5, al = 0.055 + gr() * 0.09, lw = (0.42 + gr() * 0.55) * k, ex = Math.cos(ang) * len, ey = Math.sin(ang) * len;
+      wrapDraw(x, y, len + 2, (px, py) => {
+        g.strokeStyle = (light ? 'rgba(255,252,228,' : 'rgba(52,82,42,') + al.toFixed(3) + ')';
+        g.lineWidth = lw; g.beginPath(); g.moveTo(px, py); g.lineTo(px + ex, py + ey); g.stroke();
+      });
+    }
+    // 5) 草尖亮点 / 三叶草与野花微点 / 泥土小颗粒
+    const dotCols = ['rgba(255,250,222,', 'rgba(236,224,132,', 'rgba(248,246,232,', 'rgba(84,72,48,', 'rgba(58,94,46,', 'rgba(196,188,128,'];
+    const dotN = Math.min(16000, Math.round(1200 * k * k));
+    for (let i = 0; i < dotN; i++) {
+      const x = gr() * TS, y = gr() * TS, sz = (0.7 + gr() * 1.9) * k, col = dotCols[Math.floor(gr() * dotCols.length)], al = 0.08 + gr() * 0.15;
+      wrapDraw(x, y, sz + 2, (px, py) => { g.fillStyle = col + al.toFixed(3) + ')'; g.beginPath(); g.arc(px, py, sz * 0.55, 0, Math.PI * 2); g.fill(); });
+    }
+    const t = new THREE.CanvasTexture(cv); t.name = 'riverbendGrassDetail'; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(12, 12); t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = _PIX_TOUCH ? 4 : 8; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+    t.__owned = true; t.userData.hdTerrain = true; t.userData.res = TS; t.userData.blades = bladeN;
+    // Sobel 法线贴图（从亮度高度场生成无缝切线空间法线，最大 1024² 控制显存）
+    const NS = Math.min(TS, 1024), ncv = document.createElement('canvas'); ncv.width = ncv.height = NS; const ng = ncv.getContext('2d');
+    ng.drawImage(cv, 0, 0, NS, NS);
+    const src = ng.getImageData(0, 0, NS, NS), outImg = ng.createImageData(NS, NS);
+    const lum = new Float32Array(NS * NS);
+    for (let i = 0, p = 0; i < lum.length; i++, p += 4) lum[i] = (src.data[p] * 0.299 + src.data[p + 1] * 0.587 + src.data[p + 2] * 0.114) / 255;
+    const strength = 2.9;
+    for (let y = 0; y < NS; y++) {
+      const yu = (y - 1 + NS) % NS, yd = (y + 1) % NS;
+      for (let x = 0; x < NS; x++) {
+        const xl = (x - 1 + NS) % NS, xr = (x + 1) % NS;
+        const dx = (lum[y * NS + xr] - lum[y * NS + xl]) * strength;
+        const dy = (lum[yd * NS + x] - lum[yu * NS + x]) * strength;
+        let nx = -dx, ny = dy, nz = 1; const il = 1 / Math.hypot(nx, ny, nz); nx *= il; ny *= il; nz *= il;
+        const p = (y * NS + x) * 4;
+        outImg.data[p] = (nx * 0.5 + 0.5) * 255; outImg.data[p + 1] = (ny * 0.5 + 0.5) * 255; outImg.data[p + 2] = (nz * 0.5 + 0.5) * 255; outImg.data[p + 3] = 255;
+      }
+    }
+    ng.putImageData(outImg, 0, 0);
+    const nt = new THREE.CanvasTexture(ncv); nt.name = 'riverbendGrassNormal'; nt.wrapS = nt.wrapT = THREE.RepeatWrapping; nt.repeat.set(12, 12); nt.colorSpace = THREE.NoColorSpace;
+    nt.anisotropy = _PIX_TOUCH ? 4 : 8; nt.magFilter = THREE.LinearFilter; nt.minFilter = THREE.LinearMipmapLinearFilter; nt.generateMipmaps = true;
+    nt.__owned = true; nt.userData = { hdTerrainNormal: true, res: NS };
+    t.userData.normalMap = nt;
+    return t;
   })();
-  const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: grassTex, bumpMap: grassTex, bumpScale: 0.035, roughness: 0.9, metalness: 0.02, flatShading: true });
+  const terrainNormal = grassTex.userData.normalMap;
+  const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: grassTex, bumpMap: grassTex, bumpScale: 0.035, normalMap: terrainNormal, normalScale: new THREE.Vector2(1.05, 1.05), roughness: 0.88, metalness: 0.02, flatShading: true, dithering: true });
+  // 第 172 批：同一高清贴图在片元阶段按 3.1× / 7.3× 频率二级采样（亮度调制），近景草叶/颗粒清晰、远景自动经 mipmap 平滑，不改 map.repeat=12×12 约定
+  terrainMat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+#ifdef USE_MAP
+    vec4 gDet1 = texture2D( map, vMapUv * 3.1 + vec2( 0.23, 0.41 ) );
+    float gLum1 = dot( gDet1.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+    diffuseColor.rgb *= mix( 0.84, 1.16, smoothstep( 0.42, 0.90, gLum1 ) );
+    vec4 gDet2 = texture2D( map, vMapUv * 7.3 + vec2( 0.61, 0.07 ) );
+    float gLum2 = dot( gDet2.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+    diffuseColor.rgb *= mix( 0.93, 1.07, smoothstep( 0.45, 0.88, gLum2 ) );
+#endif`);
+  };
+  terrainMat.customProgramCacheKey = () => 'riverbendTerrainHD172';
   const terrain = new THREE.Mesh(tg, terrainMat);
   terrain.name = 'terrain'; terrain.userData.noMerge = true;
   B.group.add(terrain);

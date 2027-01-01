@@ -3,6 +3,15 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.78 — 第 172 批（2027-01-01，溪谷山镇地形高清材质）
+
+- **用户需求**：溪谷山镇地图地形换高清材质。
+- **高清地表贴图（`g2_world.js` `layRiverbend` 的 `riverbendGrassDetail`）**：由 512² 升级为按画质自适应 —— 低画质 512² / 触屏 1024² / 桌面高画质 2048² / 默认 1024²；重写绘制管线：120 个大尺度柔和草色/苔藓/枯草斑 + 300 个中型草簇椭圆斑 + 4200×k² 条（上限 46000）弯曲/直线草叶长纹（明/暗/枯黄/深绿五系，二次曲线更自然）+ 5600×k² 条（上限 60000）细碎短绒纤维 + 1200×k² 草尖/三叶草/野花微点与土粒；`wrapDraw` 跨边界平铺保持无缝；各向异性 8（触屏 4）+ mipmap + SRGB；贴图 `__owned` 标记。
+- **高清法线贴图**：新增 `riverbendGrassNormal`（1024² 上限），对高清贴图亮度高度场做 Sobel 生成无缝切线空间法线（线性非颜色空间、repeat 12×12），材质 `normalMap + normalScale 1.05`，保留 `bumpMap: grassTex, bumpScale: 0.035`、`roughness 0.88`、`flatShading`、`vertexColors`、`dithering`；`disposeMapGroup` 同步释放 `m.normalMap.__owned`，切图不累积显存。
+- **多尺度细节采样**：`terrainMat.onBeforeCompile` 在 `map_fragment` 后追加同贴图 3.1× / 7.3× 偏移频率的亮度调制（±16% / ±7%），近景草叶与颗粒更清晰、远景由 mipmap 自动平滑；`customProgramCacheKey='riverbendTerrainHD172'`；`map.repeat` 维持 12×12 旧约定。
+- **地形网格与顶点色**：`PlaneGeometry` 分段 46 → 低画质 56 / 触屏 60 / 桌面 76（顶点 12742 → 18816 / 21600 / 34656），保持非索引平直着色 PBR；`colAt` 用中心差分坡度驱动裸岩：新增 `rockStrata`（岩层明暗条带）与 `rockW = clamp((slope-0.38)*1.05+(h-2.1)*0.16, 0, 0.82)` 混入陡坡，峰顶加残草苔藓/亮岩斑、河床加青灰卵石/深水藻斑、河滩加细砂/卵石带/潮湿过渡，平地加浅绿/枯黄/深绿/亮草多级色斑；地形高度/碰撞/桥梁/房屋/出生点/导航完全不变。
+- **验证**：新增 `tests/regression/t213_batch172.mjs` 12/0（源码、PC 76 段/1024²/16800 草叶/法线方差/多尺度钩子/坡度裸岩灰度占比/显存回收/低画质 512² 降级/实机截图无报错/移动端 60 段/1024²/各向异性 4）；回归 t204/t208/t211/t212 见 RELEASES；截图 `t213_ground_fpv_pc.png`、`t213_riverbend_overview_pc.png`、`t213_hill_slope_pc.png`。产物 3463826 字节，release 7725849313163856826。
+
 ## v94.77 — 第 171 批（2027-01-01，载具轮胎/履带前进后退可见转动）
 
 - **用户需求**：轮胎和履带前进、后退都能（看得出来）转动。
