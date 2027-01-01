@@ -2,6 +2,14 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.84 / 第 178 批（修复已完成成就反复弹窗）— 2027-01-02
+- 文件：`src/g1_data.js`（`defaultSave`/`loadSave` 新增 `achSeen` 已确认集合与陈旧 `achNew/achQueue` 清理）、`src/g5_ui.js`（`_autoPopups` 过滤合法/未确认成就，展示即写 `achSeen`/清 `achNew`/persist；`openAch` 写 `achSeen`）、`src/g6_account.js`（`mergeSaves` 合并 `achSeen` 并过滤陈旧通知）、`package.json` 94.84.0、新增 `tests/regression/t219_batch178.mjs` 10/0。
+- 根因：成就解锁弹窗 `S.achQueue.splice` 后未 persist，且云端合并 `achNew/achQueue` 直接取并集，导致已完成提示刷新/同步后复活反复弹。
+- 兼容：`t149_batch98` 成就弹窗断言 43/0 通过；旧存档无 `achSeen` 时首次进入自动归一化为 `{}`，仅清理已确认/非法队列项，不会误删新解锁未展示提示。
+- 截图：`tests/screenshots/t219_ach_popup_once_pc.png`。
+- 验证：t219 10/0；回归 t149 43/0。
+- 发布：release 7725905316155854111 finished，产物 3484884 字节。
+
 ## 0. v94.83 / 第 177 批（所有模式按推荐地图池）— 2027-01-02
 - 文件：`src/g1_data.js`（新增 `MODE_MAPS` 16 模式推荐池 + `G.modeMaps`）、`src/g4_game.js`（`startBattle` 开局按模式推荐池回落）、`src/g5_ui.js`（`openDeploy` / `buildDeployChips` / `bindChips` / `nextRandomMapId` / `startRankedMatch` / 大厅快速匹配文案）、`package.json` 94.83.0、新增 `tests/regression/t218_batch177.mjs` 14/0、同步 `tests/regression/t180_batch134.mjs` 地图条断言。
 - 需求：所有模式按推荐地图，而不是全部地图，更平衡。

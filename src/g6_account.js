@@ -197,6 +197,18 @@
     }
     if (Array.isArray(a.ach) || Array.isArray(b.ach)) unionArr('ach');
     else if (a.ach || b.ach) { out.ach = Object.assign({}, a.ach || {}); Object.keys(b.ach || {}).forEach(k => { if (!out.ach[k]) out.ach[k] = b.ach[k]; }); }
+    // 第 178 批：成就提示已确认集合取并集；云/本地旧档中已完成且已展示的通知不再并集复活（修复成就反复弹窗）
+    out.achSeen = {};
+    [a, b].forEach(x => {
+      const o = x && x.achSeen;
+      if (Array.isArray(o)) o.forEach(id => { out.achSeen[id] = 1; });
+      else if (o && typeof o === 'object') Object.keys(o).forEach(id => { if (o[id]) out.achSeen[id] = 1; });
+    });
+    ['achNew', 'achQueue'].forEach(k => {
+      if (!Array.isArray(out[k])) return;
+      const seen = {};
+      out[k] = out[k].filter(id => { const s = String(id); if (seen[s]) return false; seen[s] = 1; return !!(out.ach && out.ach[id]) && !out.achSeen[id]; });
+    });
     if (a.stats || b.stats) {
       const sa = a.stats || {}, sb = b.stats || {}; const st = Object.assign({}, sa);
       Object.keys(sb).forEach(k => {

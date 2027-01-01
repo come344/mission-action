@@ -3839,7 +3839,7 @@ function defaultSave() {
     bp: null, bpWeapons: {},
     /* 第 98 批：大厅黑市（每周一轮随机高价商品，不卖 CP / 不重复）+ 新成就未读提示 */
     bm: { week: '', prevWeek: '', offers: [], bought: [], owned: [], weapons: {}, log: [], refreshedAt: 0 }, bmWeapons: {},
-    achNew: [], achQueue: [],
+    achNew: [], achQueue: [], achSeen: {},
     daily: { date: '', items: [] },
     /* 第 125 批：每周挑战（按自然周刷新，奖励 CP / 军需箱 / 双倍卡）+ 每日免费军需箱领取日期 */
     weekly: { week: '', counters: {}, items: [] }, freeCrateDate: '',
@@ -4142,6 +4142,11 @@ function loadSave() {
   if (!s.settings.touchLayout || typeof s.settings.touchLayout !== 'object' || Array.isArray(s.settings.touchLayout)) s.settings.touchLayout = {};
   // 第 68 批：画质档位只接受 5 档预设（旧存档 / 异常值回落到均衡档）
   if (!s.settings.quality || (G.GFX_PRESETS && !G.GFX_PRESETS[s.settings.quality])) s.settings.quality = 'mid';
+  // 第 178 批：成就提示去重 —— 记录已展示/已确认的成就通知；旧档中已完成的历史提示队列直接清理，避免反复弹窗
+  if (!s.achSeen || typeof s.achSeen !== 'object' || Array.isArray(s.achSeen)) s.achSeen = {};
+  if (!s.ach || typeof s.ach !== 'object' || Array.isArray(s.ach)) s.ach = {};
+  if (Array.isArray(s.achNew)) s.achNew = s.achNew.filter(id => !s.achSeen[id]);
+  if (Array.isArray(s.achQueue)) s.achQueue = s.achQueue.filter(id => !!s.ach[id] && !s.achSeen[id]);
   // 第 56 批：枪械改装存档（武器 id → 槽位配置），剔除失效条目并规范化
   if (!s.gunsmith || typeof s.gunsmith !== 'object' || Array.isArray(s.gunsmith)) s.gunsmith = {};
   for (const wk in s.gunsmith) {

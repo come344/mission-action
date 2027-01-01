@@ -545,17 +545,24 @@ const UI = G.UI = {
     if (this.modalOpen || Game.state !== 'menu' || !G.S) return;
     if (this._popBusy) return;
     const S = G.S;
-    // 1）成就解锁弹窗（逐批展示，按解锁顺序）
+    // 1）成就解锁弹窗（逐批展示，按解锁顺序；第 178 批：过滤已完成且已展示过的陈旧队列，展示即落盘防重复弹窗）
     if (Array.isArray(S.achQueue) && S.achQueue.length) {
-      const ids = S.achQueue.splice(0, 6);
+      if (!S.achSeen || typeof S.achSeen !== 'object' || Array.isArray(S.achSeen)) S.achSeen = {};
+      const valid = S.achQueue.filter(id => !!S.ach[id] && !S.achSeen[id] && ACHS.some(a => a.id === id));
+      const ids = valid.slice(0, 6);
+      S.achQueue = valid.slice(6);
       const list = ids.map(id => ACHS.find(a => a.id === id)).filter(Boolean);
       if (list.length) {
+        ids.forEach(id => { S.achSeen[id] = 1; });
+        if (Array.isArray(S.achNew)) S.achNew = S.achNew.filter(id => !ids.includes(id));
+        G.persist();
         this._popBusy = true;
         const body = `<div class="bmPop">${list.map(a => `<div class="bmPopIt"><i>${a.icon}</i><div><b>${escapeHtml(a.name)}</b><span>${escapeHtml(a.desc)}</span></div><em>新成就</em></div>`).join('')}</div>
           <div class="miniNote">第 98 批新增 100 个简单成就，共 ${ACHS.length} 个成就等你完成；已达成 ${Object.keys(S.ach || {}).length} / ${ACHS.length}。</div>`;
         this.openModal('🏅 成就解锁', '恭喜完成以下成就', body, [{ label: '收下', fn: () => this.closeModal() }]);
         return;
       }
+      G.persist();
     }
     // 2）赛季通行证等级奖励弹窗
     const b = G.bpEnsure ? G.bpEnsure(S) : (S.bp || null);
@@ -2676,8 +2683,12 @@ const UI = G.UI = {
 
   openAch() {
     const S = G.S; let done = 0;
-    // 第 98 批：打开成就面板即清除「新成就」红点；正在队列里未弹的提示保留展示
-    if (S.achNew && S.achNew.length) { S.achNew = []; G.persist(); }
+    // 第 98 批：打开成就面板即清除「新成就」红点；第 178 批：记录已确认，避免云端合并后旧红点/弹窗复活
+    if (S.achNew && S.achNew.length) {
+      if (!S.achSeen || typeof S.achSeen !== 'object' || Array.isArray(S.achSeen)) S.achSeen = {};
+      S.achNew.forEach(id => { S.achSeen[id] = 1; });
+      S.achNew = []; G.persist();
+    }
     const rows = ACHS.map(a => {
       const ok = !!S.ach[a.id]; if (ok) done++;
       return `<div class="achItem${ok ? ' done' : ''}"><i>${a.icon}</i><div><b>${a.name}</b><span>${a.desc}</span></div><em>${ok ? '已达成' : '未达成'}</em></div>`;

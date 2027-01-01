@@ -3,6 +3,13 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.84 — 第 178 批（2027-01-02，修复已完成成就反复弹窗）
+
+- **用户需求**：某个成就已完成一直弹窗 bug。
+- **根因**：`_autoPopups` 展示成就时用 `splice` 清 `S.achQueue` 但未立即 `persist()`，且未过滤已展示/非已完成项；刷新或双端云存档 `mergeSaves` 对 `achNew/achQueue` 盲目取并集，会把另一端陈旧通知重新带回，导致已完成成就在进入大厅时反复弹窗/红点复活。
+- **修复（`g1_data.js` / `g5_ui.js` / `g6_account.js`）**：① 存档新增 `achSeen` 已确认集合（`defaultSave` + `loadSave` 兼容旧档，清理 `achSeen` 已确认及非已完成/非法 ID 的 `achNew/achQueue`）。② `_autoPopups` 展示前过滤 `S.ach[id] && !S.achSeen[id]` 合法队列项，展示瞬间写入 `achSeen`、移除 `achNew` 并立即 `persist()`，剩余队列分批继续；陈旧队列清理也落盘。③ `openAch` 清红点时同步写入 `achSeen`。④ `mergeSaves` 合并 `achSeen` 并过滤合并后的 `achNew/achQueue`，陈旧通知不再因云端/本地合并复活，新解锁未展示通知仍保留。
+- **验证**：新增 `tests/regression/t219_batch178.mjs` 10/0（源码检查 + 首次弹窗即落盘 + 关闭不复弹 + 刷新重进不弹 + 陈旧/非法队列清理 + 云合并保留新模式/过滤陈旧 + 打开成就面板确认 + 截图 `t219_ach_popup_once_pc.png`）；回归 t149 43/0。产物 3484884 字节。
+
 ## v94.83 — 第 177 批（2027-01-02，所有模式按推荐地图池）
 
 - **用户需求**：所有模式按推荐地图，而不是全部地图。这样更平衡。
