@@ -58,14 +58,13 @@ try {
         const fg=g.frontlineGoal(fake);
         if(!fg||g.inEnemyHome(tm,fg.x,fg.z,0)) out.frontIn.push({id:M.id,team:tm,fg});
       }
-      // 装甲：三方基地
+      // 装甲：第 183 批改为两阵营 6v6，C 仍为地图南部前哨出生点但不再作为任何一方敌方基地
       if(armor){
         const C=g.teamSpawnHome(2);
         if(!C) out.bad.push({id:M.id,why:'noC'});
         else {
           if(g.homeDist(C,0,0)<C.r) (out.centerInArmor=out.centerInArmor||[]).push({id:M.id,team:2});   // 第 74 批：三方装甲图中央基地本身允许覆盖中心，仅记录不算失败
-          if(!g.enemySpawnHomes(0).some(h=>h.key==='c')) out.bad.push({id:M.id,why:'t0noC'});
-          if(!g.enemySpawnHomes(1).some(h=>h.key==='c')) out.bad.push({id:M.id,why:'t1noC'});
+          if(g.enemySpawnHomes(0).some(h=>h.key==='c') || g.enemySpawnHomes(1).some(h=>h.key==='c')) out.bad.push({id:M.id,why:'twoTeamC'});
           if(g.enemySpawnHomes(2).some(h=>h.key==='c')) out.bad.push({id:M.id,why:'t2selfC'});
           if(g.enemySpawnHomes(2).length!==2) out.bad.push({id:M.id,why:'t2homes',n:g.enemySpawnHomes(2).length});
         }
@@ -77,7 +76,7 @@ try {
   chk('51 张地图（含第 159 批溪谷山镇）全部生成双方出生基地胶囊（覆盖全部本家出生点，半径 8~16m 且不越界）', mapRes.n === 51 && mapRes.bad.length === 0 && mapRes.ownBad.length === 0 && mapRes.ranges[0] >= 8 && mapRes.ranges[1] <= 16, mapRes);
   chk('51 张地图中心点不在任何一方敌方基地保护区内', mapRes.centerIn.length === 0, mapRes.centerIn);
   chk('51 张地图双方 frontlineGoal 落点都在敌方基地保护区之外', mapRes.frontIn.length === 0, mapRes.frontIn);
-  chk('装甲 200×200 地图三方基地：team0/1 都避开 C，team2 只避开 A/B', Object.keys(mapRes.sizes).some(s => +s === 200) && mapRes.bad.every(b => !/C$/.test(b.why || '')), mapRes.bad);
+  chk('装甲 200×200 地图两阵营基地（第183批）：蓝隼/赤焰互不把南部 C 当作敌方基地，team2 视角仍避开 A/B', Object.keys(mapRes.sizes).some(s => +s === 200) && mapRes.bad.length === 0, mapRes.bad);
 
   // ---------- 3. clampPursuitGoal / 横穿绕行 / 误入退出 ----------
   const clampRes = J(await p.ev(`JSON.stringify((()=>{
@@ -93,11 +92,10 @@ try {
     c=g.clampPursuitGoal(0,0,0,tx,tz,3); r.edge={x:+c.x.toFixed(1),z:+c.z.toFixed(1),blocked:!!c.blocked,inB:!!g.inEnemyHome(0,c.x,c.z,0)};
     // 横穿基地：目标在基地另一侧，路线穿过保护区 → 返回端头外侧绕行点（用大战场 200×200 的中路可控基地做几何单测）
     const mc=G.buildMap('armorfield'); mc._spawnHomes=null; const o={map:g.map,mode:g.mode,ms:g.ms};
-    g.map=mc; g.mode='armor';
-    g.ms={warSpawns:{2:[{x:-8,z:60},{x:8,z:60}]}};
-    const C2=g.teamSpawnHome(2); const lim=mc.size/2-3; const txF=0, tzF=97;
-    const f1=g.clampPursuitGoal(1,0,0,txF,tzF,3);
-    r.flank={rx:+C2.x.toFixed(1),rz:+C2.z.toFixed(1),rr:+C2.r.toFixed(1),tdist:+g.homeDist(C2,txF,tzF).toFixed(1),x:+f1.x.toFixed(1),z:+f1.z.toFixed(1),flank:!!f1.flank,blocked:!!f1.blocked,inB:!!g.inEnemyHome(1,f1.x,f1.z,0),onPathDir:f1.z>0&&f1.z<tzF};
+    g.map=mc; g.mode='armor'; g.ms={warSpawns:{2:[]}};
+    const B2=g.teamSpawnHome(1); const lim=mc.size/2-3; const txF=97, tzF=0;
+    const f1=g.clampPursuitGoal(0,0,0,txF,tzF,3);
+    r.flank={rx:+B2.x.toFixed(1),rz:+B2.z.toFixed(1),rr:+B2.r.toFixed(1),tdist:+g.homeDist(B2,txF,tzF).toFixed(1),x:+f1.x.toFixed(1),z:+f1.z.toFixed(1),flank:!!f1.flank,blocked:!!f1.blocked,inB:!!g.inEnemyHome(0,f1.x,f1.z,0),onPathDir:f1.x>0&&f1.x<txF};
     g.map=o.map; g.mode=o.mode; g.ms=o.ms;
     // FFA 视 A/B 均为重生区
     g.ffa=true; r.ffa={A:!!g.inEnemyHome(0,A.x,A.z,0),B:!!g.inEnemyHome(0,B.x,B.z,0),homeNull:g.teamSpawnHome(0)===null}; g.ffa=false;

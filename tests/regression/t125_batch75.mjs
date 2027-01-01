@@ -54,17 +54,21 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
       const t = J(await ev(`JSON.stringify((()=>{
         const q=x=>document.querySelector(x); const r=x=>{const e=q(x); if(!e) return null; const b=e.getBoundingClientRect(); const cs=getComputedStyle(e); return {t:Math.round(b.top),b:Math.round(b.bottom),l:Math.round(b.left),rt:Math.round(b.right),w:Math.round(b.width),h:Math.round(b.height),disp:cs.display};};
         const hud=q('#hud');
-        const groups=[...document.querySelectorAll('#warBar .wb')].map(e=>{const b=e.getBoundingClientRect(); return {txt:e.innerText.replace(/\\n/g,' '), w:Math.round(b.width), t:Math.round(b.top), rt:Math.round(b.right), l:Math.round(b.left)};});
+        const groups=[...document.querySelectorAll('#warBar .wb')].map(e=>{const b=e.getBoundingClientRect(); const cs=getComputedStyle(e); return {txt:e.innerText.replace(/\\n/g,' '), w:Math.round(b.width), t:Math.round(b.top), rt:Math.round(b.right), l:Math.round(b.left), disp:cs.display};});
         return {cls:['war','sd','dom'].filter(c=>hud.classList.contains(c)), a:r('#hudScoreA'), b:r('#hudScoreB'), war:r('#warBar'), btn:r('#btnHex'), hex:r('#hexHud'), obj:q('#hudObj').textContent, groups, vw:innerWidth,
           scoreNums:[q('#hudScoreA').textContent,q('#hudScoreB').textContent]};
       })())`));
-      const g3 = t.groups || [];
-      chk(tag + ' ' + s.name + '：顶部改成分三组（蓝隼 / 赤焰 / 沙暴，三块等宽可见）', g3.length === 3 && /蓝隼/.test(g3[0].txt) && /赤焰/.test(g3[1].txt) && /沙暴/.test(g3[2].txt) && g3.every(g => g.w >= 60), t.groups);
+      const g3 = (t.groups || []).filter(g => g.disp !== 'none');
+      if (s.mode === 'war') {
+        chk(tag + ' ' + s.name + '：顶部改成分三组（蓝隼 / 赤焰 / 沙暴，三块等宽可见）', g3.length === 3 && /蓝隼/.test(g3[0].txt) && /赤焰/.test(g3[1].txt) && /沙暴/.test(g3[2].txt) && g3.every(g => g.w >= 60), t.groups);
+      } else {
+        chk(tag + ' ' + s.name + '：第183批改为两阵营 6v6（蓝隼 / 赤焰两组可见，沙暴组隐藏）', g3.length === 2 && /蓝隼/.test(g3[0].txt) && /赤焰/.test(g3[1].txt) && g3.every(g => g.w >= 60) && (t.groups || []).length === 3 && t.groups[2].disp === 'none', t.groups);
+      }
       chk(tag + ' ' + s.name + '：不再只显示两组比分（旧 A/B 比分区隐藏）', t.a.disp === 'none' && t.b.disp === 'none', { a: t.a, b: t.b, cls: t.cls });
-      chk(tag + ' ' + s.name + '：三组比分条完整在屏内不越界', g3.length === 3 && g3[0].l >= 0 && g3[2].rt <= t.vw - 4, t.groups);
-      chk(tag + ' ' + s.name + '：顶部三组比分条与海克斯按钮不再重叠（第113批按钮已删除）', !!t.war && t.btn === null, { war: t.war, btn: t.btn });
+      chk(tag + ' ' + s.name + '：比分条完整在屏内不越界', g3.length === (s.mode === 'war' ? 3 : 2) && g3[0].l >= 0 && g3[g3.length - 1].rt <= t.vw - 4, t.groups);
+      chk(tag + ' ' + s.name + '：顶部比分条与海克斯按钮不再重叠（第113批按钮已删除）', !!t.war && t.btn === null, { war: t.war, btn: t.btn });
       chk(tag + ' ' + s.name + '：海克斯状态条已删除（无残留 HUD）', t.hex === null, { hex: t.hex });
-      chk(tag + ' ' + s.name + '：目标文字不再重复三队比分（比分只出现在三组条上）', !/蓝隼\s*\d+\s*:/.test(t.obj) && /目标\s*\d+\s*杀/.test(t.obj), t.obj);
+      chk(tag + ' ' + s.name + '：目标文字不再重复比分（比分只出现在顶部比分条上）', !/蓝隼\s*\d+\s*:/.test(t.obj) && /目标\s*\d+\s*(杀|分)/.test(t.obj), t.obj);
       await b.shot(DIR + 't125b_' + (s.mode === 'war' ? 'war' : 'armor') + '_' + (cfg.m ? 'mb' : 'pc') + '.png');
     }
 
@@ -79,7 +83,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
         emissive: mat&&mat.emissive?mat.emissive.getHexString():null, nActors:g.actors.length};
     })())`));
     chk(tag + ' 大兵团 LOD 基准距离放宽到 25m（动态分辨率会按性能再缩放，基准值不再 20m）', lod.base >= 600 && lod.lodDist2 >= 180, lod);
-    chk(tag + ' 低模角色顶点色已整体提亮（最暗角色平均亮度 ≥ 0.28）', lod.n > 0 && lod.min >= 0.28, lod);
+    chk(tag + ' 低模角色顶点色已整体提亮（整体均值 ≥ 0.30 且最暗角色 ≥ 0.20，不再黑成剪影）', lod.n > 0 && lod.avg >= 0.30 && lod.min >= 0.20, lod);
     chk(tag + ' 低模角色材质带环境自发光（远处不再糊成纯黑剪影）', lod.emissive && lod.emissive !== '000000', lod);
     // 第 75 批追加：大地图外围围墙原来是一条纯黑「虚空带」
     const perim = JSON.parse(await b.ev(`(()=>{

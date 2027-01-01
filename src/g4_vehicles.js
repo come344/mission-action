@@ -1314,7 +1314,8 @@ Object.assign(Game, {
   initVehicles() {
     this.vehicles = [];
     const pads = (this.map && this.map.vehPads) || [];
-    const padTeam = pt => (pt.x < -30 && Math.abs(pt.z) < 36) ? 0 : ((pt.x > 30 && Math.abs(pt.z) < 36) ? 1 : ((pt.z > 50 && Math.abs(pt.x) < 30) ? 2 : -1));
+    // 第 183 批：装甲模式改为两阵营 6v6 —— 东西基地各归蓝隼/赤焰，南部前哨营地停机坪按 x 左右分给两方（不再产生无人可用的沙暴第三方载具）
+    const padTeam = pt => (pt.x < -30 && Math.abs(pt.z) < 36) ? 0 : ((pt.x > 30 && Math.abs(pt.z) < 36) ? 1 : ((pt.z > 50 && Math.abs(pt.x) < 30) ? (pt.x < 0 ? 0 : 1) : -1));
     pads.forEach((pt, i) => {
       const def = VMAP[pt.type] || VMAP.jeep;
       const team = padTeam(pt);

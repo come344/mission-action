@@ -2,6 +2,13 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.89 / 第 183 批（装甲模式 12 人 6v6 两阵营）— 2027-01-02
+- 文件：`src/g1_data.js`（`MODES.armor.desc` 12 人 6v6 两阵营；12 张装甲图 desc `三阵营`→`两阵营`、`南侧沙暴营地`→`南侧前哨营地（中立资源区）`）、`src/g4_game.js`（`foeCount` 装甲 6；`rollRoster` 删除装甲沙暴 third；`startBattle` 装甲仅用 A/B 出生点、`warSpawns[2]=[]`；`enemySpawnHomes` 装甲不再把 C 当敌方基地；`checkMatchEnd`/`getHudScore`/`replayScoreSnapshot`/`scoreText` 装甲两方计分；HUD 目标 12 人 6v6 目标 60 杀；装甲 LOD 仍按大兵团 25m）、`src/g4_vehicles.js`（`padTeam` 装甲两方化：西蓝/东红，南部前哨停机坪按 x 左右分给蓝/红，无 team2 车）、`src/g5_ui.js`（部署页 6 / 6（赤焰 6）、模式芯片 12 人 6v6、匹配文案 12 人 6v6、`#warBar.armor2` 隐藏 `.w2`、双侧 `6v6 · 存活 N/6`、回放图例仅大战场显示沙暴、结算 label 双方比分）、`src/01_head.html`（`#warBar.armor2 .w2{display:none}`）、`package.json` 94.89.0、新增 `tests/regression/t224_batch183.mjs` 24/0、更新 `t133/t125/t192/t193/t108`。
+- 需求：装甲模式改为 12 人，每一方人数都是 6 人。
+- 实现结果：装甲模式蓝隼 6（玩家+5 AI） vs 赤焰 6（6 AI），总 12 人，无沙暴队；10 辆载具蓝/红两方均有可用；HUD/结算只显示蓝隼:赤焰；大战场仍 24 人三方 8/8/8；地图总 51 张与模式总 15 种不变。
+- 验证：t224 24/0；t133 42/0；t125 48/0；t192 28/0；t193 19/0；t169 36/0；t108 28/1（既有无关项「自动战斗误入敌方基地后走出」在基线 t108 同样失败，非本批改动引入）。
+- 发布：release 7725930656944950487 finished，产物 3479045 字节。
+
 ## 0. v94.88 / 第 182 批（炮塔只左右转、炮管独立俯仰跟准星）— 2027-01-02
 - 文件：`src/g4_vehicles.js`（M1A2/T-90/LAV-25/BTR-90/LAV-AD/Tunguska 建模拆 `barrel` 组并 `barrel.add(muzzle)`，CV-90 IFV 同步拆分；`mergeStaticMeshes` 跳过并单批 barrel；`buildVehicleMesh` 返回 `barrel`；`turret.rotation.order='YXZ'`；`updateVehicles` 对 barrel 载具 `turret.rotation.x=0`、`barrel.rotation.x=clamp(v.aimPitch,-0.42,0.42)`）、`package.json` 94.88.0、新增 `tests/regression/t223_batch182.mjs`、更新 `t222_batch181.mjs`/`t130_batch80.mjs`/`t132_batch81.mjs`。
 - 需求：所有坦克 APC 防空车的炮塔只能左右转动，炮管负责上下移动，炮管必须跟准星移动不能反方向移动。

@@ -1690,9 +1690,9 @@ const Game = G.Game = {
     }
   },
   /* ============================ 配置 / 名单 ============================ */
-  // 第 82 批：装甲模式总人数 30 → 16（蓝隼 6 人含玩家 / 赤焰 5 / 沙暴 5，按 200×200 装甲图精简，交火更集中）
+  // 第 82 批：装甲模式总人数 30 → 16；第 183 批：改为两阵营 12 人（蓝隼 6 人含玩家 / 赤焰 6 人，6v6）
   allyCount() { const m = this.cfg.mode; return (m === 'ffa' || m === 'gg') ? 0 : (m === 'surv' ? 1 : (m === 'war' ? 7 : (m === 'armor' ? 5 : 3))); },   // 第 59 批：生存模式配 1 名智能 AI 队友；第 154 批：守卫战 3 名 AI 队友
-  foeCount() { const m = this.cfg.mode; return (m === 'ffa' || m === 'gg') ? 7 : ((m === 'surv' || m === 'guard') ? 0 : (m === 'war' ? 8 : (m === 'armor' ? 5 : 4))); },
+  foeCount() { const m = this.cfg.mode; return (m === 'ffa' || m === 'gg') ? 7 : ((m === 'surv' || m === 'guard') ? 0 : (m === 'war' ? 8 : (m === 'armor' ? 6 : 4))); },
   /* 第 25 批：军备竞赛统一规则 —— 固定瞄具（狙击枪用高倍镜，其余机瞄），不再随机配镜 */
   ggOptic(id) { const w = WMAP[id]; return (w && !w.melee && w.zoom > 2) ? 'sniper' : 'iron'; },
   makeProfile(isAlly) {
@@ -1758,7 +1758,7 @@ const Game = G.Game = {
     for (let i = 0; i < nB; i++) { const p = this.makeProfile(); if (cfg.mode === 'melee') p.weapon = choice(MODE_WEAPON.melee); if (cfg.mode === 'pistol') p.weapon = choice(MODE_WEAPON.pistol); if (cfg.mode === 'shotgun') p.weapon = choice(MODE_WEAPON.shotgun); foes.push(p); }
     const third = [];
     if (cfg.mode === 'war') for (let i = 0; i < 8; i++) third.push(this.makeProfile());
-    if (cfg.mode === 'armor') for (let i = 0; i < 5; i++) third.push(this.makeProfile());   // 第 82 批：沙暴 5 人（三方 16 人）
+    // 第 183 批：装甲模式改为两阵营 6v6（蓝隼 6 / 赤焰 6），不再生成沙暴第三方
     this.cfg = old;
     this.roster = { allies, foes, third }; this.rosterKey = key;
     return this.roster;
@@ -1975,13 +1975,10 @@ const Game = G.Game = {
     }
     if (mode === 'roulette') this.initRoulette(); else this.roulette = null;   // 第 104 批：轮盘大乱斗
     if (this.cfg.training) this.ms.timeLeft = 99999;   // 第 133 批：训练场不计时结束
-    // 大战场：三方出生点（蓝=spawns.a / 红=spawns.b / 黄=围绕据点外围生成）
+    // 大战场：三方出生点（蓝=spawns.a / 红=spawns.b / 黄=围绕据点外围生成）；装甲模式：两阵营仅 A/B 基地（第 183 批 6v6）
     if (mode === 'war' || mode === 'armor') {
       const wp = [];
-      if (mode === 'armor' && map.spawns.c && map.spawns.c.length) {
-        // 装甲模式：沙暴阵营使用南部基地专属 12 个出生点（第 82 批：三方 16 人 = 蓝隼 6 / 赤焰 5 / 沙暴 5）
-        for (const sp of map.spawns.c) wp.push(sp);
-      } else {
+      if (mode === 'war') {
         const nW = 8;
         for (let k = 0; k < nW; k++) {
           const h = map.hpSpots[k % map.hpSpots.length];
@@ -2120,8 +2117,8 @@ const Game = G.Game = {
       if (this.mode === 'roulette') { const _rs0 = this.rouletteStage(0); b.perks = []; b.mods = G.baseMods(); b.metaLv = null; b.maxHp = 100; b.hp = 100; b.lootHp = 0; b.setWeapon(_rs0.wid, [], this.ggOptic(_rs0.wid)); }   // 第 104 批：轮盘大乱斗全员首阶段统一武器
       try { b.markOwnWeapon(); } catch (e) { }   // 第 43 批：记录人机自有武器（拾取武器阵亡后恢复）
       this.actors.push(b);
-      // 第 19 批：LOD 距离阈值 —— 大兵团/装甲大战（≥16 人）20m 起切换单网格低模，常规 8 人局 28m
-      this.lodDist2Base = this.actors.length >= 16 ? 624 : 784;   // 第 75 批：大兵团/装甲战 20m→25m 才切低模，减少远处角色变成暗色剪影
+      // 第 19 批：LOD 距离阈值 —— 大兵团/装甲大战 20m 起切换单网格低模，常规 8 人局 28m；第 183 批：装甲 12 人仍按大战场 LOD 处理
+      this.lodDist2Base = (this.actors.length >= 16 || this.mode === 'war' || this.mode === 'armor') ? 624 : 784;   // 第 75 批：大兵团/装甲战 20m→25m 才切低模，减少远处角色变成暗色剪影
       this.applyLodTier();
       return b;
     };
@@ -2140,7 +2137,7 @@ const Game = G.Game = {
       for (let i = pool.length - 1; i > 0; i--) { const j = rndInt(0, i); const t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
       roster.foes.forEach((prof, i) => { const b = mk(prof, 1, diff); b.spawnIdx = i; });
     } else if (mode === 'war' || mode === 'armor') {
-      // 大战场 / 装甲模式：蓝隼（大战场 8 人 / 装甲 6 人含玩家）/ 赤焰 / 沙暴 三方混战
+      // 大战场 / 装甲模式：蓝隼（大战场 8 人 / 装甲 6 人含玩家）/ 赤焰（大战场 8 人 / 装甲 6 人）；大战场另有沙暴三方混战
       roster.allies.forEach((prof) => { mk(prof, 0, DIFFS[clamp(diffIdx + (Math.random() < 0.5 ? 0 : 1), 0, 3)]); });
       roster.foes.forEach((prof) => { mk(prof, 1, diff); });
       (roster.third || []).forEach((prof) => { mk(prof, 2, DIFFS[clamp(diffIdx + rndInt(-1, 0), 0, 3)]); });
@@ -5970,7 +5967,7 @@ const Game = G.Game = {
         this.endMatch(pv >= mv, { draw: false });
       }
     } else if (mode === 'war' || mode === 'armor') {
-      const sc = ms.warScores || [0, 0, 0], foeTop = Math.max(sc[1], sc[2]);
+      const sc = ms.warScores || [0, 0, 0], foeTop = mode === 'armor' ? sc[1] : Math.max(sc[1], sc[2]);
       if (sc[0] >= ms.target) return this.endMatch(true);
       if (foeTop >= ms.target) return this.endMatch(false);
       if (timeUp) this.endMatch(sc[0] > foeTop, { draw: sc[0] === foeTop });
@@ -7476,7 +7473,6 @@ const Game = G.Game = {
     const out = [];
     if (team !== 1) { const h = this.teamSpawnHome(1); if (h) out.push(h); }
     if (team !== 0) { const h = this.teamSpawnHome(0); if (h) out.push(h); }
-    if (mode === 'armor' && team !== 2) { const h = this.teamSpawnHome(2); if (h) out.push(h); }
     return out;
   },
   homeDist(h, x, z) { return h ? this.xzSegNearest(x, z, h.x1, h.z1, h.x2, h.z2).d : 1e9; },
@@ -7942,9 +7938,9 @@ const Game = G.Game = {
       time = fmtTime(ms.timeLeft);
       obj = '当前武器：' + p.wdef.name + ' · 击杀一次进阶（' + Math.min(p.ggLevel + 1, _ggN) + '/' + _ggN + '）';
     } else if (mode === 'war' || mode === 'armor') {
-      const sc = ms.warScores || [0, 0, 0];
-      a = sc[0]; b = Math.max(sc[1], sc[2]); time = fmtTime(ms.timeLeft);
-      obj = (mode === 'armor' ? '🛡 装甲会战 · 5 种载具 · 建筑可拆 · ' : '🔥 三方混战 · 占领 A~E 据点持续产分 · ') + '目标 ' + ms.target + ' 分' + (this.cfg.ranked ? ' · 排位双倍' : '') + (this.ms.warWanted >= 0 ? ' · 🎯通缉：' + ['蓝隼', '赤焰', '沙暴'][this.ms.warWanted] : '') + (mode === 'armor' && this.cfg.mapId === 'armorspace' ? ' · 🚀 运载火箭每 150 秒自动发射 · 占领中央发射坪 6 秒提前发射' : '');   // 第 75 批：三方比分交给顶部三组比分条，避免重复占位；第 147 批：航天发射场火箭演出提示
+      const sc = ms.warScores || [0, 0, 0], isArmor2 = mode === 'armor';
+      a = sc[0]; b = isArmor2 ? sc[1] : Math.max(sc[1], sc[2]); time = fmtTime(ms.timeLeft);
+      obj = (isArmor2 ? '🛡 装甲会战 · 12 人 6v6 · 5 种载具 · 建筑可拆 · ' : '🔥 三方混战 · 占领 A~E 据点持续产分 · ') + '目标 ' + ms.target + (isArmor2 ? ' 杀' : ' 分') + (this.cfg.ranked ? ' · 排位双倍' : '') + (!isArmor2 && this.ms.warWanted >= 0 ? ' · 🎯通缉：' + ['蓝隼', '赤焰', '沙暴'][this.ms.warWanted] : '') + (isArmor2 && this.cfg.mapId === 'armorspace' ? ' · 🚀 运载火箭每 150 秒自动发射 · 占领中央发射坪 6 秒提前发射' : '');   // 第 75 批：比分交给顶部比分条，避免重复占位；第 147 批：航天发射场火箭演出提示；第 183 批：装甲 12 人 6v6
     } else if (mode === 'surv') {
       a = ms.wave; b = this.actors.filter(o => o.team === 1 && o.alive).length + (ms.pending || 0);
       time = ms.phase === 'inter' ? '整备 ' + Math.max(0, Math.ceil(ms.interT)) + 's' : '第 ' + ms.wave + '/' + (ms.survTotal || 8) + ' 波';
@@ -7964,7 +7960,7 @@ const Game = G.Game = {
   replayScoreSnapshot() {
     const ms = this.ms || {}, p = this.player, mode = this.mode;
     if (mode === 'sd') return [ms.winsA || 0, ms.winsB || 0];
-    if (mode === 'war' || mode === 'armor') { const sc = ms.warScores || [0, 0, 0]; return [Math.round(sc[0] || 0), Math.round(Math.max(sc[1] || 0, sc[2] || 0))]; }
+    if (mode === 'war' || mode === 'armor') { const sc = ms.warScores || [0, 0, 0]; return [Math.round(sc[0] || 0), Math.round(mode === 'armor' ? (sc[1] || 0) : Math.max(sc[1] || 0, sc[2] || 0))]; }
     if (mode === 'ffa') { let top = 0; for (const a of this.actors) if (a !== p && a.kills > top) top = a.kills; return [p ? p.kills : 0, top]; }
     if (mode === 'gg') { const n = MODE_WEAPON.gg.length; return [p ? Math.min(n, p.ggLevel + 1) : 1, n]; }
     if (mode === 'surv') return [ms.wave || 1, this.actors.filter(a => a.team === 1 && a.alive).length + (ms.pending || 0)];
@@ -8119,7 +8115,7 @@ const Game = G.Game = {
     else if (mode === 'gg') scoreText = '武器等级 ' + Math.min(p.ggLevel + 1, MODE_WEAPON.gg.length) + ' / ' + MODE_WEAPON.gg.length;
     else if (mode === 'surv') scoreText = '通过 ' + pm.waves + ' / ' + (ms.survTotal || 8) + ' 波' + (win ? ' · 全部肃清' : ' · 挑战失败');
     else if (mode === 'guard') { const gd = ms.guard || {}; scoreText = '守卫 ' + pm.waves + ' / ' + (gd.total || 15) + ' 波 · 基地核心 ' + Math.ceil(Math.max(0, gd.baseHp || 0)) + ' / ' + (gd.baseMax || 1000) + (win ? ' · 守卫成功' : ' · 基地失守'); }
-    else if (mode === 'war' || mode === 'armor') { const sc = ms.warScores || [0, 0, 0]; scoreText = '蓝隼 ' + sc[0] + ' : 赤焰 ' + sc[1] + ' : 沙暴 ' + sc[2]; }
+    else if (mode === 'war' || mode === 'armor') { const sc = ms.warScores || [0, 0, 0]; scoreText = mode === 'armor' ? ('蓝隼 ' + sc[0] + ' : 赤焰 ' + sc[1]) : ('蓝隼 ' + sc[0] + ' : 赤焰 ' + sc[1] + ' : 沙暴 ' + sc[2]); }
     // 标题
     let title = opts.draw ? '平局' : win ? '胜利' : '失败';
     if (mode === 'surv') title = (win && !opts.draw) ? '通关胜利' : '挑战失败';

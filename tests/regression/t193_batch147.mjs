@@ -119,7 +119,7 @@ async function run(tag, cfg) {
     chk(tag + ' 构建 armorspace：map.rocketLaunch 动态火箭 Group 挂在地图内且未被静态合批（noMerge 网格齐全）',
       R.mapHas && R.groupInMap && R.groupName === 'launchRocket' && R.flameHidden && R.rocketMeshes >= 15 && R.noMergeMeshes === R.rocketMeshes && R.flameMeshes >= 6, R);
     chk(tag + ' 装甲模式 armorspace 正常开战，updateBattle 自动初始化火箭状态（next=150s）',
-      R.battle.mode === 'armor' && R.battle.mapIdLive === 'armorspace' && R.battle.hasRocket && R.battle.actors === 16 && R.battle.vehicles >= 10 && R.stateCreatedByBattle && R.nextInit > 149 && R.nextInit <= 150, { battle: R.battle, stateCreatedByBattle: R.stateCreatedByBattle, nextInit: R.nextInit });
+      R.battle.mode === 'armor' && R.battle.mapIdLive === 'armorspace' && R.battle.hasRocket && R.battle.actors === 12 && R.battle.vehicles >= 10 && R.stateCreatedByBattle && R.nextInit > 149 && R.nextInit <= 150, { battle: R.battle, stateCreatedByBattle: R.stateCreatedByBattle, nextInit: R.nextInit });
     chk(tag + ' 定时 150s 触发：点火倒计时结束 → 尾焰显示 → ignite → 2.2s 后 liftoff',
       R.timer.phase === 'ignite' && R.timer.reason === 'timer' && R.timer.launches === 1 && R.timer.flame === true && R.igniteDone.midPhase === 'ignite' && R.igniteDone.phase === 'liftoff' && R.igniteDone.flame === true, { timer: R.timer, igniteDone: R.igniteDone });
     chk(tag + ' 升空动画：高度逐秒加速递增（1s>0, 3s>2s>1s）、弧线东倾、尾焰与烟雾特效持续',

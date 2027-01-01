@@ -87,8 +87,8 @@ async function run(tag, cfg) {
         R.padN === 10 && R.sig === EXP[id] && R.padsBlocked === 0, { padN: R.padN, sig: R.sig, blocked: R.padsBlocked });
       chk(tag + ' ' + id + ' 5 据点 A–E 从两大阵营出生点全部寻路可达',
         R.zones.length === 5 && R.zones.map(z => z.n).join('') === 'ABCDE' && R.zoneReach === 5 && R.zoneReachB === 5, R.zones);
-      chk(tag + ' ' + id + ' 装甲模式正常开战：200m 地图 / 16 人 / 10 停机坪 / 5 据点 / 玩家存活 / HUD 渲染无报错',
-        R.ok && R.battle.mapId === id && R.battle.mode === 'armor' && R.battle.mapSize === 200 && R.battle.playerAlive && R.battle.actors === 16 && R.battle.vehPads === 10 && R.battle.zones === 5 && R.battle.vehicles >= 10, R.battle);
+      chk(tag + ' ' + id + ' 装甲模式正常开战：200m 地图 / 12 人 6v6 / 10 停机坪 / 5 据点 / 玩家存活 / HUD 渲染无报错',
+        R.ok && R.battle.mapId === id && R.battle.mode === 'armor' && R.battle.mapSize === 200 && R.battle.playerAlive && R.battle.actors === 12 && R.battle.vehPads === 10 && R.battle.zones === 5 && R.battle.vehicles >= 10, R.battle);
       await b.shot(DIR + 't192_' + id + '_armor_' + (cfg.m ? 'mb' : 'pc') + '.png');
       // 额外桌面全景视角截图（用于目视主题地标）
       if (!cfg.m) {

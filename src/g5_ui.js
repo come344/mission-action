@@ -436,7 +436,7 @@ const UI = G.UI = {
       case 'shotgun': return '4v4 · 霰弹 ' + n + ' 杀';
       case 'roulette': return '4v4 · 每 20 秒轮盘换枪';
       case 'war': return '24 人 · 三方混战';
-      case 'armor': return '16 人 · 装甲载具';
+      case 'armor': return '12 人 · 6v6 装甲载具';
       case 'guard': return 'PVE · 15 波守卫基地';
       default: return m.short || '';
     }
@@ -982,7 +982,7 @@ const UI = G.UI = {
     // 第 177 批：部署页地图条只展示本模式推荐地图池
     const recPool = d.training ? ['train'] : G.modeMaps(d.mode);
     if (recPool.length && !recPool.includes(d.mapId)) d.mapId = recPool.includes('desert') ? 'desert' : recPool[0];
-    const subOf = m => m.id === 'armor' ? '16 人 · 装甲战场 · 9 载具' : m.id === 'war' ? '24 人 · 三阵营' : m.id === 'guard' ? '1-4 人 · PVE 15 波' : (m.team === 1 ? '单人' : ((m.id === 'ffa' || m.id === 'gg') ? '8 人个人战' : '4 V 4'));
+    const subOf = m => m.id === 'armor' ? '12 人 · 6v6 · 装甲战场 · 9 载具' : m.id === 'war' ? '24 人 · 三阵营' : m.id === 'guard' ? '1-4 人 · PVE 15 波' : (m.team === 1 ? '单人' : ((m.id === 'ffa' || m.id === 'gg') ? '8 人个人战' : '4 V 4'));
     this.$('modeChips').innerHTML = modes.map(m => `<button class="chip${m.id === d.mode ? ' on' : ''}" data-mode="${m.id}"><b>${m.name}</b><span>${m.short} · ${subOf(m)}</span></button>`).join('');
     const mapList = d.training ? MAPS.filter(m => m.id === 'train') : MAPS.filter(m => recPool.includes(m.id));
     this.$('mapChips').innerHTML = mapList.map(m => `<button class="chip${m.id === d.mapId ? ' on' : ''}" data-map="${m.id}"><b>${m.name}</b><span>${m.sub.split(' · ')[0]}</span></button>`).join('');
@@ -1009,7 +1009,7 @@ const UI = G.UI = {
       const _rp = G.modeMaps(self.deploy.mode);
       if (_rp.length) self.deploy.mapId = choice(_rp);   // 第 177 批：切模式即在推荐地图池随机
       if (self.deploy.mode === 'war') { self.toast('🔥 大战场：三方混战 24 人 · 已在本模式推荐地图中随机分配'); }
-      if (self.deploy.mode === 'armor') { self.toast('🛡 装甲模式：' + _rp.length + ' 张推荐 200×200 可破坏战场（各图载具编成不同）· 可在下方地图条自选 · 三方 16 人 · 5 种载具 F 上下车'); }
+      if (self.deploy.mode === 'armor') { self.toast('🛡 装甲模式：' + _rp.length + ' 张推荐 200×200 可破坏战场（各图载具编成不同）· 可在下方地图条自选 · 两阵营 6v6 共 12 人 · 5 种载具 F 上下车'); }
       if ((self.deploy.mode === 'war' || self.deploy.mode === 'armor') && self.deploy.diff < 1) self.deploy.diff = 1;
       Game.roster = null; self.buildDeployChips(); self.refreshDeploy();
     });
@@ -1053,7 +1053,7 @@ const UI = G.UI = {
     }
     this.$('dpTeamsFoe').innerHTML = foesHtml;
     this.setText('allyCount', String(1 + (roster.allies ? roster.allies.length : 0)));
-    this.setText('foeCount', d.training ? '0' : d.mode === 'surv' ? '∞' : d.mode === 'guard' ? '15 波 + Boss' : (d.mode === 'armor' ? '10（赤焰 5 + 沙暴 5）' : (d.mode === 'war' ? '16（赤焰 8 + 沙暴 8）' : String(roster.foes.length))));
+    this.setText('foeCount', d.training ? '0' : d.mode === 'surv' ? '∞' : d.mode === 'guard' ? '15 波 + Boss' : (d.mode === 'armor' ? '6（赤焰 6）' : (d.mode === 'war' ? '16（赤焰 8 + 沙暴 8）' : String(roster.foes.length))));
   },
   frameDeploy() {
     const cv = this.$('dpCanvas'); if (!cv) return;
@@ -1941,7 +1941,7 @@ const UI = G.UI = {
     const resCls = rec.draw ? 'draw' : (rec.win ? 'win' : 'lose');
     const resTxt = rec.draw ? '平局' : (rec.win ? '胜利' : (rec.mode === 'surv' ? '生存结束' : '失败'));
     const wname = (WMAP[rec.w] && WMAP[rec.w].name) || rec.w || '';
-    const label = ({ sd: '回合胜场', dom: '据点比分', koth: '热点比分', war: '三方比分(蓝隼:领先队)', armor: '三方比分(蓝隼:领先队)', ffa: '你 : 最强对手', gg: '武器等级 : 8', surv: '波次 : 剩余敌人', kc: '确认击杀比分' })[rec.mode] || '比分';
+    const label = ({ sd: '回合胜场', dom: '据点比分', koth: '热点比分', war: '三方比分(蓝隼:领先队)', armor: '双方比分(蓝隼:赤焰)', ffa: '你 : 最强对手', gg: '武器等级 : 8', surv: '波次 : 剩余敌人', kc: '确认击杀比分' })[rec.mode] || '比分';
     const body = `<div class="rpMeta">
         <span class="rpRes ${resCls}">${resTxt}</span><b>${escapeHtml(rec.modeName || '')} · ${escapeHtml(rec.mapName || '')}</b>
         <span>${pad2(dt.getMonth() + 1)}/${pad2(dt.getDate())} ${pad2(dt.getHours())}:${pad2(dt.getMinutes())}${rec.ranked ? '' : (' · ' + escapeHtml(rec.diffName || '') + '难度')}${rec.ranked ? ' · 排位赛' : ''}${rec.training ? ' · 训练场' : ''}</span>
@@ -1951,7 +1951,7 @@ const UI = G.UI = {
       </div>
       ${hasFrames ? `<div class="rpStage"><canvas id="rpCanvas"></canvas>
         <div class="rpTop"><span class="rpMode">${escapeHtml(rec.modeName || '')}</span><span class="rpScore" title="${label}"><b id="rpScoreA">0</b><i>:</i><b id="rpScoreB">0</b></span><span id="rpClock">0:00 / 0:00</span></div>
-        <div class="rpLegend"><span><i style="background:#ffd24a"></i>你</span><span><i style="background:#3ad7ff"></i>我方</span><span><i style="background:#ff5560"></i>敌方</span>${(rec.mode === 'war' || rec.mode === 'armor') ? '<span><i style="background:#ffb14a"></i>沙暴</span>' : ''}</div></div>
+        <div class="rpLegend"><span><i style="background:#ffd24a"></i>你</span><span><i style="background:#3ad7ff"></i>我方</span><span><i style="background:#ff5560"></i>敌方</span>${rec.mode === 'war' ? '<span><i style="background:#ffb14a"></i>沙暴</span>' : ''}</div></div>
         <div class="rpCtl"><button class="rpBtn" id="rpPlay">⏸ 暂停</button><button class="rpBtn" id="rpBack">« -5s</button><input id="rpSeek" type="range" min="0" max="1000" value="0" step="1"><button class="rpBtn" id="rpFwd">+5s »</button><button class="rpBtn" id="rpSpeed">1×</button><button class="rpBtn" id="rpRestart">↺ 重播</button></div>
         <div class="rpFeed" id="rpFeed"></div>
         <div class="miniNote" style="margin-top:5px">战术回放：${label} · 圆点与朝向线代表作战人员，击杀时显示弹道与 ☠ 标记；可拖动进度条或按「-5s / +5s」跳转，支持 0.5× / 1× / 2× / 4× 倍速。</div>`
@@ -3491,7 +3491,7 @@ const UI = G.UI = {
     const foeA = choice(pool), foeB = choice(pool.filter(n => n !== foeA));
     const _sea = G.seasonOf(); const _boostTxt = rule.boostLabel ? ' · ' + rule.boostLabel : ''; ov.querySelector('.mmTier').textContent = '当前段位：' + tier.name + ' ' + tier.div + ' · ' + S.rp + ' RP' + _boostTxt + ' · 赛季 ' + _sea.id + '/' + (_sea.total || 6) + ' ' + (_sea.name || '');
     ov.querySelector('.mmVs').innerHTML = isArmor
-      ? '蓝隼 <i>' + escapeHtml(S.name) + '</i> 等 6 人 &nbsp;VS&nbsp; <u style="color:#ff7078">赤焰·' + foeA + '·' + rndInt(10, 99) + '</u> 等 5 人 / <u style="color:#ffd24a">沙暴·' + foeB + '·' + rndInt(10, 99) + '</u> 等 5 人 · 装甲战场 16 人 · 5 种载具'
+      ? '蓝隼 <i>' + escapeHtml(S.name) + '</i> 等 6 人 &nbsp;VS&nbsp; <u style="color:#ff7078">赤焰·' + foeA + '·' + rndInt(10, 99) + '</u> 等 6 人 · 装甲战场 12 人 · 5 种载具'
       : (isWar
       ? '蓝隼 <i>' + escapeHtml(S.name) + '</i> 等 8 人 &nbsp;VS&nbsp; <u style="color:#ff7078">赤焰·' + foeA + '·' + rndInt(10, 99) + '</u> 等 8 人 / <u style="color:#ffd24a">沙暴·' + foeB + '·' + rndInt(10, 99) + '</u> 等 8 人 · 三方混战 24 人'
       : '我方 <i>' + escapeHtml(S.name) + '</i> 等 4 人 &nbsp;VS&nbsp; <u>' + foeA + '·' + rndInt(10, 99) + '</u> / <u>' + foeB + '·' + rndInt(10, 99) + '</u> 等 4 人');
@@ -4420,24 +4420,29 @@ const UI = G.UI = {
     // 当前模式标记（供布局使用）
     const hudEl = this.$('hud');
     if (hudEl) { const cw = (G_.mode === 'war' || G_.mode === 'armor'), cs = G_.mode === 'sd', cd = G_.mode === 'dom'; if (hudEl._mwar !== cw) { hudEl._mwar = cw; hudEl.classList.toggle('war', cw); } if (hudEl._msd !== cs) { hudEl._msd = cs; hudEl.classList.toggle('sd', cs); } if (hudEl._mdom !== cd) { hudEl._mdom = cd; hudEl.classList.toggle('dom', cd); } }
-    // 大战场：三方计分条
+    // 大战场：三方计分条；装甲模式（第 183 批）：两阵营 6v6 仅显示蓝隼 / 赤焰两组
+    const isArmor2 = G_.mode === 'armor';
     const wbEl = this.$('warBar');
     if (wbEl) {
       const on = (G_.mode === 'war' || G_.mode === 'armor');
       if (wbEl._on !== on) { wbEl._on = on; wbEl.classList.toggle('on', on); }
+      if (wbEl._ar2 !== isArmor2) { wbEl._ar2 = isArmor2; wbEl.classList.toggle('armor2', isArmor2); }
       if (on) {
         const sc = G_.ms.warScores || [0, 0, 0], al = [0, 0, 0], zo = [0, 0, 0];
         for (const a of G_.actors) if (a.alive && a.team >= 0 && a.team < 3) al[a.team]++;
         for (const z of ((G_.map && G_.map.zones) || [])) if (z.owner >= 0 && z.owner < 3) zo[z.owner]++;
-        let lead = 0; for (let i = 1; i < 3; i++) if (sc[i] > sc[lead]) lead = i;
+        const nT = isArmor2 ? 2 : 3;
+        let lead = 0; for (let i = 1; i < nT; i++) if (sc[i] > sc[lead]) lead = i;
         const wanted = G_.mode === 'war' && G_.ms.warWanted != null && G_.ms.warWanted >= 0 ? G_.ms.warWanted : -1;
         for (let i = 0; i < 3; i++) {
-          this.setText('wb' + i, String(sc[i])); this.setText('wba' + i, (wanted === i ? '🚨通缉 · ' : '') + '占' + zo[i] + ' · 存活 ' + al[i]);
-          const cell = this.$('wb' + i).parentNode; const ld = i === lead && sc[i] > 0, wd = wanted === i;
+          const cell = this.$('wb' + i).parentNode;
+          if (isArmor2 && i === 2) { if (cell) { if (cell._ld) { cell._ld = false; cell.classList.remove('lead'); } if (cell._wd) { cell._wd = false; cell.classList.remove('wanted'); } } continue; }
+          this.setText('wb' + i, String(sc[i])); this.setText('wba' + i, (wanted === i ? '🚨通缉 · ' : '') + (isArmor2 ? ('6v6 · 存活 ' + al[i] + '/6') : ('占' + zo[i] + ' · 存活 ' + al[i])));
+          const ld = i === lead && sc[i] > 0, wd = wanted === i;
           if (cell && cell._ld !== ld) { cell._ld = ld; cell.classList.toggle('lead', ld); }
           if (cell && cell._wd !== wd) { cell._wd = wd; cell.classList.toggle('wanted', wd); }
         }
-        const sb2 = this.$('hudScoreB'); if (sb2) sb2.style.color = G.teamColor(sc[1] >= sc[2] ? 1 : 2);
+        const sb2 = this.$('hudScoreB'); if (sb2) sb2.style.color = G.teamColor(isArmor2 ? 1 : (sc[1] >= sc[2] ? 1 : 2));
       }
     }
     // 爆破模式：双方 5v5 状态图标条（阵亡打 ❌）

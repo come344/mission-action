@@ -22,7 +22,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
     for (let i = 0; i < 240; i++) { if (await ev('!!(window.G&&G.Game&&G.UI&&G.UI.screen==="menu")')) break; await wait(100); }
     chk(tag + ' 启动无脚本错误', b.errors.length === 0, b.errors.slice(0, 3));
 
-    // ---------- ① 装甲模式 16 人 + 载具耐久 ----------
+    // ---------- ① 装甲模式 12 人 6v6（第 183 批）+ 载具耐久 ----------
     const d = await ev(`(()=>{
       const m = G.MMAP.armor;
       const mulExp = { tank: 0.72, heli: 1.0, ifv: 0.9, jeep: 1.15, mlrs: 1.0, apc: 1.0, spaa: 1.0, jet: 1.0 };   // damageVehicle 对 explosive 的倍率
@@ -34,9 +34,9 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
       const label = [...document.querySelectorAll('#modeChips .chip')].filter(x => x.dataset.mode === 'armor').map(x => x.textContent)[0] || '';
       return { team: m.team, target: m.target, time: m.time, desc: m.desc, veh, ally, foeCount, foes, label };
     })()`);
-    chk(tag + ' 装甲模式参数：16 人（team 6）/ 目标 60 杀 / 10 分钟', d.team === 6 && d.target === 60 && d.time === 600 && /16 人/.test(d.desc || ''), { team: d.team, target: d.target, time: d.time });
-    chk(tag + ' 部署页：我方 6 / 敌方 10（赤焰 5 + 沙暴 5），模式芯片含 16 人',
-      d.ally === '6' && /赤焰 5/.test(d.foeCount) && /沙暴 5/.test(d.foeCount) && d.foes === 10 && /16 人/.test(d.label), d);
+    chk(tag + ' 装甲模式参数：12 人 6v6（team 6）/ 目标 60 杀 / 10 分钟', d.team === 6 && d.target === 60 && d.time === 600 && /12 人/.test(d.desc || '') && /6v6/.test(d.desc || ''), { team: d.team, target: d.target, time: d.time });
+    chk(tag + ' 部署页：我方 6 / 敌方 6（赤焰 6，无沙暴），模式芯片含 12 人',
+      d.ally === '6' && /赤焰 6/.test(d.foeCount) && !/沙暴/.test(d.foeCount) && d.foes === 6 && /12 人/.test(d.label), d);
     chk(tag + ' 全部载具能挨 ≥3 发坦克主炮（hp / 单发伤害 > 3）', d.veh.every(v => v.tankShots > 3), d.veh);
     chk(tag + ' 全部载具能挨 ≥3 发 AT4 火箭筒（272 / 发）', d.veh.every(v => v.at4Shots > 3), d.veh);
 
@@ -63,14 +63,17 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
         let n = 4; while (v.alive && n < 80) { g.damageVehicle(v, 210, foe, { explosive: true }); n++; }
         hits[id] = { survived3, hpAfter3, downAt: v.alive ? -1 : n };
       }
+      const vehTeams = {}; (g.vehicles||[]).forEach(v => { vehTeams[v.team] = (vehTeams[v.team] || 0) + 1; });
       return { actors: g.actors.length, teams, enemies: g.actors.filter(a => g.isEnemy(p, a)).length, allies: g.actors.filter(a => a !== p && a.team === 0).length,
-        veh: (g.vehicles||[]).length, types: [...new Set((g.vehicles||[]).map(v => v.type))].sort(), gear, vestKinds: [...gearKinds.vest].sort(), packKinds: [...gearKinds.pack].sort(), hits };
+        veh: (g.vehicles||[]).length, types: [...new Set((g.vehicles||[]).map(v => v.type))].sort(), vehTeams, gear, vestKinds: [...gearKinds.vest].sort(), packKinds: [...gearKinds.pack].sort(), hits };
     })()`);
-    chk(tag + ' 装甲模式 16 人三方（蓝隼 6 / 赤焰 5 / 沙暴 5；10 敌人 / 5 队友）',
-      bt.actors === 16 && bt.teams[0] === 6 && bt.teams[1] === 5 && bt.teams[2] === 5 && bt.enemies === 10 && bt.allies === 5, bt.teams);
+    chk(tag + ' 装甲模式 12 人两阵营 6v6（蓝隼 6 / 赤焰 6；6 敌人 / 5 队友 / 无沙暴队）',
+      bt.actors === 12 && bt.teams[0] === 6 && bt.teams[1] === 6 && !bt.teams[2] && bt.enemies === 6 && bt.allies === 5, bt.teams);
+    chk(tag + ' 装甲载具归属两方（蓝隼 / 赤焰都有可用载具，无无人可用的沙暴载具）',
+      !bt.vehTeams[2] && bt.vehTeams[0] > 0 && bt.vehTeams[1] > 0, bt.vehTeams);
     chk(tag + ' 仍生成 10 辆载具覆盖 5 种', bt.veh === 10 && bt.types.length === 5, bt.types);
     chk(tag + ' 五类载具实测都扛住 3 发主炮，第 4 发以后才被击毁', ['tank','ifv','jeep','mlrs','heli'].every(id => bt.hits[id] && bt.hits[id].survived3 && bt.hits[id].hpAfter3 > 0 && bt.hits[id].downAt >= 4), bt.hits);
-    chk(tag + ' 场上全部 16 名角色模型都带战斗背心 / 战术背包款式', bt.gear === true, bt.gear);
+    chk(tag + ' 场上全部 12 名角色模型都带战斗背心 / 战术背包款式', bt.gear === true, bt.gear);
     chk(tag + ' 人机背心 / 背包款式随机（同局内多款并存）', bt.vestKinds.length >= 2 && bt.packKinds.length >= 2, { v: bt.vestKinds, p: bt.packKinds });
 
     // 顺手修复的历史 bug：催泪瓦斯 tearAt 引用未定义变量 o → ReferenceError
