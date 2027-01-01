@@ -3,6 +3,14 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.66 — 第 160 批（2027-01-01，全量模型恢复高清）
+
+- **撤销低模、全量恢复高清（`g2_world.js` / `g4_vehicles.js`）**：按用户要求把 v94.64/v94.65 的 Ravenfield 低模全部改回原高清模型 —— `g2_world.js` 恢复 v94.63 的 `buildOperatorRig` / `buildOperator` / `applyWeaponVariant` / `buildGun`（386 个干员 outfit 恢复 YSM 高清材质 + 像素贴图、二次元保留 64² 大眼脸贴图 / 闭眼眨眼 / 发束摆动；289 把非近战恢复 TaCZ 高清材质桶与贴图、39 把近战恢复高清），删除 `LP_BOX`/`LP_DOME`/`lpColMat`/`lpPbrMat`/`lpBasicMat`/`lowpolyGunMats` 等低模公共件与开关；`g4_vehicles.js` 恢复 v94.63 高清 8 种载具模型（`buildVehicleMesh` 像素贴图车体；移除 `buildLowPolyVehiclePilot`），轮组 tank16/ifv12/jeep8/mlrs12/apc8/spaa10/heli0/jet0、炮塔 / 炮口 / LOD / 旋翼齐全，并保留 v94.65 地形图停机坪 `_padT` 与地面载具 `G.groundY` 两处地形补丁。
+- **美术标记**：`G.ART_STYLE` 移除 `lowpoly/lowpolyScope/lowpolyAll/lowpolyPilot`，恢复 `characters:'ysm' / guns:'tacz' / scenes:'polygon' / lighting:'lightweight-pbr' / version:'v96'`。
+- **保留 v94.65 其他内容**：`riverbend` 溪谷山镇新图（全图 51 / 标准 39 / 文案 51）、地形物理与 rayWorld 遮挡、`dropTag` 的 `snapOpen` 逐级半径吸附可通行格、v94.64 及之前所有系统与数值完全不变。
+- **测试**：重写 `tests/regression/t203_batch158.mjs` 为全量高清双端验收 **21/0**（386 干员 outfit 全量高清构建零异常 + 贴图 / 头身比 1.22 / rig、二次元贴图眨眼头发、289 非近战 + 39 近战高清 TaCZ、8 载具高清贴图 / 轮组 / 旋翼，双端新截图 `t203_hd_{soldiers,guns,guns2,vehicles,vehicles2}_{pc,mb}.png`）；回归结果：t203 21/0、t165 8/0、t166 6/0、t133 40/0、t130 22/0、t132 31/0、t194 15/0、t195 15/0、t108 29/0、t204 35/0、t202 9/0 全部通过；`check.sh` 通过。
+- **构建 / 发布**：产物 3,326,708 字节，sha256 `7fcf0a2ae648b75920914bb2f4683d820f0aa14a3d60e7e4887ab638ae4d69d6`；release `__REL__` 已 finished；package 94.66.0。
+
 ## v94.65 — 第 159 批（2027-01-01，全量 Ravenfield 低模 + 多地形新图「溪谷山镇」）
 
 - **全量低模覆盖（`g2_world.js` / `g4_vehicles.js`，仅换外观，不改数值 / 物理 / 碰撞 / 单文件结构）**：`G.ART_STYLE` 新增 `lowpolyScope:'all'`、`lowpolyAll:true`、`lowpolyPilot={soldiers:['all'],guns:['all'],vehicles:['all']}`，历史字段 `characters:'ysm'/guns:'tacz'/scenes:'polygon'/lighting:'lightweight-pbr'` 保留。

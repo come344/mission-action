@@ -1,7 +1,7 @@
-// 第 158 批（v94.64）+ 第 159 批（v94.65）全量低模验收 —— Ravenfield 式硬边低多边形军事风覆盖全部人物 / 武器 / 载具：
-// ① 人物：386 名干员全部低模；战术干员纯色切角 + 无贴图；二次元为「混合低模」（身体/发束切角低模，保留 64² 大眼脸贴图、眨眼与发束摆动）
-// ② 武器：289 把非近战枪械全部低模硬边 PBR（保留 TaCZ 历史 style / 瞄具 / 弹匣 / 拉机柄），39 把近战武器低模
-// ③ 载具：8 种载具（tank / ifv / jeep / mlrs / apc / spaa / heli / jet）全部低模，轮组 / 炮塔 / 炮口 / LOD / 旋翼齐全
+// 第 160 批（v94.66）：全量高清模型验收 —— 撤销 Ravenfield 低模，人物 / 武器 / 载具全部恢复高清原模型：
+// ① 人物：全 OUTFITS 高清 YSM 方体 + 像素贴图材质，二次元大眼脸贴图 / 闭合眨眼 / 发束摆动保留；无 lowpoly 标记
+// ② 武器：289 把非近战全部 TaCZ 高清皮肤（多材质桶 / PBR / 贴图 / 瞄具 / 弹匣），39 把近战高清；无 lowpoly 标记
+// ③ 载具：8 种载具全部高清像素贴图模型（车体专属贴图），轮组 / 炮塔 / 炮口 / LOD / 旋翼齐全；无 lowpoly 标记
 // ④ 桌面 + 手机双端实机离屏展厅截图（士兵含二次元 / 枪械 / 载具全阵容）
 import { launch } from '../lib/cdp.mjs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -17,12 +17,12 @@ const J = s => JSON.parse(s);
 let pass = 0, fail = 0; const fails = [];
 const chk = (n, ok, info) => { console.log((ok ? '  PASS ' : '  FAIL ') + n + (ok ? '' : ' :: ' + JSON.stringify(info === undefined ? null : info).slice(0, 1800))); if (ok) pass++; else { fail++; fails.push(n); } };
 
-chk('源码：第 159 批全量低模开关（lowpolyScope=all / lowpolyAll / 人物 lowpoly=true / 枪械 lowpolyGun=true / 全载具低模入口）',
-  /G\.ART_STYLE\.lowpolyScope = 'all'/.test(HTML) && /G\.ART_STYLE\.lowpolyAll = true/.test(HTML)
-  && /G\.ART_STYLE\.lowpolyPilot = \{ soldiers: \['all'\], guns: \['all'\], vehicles: \['all'\] \}/.test(HTML)
-  && /const lowpoly = true;/.test(HTML) && /const lowpolyGun = true;/.test(HTML)
-  && /if \(def\) return buildLowPolyVehiclePilot\(def, team\);/.test(HTML)
-  && /mergeStaticMeshes\(grp, \{ skipGroups: \[turret, rotor, rotor2\]/.test(HTML));
+chk('源码：第 160 批撤销全量低模（无 lowpolyScope/lowpolyAll/buildLowPolyVehiclePilot/lowpolyGunMats/const lowpoly=true），保留高清角色/枪械/载具与像素贴图系统',
+  !/G\.ART_STYLE\.lowpoly/.test(HTML) && !/lowpolyScope/.test(HTML) && !/lowpolyAll/.test(HTML)
+  && !/function buildLowPolyVehiclePilot/.test(HTML) && !/function lowpolyGunMats/.test(HTML)
+  && !/const lowpoly = true/.test(HTML) && !/const lowpolyGun = true/.test(HTML)
+  && !/userData\.lowpoly/.test(HTML) && /function opPixelTex\(/.test(HTML) && /function skinPaint\(/.test(HTML)
+  && /pixelBox\(w, h, d, c, k \|\| 'panel', VS\)/.test(HTML));
 
 for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 390, m: true, tag: '手机' }]) {
   const b = await launch({ width: cfg.w, height: cfg.h, mobile: cfg.m });
@@ -35,91 +35,85 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
     const d = J(await ev(`JSON.stringify((()=>{
       const out = { art: G.ART_STYLE };
       const idx = n => G.OUTFITS.findIndex(o => o.name === n);
-      out.idx = { yelang: idx('夜狼'), laobing: idx('沙场老兵'), lianbing: idx('侦察猎兵'), anime: G.OUTFITS.findIndex(o => o.anime) };
-      // ---- 人物：战术干员纯色切角低模 ----
+      out.outfits = G.OUTFITS.length;
+      // ---- 人物：全量 OUTFITS 高清 YSM 模型 ----
+      let oErr = 0, oLow = 0, oStyle = 0, oVs = 0, oHead = 0, oRig = 0, oTex = 0, oN = 0;
+      for (let oi = 0; oi < G.OUTFITS.length; oi++) {
+        try {
+          const m = G.buildOperator({ outfit: oi, gender: oi % 2 ? 'female' : 'male', weapon: 'm4a1', seed: oi + 1 });
+          oN++;
+          if (m.userData.lowpoly) oLow++;
+          if (m.userData.visualStyle) oVs++;
+          if (m.userData.style === 'ysm') oStyle++;
+          if (m.userData.parts && m.userData.parts.head && Math.abs(m.userData.parts.head.scale.x - 1.22) < 0.001) oHead++;
+          if (m.userData.rig && m.userData.rig.root && m.userData.rig.root.userData.style === 'ysm' && !m.userData.rig.root.userData.lowpoly) oRig++;
+          let maps = 0;
+          m.traverse(o => { if (!o.isMesh) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const mm of ms) if (mm && mm.map) maps++; });
+          if (maps > 0) oTex++;
+        } catch (e) { oErr++; }
+      }
+      out.opAll = { n: oN, total: G.OUTFITS.length, err: oErr, low: oLow, vs: oVs, style: oStyle, headScale: oHead, rig: oRig, tex: oTex };
+      out.idx = { yelang: idx('夜狼') >= 0 ? idx('夜狼') : 0, laobing: idx('沙场老兵'), lianbing: idx('侦察猎兵'), anime: idx('雪风') >= 0 ? idx('雪风') : G.OUTFITS.findIndex(o => o.anime) };
       const op = G.buildOperator({ outfit: out.idx.yelang, gender: 'male', weapon: 'm4a1', seed: 3 });
-      let meshes = 0, bodyMeshes = 0, bodyFlat = 0, bodyNoMap = 0, mats = new Set();
-      const skipSet = new Set();
-      for (const x of [op.userData.parts.gun, op.userData.rig && op.userData.rig.root, op.userData.lodBak, op.userData.lod].filter(Boolean)) if (x.traverse) x.traverse(o => skipSet.add(o));
-      op.traverse(o => { if (!o.isMesh) return; meshes++; const ms = Array.isArray(o.material) ? o.material : [o.material]; let isBody = !skipSet.has(o) && o.geometry && o.geometry.type === 'BufferGeometry' && o !== op.children[op.children.length - 1];
-        for (const m of ms) { if (!m) continue; mats.add(m); if (isBody) { if (m.flatShading) bodyFlat++; if (!m.map) bodyNoMap++; } }
-        if (isBody) bodyMeshes++; });
-      out.op = { low: op.userData.lowpoly, vs: op.userData.visualStyle, legacy: op.userData.style, headScale: +(op.userData.parts.head.scale.x).toFixed(2),
-        meshes, mats: mats.size, bodyMeshes, bodyFlat, bodyNoMap, rigLow: !!(op.userData.rig && op.userData.rig.root && op.userData.rig.root.userData.lowpoly), gear: op.userData.gear };
-      // ---- 人物：二次元混合低模（保留大眼脸贴图 / 眨眼 / 发束摆动）----
+      out.op = { low: !!op.userData.lowpoly, vs: op.userData.visualStyle || null, legacy: op.userData.style, headScale: +(op.userData.parts.head.scale.x).toFixed(2), gear: op.userData.gear || null };
       const an = G.buildOperator({ outfit: out.idx.anime, gender: 'female', weapon: 'm4a1', seed: 5 });
-      const bl = an.userData.blink || null;
-      const fm = bl && bl.openM ? bl.openM : null;
-      const faceMap = !!fm && !!fm.map, faceFlat = fm ? !!fm.flatShading : true, faceImg = !!(fm && fm.map && fm.map.image), closedMap = !!(bl && bl.closedM && bl.closedM.map && bl.closedM.map !== fm.map);
-      out.anime = { low: !!an.userData.lowpoly, vs: an.userData.visualStyle, anime: an.userData.anime, blink: !!an.userData.blink, hair: !!an.userData.hair, style: an.userData.style, faceMap, faceFlat, faceImg, closedMap, headMats: bl && bl.mats ? bl.mats.length : 0, headScale: an.userData.parts && an.userData.parts.head ? +an.userData.parts.head.scale.x.toFixed(2) : null };
-      // ---- 人物：抽取全部干员样本（每 29 个取 1 + 固定 3 名）均低模 ----
-      const samples = [out.idx.yelang, out.idx.laobing, out.idx.lianbing, out.idx.anime];
-      for (let i = 0; i < G.OUTFITS.length; i += 29) if (!samples.includes(i)) samples.push(i);
-      let oErr = 0, oLow = 0;
-      for (const oi of samples) { try { const m = G.buildOperator({ outfit: oi, gender: 'male', weapon: 'm4a1', seed: 2 }); if (m.userData.lowpoly) oLow++; else oErr++; } catch (e) { oErr++; } }
-      out.opSample = { n: samples.length, low: oLow, err: oErr, total: G.OUTFITS.length };
-
-      // ---- 全部武器：非近战 289 低模硬边 PBR（保留 tacz）；近战 39 低模 ----
-      let gErr = 0, gLow = 0, gStyle = 0, mErr = 0, mLow = 0, mStyle = 0, nNon = 0, nMelee = 0;
+      const bl = an.userData.blink || null, fm = bl && bl.openM ? bl.openM : null;
+      out.anime = { low: !!an.userData.lowpoly, vs: an.userData.visualStyle || null, anime: !!an.userData.anime, blink: !!an.userData.blink, hair: !!an.userData.hair, style: an.userData.style,
+        faceMap: !!(fm && fm.map), faceFlat: fm ? !!fm.flatShading : true, closedMap: !!(bl && bl.closedM && bl.closedM.map && bl.closedM.map !== fm.map), headMats: bl && bl.mats ? bl.mats.length : 0 };
+      // ---- 全部武器：289 非近战 + 39 近战高清 ----
+      let gErr = 0, gTacz = 0, gLow = 0, mLow = 0, nNon = 0, nMelee = 0;
       for (const w of G.WEAPONS) {
         try {
           const gg = w.melee ? G.buildGun(w.id, null, null, []) : G.buildGun(w.id, null, 'iron', []);
-          if (w.melee) { nMelee++; if (gg.userData.lowpoly) mLow++; if (gg.userData.visualStyle === 'lowpoly') mStyle++; }
-          else { nNon++; if (gg.userData.lowpoly) gLow++; if (gg.userData.style === 'tacz') gStyle++; }
-        } catch (e) { if (w.melee) mErr++; else gErr++; }
+          if (w.melee) { nMelee++; if (gg.userData.lowpoly) mLow++; }
+          else { nNon++; if (gg.userData.style === 'tacz') gTacz++; if (gg.userData.lowpoly) gLow++; }
+        } catch (e) { gErr++; }
       }
-      out.gunAll = { nNon, nMelee, gLow, gStyle, gErr, mLow, mStyle, mErr };
-      // 代表性枪械细节（材质桶 / 部件 / 瞄具）
+      out.gunAll = { nNon, nMelee, gTacz, gLow, mLow, gErr };
       const gs = {};
       for (const id of ['m4a1', 'ak47', 'glock', 'mp5', 'awm', 'rpg7']) {
         const gg = G.buildGun(id, null, 'reddot', []);
-        let std = 0, rough = 0, metal = 0, flat = 0, noMap = 0, mcnt = 0, roles = {};
-        gg.traverse(o => { if (!o.isMesh) return; mcnt++; const m = o.material; if (m && m.isMeshStandardMaterial) { std++; if (m.roughness <= 0.75) rough++; if (m.metalness >= 0.5) metal++; if (m.flatShading) flat++; if (!m.map) noMap++; } if (m && m.userData && m.userData.lpRole) roles[m.userData.lpRole] = 1; });
-        gs[id] = { low: !!gg.userData.lowpoly, style: gg.userData.style, std, rough, metal, flat, noMap, meshes: mcnt, roles: Object.keys(roles).sort(), opt: gg.userData.optic, mag: !!gg.userData.mag, sight: !!gg.userData.sight };
+        let std = 0, rough = 0, metal = 0, meshes = 0, maps = 0;
+        gg.traverse(o => { if (!o.isMesh) return; meshes++; const m = o.material; if (m && m.isMeshStandardMaterial) { std++; if (m.roughness <= 0.75) rough++; if (m.metalness >= 0.5) metal++; if (m.map) maps++; } });
+        gs[id] = { low: !!gg.userData.lowpoly, style: gg.userData.style, std, rough, metal, meshes, maps, opt: gg.userData.optic, mag: !!gg.userData.mag, sight: !!gg.userData.sight };
       }
       out.guns = gs;
-      const mw = G.WEAPONS.find(w => w.melee);
-      const mg = G.buildGun(mw.id, null, null, []);
-      out.melee = { id: mw.id, low: !!mg.userData.lowpoly, vs: mg.userData.visualStyle };
-
-      // ---- 全部载具（8 种）----
-      const g = G.Game, vd = {}, expW = { tank: 16, ifv: 12, jeep: 8, mlrs: 12, apc: 16, spaa: 20, heli: 0, jet: 0 };
+      // ---- 全部载具（8 种）高清像素贴图模型 ----
+      const g = G.Game, vd = {}, expW = { tank: 16, ifv: 12, jeep: 8, mlrs: 12, apc: 8, spaa: 10, heli: 0, jet: 0 };
       for (const def of G.VEHICLES) {
         const built = g.buildVehicleMesh(def, 0);
-        let mc = 0, std = 0, flat = 0, noMap = 0;
-        built.group.traverse(o => { if (!o.isMesh) return; mc++; const m = o.material; if (m && m.isMeshStandardMaterial) { std++; if (m.flatShading) flat++; if (!m.map) noMap++; } });
-        vd[def.id] = { low: !!built.group.userData.lowpoly, vs: built.group.userData.visualStyle, wheels: built.wheels.length, expW: expW[def.id], turret: !!built.turret, muzzle: !!built.muzzle, lod: !!built.group.userData.lod, rotor: !!built.rotor, rotor2: !!built.rotor2, meshes: mc, std, flat, noMap };
+        let meshes = 0, maps = 0;
+        built.group.traverse(o => { if (!o.isMesh) return; meshes++; const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) if (m && m.map) maps++; });
+        vd[def.id] = { low: !!built.group.userData.lowpoly, vs: built.group.userData.visualStyle || null, wheels: built.wheels.length, expW: expW[def.id], turret: !!built.turret, muzzle: !!built.muzzle, lod: !!built.group.userData.lod, rotor: !!built.rotor, rotor2: !!built.rotor2, meshes, maps };
       }
-      out.veh = vd; out.vehN = G.VEHICLES.length; out.vehIds = G.VEHICLES.map(v => v.id);
+      out.veh = vd; out.vehN = G.VEHICLES.length;
       return out;
     })())`));
 
-    chk(tag + ' 美术风格：lowpoly=ravenfield / lowpolyScope=all / lowpolyAll=true / 全量清单，历史 characters=ysm·guns=tacz·scenes=polygon·lighting 保留',
-      d.art.lowpoly === 'ravenfield' && d.art.lowpolyScope === 'all' && d.art.lowpolyAll === true
-      && d.art.lowpolyPilot.soldiers.join(',') === 'all' && d.art.lowpolyPilot.guns.join(',') === 'all' && d.art.lowpolyPilot.vehicles.join(',') === 'all'
-      && d.art.characters === 'ysm' && d.art.guns === 'tacz' && d.art.scenes === 'polygon' && d.art.lighting === 'lightweight-pbr', d.art);
-    chk(tag + ' 战术干员全低模：切角方块纯色平直着色无贴图 / 历史 style+headScale+gear+rig 兼容',
-      d.op.low === true && d.op.vs === 'lowpoly' && d.op.legacy === 'ysm' && d.op.headScale === 1.22 && d.op.rigLow && d.op.meshes >= 20
-      && d.op.bodyMeshes >= 12 && d.op.bodyFlat === d.op.bodyMeshes && d.op.bodyNoMap === d.op.bodyMeshes && d.op.gear && d.op.gear.vest != null, d.op);
-    chk(tag + ' 二次元混合低模：身体/发束低模、visualStyle=anime-lowpoly、64² 大眼脸贴图未丢失（faceFlat=false）、眨眼与发束摆动保留',
-      d.anime.low === true && d.anime.vs === 'anime-lowpoly' && d.anime.anime === true && d.anime.blink && d.anime.hair && d.anime.style === 'ysm' && d.anime.faceMap === true && d.anime.faceFlat === false && d.anime.faceImg === true && d.anime.closedMap === true && d.anime.headMats === 6, d.anime);
-    chk(tag + ' 干员抽样全部低模（含固定 4 名 + 每 29 取 1，共 ' + d.opSample.n + '/' + d.opSample.total + '）', d.opSample.err === 0 && d.opSample.low === d.opSample.n, d.opSample);
-    chk(tag + ' 全部非近战武器 289 把低模且保留 TaCZ style；全部 39 把近战低模；构建零异常',
-      d.gunAll.nNon === 289 && d.gunAll.nMelee === 39 && d.gunAll.gLow === 289 && d.gunAll.gStyle === 289 && d.gunAll.gErr === 0 && d.gunAll.mLow === 39 && d.gunAll.mStyle === 39 && d.gunAll.mErr === 0, d.gunAll);
-    chk(tag + ' M4A1/AK-47 等代表枪械：≥6 PBR 材质桶且平直无贴图、满足哑光/金属层次；AK 含木质件、M4 含橡胶/深色件，瞄具/弹匣/准星保留',
-      d.guns.m4a1.low && d.guns.m4a1.style === 'tacz' && d.guns.m4a1.std >= 6 && d.guns.m4a1.flat === d.guns.m4a1.std && d.guns.m4a1.rough >= 6 && d.guns.m4a1.metal >= 2 && d.guns.m4a1.meshes >= 5
-      && d.guns.m4a1.roles.includes('rubber') && d.guns.m4a1.roles.includes('dark') && d.guns.m4a1.mag && d.guns.m4a1.sight && d.guns.m4a1.opt === 'reddot'
-      && d.guns.ak47.low && d.guns.ak47.style === 'tacz' && d.guns.ak47.roles.includes('wood') && d.guns.ak47.std >= 6 && d.guns.ak47.flat === d.guns.ak47.std
-      && d.guns.glock.low && d.guns.glock.style === 'tacz' && d.guns.glock.std >= 4 && d.guns.glock.flat === d.guns.glock.std
-      && d.guns.mp5.low && d.guns.mp5.style === 'tacz' && d.guns.mp5.std >= 6 && d.guns.awm.low && d.guns.awm.style === 'tacz' && d.guns.awm.std >= 6
-      && d.guns.rpg7.low && d.guns.rpg7.style === 'tacz' && d.guns.rpg7.std >= 4, { m4: d.guns.m4a1, ak: d.guns.ak47, glock: d.guns.glock, mp5: d.guns.mp5, awm: d.guns.awm, rpg7: d.guns.rpg7 });
-    chk(tag + ' 近战武器低模（knife 等 39 把：userData.lowpoly + visualStyle=lowpoly）', d.melee.low === true && d.melee.vs === 'lowpoly', d.melee);
-    const vehOk = d.vehN === 8 && Object.values(d.veh).every(v => v.low && v.vs === 'lowpoly' && v.wheels === v.expW && v.turret && v.muzzle && v.lod && v.meshes >= 12 && v.std >= 4 && v.flat === v.std && v.noMap >= v.std);
-    chk(tag + ' 全部 8 种载具低模：轮组数量（tank16/ifv12/jeep8/mlrs12/apc16/spaa20/heli0/jet0）、炮塔/炮口/LOD、≥12 网格、PBR 平直无贴图',
+    chk(tag + ' 美术风格恢复高清：ART_STYLE 无 lowpoly 字段，characters=ysm / guns=tacz / scenes=polygon / lighting=lightweight-pbr',
+      d.art.characters === 'ysm' && d.art.guns === 'tacz' && d.art.scenes === 'polygon' && d.art.lighting === 'lightweight-pbr'
+      && d.art.lowpoly === undefined && d.art.lowpolyScope === undefined && d.art.lowpolyAll === undefined, d.art);
+    chk(tag + ' 全部干员 outfit 高清构建零异常：无 lowpoly/visualStyle、ysm 样式、头身比 1.22、rig 高清、材质带贴图（' + d.opAll.n + '/' + d.opAll.total + '）',
+      d.opAll.n === d.opAll.total && d.opAll.err === 0 && d.opAll.low === 0 && d.opAll.vs === 0 && d.opAll.style === d.opAll.n && d.opAll.headScale === d.opAll.n && d.opAll.rig === d.opAll.n && d.opAll.tex === d.opAll.n, d.opAll);
+    chk(tag + ' 战术干员高清：userData.style=ysm / headScale=1.22 / gear 保留，无 lowpoly 标记',
+      d.op.low === false && d.op.vs === null && d.op.legacy === 'ysm' && d.op.headScale === 1.22 && d.op.gear && d.op.gear.vest != null, d.op);
+    chk(tag + ' 二次元高清：64² 大眼脸贴图 + 闭眼眨眼 + 发束摆动保留，无 lowpoly 标记',
+      d.anime.low === false && d.anime.vs === null && d.anime.anime === true && d.anime.blink && d.anime.hair && d.anime.style === 'ysm' && d.anime.faceMap === true && d.anime.faceFlat === false && d.anime.closedMap === true && d.anime.headMats === 6, d.anime);
+    chk(tag + ' 全部非近战武器 289 把恢复高清 TaCZ style、全部 39 把近战高清，零 lowpoly、构建零异常',
+      d.gunAll.nNon === 289 && d.gunAll.nMelee === 39 && d.gunAll.gTacz === 289 && d.gunAll.gLow === 0 && d.gunAll.mLow === 0 && d.gunAll.gErr === 0, d.gunAll);
+    chk(tag + ' M4A1/AK-47 等代表枪械高清材质桶 + 贴图 + 瞄具/弹匣/准星齐全',
+      d.guns.m4a1.low === false && d.guns.m4a1.style === 'tacz' && d.guns.m4a1.std >= 6 && d.guns.m4a1.rough >= 6 && d.guns.m4a1.metal >= 2 && d.guns.m4a1.meshes >= 5 && d.guns.m4a1.maps >= 1 && d.guns.m4a1.mag && d.guns.m4a1.sight && d.guns.m4a1.opt === 'reddot'
+      && d.guns.ak47.low === false && d.guns.ak47.style === 'tacz' && d.guns.ak47.std >= 6 && d.guns.ak47.maps >= 1
+      && d.guns.glock.low === false && d.guns.glock.style === 'tacz' && d.guns.glock.std >= 4
+      && d.guns.mp5.low === false && d.guns.mp5.style === 'tacz' && d.guns.mp5.std >= 6
+      && d.guns.awm.low === false && d.guns.awm.style === 'tacz' && d.guns.awm.std >= 6
+      && d.guns.rpg7.low === false && d.guns.rpg7.style === 'tacz' && d.guns.rpg7.std >= 4, d.guns);
+    const vehOk = d.vehN === 8 && Object.values(d.veh).every(v => v.low === false && v.vs === null && v.wheels === v.expW && v.turret && v.muzzle && v.lod && v.meshes >= 12 && v.maps >= 1);
+    chk(tag + ' 全部 8 种载具恢复高清像素贴图模型：无 lowpoly、轮组 16/12/8/12/8/10/0/0、炮塔/炮口/LOD、≥12 网格且带贴图',
       vehOk, d.veh);
     chk(tag + ' 载具旋翼 / 雷达件保留（heli rotor + rotor2 尾桨；spaa rotor 雷达）', d.veh.heli.rotor && d.veh.heli.rotor2 && d.veh.spaa.rotor, { heli: d.veh.heli, spaa: d.veh.spaa });
 
-    // ---------- 离屏展厅截图（暂停主循环后手动渲染，展示全量低模阵容） ----------
+    // ---------- 离屏展厅截图（暂停主循环后手动渲染，展示全量高清阵容） ----------
     await ev(`(()=>{ const g = G.Game; g.startBattle({ mode:'tdm', mapId:'train', diff:0, training:true }); g.frozenAI = true; g.subState='playing'; g.countdown=0; g.playerLocked=false; g.paused=false; return 1; })()`);
     await wait(650);
     await ev(`(()=>{
@@ -141,7 +135,7 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
       window.__t203 = { g, sc, cam, grp };
       return 1;
     })()`);
-    // 1) 全员低模士兵：三名战术干员 + 一名二次元混合低模（雪风）
+    // 1) 全员高清士兵：三名战术干员 + 一名高清二次元（雪风）
     await ev(`(()=>{
       const T = window.__t203, { g, sc, cam, grp } = T;
       while (grp.children.length) grp.remove(grp.children[0]);
@@ -162,7 +156,7 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
       return 1;
     })()`);
     await wait(220);
-    await b.shot(DIR + 't203_lowpoly_soldiers_' + (cfg.m ? 'mb' : 'pc') + '.png');
+    await b.shot(DIR + 't203_hd_soldiers_' + (cfg.m ? 'mb' : 'pc') + '.png');
 
     // 2) 步枪特写：AK-47（左，木质件）+ M4A1（右）
     await ev(`(()=>{
@@ -180,7 +174,7 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
       return 1;
     })()`);
     await wait(220);
-    await b.shot(DIR + 't203_lowpoly_guns_' + (cfg.m ? 'mb' : 'pc') + '.png');
+    await b.shot(DIR + 't203_hd_guns_' + (cfg.m ? 'mb' : 'pc') + '.png');
 
     // 3) 枪族全阵容：手枪 / 冲锋枪 / 狙击 / 火箭筒
     await ev(`(()=>{
@@ -198,7 +192,7 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
       return 1;
     })()`);
     await wait(220);
-    await b.shot(DIR + 't203_lowpoly_guns2_' + (cfg.m ? 'mb' : 'pc') + '.png');
+    await b.shot(DIR + 't203_hd_guns2_' + (cfg.m ? 'mb' : 'pc') + '.png');
 
     // 4) 地面载具：主战坦克 + 步战车 + 吉普 + 步兵战车（APC）
     await ev(`(()=>{
@@ -216,7 +210,7 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
       return 1;
     })()`);
     await wait(220);
-    await b.shot(DIR + 't203_lowpoly_vehicles_' + (cfg.m ? 'mb' : 'pc') + '.png');
+    await b.shot(DIR + 't203_hd_vehicles_' + (cfg.m ? 'mb' : 'pc') + '.png');
 
     // 5) 空中 / 支援载具：武装直升机 + 战斗机 + 火箭炮 + 自行防空炮
     await ev(`(()=>{
@@ -232,7 +226,7 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
       return 1;
     })()`);
     await wait(220);
-    await b.shot(DIR + 't203_lowpoly_vehicles2_' + (cfg.m ? 'mb' : 'pc') + '.png');
+    await b.shot(DIR + 't203_hd_vehicles2_' + (cfg.m ? 'mb' : 'pc') + '.png');
 
     chk(tag + ' 展厅五张截图后仍无脚本错误', b.errors.length === 0, b.errors.slice(0, 3));
   } catch (e) {
@@ -240,6 +234,6 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
     console.log('  FAIL ' + tag + ' 异常 :: ' + (e && e.stack || e));
   } finally { try { await b.close(); } catch (e) {} }
 }
-console.log('\n==== t203 第158/159批（全量低模）: ' + pass + ' PASS / ' + fail + ' FAIL ====');
+console.log('\n==== t203 第160批（全量高清）: ' + pass + ' PASS / ' + fail + ' FAIL ====');
 if (fails.length) console.log('FAILS: ' + fails.join(' | '));
 process.exit(fail ? 1 : 0);
