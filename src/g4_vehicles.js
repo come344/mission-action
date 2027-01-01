@@ -192,57 +192,170 @@ G.vehicleLabel = function (v) {
   return G.vehicleDisplayName(v.def, t);
 };
 
+/* 第 171 批：车轮可见旋转细节（切角轮胎花纹 + 轮辐）——
+ * 轮胎本体是共轴圆柱，仅旋转看不出变化；额外挂载共享花纹网格（径向凸齿 + 两侧轮辐），随轮组 rotation.x 正反转。
+ * 单位几何：轴向 X（宽 1）、径向 Y/Z（直径 1），与 _vWheel 的 tire.scale.set(r,w,r) 配套；不改变 wheels 子节点前 2 位（tire/rim）。 */
+function _buildWheelDetailGeo() {
+  const parts = [];
+  const pushBox = (x, y, z, sx, sy, sz, rx) => {
+    const g = new THREE.BoxGeometry(sx, sy, sz);
+    const m = new THREE.Matrix4().makeRotationX(rx || 0); m.setPosition(x, y, z);
+    g.applyMatrix4(m); parts.push(g);
+  };
+  // 圆周 12 条凸起胎纹（外缘略超出轮胎半径，颜色对比明显）
+  for (let k = 0; k < 12; k++) {
+    const a = k * Math.PI / 6;
+    pushBox(0, Math.cos(a) * 0.502, Math.sin(a) * 0.502, 0.985, 0.072, 0.16, a);
+  }
+  // 两侧面各 4 条贯穿轮辐（8 辐条），位于胎侧外缘，旋转时肉眼可辨
+  for (const sx of [-1, 1]) for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 4;
+    pushBox(sx * 0.52, 0, 0, 0.036, 0.78, 0.075, a);
+  }
+  let total = 0; const bufs = [];
+  for (const g of parts) { const ng = g.index ? g.toNonIndexed() : g; bufs.push(ng); total += ng.attributes.position.count; }
+  const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3);
+  let o = 0;
+  for (const g of bufs) {
+    pos.set(g.attributes.position.array, o * 3);
+    nor.set(g.attributes.normal.array, o * 3);
+    o += g.attributes.position.count;
+    g.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.computeBoundingSphere();
+  out.userData.chamferHi = true; out.__shared = true;
+  return out;
+}
+const _WHEEL_DETAIL_GEO = _buildWheelDetailGeo();
+const _WHEEL_DETAIL_MAT = _rfVehMat(0x626b72, 'pillar');
+
 function _vWheel(grp, put, vCyl, wheels, x, y, z, r, w, tireC, hubC, hubOnly) {
   const g = new THREE.Group(); put(grp, g, x, y, z);
   if (!hubOnly) {
     const tire = vCyl(tireC || 0x181c1f, 'pillar'); tire.scale.set(r, w, r); tire.rotation.z = Math.PI / 2; g.add(tire);
     const rim = vCyl(hubC || 0x5f676d, 'pillar'); rim.scale.set(r * 0.56, w * 1.04, r * 0.56); rim.rotation.z = Math.PI / 2; g.add(rim);
     const cap = vCyl(0x2a2f33, 'pillar'); cap.scale.set(r * 0.22, w * 1.08, r * 0.22); cap.rotation.z = Math.PI / 2; g.add(cap);
+    // 花纹 / 轮辐细节追加在子节点末尾（tire、rim 仍为 children[0]/[1]）；scale.x=胎宽 w < 轮胎 scale.x=r，不影响既有轮胎尺寸推断
+    const det = new THREE.Mesh(_WHEEL_DETAIL_GEO, _WHEEL_DETAIL_MAT); det.scale.set(w, r, r); det.userData.noLod = true; det.userData.wheelDetail = 1; g.add(det);
   } else {
     const hub = vCyl(hubC || 0x6f777d, 'pillar'); hub.scale.set(r * 0.42, w * 1.10, r * 0.42); hub.rotation.z = Math.PI / 2; g.add(hub);
     const cap = vCyl(0x2a2f33, 'pillar'); cap.scale.set(r * 0.18, w * 1.14, r * 0.18); cap.rotation.z = Math.PI / 2; g.add(cap);
   }
+  g.userData.wheelD = r; g.userData.isHub = !!hubOnly;
   if (wheels) wheels.push(g);
   return g;
 }
+/* 旧分支（ifv/mlrs）轮子本体是 Mesh 且已有 rotation.z=Math.PI/2：挂子网格并反向抵消 z 旋转，父级 rotation.x 仍绕轮轴转动 */
+function _attachLegacyWheelDetail(wm) {
+  if (!wm) return;
+  const _d = new THREE.Mesh(_WHEEL_DETAIL_GEO, _WHEEL_DETAIL_MAT);
+  _d.rotation.z = -Math.PI / 2; _d.userData.wheelDetail = 1; _d.userData.noLod = true; wm.add(_d);
+  if (!wm.userData.wheelD) wm.userData.wheelD = wm.scale.x || 1;
+}
 
-/* 第 166 批：坦克履带重做 —— 连续履带环（内承重梁 + 上/下履带带 + 前/后斜向包角）+ 沿环分布的履带齿块，轮组仍保持 8 旋转件/侧 */
+/* 第 171 批：履带闭环路径（跑道形：前/后半圆包角 + 上下直线），单位米，s 从车头下缘沿前进滚动方向绕行 */
+function _trackLoopSpec(len, yBot, yTop) {
+  const yB = yBot - 0.085, yT = yTop + 0.085;                 // 履带齿中心线（贴在带体外表面）
+  const Rc = Math.max(0.25, (yT - yB) / 2), mid = (yT + yB) / 2;
+  const Zr = Math.max(0.5, len / 2 - Rc);                     // 直线段半长；前后最远点 = len/2
+  const Rb = Math.max(0.18, (yTop - yBot) / 2);
+  const Lb = 2 * Zr, arc = Math.PI * Rc, L = 2 * Lb + 2 * arc;
+  return { len, yBot, yTop, yB, yT, Rc, Rb, mid, Zr, Lb, arc, L };
+}
+function _trackPathAt(spec, s) {
+  const L = spec.L, Lb = spec.Lb, arc = spec.arc, Rc = spec.Rc, Zr = spec.Zr, mid = spec.mid;
+  s = ((s % L) + L) % L;
+  let y, z, a;
+  if (s < Lb) {                                             // 底缘：车头 → 车尾（+Z）
+    z = -Zr + s; y = spec.yB; a = 0;
+  } else if (s < Lb + arc) {                                // 后包角：底 → 顶
+    const th = -Math.PI / 2 + (s - Lb) / Rc;
+    z = Zr + Math.cos(th) * Rc; y = mid + Math.sin(th) * Rc;
+    a = -Math.atan2(Math.cos(th), -Math.sin(th));
+  } else if (s < 2 * Lb + arc) {                            // 顶缘：车尾 → 车头（-Z）
+    z = Zr - (s - Lb - arc); y = spec.yT; a = Math.PI;
+  } else {                                                  // 前包角：顶 → 底
+    const th = Math.PI / 2 + (s - 2 * Lb - arc) / Rc;
+    z = -Zr + Math.cos(th) * Rc; y = mid + Math.sin(th) * Rc;
+    a = -Math.atan2(Math.cos(th), -Math.sin(th));
+  }
+  return { y, z, a };
+}
+const _TRK_OBJ = new THREE.Object3D();
+function _poseTrackState(tr) {
+  const inst = tr.inst; if (!inst) return;
+  const L = tr.L, step = L / tr.N;
+  for (let j = 0; j < tr.N; j++) {
+    const pt = _trackPathAt(tr, j * step + tr.phase);
+    _TRK_OBJ.position.set(tr.x, pt.y, pt.z);
+    _TRK_OBJ.rotation.set(pt.a, 0, 0);
+    _TRK_OBJ.scale.set(tr.w, tr.h, tr.d);
+    _TRK_OBJ.updateMatrix();
+    inst.setMatrixAt(j, _TRK_OBJ.matrix);
+  }
+  inst.instanceMatrix.needsUpdate = true;
+}
+
+/* 第 171 批：车轮 / 链轮 / 履带统一按「沿车头有符号速度 × dt」驱动 —— 前进正向滚转、倒车反向滚转，停车停止 */
+function _animateVehicleRoll(v, dt) {
+  const p = v && v.parts; if (!p) return;
+  const roll = v.vel ? (v.vel.x * (-Math.sin(v.yaw)) + v.vel.z * (-Math.cos(v.yaw))) : 0;
+  const ds = roll * dt;
+  if (!(Math.abs(ds) > 1e-7)) return;
+  if (p.wheels) for (const wm of p.wheels) {
+    const d = (wm.userData && wm.userData.wheelD) || (wm.isMesh && wm.scale && Math.abs(wm.scale.x) > 0.2 ? Math.abs(wm.scale.x) : 1.0);
+    wm.rotation.x -= ds * (2 / Math.max(0.25, d));
+  }
+  if (p.spinners) for (const sp of p.spinners) {
+    const d = (sp.userData && sp.userData.wheelD) || 0.52;
+    sp.rotation.x -= ds * (2 / Math.max(0.25, d));
+  }
+  if (p.tracks) for (const tr of p.tracks) {
+    tr.phase = (tr.phase + ds) % tr.L; if (tr.phase < 0) tr.phase += tr.L;
+    _poseTrackState(tr);
+  }
+}
+G.animateVehicleRoll = _animateVehicleRoll;
+
+/* 第 166 批 → 第 171 批：坦克履带重做 —— 连续履带带体（上下直带 + 前后半圆包角）+ 可动 InstancedMesh 履带齿块（随有符号里程正反转） */
 function _vTankTrack(c, sx, o) {
-  const { grp, put, P } = c;
+  const { grp, put, P, tracks } = c;
   const x = sx * (o.x || 1.62), w = o.w || 0.62, len = o.len || 5.02;
   const yBot = o.yBot != null ? o.yBot : 0.11, yTop = o.yTop != null ? o.yTop : 0.84;
   const track = o.track || 0x25292b, tread = o.tread || 0x3b4247;
-  if (grp) grp.userData.track = { style: 'continuous-cleats', loop: true, cleats: true, width: w };
+  if (grp) grp.userData.track = { style: 'continuous-cleats', loop: true, cleats: true, width: w, animated: true };
+  const spec = _trackLoopSpec(len, yBot, yTop);
   const midY = (yTop + yBot) / 2, bodyH = Math.max(0.2, yTop - yBot);
   // 内侧承重梁（遮住车底空隙）
   put(grp, P(w * 0.9, bodyH * 0.9, len - 0.12, track, 'pillar'), x, midY, 0);
-  // 上、下履带主带
-  put(grp, P(w, 0.15, len, track, 'pillar'), x, yBot, 0);
-  put(grp, P(w, 0.15, len * 0.985, track, 'pillar'), x, yTop, 0);
-  // 前（-Z）/ 后（+Z）斜向履带包角
-  const slopeLen = Math.max(0.82, bodyH * 0.92), sz = len / 2 - 0.22, sAng = Math.atan2(bodyH * 0.55, 0.62);
-  put(grp, P(w, 0.15, slopeLen, track, 'pillar'), x, midY, -sz, -sAng, 0, 0);
-  put(grp, P(w, 0.15, slopeLen, track, 'pillar'), x, midY, sz, sAng, 0, 0);
-  // 下缘履带齿块（接地面）
-  const nB = Math.max(8, Math.round((len - 0.9) / 0.25));
-  for (let i = 0; i < nB; i++) {
-    const z = -(len - 0.9) / 2 + i * (len - 0.9) / (nB - 1);
-    put(grp, P(w + 0.035, 0.05, 0.13, tread, 'pillar'), x, yBot - 0.088, z);
-  }
-  // 上缘履带齿块
-  for (let i = 0; i < nB - 1; i++) {
-    const z = -(len - 1.0) / 2 + i * (len - 1.0) / (nB - 2);
-    put(grp, P(w + 0.035, 0.05, 0.13, tread, 'pillar'), x, yTop + 0.086, z);
-  }
-  // 前/后斜段齿块
+  // 上下履带主带（与可动齿块路径对齐）
+  put(grp, P(w, 0.15, spec.Lb, track, 'pillar'), x, yBot, 0);
+  put(grp, P(w, 0.15, spec.Lb, track, 'pillar'), x, yTop, 0);
+  // 前（-Z）/ 后（+Z）半圆包角带体（5 段近似光滑圆弧，与可动齿块同心）
+  const Rb = spec.Rb, Zarc = spec.Zr, segA = Math.PI / 5, segLen = 2 * Rb * Math.sin(segA / 2) * 1.04;
   for (const sd of [-1, 1]) {
-    const rx = sd * sAng, cz = sd * sz;
-    for (let k = -1; k <= 1; k++) {
-      const oz = k * slopeLen * 0.30;
-      const yy = midY - oz * Math.sin(rx), zz = cz + oz * Math.cos(rx);
-      put(grp, P(w + 0.035, 0.05, 0.13, tread, 'pillar'), x, yy, zz, rx, 0, 0);
+    for (let k = 0; k < 5; k++) {
+      const th = (sd > 0 ? -Math.PI / 2 : Math.PI / 2) + (k + 0.5) * segA;
+      const cz = sd * Zarc + Math.cos(th) * Rb, cy = midY + Math.sin(th) * Rb;
+      const ang = -Math.atan2(Math.cos(th), -Math.sin(th));
+      put(grp, P(w, 0.15, segLen, track, 'pillar'), x, cy, cz, ang, 0, 0);
     }
   }
+  // 可动履带齿块：旧版静态齿块 P(w + 0.035, 0.05, 0.13, tread, 'pillar') 改为 InstancedMesh（约 40 齿，尺寸略放大），由 _animateVehicleRoll 按 signedDist 推进 phase
+  const N = Math.max(24, Math.round(spec.L / 0.26));
+  const mat = _rfVehMat(tread, 'pillar');
+  const inst = new THREE.InstancedMesh(UNIT_BOX, mat, N);
+  inst.userData.noLod = true; inst.userData.trackBelt = true;
+  inst.frustumCulled = false;
+  inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  grp.add(inst);
+  const st = { kind: 'track', inst, N, x, w: w + 0.035, h: 0.055, d: 0.14, phase: 0, L: spec.L, Lb: spec.Lb, arc: spec.arc, Rc: spec.Rc, Rb: spec.Rb, Zr: spec.Zr, mid: spec.mid, yB: spec.yB, yT: spec.yT };
+  _poseTrackState(st);
+  if (tracks) tracks.push(st);
+  return st;
 }
 
 function _vBuildM1A2(c) {
@@ -556,14 +669,17 @@ function _vBuildTunguska(c) {
     put(grp, P(0.16, 0.5, 4.2, bodyL), sx * 1.48, 0.86, 0.02);
     put(grp, P(0.17, 0.15, 2.2, ac, 'stripe'), sx * 1.49, 1.04, -0.3);
     for (let i = 0; i < 5; i++) _vWheel(grp, put, vCyl, wheels, sx * 1.88, 0.36, -1.7 + i * 0.85, 0.46, 0.25, 0x1b1f21, 0x5f666a);
-    // 前主动轮 / 后诱导轮：带 8 齿的链轮（静态视觉件，位于履带前后包角内）
+    // 前主动轮 / 后诱导轮：带 8 齿的链轮（第 171 批：独立旋转组装入 c.spinners，随履带同向正反转；不增减 built.wheels 数量）
     for (const sz of [-2.08, 2.08]) {
-      cyl(grp, 0.52, 0.28, 0x2d3236, sx * 1.87, 0.49, sz, 0, 0, Math.PI / 2);
-      cyl(grp, 0.24, 0.32, 0x4b5256, sx * 1.87, 0.49, sz, 0, 0, Math.PI / 2);
+      const sp = new THREE.Group(); put(grp, sp, sx * 1.87, 0.49, sz);
+      cyl(sp, 0.52, 0.28, 0x2d3236, 0, 0, 0, 0, 0, Math.PI / 2);
+      cyl(sp, 0.24, 0.32, 0x4b5256, 0, 0, 0, 0, 0, Math.PI / 2);
       for (let k = 0; k < 8; k++) {
         const a = k * Math.PI / 4;
-        put(grp, P(0.24, 0.11, 0.18, metal), sx * 1.87, 0.49 + Math.cos(a) * 0.32, sz + Math.sin(a) * 0.32, a, 0, 0);
+        put(sp, P(0.24, 0.11, 0.18, metal), 0, Math.cos(a) * 0.32, Math.sin(a) * 0.32, a, 0, 0);
       }
+      sp.userData.wheelD = 0.52; sp.userData.sprocket = 1;
+      if (c.spinners) c.spinners.push(sp);
     }
     lamp(grp, sx * 1.08, 1.36, -2.58, 0xffe8b0, 0.22, 0.13, 0.08);
     put(grp, P(0.25, 0.2, 0.5, body), sx * 1.42, 1.35, -2.2);
@@ -921,12 +1037,12 @@ Object.assign(Game, {
     const glass = 0x16202a, dark = 0x202428;
     const cyl = (par, r, h, c, x, y, z, rx, ry, rz, k) => { const m = vCyl(c, k || 'pillar'); m.scale.set(r, h, r); return put(par, m, x, y, z, rx, ry, rz); };
     const antenna = (x, y, z, h) => cyl(grp, 0.018, h, dark, x, y + h / 2, z, 0, 0, 0.10);
-    let wheels = [], rotor = null, rotor2 = null;
+    let wheels = [], rotor = null, rotor2 = null, tracks = [], spinners = [];
     // 第 162 批：两派现实型号载具（坦克 M1A2/T-90、APC LAV-25/BTR-90、防空 LAV-AD/通古斯卡、吉普 M151/GAZ-69、武直阿帕奇、战机 F/A-18）
     const _newVeh = ['tank', 'apc', 'spaa', 'jeep', 'heli', 'jet'];
     if (_newVeh.indexOf(def.id) >= 0) {
       let _rot = null, _rot2 = null;
-      const ctx = { grp, turret, muzzle, team, ac, P, vCyl, vSphere, put, lamp, cyl, antenna, wheels, glass, dark,
+      const ctx = { grp, turret, muzzle, team, ac, P, vCyl, vSphere, put, lamp, cyl, antenna, wheels, tracks, spinners, glass, dark,
         setRotor(g) { _rot = g; }, getRotor() { return _rot; }, setRotor2(g) { _rot2 = g; }, getRotor2() { return _rot2; } };
       if (def.id === 'tank') { if (team === 1) _vBuildT90(ctx); else _vBuildM1A2(ctx); }
       else if (def.id === 'apc') { if (team === 1) _vBuildBtr90(ctx); else _vBuildLav25(ctx); }
@@ -1104,7 +1220,7 @@ Object.assign(Game, {
       put(grp, P(2.8, 1.05, 4.4, 0x8b8468), 0, 1.28, 0);
       put(grp, P(2.55, 0.38, 1.3, 0x9a9376, 'roof'), 0, 1.2, -1.95, -0.34, 0, 0);
       for (const sx of [-1, 1]) {
-        for (let i = 0; i < 3; i++) { const wm = vCyl(0x1e2225); wm.scale.set(1.12, 0.44, 1.12); wm.rotation.z = Math.PI / 2; put(grp, wm, sx * 1.45, 0.58, -1.55 + i * 1.55); wheels.push(wm); }
+        for (let i = 0; i < 3; i++) { const wm = vCyl(0x1e2225); wm.scale.set(1.12, 0.44, 1.12); wm.rotation.z = Math.PI / 2; put(grp, wm, sx * 1.45, 0.58, -1.55 + i * 1.55); wm.userData.wheelD = 1.12; _attachLegacyWheelDetail(wm); wheels.push(wm); }
         put(grp, P(0.26, 0.3, 2.2, ac, 'stripe'), sx * 1.44, 1.45, -0.4);
         put(grp, P(0.3, 0.3, 0.5, 0x3a3f42), sx * 1.2, 1.5, 2.05);
       }
@@ -1145,7 +1261,7 @@ Object.assign(Game, {
       put(grp, P(1.85, 0.6, 0.14, 0x22323b), 0, 1.98, -2.92, -0.18, 0, 0);
       lamp(grp, -0.7, 1.2, -2.95, 0xfff2c0, 0.34, 0.2, 0.1); lamp(grp, 0.7, 1.2, -2.95, 0xfff2c0, 0.34, 0.2, 0.1);
       for (const sx of [-1, 1]) {
-        for (let i = 0; i < 3; i++) { const wm = vCyl(0x1d2124); wm.scale.set(1.16, 0.46, 1.16); wm.rotation.z = Math.PI / 2; put(grp, wm, sx * 1.22, 0.58, -1.75 + i * 1.75); wheels.push(wm); }
+        for (let i = 0; i < 3; i++) { const wm = vCyl(0x1d2124); wm.scale.set(1.16, 0.46, 1.16); wm.rotation.z = Math.PI / 2; put(grp, wm, sx * 1.22, 0.58, -1.75 + i * 1.75); wm.userData.wheelD = 1.16; _attachLegacyWheelDetail(wm); wheels.push(wm); }
         put(grp, P(0.24, 0.26, 2.6, ac, 'stripe'), sx * 1.12, 1.0, 0.9);
       }
       // 发射箱（多管火箭）
@@ -1164,10 +1280,12 @@ Object.assign(Game, {
     if (def.id === 'ifv' || def.id === 'mlrs') addVehicleDetails(grp, turret, def, wheels, P, put, lamp, vCyl, vSphere);
     // 第 19 批：载具网格合批 —— 车体/炮塔/旋翼分别按材质合并，保留炮塔、旋翼、车轮独立转动
     try {
-      mergeStaticMeshes(grp, { skipGroups: [turret, rotor, rotor2].concat(wheels).filter(Boolean) });
+      const _trkInst = tracks.map(t => t.inst);
+      mergeStaticMeshes(grp, { skipGroups: [turret, rotor, rotor2].concat(wheels, tracks.map(t => t.inst), spinners).filter(Boolean) });
       mergeStaticMeshes(turret);
       if (rotor) mergeStaticMeshes(rotor);
       if (rotor2) mergeStaticMeshes(rotor2);
+      for (const sp of spinners) mergeStaticMeshes(sp);
     } catch (e) { /* 合批失败保留原网格 */ }
     // 第 19 批：载具整身单网格 LOD（远距离使用）
     try {
@@ -1179,7 +1297,7 @@ Object.assign(Game, {
     grp.userData.visualStyle = 'ravenfield-chamfer'; grp.userData.chamferHi = true;
     const _vm = G.vehicleFactionModel(def, team);
     grp.userData.realModel = _vm.model; grp.userData.vehicleModel = _vm.model; grp.userData.faction = _vm.faction; grp.userData.modelTeam = _vm.team;
-    return { group: grp, turret, muzzle, rotor, rotor2, wheels };
+    return { group: grp, turret, muzzle, rotor, rotor2, wheels, tracks, spinners };
   },
 
   initVehicles() {
@@ -2558,7 +2676,7 @@ Object.assign(Game, {
           }
         }
         if (v.parts.rotor2) v.parts.rotor2.rotation.x += dt * 36;
-        if (v.parts.wheels && v.parts.wheels.length) { const roll = v.vel.x * (-Math.sin(v.yaw)) + v.vel.z * (-Math.cos(v.yaw)); for (const wm of v.parts.wheels) wm.rotation.x -= roll * dt * 1.9; }
+        G.animateVehicleRoll(v, dt);   // 第 171 批：车轮轮辐/胎纹、Tunguska 链轮与坦克履带齿块随有符号速度正反转
         if (v.parts.turret) {
           const ty = clamp(angDiff(v.yaw, v.aimYaw), -Math.PI, Math.PI);
           if (def.id === 'heli') { v.parts.turret.rotation.y = clamp(ty, -1.15, 1.15); v.parts.turret.rotation.x = clamp(-v.aimPitch, -0.45, 0.45); }

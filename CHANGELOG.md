@@ -3,6 +3,14 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.77 — 第 171 批（2027-01-01，载具轮胎/履带前进后退可见转动）
+
+- **用户需求**：轮胎和履带前进、后退都能（看得出来）转动。
+- **车轮可见旋转细节（`g4_vehicles.js`）**：新增共享切角花纹几何 `_WHEEL_DETAIL_GEO`（圆周 12 条凸起胎纹 + 两侧各 4 条贯穿轮辐，无贴图 `_rfVehMat(0x626b72)`，720 顶点）；`_vWheel` 非 hubOnly 主轮在 tire/rim/cap 之后追加 `wheelDetail` 子网格（保持 `children[0]=tire / [1]=rim` 与轮组数量不变），旧分支 CV-90 / M270 主轮改用 `_attachLegacyWheelDetail` 反向抵消 `rotation.z` 挂同款花纹；轮子本体不再是光滑共轴圆柱，转动肉眼可辨。
+- **履带可动（`g4_vehicles.js`）**：重写 `_vTankTrack` 为跑道形闭环 `_trackLoopSpec`（上下直带 + 前后半圆包角 5 段），移除全部静态齿块，改为每侧 1 个 `THREE.InstancedMesh`（M1A2 43 齿/侧、T-90 42、Tunguska 42，约 0.26m 节距，DynamicDrawUsage、无贴图、`noLod`），由 `_poseTrackState` 沿闭环路径逐齿摆放；Tunguska 前后 2×2 个 8 齿链轮由静态合并件改为独立旋转组（`c.spinners`，各组合批保留 `wheelD=0.52`，不改变 `built.wheels=10`）；`userData.track` 追加 `animated:true`，既有 width/spockets/sprocketTeeth/roadWheels 保留。
+- **有符号速度动画（`_animateVehicleRoll`）**：按沿车头有符号速度 `roll = v.vel.x·(-sin yaw) + v.vel.z·(-cos yaw)` 计算 `ds=roll·dt`；车轮/链轮按物理角速度 `Δrotation.x = -ds·2/直径` 正反转（前进负转、倒车正转、停车静止），履带 `phase = (phase + ds) mod L` 同向推进/回退并刷新实例矩阵；`updateVehicles` 视觉同步改调 `G.animateVehicleRoll(v, dt)`。
+- **验证**：新增 `tests/regression/t212_batch171.mjs` 13/0（8 类载具两派轮组数/花纹细节/履带实例化/链轮组、M1A2 前进/倒车/停车/转向 90° 数学与矩阵精确回退、Tunguska 链轮、CV-90 旧分支、实机 updateVehicles 钩子、截图 `t212_wheels_tracks_pc.png` / `t212_tunguska_track_pc.png`）；回归见 RELEASES。产物 3455590 字节，release 7725842464566119652。
+
 ## v94.76 — 第 170 批（2027-01-01，溪谷山镇树木去砖块条纹 + 山坡木屋实体化不可穿墙）
 
 - **用户需求**：① 树木和树叶凌乱一点没关系，不要有砖块一样的条纹；② 溪谷山镇地图山坡上的建筑改为实体建筑，不可穿墙。

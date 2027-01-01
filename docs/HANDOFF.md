@@ -2,6 +2,13 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.77 / 第 171 批（载具轮胎/履带前进后退可见转动）— 2027-01-01
+- 文件：`src/g4_vehicles.js`（`_buildWheelDetailGeo`/`_WHEEL_DETAIL_GEO/_WHEEL_DETAIL_MAT`、`_vWheel` 追加 `wheelDetail`、`_attachLegacyWheelDetail`、跑道闭环 `_trackLoopSpec/_trackPathAt/_poseTrackState`、`_vTankTrack` 可动 InstancedMesh 履带、`_vBuildTunguska` 链轮组 `c.spinners`、`_animateVehicleRoll` + `updateVehicles` 调用）、`package.json` 94.77.0、新增 `tests/regression/t212_batch171.mjs` 13/0。
+- 改动：① 车轮：主轮追加共享无贴图花纹+轮辐细节（12 凸齿 + 两侧各 4 条贯穿轮辐，720 顶点），`tire/rim/cap` 子节点顺序与轮组数不变；旧分支 CV-90/M270 主轮挂 `_attachLegacyWheelDetail` 子网格（`rotation.z=-π/2` 抵消），LAV-AD/JEEP 的 hubOnly 轮不重复挂，细节 `scale.x=胎宽 w < 轮胎 r` 不影响旧测试轮胎尺寸推断；② 履带：`_vTankTrack` 带体改上下直带 + 前后半圆包角 5 段；静态齿块全删，改为每侧 InstancedMesh（M1A2 43 / T-90 42 / Tunguska 42，节距 0.26m，宽 w+0.035，DynamicDrawUsage、`userData.noLod=true`，不参与 merge/合并 LOD），`_poseTrackState` 用 `j*step+phase` 沿闭环摆放；`userData.track={style:'continuous-cleats', loop:true, cleats:true, width, animated:true}` 并保留 Tunguska spockets/sprocketTeeth=8/roadWheels=5；③ Tunguska 前/后 8 齿链轮改为 4 个旋转 Group（`c.spinners`，合批后各 3 网格，`wheelD=0.52`），不加入 `built.wheels` 保持 10；④ 动画：`_animateVehicleRoll(v,dt)` 计算 `roll=v.vel.x·(-sin yaw)+v.vel.z·(-cos yaw)`、`ds=roll·dt`，轮/链轮 `rotation.x -= ds*2/d`，履带 `phase=(phase+ds)%L` 并刷新矩阵；`updateVehicles` 视觉同步调用 `G.animateVehicleRoll(v,dt)`（保留原前进负转物理方向，修正原统一 1.9 系数为按轮径计算；前进/倒车符号对称、停车不动）；`built` 返回新增 `tracks, spinners`。
+- 截图：`tests/screenshots/t212_wheels_tracks_pc.png`（M1A2/Tunguska/GAZ-69 轮履花纹合影）、`t212_tunguska_track_pc.png`（Tunguska 履带+8 齿链轮侧视特写）。
+- 验证：t212 13/0；t207/t210/t211/t141/t155/t132/t133/t171/t183 回归通过，终版复跑 t212/t203 通过；t143 仅 2 条旧锁定名「CV-90 步战车」与 v94.68 型号名「CV-90」不一致（与本批无关）。
+- 发布：release 7725842464566119652，产物 3455590 字节。
+
 ## 0. v94.76 / 第 170 批（溪谷山镇树木去条纹 + 山顶木屋实体化不可穿墙）— 2027-01-01
 - 文件：`src/g2_world.js`（`addTree` 无贴图叶簇 + `_foliageGeoVariant/_foliageVariant/_foliageMat`、`mergeStaticMeshes` 顶点色保留、`RIVERBEND_HILL_PADS` + `riverbendHeight` 台地、`terrainInfo.hillPads`）、`src/g3_actors.js`（`circleResolveOnce` 头顶判定改相对 `y`）、`package.json` 94.76.0、新增 `tests/regression/t211_batch170.mjs` 8/0。
 - 改动：① 树木：删除旧 `pixelCone` 贴图锥（复用图集 Q0 木板/地砖横条即用户所说砖块条纹），改 4 个共享树冠变体（每棵 6 个 `IcosahedronGeometry(1,1)` 团块共 480 三角面）+ 顶点色明暗斑驳 + 无贴图 `MeshStandardMaterial`（flatShading/vertexColors/roughness 0.96），按 x/z 哈希随机变体/旋转/缩放/微倾；`mergeStaticMeshes` 支持 `vertexColors` 保留 color 属性；树干碰撞 r0.28 与 54 棵绕河分布不变；② 山坡木屋：新增 `RIVERBEND_HILL_PADS=[[-28,-36,3.35,2.8,6.0],[35,-36,3.3,2.8,5.2]]`，`riverbendHeight` 在半径内削平坡顶（外圈 2.8m 平滑过渡），地形=地面=墙底；③ 穿墙根因：`circleResolveOnce` 旧逻辑 `(c.miny||0)>=1.9` 绝对高度直接跳过 baseY 5.2/6.0 的山坡木屋全部墙体，改为有 `y` 时用 `miny > y+1.15` 相对判定（无 `y` 保留旧规则）；门楣/屋顶仍忽略，两座木屋三面不可穿墙、南门可进。
