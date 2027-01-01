@@ -3236,17 +3236,7 @@ const Game = G.Game = {
     }
     // 第 58 批：自动战斗不再冲进敌方出生基地追人；追人路线横穿基地时停在缓冲区外，没目标就巡控中场
     if (mode === 'kc') {
-      const tags = this.kcTags || [];
-      let bt = null, bs = 1e9;
-      for (const tg of tags) {
-        const d = dist2(p.pos.x, p.pos.z, tg.x, tg.z);
-        const foeTag = tg.team !== p.team;
-        if (!foeTag && d > 10) continue;
-        if (foeTag && d > 46) continue;
-        if (this.inEnemyHome(p.team, tg.x, tg.z, 1.0)) continue;
-        const sc = foeTag ? d - 26 : d * 0.6;
-        if (sc < bs) { bs = sc; bt = tg; }
-      }
+      const bt = this.kcPickTag ? this.kcPickTag(p) : null;
       if (bt) return { x: bt.x, z: bt.z };
       const ft = this.fieldTargetFor(p, p.smartTarget);
       if (ft) { const cg = this.clampPursuitGoal(p.team, p.pos.x, p.pos.z, ft.pos.x, ft.pos.z, 3.2); return { x: cg.x, z: cg.z }; }
@@ -5266,10 +5256,54 @@ const Game = G.Game = {
       mesh = G.buildDogTagMesh(accent);
       victim._tagMesh = mesh;
     }
-    mesh.position.set(victim.pos.x, 0.95, victim.pos.z); mesh.rotation.set(0, 0, 0);
+    // 第 157 批：狗牌落点修正 —— 落在己方出生保护圈内的牌挪到缓冲区外，双方都能争抢；
+    // 落在墙体/障碍/不可通行格内的牌吸附到最近可走格（避免掉进掩体或车体里永远捡不到）。
+    let tx = victim.pos.x, tz = victim.pos.z;
+    try {
+      const nav = this.map && this.map.nav;
+      if (nav && nav.toCell && nav.open && nav.nearestOpen) {
+        const c = nav.toCell(tx, tz);
+        if (!c || !nav.open(c.i, c.j)) { const n = nav.nearestOpen(tx, tz, 6); if (n && isFinite(n.x)) { tx = n.x; tz = n.z; } }
+      }
+      // 落在己方出生保护圈内 → 沿出生线法线（朝地图中心一侧）推到胶囊外，双方都能来捡
+      const home = this.teamSpawnHome(victim.team);
+      if (home && this.inSpawnHome(home, tx, tz, 0.2)) {
+        const q = this.xzSegNearest(tx, tz, home.x1, home.z1, home.x2, home.z2);
+        const abx = home.x2 - home.x1, abz = home.z2 - home.z1, al = Math.hypot(abx, abz) || 1;
+        let nx = -abz / al, nz = abx / al;
+        if (nx * (-q.x) + nz * (-q.z) < 0) { nx = -nx; nz = -nz; }
+        const lim = (this.map.size || 120) / 2 - 2;
+        for (let k = 0; k < 5; k++) {
+          const need = home.r + 2.4 + k * 1.6;
+          let gx = clamp(q.x + nx * need, -lim, lim), gz = clamp(q.z + nz * need, -lim, lim);
+          if (nav && nav.nearestOpen) { const n = nav.nearestOpen(gx, gz, 6); gx = n.x; gz = n.z; }
+          tx = gx; tz = gz;
+          if (!this.inSpawnHome(home, tx, tz, 0.3)) break;
+        }
+      }
+    } catch (e) { }
+    const gy = (G.groundY ? G.groundY(this.map, tx, tz, 0.5) : 0) || 0;
+    mesh.position.set(tx, gy + 0.95, tz); mesh.rotation.set(0, 0, 0);
     this.wzGroup.add(mesh);
-    this.kcTags.push({ x: victim.pos.x, z: victim.pos.z, team: victim.team, t: 15, mesh, _baseY: 0.95 });
+    this.kcTags.push({ x: tx, z: tz, team: victim.team, t: 15, mesh, _baseY: gy + 0.95 });
     while (this.kcTags.length > 14) { const old = this.kcTags.shift(); if (old.mesh && old.mesh.parent) old.mesh.parent.remove(old.mesh); }
+  },
+  /* 第 157 批：确认击杀 —— 人机/自动战斗选牌（敌牌优先，按剩余时效估算能否跑到；队友牌仅顺路回收） */
+  kcPickTag(actor) {
+    const tags = this.kcTags || [];
+    let bt = null, bs = 1e9;
+    for (const tg of tags) {
+      const d = dist2(actor.pos.x, actor.pos.z, tg.x, tg.z);
+      const foeTag = tg.team !== actor.team;
+      const tt = (typeof tg.t === 'number') ? tg.t : 15;
+      const reach = Math.max(0, tt) * 4.8 + 2;
+      if (foeTag) { if (d > 78 || d > reach) continue; }
+      else if (d > 16) continue;
+      if (this.inEnemyHome(actor.team, tg.x, tg.z, 0.8)) continue;
+      const sc = foeTag ? d - 60 : d + 30;
+      if (sc < bs) { bs = sc; bt = tg; }
+    }
+    return bt;
   },
   collectTag(tag, actor) {
     const idx = this.kcTags.indexOf(tag); if (idx < 0) return;
@@ -5846,7 +5880,7 @@ const Game = G.Game = {
       const tags = this.kcTags || (this.kcTags = []);
       for (let i = tags.length - 1; i >= 0; i--) {
         const tg = tags[i]; tg.t -= dt;
-        if (tg.mesh) { tg.mesh.rotation.y += dt * 2.6; tg.mesh.position.y = 0.95 + Math.sin(this.time * 3 + i) * 0.12; }
+        if (tg.mesh) { tg.mesh.rotation.y += dt * 2.6; tg.mesh.position.y = (tg._baseY || 0.95) + Math.sin(this.time * 3 + i) * 0.12; }
         if (tg.t <= 0) { if (tg.mesh && tg.mesh.parent) tg.mesh.parent.remove(tg.mesh); tags.splice(i, 1); continue; }
         for (const a of this.actors) {
           if (!a.alive) continue;
@@ -7852,17 +7886,7 @@ const Game = G.Game = {
       return this.map.nav ? this.map.nav.nearestOpen(j.x, j.z, 4.5) : j;
     }
     if (mode === 'kc') {
-      const tags = this.kcTags || [];
-      let bt = null, bs = 1e9;
-      for (const tg of tags) {
-        const d = dist2(actor.pos.x, actor.pos.z, tg.x, tg.z);
-        const foeTag = tg.team !== actor.team;
-        if (!foeTag && d > 10) continue;
-        if (foeTag && d > 44) continue;
-        if (g.inEnemyHome(actor.team, tg.x, tg.z, 0.8)) continue;
-        const sc = foeTag ? d - 26 : d * 0.6;
-        if (sc < bs) { bs = sc; bt = tg; }
-      }
+      const bt = g.kcPickTag ? g.kcPickTag(actor) : null;
       if (bt) {
         const j = this.jitterNear(bt.x, bt.z, 0.35, actor);
         return this.map.nav ? this.map.nav.nearestOpen(j.x, j.z, 3) : j;

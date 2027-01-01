@@ -1013,6 +1013,7 @@ class Actor {
     this.hp = this.maxHp; this.alive = true; this.deadT = 0;
     this.target = null; this.seesTarget = false; this.path = null; this.repathT = 0; this.thinkT = rnd(0.05, 0.25);
     this._climbBot = null; this.vaultBaseY = 0; this._lowBlockT = 0; this._unstickN = 0; this._ladder = null;   // 第 156 批：复活清空攀爬 / 脱困状态
+    this._kcTag = null; this._kcPath = null; this._kcPathIdx = 0; this._kcPathT = 0;   // 第 157 批：复活清空狗牌寻路缓存
     this.reactT = 0; this.fireCd = 0; this.reloading = false; this.reloadT = 0; this.blindT = 0;
     if (this.isBot && this._pickedWeapon) this.restoreOwnWeapon();   // 第 43 批：人机阵亡重生后丢弃拾取武器，恢复自有武器
     this.mag = this.wdef.mag; this.res = this.wdef.res;
@@ -1540,21 +1541,30 @@ class Actor {
         this._baitT = (this._baitT || 0) + dt;
         if (this._baitT > rnd(0.35, 0.62)) { this._baitFlip = true; this._tacMode = 'push'; this._tacT = rnd(0.9, 1.6); }
       } else if (this._tacMode !== 'bait') { this._baitFlip = false; this._baitT = 0; }
-      // 第 18 批：确认击杀 —— 交火时也顺手抢狗牌：附近有军牌就把走位叠加上去（边打边抢）
+      // 第 18/157 批：确认击杀 —— 交火时也抢狗牌：沿寻路持续推进最近的军牌（敌方优先、按剩余时效判断），
+      // 保留少量横移规避；修复开阔地图（如天空母舰）人机一直互相看见、永远原地交火不进圈捡牌的问题。
       if (g.mode === 'kc' && g.kcTags && g.kcTags.length) {
-        let nt = null, nsc = 1e9;
-        for (const tg of g.kcTags) {
-          const foeTag = tg.team !== this.team;
-          const dd = dist2(this.pos.x, this.pos.z, tg.x, tg.z);
-          if (foeTag ? dd > 16 : dd > 8) continue;
-          if (g.inEnemyHome && g.inEnemyHome(this.team, tg.x, tg.z, 0.8)) continue;   // 第 58 批：不冲进敌方基地抢牌
-          const sc = foeTag ? dd - 8 : dd * 0.5;
-          if (sc < nsc) { nsc = sc; nt = tg; }
-        }
-        if (nt) {
-          const tdx = nt.x - this.pos.x, tdz = nt.z - this.pos.z, tl = Math.hypot(tdx, tdz) || 1;
-          mvx += tdx / tl * 1.25; mvz += tdz / tl * 1.25;
-        }
+        const kt = g.kcPickTag ? g.kcPickTag(this) : null;
+        if (kt) {
+          const nowK = g.time;
+          if (this._kcTag !== kt || nowK > (this._kcPathT || 0) || !this._kcPath || this._kcPathIdx >= this._kcPath.length) {
+            this._kcTag = kt; this._kcPathT = nowK + 0.55 + Math.random() * 0.25;
+            const jK = g.jitterNear ? g.jitterNear(kt.x, kt.z, 0.35, this) : { x: kt.x, z: kt.z };
+            const oK = (g.map.nav && g.map.nav.nearestOpen) ? g.map.nav.nearestOpen(jK.x, jK.z, 3) : jK;
+            let ppK = null; try { ppK = (g.map.nav && g.map.nav.findPath) ? g.map.nav.findPath(this.pos, oK) : null; } catch (eK) { ppK = null; }
+            this._kcPath = (ppK && ppK.length) ? ppK : [{ x: oK.x, z: oK.z }]; this._kcPathIdx = 0;
+          }
+          const kp = this._kcPath;
+          while (this._kcPathIdx + 1 < kp.length && g.map.nav && g.map.nav.clearXZ && !kp[this._kcPathIdx].climb && !kp[this._kcPathIdx + 1].climb && g.map.nav.clearXZ(this.pos.x, this.pos.z, kp[this._kcPathIdx + 1].x, kp[this._kcPathIdx + 1].z)) this._kcPathIdx++;
+          let kw = kp[Math.min(this._kcPathIdx, kp.length - 1)];
+          while (kw && this._kcPathIdx < kp.length - 1 && dist2(this.pos.x, this.pos.z, kw.x, kw.z) < 0.9) { this._kcPathIdx++; kw = kp[this._kcPathIdx]; }
+          const dTag = dist2(this.pos.x, this.pos.z, kt.x, kt.z);
+          if (kw && dTag > 2.4) {
+            const kdx = kw.x - this.pos.x, kdz = kw.z - this.pos.z, kl = Math.hypot(kdx, kdz) || 1;
+            const wK = dTag < 6.5 ? 0.72 : 0.9;   // 贴近军牌时仍保持交火横移，远处全力赶去捡牌
+            mvx = mvx * (1 - wK) + (kdx / kl) * wK; mvz = mvz * (1 - wK) + (kdz / kl) * wK;
+          }
+        } else { this._kcTag = null; this._kcPath = null; this._kcPathIdx = 0; }
       }
       // 第 40 批：热点争夺 —— 人机交火时也会沿寻路持续推进热点（敌方尤其积极），
       // 修复长枪人机看到远处敌人就原地保持射程、永远不进点的问题。
