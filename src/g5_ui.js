@@ -526,7 +526,7 @@ const UI = G.UI = {
       this._seaNoticeT = setTimeout(() => { _self.toast('🏆 新赛季 ' + nr.to + (nr.toName ? ' · ' + nr.toName : '') + ' 开启：按上赛季最高段位软重置 ' + nr.peakTier + ' → ' + nr.newTier + '（' + nr.newRp + ' RP）'); }, 500);
     }
     const qb = this.$('btnQuick');
-    if (qb) { const span = qb.querySelector('span'); if (span) span.textContent = MODES.length + ' 种模式 · ' + MAPS.length + ' 张地图 · 点击选择'; }
+    if (qb) { const span = qb.querySelector('span'); if (span) span.textContent = MODES.length + ' 种模式 · ' + MAPS.length + ' 张地图 · 每模式推荐池 · 点击选择'; }
     this.syncQuickInfo();
     // 第 49 批性能优化：周榜已收进排行榜弹窗（#lobbyBoard 永久隐藏），大厅刷新时不再为隐藏区构建 101 张卡片和上百个 SVG 节点
     const _lbBox = this.$('lobbyBoard');
@@ -952,11 +952,17 @@ const UI = G.UI = {
     if (ranked && !MMAP[mode].ranked) mode = 'tdm';
     let diff = opts.diff != null ? opts.diff : (S.loadout.lastDiff != null ? S.loadout.lastDiff : 1);
     if (ranked) diff = G.rankedRule(S.rp).diff;      // 第 14/102 批：排位内部强度随段位提升，不在可见界面展示难度档位
-    let mapId = opts.mapId || (opts.randomMap ? choice(G.STD_MAPS).id : (S.loadout.lastMap || 'desert'));
-    if (mode === 'armor') mapId = (opts.mapId && ARMOR_MAPS.includes(opts.mapId)) ? opts.mapId : (ARMOR_MAPS.includes(mapId) ? mapId : (opts.randomMap ? choice(ARMOR_MAPS) : ARMOR_MAPS[0]));   // 第 26 批：6 张 200×200 装甲图
-    else if (ARMOR_MAPS.includes(mapId) || !MMAPD[mapId]) mapId = choice(G.STD_MAPS).id;
-    if (mode === 'war' && !WAR_MAPS.includes(mapId)) mapId = choice(WAR_MAPS);
+    let mapId = opts.mapId || (S.loadout.lastMap || 'desert');
     if (opts.training) { mode = 'tdm'; mapId = 'train'; diff = 0; }   // 第 134 批：训练场固定唯一地图「训练基地」，不随上次选图 / 随机图变化
+    else {
+      // 第 177 批：所有模式只从各自推荐地图池选图（随机 / 上次地图若不在推荐池则回落到推荐池）
+      const recPool = G.modeMaps(mode);
+      if (recPool.length) {
+        if (opts.randomMap) mapId = choice(recPool);
+        else if (opts.mapId && recPool.includes(opts.mapId)) mapId = opts.mapId;
+        else if (!recPool.includes(mapId)) mapId = recPool[0];
+      } else if (!MMAPD[mapId] || ARMOR_MAPS.includes(mapId)) mapId = 'desert';
+    }
     this.deploy = { mode, mapId, diff: clamp(diff | 0, 0, 3), ranked, training: !!opts.training };
     Game.state = 'deploy';
     this.showScreen('deploy');
@@ -967,12 +973,12 @@ const UI = G.UI = {
     const d = this.deploy, S = G.S, r = G.rankInfo();
     if (d.training) { d.mode = 'tdm'; d.mapId = 'train'; d.diff = 0; d.ranked = false; }   // 第 134 批：训练场只有一张图 + 一个模式，进入时重置
     const modes = d.training ? MODES.filter(m => m.id === 'tdm') : MODES.filter(m => !d.ranked || m.ranked);
-    if (d.mode === 'armor' && !ARMOR_MAPS.includes(d.mapId)) d.mapId = choice(ARMOR_MAPS);
-    if (d.mode === 'war' && !WAR_MAPS.includes(d.mapId)) d.mapId = choice(WAR_MAPS);
-    if (d.mode !== 'armor' && d.mode !== 'war' && (ARMOR_MAPS.includes(d.mapId) || !MMAPD[d.mapId])) d.mapId = 'desert';
+    // 第 177 批：部署页地图条只展示本模式推荐地图池
+    const recPool = d.training ? ['train'] : G.modeMaps(d.mode);
+    if (recPool.length && !recPool.includes(d.mapId)) d.mapId = recPool.includes('desert') ? 'desert' : recPool[0];
     const subOf = m => m.id === 'armor' ? '16 人 · 装甲战场 · 9 载具' : m.id === 'war' ? '24 人 · 三阵营' : m.id === 'guard' ? '1-4 人 · PVE 15 波' : m.id === 'infect' ? '10 人 · 人类 vs 感染者' : (m.team === 1 ? '单人' : ((m.id === 'ffa' || m.id === 'gg') ? '8 人个人战' : '4 V 4'));
     this.$('modeChips').innerHTML = modes.map(m => `<button class="chip${m.id === d.mode ? ' on' : ''}" data-mode="${m.id}"><b>${m.name}</b><span>${m.short} · ${subOf(m)}</span></button>`).join('');
-    const mapList = d.training ? MAPS.filter(m => m.id === 'train') : (d.mode === 'armor' ? MAPS.filter(m => ARMOR_MAPS.includes(m.id)) : (d.mode === 'war' ? MAPS.filter(m => WAR_MAPS.includes(m.id)) : G.STD_MAPS));
+    const mapList = d.training ? MAPS.filter(m => m.id === 'train') : MAPS.filter(m => recPool.includes(m.id));
     this.$('mapChips').innerHTML = mapList.map(m => `<button class="chip${m.id === d.mapId ? ' on' : ''}" data-map="${m.id}"><b>${m.name}</b><span>${m.sub.split(' · ')[0]}</span></button>`).join('');
     // 第 120 批：难度档位合并为下拉框（新兵 / 老兵 / 精英 / 噩梦 / 混合），下拉项不显示经验倍率
     const diffSel = this.$('diffSelect');
@@ -994,10 +1000,11 @@ const UI = G.UI = {
       if (self.deploy.training) return;   // 第 134 批：训练场锁定唯一模式与地图
       const b = e.target.closest('.chip'); if (!b || b.dataset.mode === self.deploy.mode) return;
       sfx('ui'); self.deploy.mode = b.dataset.mode;
-      if (self.deploy.mode === 'war') { self.deploy.mapId = choice(WAR_MAPS); self.toast('🔥 大战场：三方混战 24 人 · 已随机分配战场地图'); }
-      if (self.deploy.mode === 'armor') { self.deploy.mapId = choice(ARMOR_MAPS); self.toast('🛡 装甲模式：' + ARMOR_MAPS.length + ' 张随机 200×200 可破坏战场（各图载具编成不同）· 可在下方地图条自选 · 三方 16 人 · 5 种载具 F 上下车'); }
+      const _rp = G.modeMaps(self.deploy.mode);
+      if (_rp.length) self.deploy.mapId = choice(_rp);   // 第 177 批：切模式即在推荐地图池随机
+      if (self.deploy.mode === 'war') { self.toast('🔥 大战场：三方混战 24 人 · 已在本模式推荐地图中随机分配'); }
+      if (self.deploy.mode === 'armor') { self.toast('🛡 装甲模式：' + _rp.length + ' 张推荐 200×200 可破坏战场（各图载具编成不同）· 可在下方地图条自选 · 三方 16 人 · 5 种载具 F 上下车'); }
       if ((self.deploy.mode === 'war' || self.deploy.mode === 'armor') && self.deploy.diff < 1) self.deploy.diff = 1;
-      if (self.deploy.mode !== 'armor' && ARMOR_MAPS.includes(self.deploy.mapId)) self.deploy.mapId = 'desert';
       Game.roster = null; self.buildDeployChips(); self.refreshDeploy();
     });
     this.$('mapChips').addEventListener('click', e => {
@@ -3427,9 +3434,8 @@ const UI = G.UI = {
   /* ============================ 第 54 批：再来一局 · 重新随机匹配（不重玩当前地图） ============================ */
   nextRandomMapId(mode, curId) {
     let pool;
-    if (mode === 'armor') pool = ARMOR_MAPS.slice();
-    else if (mode === 'war') pool = WAR_MAPS.slice();
-    else pool = G.STD_MAPS.map(x => x.id);
+    pool = (G.modeMaps(mode) || []).slice();   // 第 177 批：按当前模式推荐地图池随机下一张
+    if (!pool.length) pool = G.STD_MAPS.map(x => x.id);
     if (!pool.length) return curId;
     let cand = pool.filter(id => id !== curId);
     if (!cand.length) cand = pool;
@@ -3458,7 +3464,9 @@ const UI = G.UI = {
     // 第 35 批：排位随机池只包含符合条件的竞技模式（10 种）；生存模式属于单人娱乐模式，移出排位池
     const modes = MODES.filter(m => m.ranked && m.id !== 'surv');
     const mode = choice(modes);
-    const poolAll = mode.id === 'armor' ? MAPS.filter(x => ARMOR_MAPS.includes(x.id)) : (mode.id === 'war' ? MAPS.filter(x => WAR_MAPS.includes(x.id)) : G.STD_MAPS);
+    // 第 177 批：排位也按抽中模式的推荐地图池随机（保留 G.STD_MAPS 兜底）
+    const _mrec = G.modeMaps(mode.id);
+    const poolAll = _mrec.length ? MAPS.filter(x => _mrec.includes(x.id)) : G.STD_MAPS;
     // 第 54 批：从结算「再来一局」进入时避开刚刚打过的地图（地图池 ≥2 时保证不再重玩同一张图）
     let mapPool = poolAll;
     if (avoidMapId) { const alt = poolAll.filter(x => x.id !== avoidMapId); if (alt.length) mapPool = alt; }
@@ -3502,7 +3510,7 @@ const UI = G.UI = {
     this.mmTimers = [
       setTimeout(() => { L[0].classList.add('on'); L[0].querySelector('b').textContent = map.name + '（随机地图）'; sfx('ui'); }, at(0.22)),
       setTimeout(() => { L[1].classList.add('on'); L[1].querySelector('b').textContent = mode.name + ' · ' + mode.short + (rule.boostLabel ? ' · ' + rule.boostLabel : ''); sfx('ui'); }, at(0.42)),
-      setTimeout(() => { L[2].classList.add('on'); L[2].querySelector('b').textContent = isArmor ? ('装甲战场 200×200（' + ARMOR_MAPS.length + ' 张随机图 · 各图载具编成不同）· 可破坏建筑/树木 · 5 种载具 · 5 秒重生') : (isWar ? '大战场 ' + mapPool.length + ' 图池：' + mapPool.map(x => x.name).join(' / ') : ('共 ' + G.STD_MAPS.length + ' 张标准地图 + 装甲战场 · 全 ' + modes.length + ' 种排位模式随机')); sfx('ui'); }, at(0.58)),
+      setTimeout(() => { L[2].classList.add('on'); L[2].querySelector('b').textContent = isArmor ? ('装甲战场 200×200（' + ARMOR_MAPS.length + ' 张随机图 · 各图载具编成不同）· 可破坏建筑/树木 · 5 种载具 · 5 秒重生') : (isWar ? '大战场 ' + mapPool.length + ' 图池：' + mapPool.map(x => x.name).join(' / ') : ('按本模式推荐地图池随机（' + mapPool.length + ' 张）· 全 ' + modes.length + ' 种排位模式随机')); sfx('ui'); }, at(0.58)),
       setTimeout(() => { L[3].classList.add('on'); L[3].querySelector('b').textContent = isArmor ? '🛡 装甲模式天梯双倍：胜利 RP ×2 · 经验 ×2 · 结算宝箱加成' : (isWar ? '🔥 大战场天梯双倍：胜利 RP ×2 · 经验 ×2' : (isLadder ? '天梯排位（抽中大战场/装甲模式即享 RP ×2 · 经验 ×2）' : '标准排位（抽中大战场/装甲模式即享 RP ×2 · 经验 ×2）')); sfx('ui'); }, at(0.72)),
       setTimeout(() => {
         this.mmDone = true;

@@ -1935,9 +1935,12 @@ const Game = G.Game = {
     this.applyDpr();
     this.cleanupBattle();
     if (G.UI && G.UI.setSpectate) G.UI.setSpectate(null);   // 第 44 批：重开一局时清理上一局遗留的爆破观战条
-    // 大战场模式只在专属地图池 WAR_MAPS 中开战（第 86 批 6 张：未指定或不在池内则随机）
-    if (mode === 'war' && !WAR_MAPS.includes(this.cfg.mapId)) this.cfg.mapId = choice(WAR_MAPS);
-    if (mode === 'armor' && !ARMOR_MAPS.includes(this.cfg.mapId)) this.cfg.mapId = choice(ARMOR_MAPS);   // 第 86 批：装甲模式在 7 张 200×200 可破坏装甲图中选择/随机（各图载具编成不同）
+    // 第 177 批：所有模式按推荐地图池开局（未指定 / 不在推荐池内则从该模式推荐池随机；训练场与历史 surv 兼容路径、以及旧测试显式 train 保留）
+    if (!this.cfg.training && mode !== 'surv' && G.modeMaps) {
+      const recPool = G.modeMaps(mode);
+      const isKnown = !!(G.MMAPD && G.MMAPD[this.cfg.mapId]);
+      if (recPool.length && this.cfg.mapId !== 'train' && (isKnown || mode === 'war' || mode === 'armor') && !recPool.includes(this.cfg.mapId)) this.cfg.mapId = choice(recPool);
+    }
     const map = this.getMap(this.cfg.mapId, mode === 'war'); const meta = map.meta;   // 大战场模式加载 1.45 倍超宽地图
     this.map = map; this.scene.add(map.group); map.group.visible = true;
     this.scene.background = new THREE.Color(meta.sky);

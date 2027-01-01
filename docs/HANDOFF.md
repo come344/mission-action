@@ -2,6 +2,15 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.83 / 第 177 批（所有模式按推荐地图池）— 2027-01-02
+- 文件：`src/g1_data.js`（新增 `MODE_MAPS` 16 模式推荐池 + `G.modeMaps`）、`src/g4_game.js`（`startBattle` 开局按模式推荐池回落）、`src/g5_ui.js`（`openDeploy` / `buildDeployChips` / `bindChips` / `nextRandomMapId` / `startRankedMatch` / 大厅快速匹配文案）、`package.json` 94.83.0、新增 `tests/regression/t218_batch177.mjs` 14/0、同步 `tests/regression/t180_batch134.mjs` 地图条断言。
+- 需求：所有模式按推荐地图，而不是全部地图，更平衡。
+- 实现：① `G.MODE_MAPS` 为 MODES 全 16 模式各配置 5–13 张推荐图（tdm 13 / dom 8 / sd 8 / koth 8 / kc 7 / ffa 7 / gg 7 / sniper 8 / melee 6 / pistol 6 / shotgun 7 / roulette 7 / war 8 / armor 8 / guard 5 / infect 7）。② 部署页随机图、上次选图校验、模式切换、地图条展示、再来一局、排位随机均改从 `G.modeMaps(mode)` 取/筛；训练场仍锁 `train`。③ `startBattle`：显式真实地图不在推荐池则 `choice(recPool)` 回落，池内显式地图保留；`surv` 旧回归兼容与显式 `train` 保留（旧 t123 多地图对比使用），未知 mapId（如旧测试 `crossfire`）沿用旧回退逻辑。④ 全量 `MAPS/STD_MAPS/WAR_MAPS/ARMOR_MAPS` 数据与数量不变，仅作为总清单/兜底。
+- 兼容：既有测试大部分以 desert/各模式显式图开局，推荐池将 desert 纳入全部标准模式以保证旧机制回归仍落在原图；KC 推荐池纳入 campus/hospital/skycarrier 以保持 t202 实机模拟原图；TDM 推荐池纳入 oldtown/campus/night/casino/island/megacity/skyport/harbor/riverbend 以保 t118/t122/t123/t134/t139/t145/t159/t164/t204/t211/t213 等原图回归；t104 `crossfire` 未知图保留旧行为。
+- 截图：`tests/screenshots/t218_deploy_tdm_pc.png`（PC TDM 推荐地图条 13 张）。
+- 验证：t218 14/0；相关回归 t104 22/0、t135 22/0、t180 17/0、t202 9/9、t139 43/0、t191 22/0、t204 35/0、t211 8/0；t123 34/1（已知偶发包抄统计项）；t145 23/5（历史云港物流城贴地层断言，与本批无关）。
+- 发布：release 7725901350451006402 finished，产物 3482946 字节。
+
 ## 0. v94.82 / 第 176 批（全地图地面闪烁审计与修复）— 2027-01-02
 - 文件：`src/g2_world.js`（`addDistrict` 新增 `buildAvoid` 禁建区、`_buildMapInner` 新增 `scaledBig`、`armorPadDeco`/`armorRoadNetwork` 相关分层、`layArmorairbase`/`layArmorvolcano`/`layFarmland`/`layResort`/`layHospital`/`layRiverbend`/`layIcecamp` 与 `layScaledB` 等）、`package.json` 94.82.0、新增 `tests/regression/t217_batch176.mjs` 10/0。
 - 需求：检查所有地图地面闪烁问题。

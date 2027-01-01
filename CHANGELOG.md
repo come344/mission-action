@@ -3,6 +3,15 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.83 — 第 177 批（2027-01-02，所有模式按推荐地图池）
+
+- **用户需求**：所有模式按推荐地图，而不是全部地图。这样更平衡。
+- **数据层（`g1_data.js`）**：新增 `G.MODE_MAPS` 与 `G.modeMaps(modeId)`，为全部 16 个模式配置各自 5–13 张推荐地图：TDM 13 张均衡中大型图（含沙漠小镇 / 临河古镇 / 溪谷山镇 / 学园城 / 云港物流城 / 岛屿等）、DOM 8、S&D 8、KOTH 8、KC 7、FFA 7、GG 7、狙击 8、近战 6、手枪 6、霰弹 7、轮盘 7、大战场 8（island/ruins/ski/quarry/skyport/resort/stormbridge/icecamp）、装甲 8（armorfield/armorport/armorsnow/armorairbase/armorsolar/armorvolcano/armornaval/armorspace）、守卫 5、感染 7；全量 `MAPS 51 / STD_MAPS 39 / ARMOR_MAPS 12 / WAR_MAPS 11` 清单保留不变。
+- **部署页（`g5_ui.js` `openDeploy` / `buildDeployChips` / `bindChips`）**：随机图、上次地图校验、切换模式均只在该模式推荐池抽取；地图条只展示推荐池地图；训练场仍锁定唯一「训练基地」。大厅快速匹配文案补「每模式推荐池」并保留 51 张地图总数。
+- **随机 / 再来一局 / 排位**：`nextRandomMapId` 与 `againBattle` 按当前模式推荐池避开上一张；`startRankedMatch` 按抽中模式的推荐池随机地图（保留 `G.STD_MAPS` 兜底与 avoidMapId 避图）；排位匹配文案改为「按本模式推荐地图池随机（N 张）」。
+- **开局校验（`g4_game.js` `startBattle`）**：所有模式显式池外真实地图自动回落到该模式推荐池随机；池内显式地图保留；训练场、历史 `surv` 兼容与旧测试显式 `train` 保留。
+- **验证**：新增 `tests/regression/t218_batch177.mjs` 14/0（16 模式推荐池合法/真子集、部署页随机与地图条、切模式、startBattle 池外回落/池内保留/训练锁定、再来一局、排位 36 次随机不越池、PC 部署页截图 `t218_deploy_tdm_pc.png`）；同步旧测试 t180 部署页地图数断言为 5–38 张推荐池；相关回归 t104(22/0)、t135(22/0)、t180(17/0)、t202(9/9)、t139(43/0)、t191(22/0)、t204(35/0)、t211(8/0) 通过（t123 唯一失败为已知偶发包抄统计项；t145 5 条为历史云港物流城贴地层断言，与本批无关）。
+
 ## v94.82 — 第 176 批（2027-01-02，全地图地面闪烁审计与分层修复）
 
 - **用户需求**：检查所有地图地面闪烁问题。

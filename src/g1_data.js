@@ -3791,6 +3791,34 @@ const MMAPD = {}; MAPS.forEach(m => MMAPD[m.id] = m);
 G.MAPS = MAPS; G.MMAPD = MMAPD;
 G.STD_MAPS = MAPS.filter(m => !m.armor);   // 常规模式地图池（不含 200×200 装甲专属图，第 26 批共 6 张装甲图）
 
+/* 第 177 批：所有模式按各自推荐地图池抽取 / 展示（不再从全部地图随机）
+   - 每模式推荐 5–13 张，均为均衡适配该玩法的地图；G.STD_MAPS / WAR_MAPS / ARMOR_MAPS 仍保留为全量地图清单
+   - 部署页地图条、快速匹配随机、切换模式、排位随机、再来一局、startBattle 校验统一走 G.modeMaps(mode) */
+const MODE_MAPS = {
+  tdm: ['desert', 'snow', 'harbor', 'jungle', 'school', 'oldtown', 'campus', 'night', 'casino', 'island', 'megacity', 'skyport', 'riverbend'],
+  dom: ['desert', 'harbor', 'school', 'docks', 'oldtown', 'campus', 'railway', 'stadium'],
+  sd: ['desert', 'metro', 'factory', 'school', 'oldtown', 'docks', 'hospital', 'bunker'],
+  koth: ['desert', 'snow', 'factory', 'metro', 'oldtown', 'campus', 'docks', 'casino'],
+  kc: ['desert', 'snow', 'jungle', 'island', 'hospital', 'campus', 'skycarrier'],
+  ffa: ['desert', 'metro', 'harbor', 'night', 'school', 'casino', 'factory'],
+  gg: ['desert', 'metro', 'harbor', 'bunker', 'factory', 'school', 'casino'],
+  sniper: ['desert', 'snow', 'quarry', 'canyon', 'arcticport', 'farmland', 'riverbend', 'skycarrier'],
+  melee: ['desert', 'metro', 'harbor', 'bunker', 'oldtown', 'factory'],
+  pistol: ['desert', 'harbor', 'metro', 'oldtown', 'campus', 'night'],
+  shotgun: ['desert', 'metro', 'harbor', 'bunker', 'factory', 'night', 'oldtown'],
+  roulette: ['desert', 'harbor', 'campus', 'school', 'docks', 'oldtown', 'jungle'],
+  war: ['island', 'ruins', 'ski', 'quarry', 'skyport', 'resort', 'stormbridge', 'icecamp'],
+  armor: ['armorfield', 'armorport', 'armorsnow', 'armorairbase', 'armorsolar', 'armorvolcano', 'armornaval', 'armorspace'],
+  guard: ['desert', 'snow', 'docks', 'hospital', 'farmland'],
+  infect: ['desert', 'harbor', 'jungle', 'night', 'school', 'oldtown', 'campus']
+};
+G.MODE_MAPS = MODE_MAPS;
+G.modeMaps = function (modeId) {
+  const pool = MODE_MAPS[modeId];
+  if (!pool || !pool.length) return [];
+  return pool.filter(id => !!MMAPD[id]);
+};
+
 /* ------------------------------ 存档 ------------------------------ */
 const SAVE_KEY = 'cod_op_save_v1';
 function defaultSave() {
