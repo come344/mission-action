@@ -12,7 +12,7 @@
 - **载具（vehicle 像素贴图 + 切角高模，`g4_vehicles.js`）**：新增 `pixelBoxHi` / `pixelCylHi` / `pixelSphereHi`；`buildVehicleMesh` 的 `P`/`vCyl`/`vSphere`/`lamp` 与 `addVehicleDetails` 全部改用高模件，战斗机尾焰改 `CH_SPH`；`mergeStaticMeshes` 把 `chamferHi` 标记传播到合批几何；轮组 tank16/ifv12/jeep8/mlrs12/apc8/spaa10/heli0/jet0、炮塔 / 炮口 / LOD / 旋翼 / 雷达与碰撞全部保留；`group.userData.visualStyle='ravenfield-chamfer'`。
 - **保留内容**：v94.65 `riverbend` 溪谷山镇（51 图 / 标准 39）、地形物理与 rayWorld 遮挡、`dropTag snapOpen`、二次元眨眼/头发、所有模式与数值完全不变；`t203` 源码断言继续排除旧低模标记。
 - **测试**：重写 `tests/regression/t203_batch158.mjs` 为 Ravenfield 切角高模双端验收 **23/0**（CH_BOX 312 三角面 / 386 OUTFITS 全量切角高模构建、二次元切角头盒六材质组、289 非近战 + 39 近战切角高模、8 载具切角高模 / 轮组 / 旋翼，双端新截图 `t203_chamfer_{soldiers,guns,guns2,vehicles,vehicles2}_{pc,mb}.png`）；回归：t203 23/0、t165 8/0、t166 6/0、t133 40/0、t130 22/0、t132 31/0、t194 15/0、t195 15/0、t108 29/0、t204 35/0、t202 9/0（首轮手机 hospital 随机 0/0 偶发，单跑 9/0 通过）；`check.sh` 通过。
-- **构建 / 发布**：产物 3,339,103 字节，sha256 `4f5406e35515fc6f2a935e42b57c6a892ab92792c30642b1aef02836845d4916`；release `__REL__` 已 finished；package 94.67.0。
+- **构建 / 发布**：产物 3,339,103 字节，sha256 `4f5406e35515fc6f2a935e42b57c6a892ab92792c30642b1aef02836845d4916`；release `7725774553453087681` 已 finished；package 94.67.0。
 
 ## v94.66 — 第 160 批（2027-01-01，全量模型恢复高清）
 
