@@ -9,7 +9,7 @@
 - **美术标记**：`G.ART_STYLE` 移除 `lowpoly/lowpolyScope/lowpolyAll/lowpolyPilot`，恢复 `characters:'ysm' / guns:'tacz' / scenes:'polygon' / lighting:'lightweight-pbr' / version:'v96'`。
 - **保留 v94.65 其他内容**：`riverbend` 溪谷山镇新图（全图 51 / 标准 39 / 文案 51）、地形物理与 rayWorld 遮挡、`dropTag` 的 `snapOpen` 逐级半径吸附可通行格、v94.64 及之前所有系统与数值完全不变。
 - **测试**：重写 `tests/regression/t203_batch158.mjs` 为全量高清双端验收 **21/0**（386 干员 outfit 全量高清构建零异常 + 贴图 / 头身比 1.22 / rig、二次元贴图眨眼头发、289 非近战 + 39 近战高清 TaCZ、8 载具高清贴图 / 轮组 / 旋翼，双端新截图 `t203_hd_{soldiers,guns,guns2,vehicles,vehicles2}_{pc,mb}.png`）；回归结果：t203 21/0、t165 8/0、t166 6/0、t133 40/0、t130 22/0、t132 31/0、t194 15/0、t195 15/0、t108 29/0、t204 35/0、t202 9/0 全部通过；`check.sh` 通过。
-- **构建 / 发布**：产物 3,326,708 字节，sha256 `7fcf0a2ae648b75920914bb2f4683d820f0aa14a3d60e7e4887ab638ae4d69d6`；release `__REL__` 已 finished；package 94.66.0。
+- **构建 / 发布**：产物 3,326,708 字节，sha256 `7fcf0a2ae648b75920914bb2f4683d820f0aa14a3d60e7e4887ab638ae4d69d6`；release `7725757020019739621` 已 finished；package 94.66.0。
 
 ## v94.65 — 第 159 批（2027-01-01，全量 Ravenfield 低模 + 多地形新图「溪谷山镇」）
 

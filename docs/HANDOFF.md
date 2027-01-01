@@ -11,7 +11,7 @@
 | 载具恢复（`g4_vehicles.js`） | 恢复 v94.63 原高清 `buildVehicleMesh`（8 种载具像素贴图车体，无 lowpoly 分支）；轮组 tank16 / ifv12 / jeep8 / mlrs12 / apc8 / spaa10 / heli0 / jet0；保留 `initVehicles` 的 `_padT` 地形停机坪与 `driveVehicle` 的 `G.groundY` 地形高度补丁。 |
 | 保留内容 | v94.65 的 `riverbend` 溪谷山镇（51 图 / 标准 39 / 文案 51）、地形物理（groundY/玩家与人机上下坡/载具/rayWorld）、`dropTag` `snapOpen` 逐级半径吸附；v94.64 及之前全部系统与数值不变。 |
 | 测试 | `tests/regression/t203_batch158.mjs` 重写为全量高清双端 **21/0**（386 OUTFITS 全量零异常 + 贴图/头身比/rig，二次元贴图眨眼头发，289+39 枪械 TaCZ 高清，8 载具贴图/轮组/旋翼，双端截图 `t203_hd_{soldiers,guns,guns2,vehicles,vehicles2}_{pc,mb}.png`）；回归：t203 21/0、t165 8/0、t166 6/0、t133 40/0、t130 22/0、t132 31/0、t194 15/0、t195 15/0、t108 29/0、t204 35/0、t202 9/0 全部通过。 |
-| 构建 / 发布 | 产物 **3,326,708 字节**，sha256 `7fcf0a2ae648b75920914bb2f4683d820f0aa14a3d60e7e4887ab638ae4d69d6`；release `__REL__` 已 finished；线上 https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn。 |
+| 构建 / 发布 | 产物 **3,326,708 字节**，sha256 `7fcf0a2ae648b75920914bb2f4683d820f0aa14a3d60e7e4887ab638ae4d69d6`；release `7725757020019739621` 已 finished；线上 https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn。 |
 | 交接注意 | ① 用户已明确要求全部高清：不要再恢复低模/`lowpoly` 字段，`t203` 源码断言会检查 HTML 不含 `lowpolyScope/lowpolyAll/buildLowPolyVehiclePilot/lowpolyGunMats/const lowpoly=true/userData.lowpoly`；② 高清兼容回归 `t165/t166/t133/t130/t132/t194/t195` 全过；③ `t203` 新截图为 `t203_hd_*`，旧 `t203_lowpoly_*` 只作历史遗留文件不引用；④ `riverbend` 与地形补丁继续保留，勿因回退美术误删。 |
 
 ## 0. v94.65 / 第 159 批（全量 Ravenfield 低模 + 多地形新图「溪谷山镇」）— 2027-01-01
