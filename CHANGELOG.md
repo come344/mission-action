@@ -3,6 +3,17 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.67 — 第 161 批（2027-01-01，Ravenfield 式切角高模统一：人物 / 武器 / 载具）
+
+- **用户纠正方向**：上一批把「改成全部高清」理解为恢复 v94.63 旧高清有误；本批按用户「全部改成 Ravenfield 式切角高模 人物 武器 载具一样」落地 —— 保留全部高清像素贴图 / 二次元脸 / TaCZ 材质桶，只把三类模型几何统一升级为多段切角高模，不改数值 / 物理 / 碰撞 / 单文件结构。
+- **切角高模基础件（`g2_world.js`）**：新增 `_chamferMakeBox` —— 6 个主平面各 2×2 细分 + 12 条棱各 2×3 段圆弧倒角 + 8 个角各 3×3 球面切角，`bevel=0.105`、约 **312 三角面 / 936 顶点**、平滑法线；UV 方向严格对齐 BoxGeometry 六面（+X/-X/+Y/-Y/+Z/-Z，二次元正脸仍为索引 4 组）；`CH_BOX` 全局共享，`chamferBoxGeoFor` 按 UV 平铺重复率缓存。新增 `_chamferMakeCyl`（18 段圆柱 + 上下 3 段切角）产出 `CH_CYL` / `CH_CYL_PIX`，高段球体 `CH_SPH`（16×12）；`G.ART_STYLE` 保留 `characters:'ysm'/guns:'tacz'/scenes:'polygon'/lighting:'lightweight-pbr'`，新增 `geometry:'ravenfield-chamfer-hi'`、`chamferHi:true`。
+- **人物（YSM 贴图 + 切角高模）**：`buildOperator` 的 `box()`/头盒/`seg()` 手臂/手套、护目镜圆柱、发饰配件全部改 `CH_BOX`/`CH_CYL`，`buildOperatorRig` 远距可动骨架同步切角高模；二次元 6 面材质组头盒保留 64² 大眼脸贴图 / 闭眼眨眼 / `hairSway` 发束摆动；`group.userData` 与 `rig.root.userData` 新增 `visualStyle:'ravenfield-chamfer'`、`chamferHi:true`，原 `style:'ysm'/headScale:1.22/gear` 不变。
+- **武器（TaCZ 材质 + 切角高模）**：`skinGeo(w,h,d)` 改为返回 `chamferBoxGeoFor(...)` 切角几何（保持原像素重复密度并跨枪共享缓存）；`buildGun` 瞄具 / 准星座 / 红点框 / 机瞄等直接 `UNIT_BOX` 全部改 `CH_BOX`，镜片盖/红点镜片改 `CH_CYL`，`buildViewmodel` 袖套手套同步；近战分支补 `visualStyle:'ravenfield-chamfer'`/`chamferHi:true`；289 把非近战 `style:'tacz'` 与 39 把近战全部切角高模，瞄具 / 弹匣 / 变体 / PBR 材质桶不变。
+- **载具（vehicle 像素贴图 + 切角高模，`g4_vehicles.js`）**：新增 `pixelBoxHi` / `pixelCylHi` / `pixelSphereHi`；`buildVehicleMesh` 的 `P`/`vCyl`/`vSphere`/`lamp` 与 `addVehicleDetails` 全部改用高模件，战斗机尾焰改 `CH_SPH`；`mergeStaticMeshes` 把 `chamferHi` 标记传播到合批几何；轮组 tank16/ifv12/jeep8/mlrs12/apc8/spaa10/heli0/jet0、炮塔 / 炮口 / LOD / 旋翼 / 雷达与碰撞全部保留；`group.userData.visualStyle='ravenfield-chamfer'`。
+- **保留内容**：v94.65 `riverbend` 溪谷山镇（51 图 / 标准 39）、地形物理与 rayWorld 遮挡、`dropTag snapOpen`、二次元眨眼/头发、所有模式与数值完全不变；`t203` 源码断言继续排除旧低模标记。
+- **测试**：重写 `tests/regression/t203_batch158.mjs` 为 Ravenfield 切角高模双端验收 **23/0**（CH_BOX 312 三角面 / 386 OUTFITS 全量切角高模构建、二次元切角头盒六材质组、289 非近战 + 39 近战切角高模、8 载具切角高模 / 轮组 / 旋翼，双端新截图 `t203_chamfer_{soldiers,guns,guns2,vehicles,vehicles2}_{pc,mb}.png`）；回归：t203 23/0、t165 8/0、t166 6/0、t133 40/0、t130 22/0、t132 31/0、t194 15/0、t195 15/0、t108 29/0、t204 35/0、t202 9/0（首轮手机 hospital 随机 0/0 偶发，单跑 9/0 通过）；`check.sh` 通过。
+- **构建 / 发布**：产物 3,339,103 字节，sha256 `4f5406e35515fc6f2a935e42b57c6a892ab92792c30642b1aef02836845d4916`；release `__REL__` 已 finished；package 94.67.0。
+
 ## v94.66 — 第 160 批（2027-01-01，全量模型恢复高清）
 
 - **撤销低模、全量恢复高清（`g2_world.js` / `g4_vehicles.js`）**：按用户要求把 v94.64/v94.65 的 Ravenfield 低模全部改回原高清模型 —— `g2_world.js` 恢复 v94.63 的 `buildOperatorRig` / `buildOperator` / `applyWeaponVariant` / `buildGun`（386 个干员 outfit 恢复 YSM 高清材质 + 像素贴图、二次元保留 64² 大眼脸贴图 / 闭眼眨眼 / 发束摆动；289 把非近战恢复 TaCZ 高清材质桶与贴图、39 把近战恢复高清），删除 `LP_BOX`/`LP_DOME`/`lpColMat`/`lpPbrMat`/`lpBasicMat`/`lowpolyGunMats` 等低模公共件与开关；`g4_vehicles.js` 恢复 v94.63 高清 8 种载具模型（`buildVehicleMesh` 像素贴图车体；移除 `buildLowPolyVehiclePilot`），轮组 tank16/ifv12/jeep8/mlrs12/apc8/spaa10/heli0/jet0、炮塔 / 炮口 / LOD / 旋翼齐全，并保留 v94.65 地形图停机坪 `_padT` 与地面载具 `G.groundY` 两处地形补丁。

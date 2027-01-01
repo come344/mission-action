@@ -10,6 +10,155 @@ const UNIT_CONE = new THREE.ConeGeometry(0.5, 1, 8);
 const UNIT_SPH = new THREE.SphereGeometry(0.5, 8, 6);
 // 第 86 批：单位基础几何体全局共享，地图释放（disposeMapGroup）时跳过
 [UNIT_BOX, UNIT_CYL, UNIT_CONE, UNIT_SPH].forEach(g => { g.__shared = true; });
+
+/* ============================================================
+ * 第 161 批（v94.67）：Ravenfield 式切角高模 —— 人物 / 武器 / 载具统一使用
+ * 多段切角方块 + 高段切角圆柱：保留高清像素 / TaCZ / YSM 贴图，几何升级为圆润倒角高模。
+ *  - CH_BOX：6 平面 2×2 细分 + 12 棱 2×3 段倒角 + 8 角 3×3 球面切角（约 300+ 三角面，法线平滑）
+ *  - CH_BOX_MULTI：同几何带 6 面材质组（+X,-X,+Y,-Y,+Z,-Z），用于二次元脸贴图头盒
+ *  - CH_CYL：18 段圆柱 + 上下端 3 段切角
+ * ============================================================ */
+function _chamferMakeBox(reps, opt) {
+  opt = opt || {};
+  const h = 0.5, b = opt.bevel != null ? opt.bevel : 0.105, q = h - b;
+  const nF = opt.faceSeg || 2, nL = opt.edgeSeg || 2, nB = opt.bevelSeg || 3, nC = opt.cornerSeg || 3;
+  reps = reps || [[1,1],[1,1],[1,1],[1,1],[1,1],[1,1]];
+  const rw = reps[2][0], rd = reps[2][1], rh = reps[0][1];
+  const rBevel = Math.max(1, Math.round(Math.max(rw, rh, rd) * 0.25));
+  const buckets = []; for (let k = 0; k < 6; k++) buckets.push({ pos: [], nor: [], uv: [] });
+  const pushTri = (g, a, bb, c, na, nb, nc, ua, ub, uc) => {
+    const e1x = bb[0]-a[0], e1y = bb[1]-a[1], e1z = bb[2]-a[2];
+    const e2x = c[0]-a[0], e2y = c[1]-a[1], e2z = c[2]-a[2];
+    const nx = e1y*e2z - e1z*e2y, ny = e1z*e2x - e1x*e2z, nz = e1x*e2y - e1y*e2x;
+    if (Math.hypot(nx, ny, nz) < 1e-10) return;
+    const hx = na[0]+nb[0]+nc[0], hy = na[1]+nb[1]+nc[1], hz = na[2]+nb[2]+nc[2];
+    if (nx*hx + ny*hy + nz*hz < 0) { const t = bb; bb = c; c = t; const tn = nb; nb = nc; nc = tn; const tu = ub; ub = uc; uc = tu; }
+    const B = buckets[g];
+    B.pos.push(a[0],a[1],a[2], bb[0],bb[1],bb[2], c[0],c[1],c[2]);
+    B.nor.push(na[0],na[1],na[2], nb[0],nb[1],nb[2], nc[0],nc[1],nc[2]);
+    B.uv.push(ua[0],ua[1], ub[0],ub[1], uc[0],uc[1]);
+  };
+  const quad = (g, p00, p10, p11, p01, n00, n10, n11, n01, u00, u10, u11, u01) => {
+    pushTri(g, p00, p10, p11, n00, n10, n11, u00, u10, u11);
+    pushTri(g, p00, p11, p01, n00, n11, n01, u00, u11, u01);
+  };
+  const domGroup = (n, fallback) => {
+    const ax = Math.abs(n[0]), ay = Math.abs(n[1]), az = Math.abs(n[2]);
+    if (ax >= ay && ax >= az) return n[0] >= 0 ? 0 : 1;
+    if (ay >= az) return n[1] >= 0 ? 2 : 3;
+    return n[2] >= 0 ? 4 : 5;
+  };
+  // 6 个主平面（保留 BoxGeometry 材质组顺序 + 贴图朝向）
+  const faceDefs = [
+    { g: 0, pos: (a, c) => [h, c, -a], n: [1, 0, 0], u: (a, c) => [((a + q) / (2 * q)) * reps[0][0], ((c + q) / (2 * q)) * reps[0][1]] },
+    { g: 1, pos: (a, c) => [-h, c, a], n: [-1, 0, 0], u: (a, c) => [((a + q) / (2 * q)) * reps[1][0], ((c + q) / (2 * q)) * reps[1][1]] },
+    { g: 2, pos: (a, c) => [a, h, -c], n: [0, 1, 0], u: (a, c) => [((a + q) / (2 * q)) * reps[2][0], ((c + q) / (2 * q)) * reps[2][1]] },
+    { g: 3, pos: (a, c) => [a, -h, c], n: [0, -1, 0], u: (a, c) => [((a + q) / (2 * q)) * reps[3][0], ((c + q) / (2 * q)) * reps[3][1]] },
+    { g: 4, pos: (a, c) => [a, c, h], n: [0, 0, 1], u: (a, c) => [((a + q) / (2 * q)) * reps[4][0], ((c + q) / (2 * q)) * reps[4][1]] },
+    { g: 5, pos: (a, c) => [-a, c, -h], n: [0, 0, -1], u: (a, c) => [((a + q) / (2 * q)) * reps[5][0], ((c + q) / (2 * q)) * reps[5][1]] }
+  ];
+  for (const f of faceDefs) {
+    const P = [], N = [], U = [];
+    for (let i = 0; i <= nF; i++) { P.push([]); N.push([]); U.push([]); for (let j = 0; j <= nF; j++) { const a = -q + 2 * q * i / nF, c = -q + 2 * q * j / nF; P[i].push(f.pos(a, c)); N[i].push(f.n); U[i].push(f.u(a, c)); } }
+    for (let i = 0; i < nF; i++) for (let j = 0; j < nF; j++) quad(f.g, P[i][j], P[i+1][j], P[i+1][j+1], P[i][j+1], N[i][j], N[i+1][j], N[i+1][j+1], N[i][j+1], U[i][j], U[i+1][j], U[i+1][j+1], U[i][j+1]);
+  }
+  // 12 条棱倒角（四分之一圆弧，法线径向平滑）
+  const repAlongX = rw, repAlongY = rh, repAlongZ = rd;
+  for (const s1 of [-1, 1]) for (const s2 of [-1, 1]) {
+    // 沿 X 的棱：y=s1, z=s2
+    {
+      const P = [], N = [], U = [];
+      for (let i = 0; i <= nL; i++) { P.push([]); N.push([]); U.push([]); const t = -q + 2 * q * i / nL;
+        for (let j = 0; j <= nB; j++) { const th = (Math.PI / 2) * j / nB, cs = Math.cos(th), sn = Math.sin(th);
+          P[i].push([t, s1 * (q + b * cs), s2 * (q + b * sn)]); N[i].push([0, s1 * cs, s2 * sn]); U[i].push([((t + q) / (2 * q)) * repAlongX, (j / nB) * rBevel]); } }
+      for (let i = 0; i < nL; i++) for (let j = 0; j < nB; j++) { const nm = [0, s1 * Math.cos((j + 0.5) * Math.PI / 2 / nB), s2 * Math.sin((j + 0.5) * Math.PI / 2 / nB)]; const g = domGroup(nm, s1 > 0 ? 2 : 3); quad(g, P[i][j], P[i+1][j], P[i+1][j+1], P[i][j+1], N[i][j], N[i+1][j], N[i+1][j+1], N[i][j+1], U[i][j], U[i+1][j], U[i+1][j+1], U[i][j+1]); }
+    }
+    // 沿 Y 的棱：x=s1, z=s2
+    {
+      const P = [], N = [], U = [];
+      for (let i = 0; i <= nL; i++) { P.push([]); N.push([]); U.push([]); const t = -q + 2 * q * i / nL;
+        for (let j = 0; j <= nB; j++) { const th = (Math.PI / 2) * j / nB, cs = Math.cos(th), sn = Math.sin(th);
+          P[i].push([s1 * (q + b * cs), t, s2 * (q + b * sn)]); N[i].push([s1 * cs, 0, s2 * sn]); U[i].push([((t + q) / (2 * q)) * repAlongY, (j / nB) * rBevel]); } }
+      for (let i = 0; i < nL; i++) for (let j = 0; j < nB; j++) { const nm = [s1 * Math.cos((j + 0.5) * Math.PI / 2 / nB), 0, s2 * Math.sin((j + 0.5) * Math.PI / 2 / nB)]; const g = domGroup(nm, s1 > 0 ? 0 : 1); quad(g, P[i][j], P[i+1][j], P[i+1][j+1], P[i][j+1], N[i][j], N[i+1][j], N[i+1][j+1], N[i][j+1], U[i][j], U[i+1][j], U[i+1][j+1], U[i][j+1]); }
+    }
+    // 沿 Z 的棱：x=s1, y=s2
+    {
+      const P = [], N = [], U = [];
+      for (let i = 0; i <= nL; i++) { P.push([]); N.push([]); U.push([]); const t = -q + 2 * q * i / nL;
+        for (let j = 0; j <= nB; j++) { const th = (Math.PI / 2) * j / nB, cs = Math.cos(th), sn = Math.sin(th);
+          P[i].push([s1 * (q + b * cs), s2 * (q + b * sn), t]); N[i].push([s1 * cs, s2 * sn, 0]); U[i].push([((t + q) / (2 * q)) * repAlongZ, (j / nB) * rBevel]); } }
+      for (let i = 0; i < nL; i++) for (let j = 0; j < nB; j++) { const nm = [s1 * Math.cos((j + 0.5) * Math.PI / 2 / nB), s2 * Math.sin((j + 0.5) * Math.PI / 2 / nB), 0]; const g = domGroup(nm, s1 > 0 ? 0 : 1); quad(g, P[i][j], P[i+1][j], P[i+1][j+1], P[i][j+1], N[i][j], N[i+1][j], N[i+1][j+1], N[i][j+1], U[i][j], U[i+1][j], U[i+1][j+1], U[i][j+1]); }
+    }
+  }
+  // 8 个角球面切角
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+    const cx = sx * q, cy = sy * q, cz = sz * q;
+    const P = [], N = [], U = [];
+    for (let i = 0; i <= nC; i++) { P.push([]); N.push([]); U.push([]); const uAng = (Math.PI / 2) * i / nC;
+      for (let j = 0; j <= nC; j++) { const vAng = (Math.PI / 2) * j / nC;
+        const dx = sx * Math.cos(uAng), dy = sy * Math.sin(uAng) * Math.cos(vAng), dz = sz * Math.sin(uAng) * Math.sin(vAng);
+        P[i].push([cx + b * dx, cy + b * dy, cz + b * dz]); N[i].push([dx, dy, dz]); U[i].push([(j / nC) * rBevel, (i / nC) * rBevel]); } }
+    for (let i = 0; i < nC; i++) for (let j = 0; j < nC; j++) {
+      const um = (Math.PI / 2) * (i + 0.5) / nC, vm = (Math.PI / 2) * (j + 0.5) / nC;
+      const nm = [sx * Math.cos(um), sy * Math.sin(um) * Math.cos(vm), sz * Math.sin(um) * Math.sin(vm)];
+      const g = domGroup(nm, 4);
+      quad(g, P[i][j], P[i+1][j], P[i+1][j+1], P[i][j+1], N[i][j], N[i+1][j], N[i+1][j+1], N[i][j+1], U[i][j], U[i+1][j], U[i+1][j+1], U[i][j+1]);
+    }
+  }
+  // 合并 6 个材质组
+  const pos = [], nor = [], uv = [], groups = [];
+  for (let k = 0; k < 6; k++) {
+    const B = buckets[k]; const start = pos.length / 3;
+    for (let i = 0; i < B.pos.length; i++) pos.push(B.pos[i]);
+    for (let i = 0; i < B.nor.length; i++) nor.push(B.nor[i]);
+    for (let i = 0; i < B.uv.length; i++) uv.push(B.uv[i]);
+    const count = pos.length / 3 - start;
+    if (count > 0) groups.push({ start, count, mat: k });
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
+  for (const gr of groups) geo.addGroup(gr.start, gr.count, gr.mat);
+  geo.computeBoundingSphere(); geo.computeBoundingBox();
+  geo.__shared = true;
+  geo.userData = { chamferHi: true, tris: pos.length / 9, bevel: b, seg: [nF, nL, nB, nC] };
+  return geo;
+}
+function _chamferMakeCyl(seg, b, capSeg, uvRep) {
+  seg = seg || 18; b = b == null ? 0.13 : b; capSeg = capSeg || 3; uvRep = uvRep || 1;
+  const r = 0.5, h = 0.5, pts = [];
+  pts.push(new THREE.Vector2(0, -h));
+  pts.push(new THREE.Vector2(r - b, -h));
+  for (let i = 1; i <= capSeg; i++) { const a = -Math.PI / 2 + (Math.PI / 2) * i / capSeg; pts.push(new THREE.Vector2((r - b) + b * Math.cos(a), (-h + b) + b * Math.sin(a))); }
+  for (let i = 0; i <= 1; i++) pts.push(new THREE.Vector2(r, -h + b + i * (1 - 2 * b)));
+  for (let i = 1; i <= capSeg; i++) { const a = (Math.PI / 2) * i / capSeg; pts.push(new THREE.Vector2((r - b) + b * Math.cos(a), (h - b) + b * Math.sin(a))); }
+  pts.push(new THREE.Vector2(0, h));
+  const geo = new THREE.LatheGeometry(pts, seg);
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2 * uvRep, uv.getY(i) * 2 * uvRep);
+  uv.needsUpdate = true;
+  geo.computeVertexNormals(); geo.computeBoundingSphere(); geo.computeBoundingBox();
+  geo.__shared = true; geo.userData = { chamferHi: true, seg, bevel: b, cyl: true };
+  return geo;
+}
+const CH_BOX_REPS = [[1,1],[1,1],[1,1],[1,1],[1,1],[1,1]];
+const CH_BOX = _chamferMakeBox(CH_BOX_REPS);
+const CH_CYL = _chamferMakeCyl(18, 0.13, 3, 1);
+const CH_CYL_PIX = _chamferMakeCyl(18, 0.13, 3, 1);
+const _CH_SPH = new THREE.SphereGeometry(0.5, 16, 12); _CH_SPH.__shared = true; _CH_SPH.userData = { chamferHi: true, hiSphere: true };
+const _CH_GEO_CACHE = new Map();
+function chamferBoxGeo(repsKey) {
+  const k = repsKey.join(';');
+  let g = _CH_GEO_CACHE.get(k);
+  if (!g) { g = _chamferMakeBox(repsKey); _CH_GEO_CACHE.set(k, g); }
+  return g;
+}
+function chamferBoxGeoFor(w, h, d, repFn) {
+  const rep = repFn || (n => Math.max(1, Math.min(10, Math.round(n / 0.19))));
+  const reps = [[rep(d), rep(h)], [rep(d), rep(h)], [rep(w), rep(d)], [rep(w), rep(d)], [rep(w), rep(h)], [rep(w), rep(h)]];
+  return chamferBoxGeo(reps);
+}
 const MATC = {};
 function mat(color, opt) {
   const key = color + (opt && (opt.emissive || opt.transparent) ? 'e' + (opt.emissive || 0) + 't' + (opt.transparent ? opt.opacity : 0) : '');
@@ -23,7 +172,7 @@ function mat(color, opt) {
   return MATC[key];
 }
 G.mat = mat;
-G.ART_STYLE = { characters: 'ysm', scenes: 'polygon', lighting: 'lightweight-pbr', guns: 'tacz', version: 'v96' };   // 第 115/116 批美术风格标记
+G.ART_STYLE = { characters: 'ysm', scenes: 'polygon', lighting: 'lightweight-pbr', guns: 'tacz', version: 'v96', geometry: 'ravenfield-chamfer-hi', chamferHi: true };   // 第 161 批：三类模型统一 Ravenfield 式切角高模   // 第 115/116 批美术风格标记
 
 /* ============================================================
  * 第 13 批：像素方块风材质系统（参考《像素射击》《迷你世界》）
@@ -609,7 +758,29 @@ function pixelSphere(color, style) {
   const set = pixelSet(color, style);
   return new THREE.Mesh(pixelShared().sph[0], set.mats[0]);
 }
-G.pixelSet = pixelSet; G.pixelBox = pixelBox; G.PIX_Q = PIX_Q;
+/* 第 161 批：载具专用切角高模像素件 —— 单位几何 + 原像素平铺密度，保留 vehicle 贴图 */
+const _CH_PIX_CACHE = {};
+function pixelGeoHi(w, h, d) {
+  const k = 'ch|' + w.toFixed(2) + '|' + h.toFixed(2) + '|' + d.toFixed(2);
+  if (_CH_PIX_CACHE[k]) return _CH_PIX_CACHE[k];
+  const g = chamferBoxGeoFor(w, h, d, n => Math.max(1, Math.min(14, Math.round(n / PIX_TILE))));
+  g.__shared = true; _CH_PIX_CACHE[k] = g; return g;
+}
+function pixelBoxHi(w, h, d, color, kind, style) {
+  const q = pixelQuad(kind), set = pixelSet(color, style);
+  return new THREE.Mesh(pixelGeoHi(w, h, d), set.mats[q]);
+}
+function pixelCylHi(color, kind, style) {
+  const q = pixelQuad(kind), set = pixelSet(color, style);
+  return new THREE.Mesh(CH_CYL_PIX, set.mats[q]);
+}
+function pixelSphereHi(color, style) {
+  const set = pixelSet(color, style);
+  if (!G._chSphPix) { const g = new THREE.SphereGeometry(0.5, 16, 12); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2, uv.getY(i)); g.__shared = true; g.userData = { chamferHi: true, hiSphere: true }; G._chSphPix = g; }
+  return new THREE.Mesh(G._chSphPix, set.mats[0]);
+}
+G.pixelSet = pixelSet; G.pixelBox = pixelBox; G.pixelBoxHi = pixelBoxHi; G.pixelCylHi = pixelCylHi; G.pixelSphereHi = pixelSphereHi; G.PIX_Q = PIX_Q;
+G.CH_BOX = CH_BOX; G.CH_CYL = CH_CYL; G.CH_SPH = _CH_SPH; G.chamferBoxGeoFor = chamferBoxGeoFor; G.CHAMFER = { box: CH_BOX, cyl: CH_CYL, tris: CH_BOX.userData.tris, bevel: CH_BOX.userData.bevel, seg: CH_BOX.userData.seg };
 
 /* 第 13 批：主题布置完成后，把布局函数里直接用 mat() 创建的不透明装饰方块 / 圆柱 / 圆锥统一换成像素贴图版本
  * （霓虹灯、熔岩、信标等自发光件与透明件保留原材质；保证整张地图的像素方块画风统一） */
@@ -680,7 +851,8 @@ function mergeStaticMeshes(root, opt) {
       key += '|' + Math.floor(we[12] / opt.chunk) + '|' + Math.floor(we[14] / opt.chunk);
     }
     let b = buckets.get(key);
-    if (!b) { b = { mat, pos: [], nor: [], uv: [], n: 0 }; buckets.set(key, b); }
+    if (!b) { b = { mat, pos: [], nor: [], uv: [], n: 0, chamfer: false }; buckets.set(key, b); }
+    if (geo.userData && geo.userData.chamferHi) b.chamfer = true;
     const pA = geo.attributes.position, nA = geo.attributes.normal, uA = geo.attributes.uv;
     const idx = geo.index ? geo.index.array : null;
     const triN = Math.floor((idx ? idx.length : pA.count) / 3);
@@ -711,7 +883,7 @@ function mergeStaticMeshes(root, opt) {
     m.matrixAutoUpdate = false;
     m.frustumCulled = true;
     m.name = 'mg_' + b.n;
-    g2.userData.mergedStatic = true;   // 第 49 批：标记为合批新建几何体（大厅换人时可直接 dispose，不影响共享缓存几何体）
+    g2.userData.mergedStatic = true; g2.userData.chamferHi = !!b.chamfer;   // 第 49 批：标记为合批新建几何体（大厅换人时可直接 dispose，不影响共享缓存几何体）
     root.add(m);
   }
   for (const o of taken) { const par = o.parent; if (par) par.remove(o); }
@@ -3990,7 +4162,7 @@ function buildOperatorRig(of, gender, gear) {
   const mUni = rigMat(of.uni), mVest = rigMat(of.vest), mHelm = rigMat(of.helm), mBoot = rigMat(mixColor(of.helm, 0x000000, 0.36)), mDark = rigMat(0x1a2026);
   const hairC = of.hair != null ? of.hair : of.helm;
   const mHair = rigMat(hairC);
-  const box = (parent, w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(UNIT_BOX, mat); m.scale.set(w, h, d); m.position.set(x || 0, y || 0, z || 0); parent.add(m); return m; };
+  const box = (parent, w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(CH_BOX, mat); m.scale.set(w, h, d); m.position.set(x || 0, y || 0, z || 0); parent.add(m); return m; };
   // 躯干 + 战术背心 + 骨盆（第 87 批：角色正面为 -Z，背心前板与背包按真实前后方向摆放；整体下移避免挡脸）
   box(root, 0.5 * s, 0.5, 0.3, mUni, 0, 1.3, 0);
   box(root, 0.54 * s, 0.38, 0.35, mVest, 0, 1.32, 0);
@@ -4046,7 +4218,7 @@ function buildOperatorRig(of, gender, gear) {
   box(gun, 0.072, 0.2, 0.24, gm2, 0, -0.12, 0.05);
   root.add(gun);
   root.userData.shoes = of.anime ? animeShoePick(of, (gear && gear.seed) || 0) : null;
-  root.userData.style = 'ysm';
+  root.userData.style = 'ysm'; root.userData.visualStyle = 'ravenfield-chamfer'; root.userData.chamferHi = true;
   return { root, parts: { legs, arms, gun, head: null, gunHand: null }, gun };
 }
 
@@ -4073,7 +4245,7 @@ function buildOperator(opt) {
   const parts = { legs: [], arms: [], head: null, gunHand: null };
   const _shoePick = anime ? animeShoePick(of, opt.seed != null ? opt.seed : 0) : null;
   const box = (parent, w, h, d, mat, x, y, z, rx, ry, rz) => {
-    const m = new THREE.Mesh(UNIT_BOX, mat); m.scale.set(w, h, d); m.position.set(x || 0, y || 0, z || 0); if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz; parent.add(m); return m;
+    const m = new THREE.Mesh(CH_BOX, mat); m.scale.set(w, h, d); m.position.set(x || 0, y || 0, z || 0); if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz; parent.add(m); return m;
   };
 
   // 骨盆 + 战术腰带（银扣 / 腿挂枪套 / 弹匣袋）
@@ -4187,7 +4359,7 @@ function buildOperator(opt) {
   headG.position.y = 1.7;
   headG.rotation.y = Math.PI;   // 第 14 批修正：枪口 / 前进方向为 -Z，头部细节建在 +Z，整体旋转 180° 让正脸、刘海、护目镜朝前
   const faceMats = anime ? [skinM, skinM, hairM, skinM, faceM, hairM] : null;
-  const head = new THREE.Mesh(UNIT_BOX, anime ? faceMats : skinM);
+  const head = new THREE.Mesh(CH_BOX, anime ? faceMats : skinM);
   head.scale.set(0.3, 0.3, 0.29); headG.add(head);
   if (anime) {
     box(headG, 0.33, 0.12, 0.33, hairM, 0, 0.14, 0);                   // 头顶（第 106 批：略缩，避免与 bob/ahoge/wolf 发型外罩共面）
@@ -4330,7 +4502,7 @@ function buildOperator(opt) {
       box(headG, 0.28, 0.23, 0.1, accM, 0, -0.03, 0.13);
       box(headG, 0.22, 0.075, 0.05, visorM, 0, 0.045, 0.17);
       const gmM = opMat('uni', 0x8a949c, of.accent, 29);
-      for (const sx of [-1, 1]) { const fl = new THREE.Mesh(UNIT_CYL, gmM); fl.rotation.x = Math.PI / 2; fl.scale.set(0.11, 0.085, 0.11); fl.position.set(sx * 0.125, -0.095, 0.17); headG.add(fl); }
+      for (const sx of [-1, 1]) { const fl = new THREE.Mesh(CH_CYL, gmM); fl.rotation.x = Math.PI / 2; fl.scale.set(0.11, 0.085, 0.11); fl.position.set(sx * 0.125, -0.095, 0.17); headG.add(fl); }
       box(headG, 0.07, 0.07, 0.07, gmM, 0, -0.105, 0.19);
     } else if (hat === 'visor') {
       box(headG, 0.34, 0.12, 0.34, hairM, 0, 0.1, 0);
@@ -4394,7 +4566,7 @@ function buildOperator(opt) {
   const _fwd = new THREE.Vector3(0, 0, 1), _dv = new THREE.Vector3();
   const seg = (grp, ax, ay, az, bx, by, bz, tx, ty, material) => {
     const dx = bx - ax, dy = by - ay, dz = bz - az, len = Math.hypot(dx, dy, dz);
-    const m = new THREE.Mesh(UNIT_BOX, material);
+    const m = new THREE.Mesh(CH_BOX, material);
     m.scale.set(tx, ty, len); m.position.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
     m.quaternion.setFromUnitVectors(_fwd, _dv.set(dx / len, dy / len, dz / len));
     grp.add(m); return m;
@@ -4407,14 +4579,14 @@ function buildOperator(opt) {
       seg(sh, 0, 0, 0, 0.02, -0.24, -0.04, 0.17, 0.18, uniM);
       box(sh, 0.175, 0.075, 0.185, accM, 0.02, -0.17, -0.03);   // 臂环
       seg(sh, 0.02, -0.24, -0.04, -0.13, -0.36, -0.26, 0.155, 0.165, gloveM);
-      const glove = new THREE.Mesh(UNIT_BOX, gloveM);
+      const glove = new THREE.Mesh(CH_BOX, gloveM);
       glove.scale.set(0.15, 0.14, 0.18); glove.position.set(-0.13, -0.36, -0.26); sh.add(glove);
       parts.gunHand = glove;
     } else {
       seg(sh, 0, 0, 0, 0.14, -0.24, -0.12, 0.17, 0.18, uniM);
       box(sh, 0.175, 0.075, 0.185, accM, 0.08, -0.14, -0.07);
       seg(sh, 0.14, -0.24, -0.12, 0.36, -0.28, -0.46, 0.155, 0.165, gloveM);
-      const glove = new THREE.Mesh(UNIT_BOX, gloveM);
+      const glove = new THREE.Mesh(CH_BOX, gloveM);
       glove.scale.set(0.15, 0.13, 0.2); glove.position.set(0.36, -0.28, -0.46); sh.add(glove);
     }
     group.add(sh); parts.arms.push(sh);
@@ -4464,7 +4636,7 @@ function buildOperator(opt) {
 
   group.userData.parts = parts;
   group.userData.gender = gender;
-  group.userData.outfit = of.name; group.userData.anime = anime; group.userData.style = 'ysm'; group.userData.poly = true;
+  group.userData.outfit = of.name; group.userData.anime = anime; group.userData.style = 'ysm'; group.userData.poly = true; group.userData.visualStyle = 'ravenfield-chamfer'; group.userData.chamferHi = true;
   group.userData.gear = { vest: vestStyle, pack: packStyle };   // 第 82 批：战斗背心 / 战术背包款式（0-2 / 0-3）
   group.userData.shoes = _shoePick ? { idx: _shoePick.idx, style: _shoePick.style, name: _shoePick.name, count: 2 } : null;   // 第 104 批：二次元专属鞋
   if (anime && faceMats && closedFaceM) {
@@ -4695,11 +4867,9 @@ G.tickDynSkins = function (t) {
 function skinGeo(w, h, d) {
   const k = w.toFixed(2) + '|' + h.toFixed(2) + '|' + d.toFixed(2);
   if (SGEO_CACHE[k]) return SGEO_CACHE[k];
-  const g = UNIT_BOX.clone(), uv = g.attributes.uv;
-  const rep = n => Math.max(1, Math.min(10, Math.round(n / 0.19)));
-  const reps = [[rep(d), rep(h)], [rep(d), rep(h)], [rep(w), rep(d)], [rep(w), rep(d)], [rep(w), rep(h)], [rep(w), rep(h)]];
-  for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) { const idx = f * 4 + i; uv.setXY(idx, uv.getX(idx) * reps[f][0], uv.getY(idx) * reps[f][1]); }
-  uv.needsUpdate = true; SGEO_CACHE[k] = g; return g;
+  // 第 161 批：枪械全部改用切角高模方块（同一 UV 平铺重复率共享几何，控制内存）
+  const g = chamferBoxGeoFor(w, h, d, n => Math.max(1, Math.min(10, Math.round(n / 0.19))));
+  g.__shared = true; SGEO_CACHE[k] = g; return g;
 }
 function resolveGunSkin(arg, w) {
   if (arg && typeof arg === 'object' && arg.pat) return arg;
@@ -4879,7 +5049,7 @@ function buildGun(wid, skinArg, opticId, attsArg) {
     }
     g.userData.muzzle = new THREE.Object3D(); g.userData.muzzle.position.set(0, 0, -mLen); g.add(g.userData.muzzle);
     g.userData.sight = new THREE.Vector3(0, 0, mReach);
-    g.userData.len = mLen; g.userData.skin = skin.id; g.userData.optic = 'iron'; g.userData.mag = null;
+    g.userData.len = mLen; g.userData.skin = skin.id; g.userData.optic = 'iron'; g.userData.mag = null; g.userData.visualStyle = 'ravenfield-chamfer'; g.userData.chamferHi = true;
     applyWeaponVariant(g, w, add, { bodyM, secM, metal, accM }, { melee: true, len: mLen, reach: mReach });
     mergeGunParts(g);   // 第 19 批：枪身刚性部件按材质合批
     return g;
@@ -5148,13 +5318,13 @@ function buildGun(wid, skinArg, opticId, attsArg) {
     // 前镜片内十字分划（实心细线 + 中心点），ADS 高倍视野由 HUD 镜内分划接管
     const retM = new THREE.MeshBasicMaterial({ color: dotHex });
     const zRet = rz - L * 0.5 + 0.012;
-    const rh = new THREE.Mesh(UNIT_BOX, retM); rh.scale.set(rO * 1.25, 0.0024, 0.0024); rh.position.set(0, ry, zRet); g.add(rh);
-    const rv2 = new THREE.Mesh(UNIT_BOX, retM); rv2.scale.set(0.0024, rO * 1.1, 0.0024); rv2.position.set(0, ry + rO * 0.08, zRet); g.add(rv2);
+    const rh = new THREE.Mesh(CH_BOX, retM); rh.scale.set(rO * 1.25, 0.0024, 0.0024); rh.position.set(0, ry, zRet); g.add(rh);
+    const rv2 = new THREE.Mesh(CH_BOX, retM); rv2.scale.set(0.0024, rO * 1.1, 0.0024); rv2.position.set(0, ry + rO * 0.08, zRet); g.add(rv2);
     const rdot = new THREE.Mesh(UNIT_SPH, retM); rdot.scale.setScalar(spec.dotSize || 0.004); rdot.position.set(0, ry, zRet); g.add(rdot);
     // 战术配件：ACOG 顶部光纤管
     if (spec.fiber) {
       add(g, bodyM, 0.020, 0.018, L * 0.9, 0, ry + r + 0.026, rz);
-      const fb = new THREE.Mesh(UNIT_BOX, new THREE.MeshBasicMaterial({ color: 0xffb03c })); fb.scale.set(0.008, 0.008, L * 0.55); fb.position.set(0, ry + r + 0.034, rz - L * 0.1); g.add(fb);
+      const fb = new THREE.Mesh(CH_BOX, new THREE.MeshBasicMaterial({ color: 0xffb03c })); fb.scale.set(0.008, 0.008, L * 0.55); fb.position.set(0, ry + r + 0.034, rz - L * 0.1); g.add(fb);
     }
     g.userData.sight = new THREE.Vector3(0, ry, zObjEnd - 0.016);
     g.userData.scope = { kind: 'tube', main: true, objective: true, ocular: true, rings: 2, turrets: 3, len: L, rO, rE };
@@ -5173,15 +5343,15 @@ function buildGun(wid, skinArg, opticId, attsArg) {
     const hz = -len * 0.32, hy = topY + 0.065;
     const hw = opId === 'reflex' ? 0.054 : opId === 'rv' ? 0.048 : opId === 'o59_wide' ? 0.052 : opId === 'o59_quad' ? 0.046 : opId === 'o59_dotx' ? 0.043 : 0.038;
     const hh = opId === 'reflex' ? 0.046 : opId === 'rv' ? 0.042 : opId === 'o59_wide' ? 0.044 : opId === 'o59_quad' ? 0.040 : 0.034;
-    const base = new THREE.Mesh(UNIT_BOX, bodyM); base.scale.set(hw * 1.5, 0.032, 0.12); base.position.set(0, topY + 0.012, hz); g.add(base);
-    for (const sx of [-1, 1]) { const post = new THREE.Mesh(UNIT_BOX, metal); post.scale.set(0.012, hh * 2, 0.045); post.position.set(sx * hw, hy, hz); g.add(post); }
-    for (const sy of [-1, 1]) { const bar = new THREE.Mesh(UNIT_BOX, metal); bar.scale.set(hw * 2 + 0.014, 0.012, 0.045); bar.position.set(0, hy + sy * hh, hz); g.add(bar); }
-    const pane = new THREE.Mesh(UNIT_BOX, glassM); pane.scale.set(hw * 1.72, hh * 1.72, 0.006); pane.position.set(0, hy, hz - 0.024); g.add(pane);
+    const base = new THREE.Mesh(CH_BOX, bodyM); base.scale.set(hw * 1.5, 0.032, 0.12); base.position.set(0, topY + 0.012, hz); g.add(base);
+    for (const sx of [-1, 1]) { const post = new THREE.Mesh(CH_BOX, metal); post.scale.set(0.012, hh * 2, 0.045); post.position.set(sx * hw, hy, hz); g.add(post); }
+    for (const sy of [-1, 1]) { const bar = new THREE.Mesh(CH_BOX, metal); bar.scale.set(hw * 2 + 0.014, 0.012, 0.045); bar.position.set(0, hy + sy * hh, hz); g.add(bar); }
+    const pane = new THREE.Mesh(CH_BOX, glassM); pane.scale.set(hw * 1.72, hh * 1.72, 0.006); pane.position.set(0, hy, hz - 0.024); g.add(pane);
     // 第 12 批：红点缩小到 ~4–5px（原 0.015~0.018 太大挡人），并记录准点位置供开镜对齐
     const dot = new THREE.Mesh(UNIT_SPH, dotM(parseInt((_o.dot || '#ff3a3a').slice(1), 16))); dot.scale.setScalar(opId === 'reflex' ? 0.0044 : 0.0048); dot.position.set(0, hy, hz - 0.032); g.add(dot);
     g.userData.sight = new THREE.Vector3(0, hy, hz - 0.032);
-    if (opId === 'rv') { const hood = new THREE.Mesh(UNIT_BOX, accM); hood.scale.set(hw * 2.3, 0.016, 0.09); hood.position.set(0, hy + hh + 0.016, hz + 0.01); g.add(hood); }
-    if (opId === 'reflex') { for (const sx of [-1, 1]) { const fin = new THREE.Mesh(UNIT_BOX, accM); fin.scale.set(0.014, 0.05, 0.06); fin.position.set(sx * (hw + 0.01), hy + 0.012, hz); g.add(fin); } }
+    if (opId === 'rv') { const hood = new THREE.Mesh(CH_BOX, accM); hood.scale.set(hw * 2.3, 0.016, 0.09); hood.position.set(0, hy + hh + 0.016, hz + 0.01); g.add(hood); }
+    if (opId === 'reflex') { for (const sx of [-1, 1]) { const fin = new THREE.Mesh(CH_BOX, accM); fin.scale.set(0.014, 0.05, 0.06); fin.position.set(sx * (hw + 0.01), hy + 0.012, hz); g.add(fin); } }
   } else if (_newScope) {
     // 第 9 批：2x / 3x / 5x / 6x / 棱镜 / 热成像 —— 环形细镜框 + 透明镜片 + 外圈分划（中心完全透空，不挡十字准星）
     const _o = OPTICS[opId] || {};
@@ -5191,50 +5361,50 @@ function buildGun(wid, skinArg, opticId, attsArg) {
     const tube = new THREE.Mesh(new THREE.TorusGeometry(rr + 0.01, 0.016, 6, 20), metal); tube.position.set(0, ry, rz); g.add(tube);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(rr + 0.024, 0.008, 5, 20), accM); rim.position.set(0, ry, rz + 0.004); g.add(rim);
     const lens = new THREE.Mesh(_scopeCircleGeo(rr * 0.92, 20), glassM); lens.position.set(0, ry, rz - 0.018); g.add(lens);
-    const mount = new THREE.Mesh(UNIT_BOX, bodyM); mount.scale.set(0.07, 0.045, 0.14); mount.position.set(0, topY + 0.01, rz); g.add(mount);
-    for (const dz of [-0.065, 0.055]) { const foot = new THREE.Mesh(UNIT_BOX, metal); foot.scale.set(0.045, 0.05, 0.032); foot.position.set(0, topY + 0.02, rz + dz); g.add(foot); }
+    const mount = new THREE.Mesh(CH_BOX, bodyM); mount.scale.set(0.07, 0.045, 0.14); mount.position.set(0, topY + 0.01, rz); g.add(mount);
+    for (const dz of [-0.065, 0.055]) { const foot = new THREE.Mesh(CH_BOX, metal); foot.scale.set(0.045, 0.05, 0.032); foot.position.set(0, topY + 0.02, rz + dz); g.add(foot); }
     // 外圈分划：只在靠近镜框处画短线，中心留空
     const retM = new THREE.MeshBasicMaterial({ color: dotHex });
-    for (const sx of [-1, 1]) { const h = new THREE.Mesh(UNIT_BOX, retM); h.scale.set(rr * 0.36, 0.006, 0.006); h.position.set(sx * rr * 0.62, ry, rz - 0.024); g.add(h); }
-    for (const sy of [-1, 1]) { const v = new THREE.Mesh(UNIT_BOX, retM); v.scale.set(0.006, rr * 0.36, 0.006); v.position.set(0, ry + sy * rr * 0.62, rz - 0.024); g.add(v); }
+    for (const sx of [-1, 1]) { const h = new THREE.Mesh(CH_BOX, retM); h.scale.set(rr * 0.36, 0.006, 0.006); h.position.set(sx * rr * 0.62, ry, rz - 0.024); g.add(h); }
+    for (const sy of [-1, 1]) { const v = new THREE.Mesh(CH_BOX, retM); v.scale.set(0.006, rr * 0.36, 0.006); v.position.set(0, ry + sy * rr * 0.62, rz - 0.024); g.add(v); }
     const dot = new THREE.Mesh(UNIT_SPH, retM); dot.scale.setScalar(opId === '6x' ? 0.0036 : 0.0042); dot.position.set(0, ry, rz - 0.028); g.add(dot);
     g.userData.sight = new THREE.Vector3(0, ry, rz - 0.028);
     if (opId === 'prism') { const tri = new THREE.Mesh(new THREE.TorusGeometry(rr * 0.52, 0.005, 4, 3), retM); tri.position.set(0, ry, rz - 0.021); g.add(tri); }
-    if (opId === 'thermal') { const l1 = new THREE.Mesh(UNIT_BOX, retM); l1.scale.set(rr * 1.1, 0.004, 0.004); l1.position.set(0, ry - rr * 0.72, rz - 0.021); g.add(l1); const l2 = l1.clone(); l2.position.y = ry + rr * 0.72; g.add(l2); }
-    const lensCap = new THREE.Mesh(UNIT_CYL, bodyM); lensCap.rotation.x = Math.PI / 2; lensCap.scale.set(rr * 0.72, 0.055, rr * 1.1); lensCap.position.set(0, topY + 0.015, rz + 0.04); g.add(lensCap);
+    if (opId === 'thermal') { const l1 = new THREE.Mesh(CH_BOX, retM); l1.scale.set(rr * 1.1, 0.004, 0.004); l1.position.set(0, ry - rr * 0.72, rz - 0.021); g.add(l1); const l2 = l1.clone(); l2.position.y = ry + rr * 0.72; g.add(l2); }
+    const lensCap = new THREE.Mesh(CH_CYL, bodyM); lensCap.rotation.x = Math.PI / 2; lensCap.scale.set(rr * 0.72, 0.055, rr * 1.1); lensCap.position.set(0, topY + 0.015, rz + 0.04); g.add(lensCap);
   } else if (opId === 'holo') {
     // 第 7 批：全息瞄具改为「镂空窗口」——四根细边框 + 淡玻璃 + 中心红点，中心完全透空不再挡准星
     const glassM = new THREE.MeshLambertMaterial({ color: 0x7fe6ff, emissive: 0x3ad7ff, emissiveIntensity: 0.25, transparent: true, opacity: 0.14, depthWrite: false });
     const hz = -len * 0.32, hy = topY + 0.065;
-    const base = new THREE.Mesh(UNIT_BOX, bodyM); base.scale.set(0.07, 0.035, 0.12); base.position.set(0, topY + 0.012, hz); g.add(base);
-    for (const sx of [-1, 1]) { const post = new THREE.Mesh(UNIT_BOX, metal); post.scale.set(0.013, 0.092, 0.04); post.position.set(sx * 0.046, hy, hz); g.add(post); }
-    for (const sy of [-1, 1]) { const bar = new THREE.Mesh(UNIT_BOX, metal); bar.scale.set(0.105, 0.012, 0.04); bar.position.set(0, hy + sy * 0.046, hz); g.add(bar); }
-    const pane = new THREE.Mesh(UNIT_BOX, glassM); pane.scale.set(0.078, 0.08, 0.006); pane.position.set(0, hy, hz - 0.022); g.add(pane);
+    const base = new THREE.Mesh(CH_BOX, bodyM); base.scale.set(0.07, 0.035, 0.12); base.position.set(0, topY + 0.012, hz); g.add(base);
+    for (const sx of [-1, 1]) { const post = new THREE.Mesh(CH_BOX, metal); post.scale.set(0.013, 0.092, 0.04); post.position.set(sx * 0.046, hy, hz); g.add(post); }
+    for (const sy of [-1, 1]) { const bar = new THREE.Mesh(CH_BOX, metal); bar.scale.set(0.105, 0.012, 0.04); bar.position.set(0, hy + sy * 0.046, hz); g.add(bar); }
+    const pane = new THREE.Mesh(CH_BOX, glassM); pane.scale.set(0.078, 0.08, 0.006); pane.position.set(0, hy, hz - 0.022); g.add(pane);
     const dot = new THREE.Mesh(UNIT_SPH, dotM(0xff4a4a)); dot.scale.setScalar(0.0048); dot.position.set(0, hy, hz - 0.03); g.add(dot);
     g.userData.sight = new THREE.Vector3(0, hy, hz - 0.03);
   } else if (opId === 'reddot') {
     // 第 7 批：红点镜改为镂空方框（原实心圆柱会挡住准星）
     const glassM = new THREE.MeshLambertMaterial({ color: 0x7fe6ff, emissive: 0x3ad7ff, emissiveIntensity: 0.25, transparent: true, opacity: 0.14, depthWrite: false });
     const rz = -len * 0.4, ry = topY + 0.06;
-    const base = new THREE.Mesh(UNIT_BOX, bodyM); base.scale.set(0.05, 0.03, 0.1); base.position.set(0, topY + 0.01, rz); g.add(base);
-    for (const sx of [-1, 1]) { const post = new THREE.Mesh(UNIT_BOX, metal); post.scale.set(0.012, 0.082, 0.07); post.position.set(sx * 0.039, ry, rz); g.add(post); }
-    for (const sy of [-1, 1]) { const bar = new THREE.Mesh(UNIT_BOX, metal); bar.scale.set(0.09, 0.012, 0.07); bar.position.set(0, ry + sy * 0.04, rz); g.add(bar); }
-    const pane = new THREE.Mesh(UNIT_CYL, glassM); pane.rotation.x = Math.PI / 2; pane.scale.set(0.072, 0.006, 0.072); pane.position.set(0, ry, rz - 0.036); g.add(pane);
+    const base = new THREE.Mesh(CH_BOX, bodyM); base.scale.set(0.05, 0.03, 0.1); base.position.set(0, topY + 0.01, rz); g.add(base);
+    for (const sx of [-1, 1]) { const post = new THREE.Mesh(CH_BOX, metal); post.scale.set(0.012, 0.082, 0.07); post.position.set(sx * 0.039, ry, rz); g.add(post); }
+    for (const sy of [-1, 1]) { const bar = new THREE.Mesh(CH_BOX, metal); bar.scale.set(0.09, 0.012, 0.07); bar.position.set(0, ry + sy * 0.04, rz); g.add(bar); }
+    const pane = new THREE.Mesh(CH_CYL, glassM); pane.rotation.x = Math.PI / 2; pane.scale.set(0.072, 0.006, 0.072); pane.position.set(0, ry, rz - 0.036); g.add(pane);
     const dot = new THREE.Mesh(UNIT_SPH, dotM(0xff3a3a)); dot.scale.setScalar(0.0046); dot.position.set(0, ry, rz - 0.042); g.add(dot);
     g.userData.sight = new THREE.Vector3(0, ry, rz - 0.042);
   } else if (w.cls !== '手枪' && w.cls !== '火箭筒') {
-    const sight = new THREE.Mesh(UNIT_BOX, accM);
+    const sight = new THREE.Mesh(CH_BOX, accM);
     sight.scale.set(0.02, 0.05, 0.02); sight.position.set(0, thick * 0.8, -len * 0.45); g.add(sight);
     // 第 12 批：机瞄准星加一颗小亮点，开镜时枪模按该准点精确对正屏幕中心
     const fd = new THREE.Mesh(UNIT_SPH, dotM(0xffe066)); fd.scale.setScalar(0.0046); fd.position.set(0, thick * 0.8 + 0.027, -len * 0.45 - 0.012); g.add(fd);
     g.userData.sight = new THREE.Vector3(0, thick * 0.8 + 0.027, -len * 0.45 - 0.012);
   } else if (w.cls === '火箭筒') {
-    const sight = new THREE.Mesh(UNIT_BOX, accM);
+    const sight = new THREE.Mesh(CH_BOX, accM);
     sight.scale.set(0.025, 0.06, 0.025); sight.position.set(0, topY + 0.06, -len * 0.25); g.add(sight);
     g.userData.sight = new THREE.Vector3(0, topY + 0.06, -len * 0.25);
   } else {
     // 手枪机瞄：准星柱 + 小亮点
-    const sight = new THREE.Mesh(UNIT_BOX, accM);
+    const sight = new THREE.Mesh(CH_BOX, accM);
     sight.scale.set(0.018, 0.036, 0.018); sight.position.set(0, thick * 0.82, -len * 0.42); g.add(sight);
     const fd = new THREE.Mesh(UNIT_SPH, dotM(0xffe066)); fd.scale.setScalar(0.0044); fd.position.set(0, thick * 0.82 + 0.019, -len * 0.42 - 0.01); g.add(fd);
     g.userData.sight = new THREE.Vector3(0, thick * 0.82 + 0.019, -len * 0.42 - 0.01);
@@ -5248,7 +5418,7 @@ function buildGun(wid, skinArg, opticId, attsArg) {
   g.userData.optic = opId;
   g.userData.mag = mag;
   g.userData.skin = skin.id;
-  g.userData.style = 'tacz';   // 第 116 批：TaCZ 风格现代战术枪械
+  g.userData.style = 'tacz'; g.userData.visualStyle = 'ravenfield-chamfer'; g.userData.chamferHi = true;   // 第 116 批：TaCZ 风格现代战术枪械
   // 第 116 批：TaCZ 风格现代战术细节层（顶部导轨齿 / 机匣销钉 / 拉机柄 / 快慢机 / 枪托缓冲垫 / 侧导轨战术盒）
   if (cls === '手枪') {
     for (let i = 0; i < 5; i++) add(g, accM, 0.006, 0.012, 0.012, 0, 0.042, -len * 0.36 + i * 0.026);   // 套筒防滑纹
@@ -5292,15 +5462,15 @@ function buildViewmodel(wid, skinColor, opticId, attsArg) {
   const _vmGloveM = G._vmGloveMat || (G._vmGloveMat = new THREE.MeshLambertMaterial({ color: 0x1c242b }));
   const _vmFlashGeo = G._vmFlashGeo || (G._vmFlashGeo = (() => { const fg = new THREE.PlaneGeometry(0.4, 0.4); fg.__shared = true; return fg; })());
   _vmSleeveM.__shared = true; _vmGloveM.__shared = true;
-  const sleeve = new THREE.Mesh(UNIT_BOX, _vmSleeveM);
+  const sleeve = new THREE.Mesh(CH_BOX, _vmSleeveM);
   sleeve.scale.set(0.075, 0.075, 0.34); sleeve.position.set(0.02, -0.075, 0.18); sleeve.rotation.x = 0.25; root.add(sleeve);
-  const glove = new THREE.Mesh(UNIT_BOX, _vmGloveM);
+  const glove = new THREE.Mesh(CH_BOX, _vmGloveM);
   glove.scale.set(0.085, 0.1, 0.12); glove.position.set(0.005, -0.07, 0.02); root.add(glove);
   // 第 55 批：保存右手袖口 / 手套基准，用于第一人称两套冲刺动作（单手举枪 / 双手拿枪）
   root.userData.handR = sleeve; root.userData.gloveR = glove;
   root.userData.handRY = sleeve.position.y; root.userData.handRZ = sleeve.position.z; root.userData.handRX = sleeve.rotation.x;
   root.userData.gloveRY = glove.position.y; root.userData.gloveRZ = glove.position.z;
-  const sleeve2 = new THREE.Mesh(UNIT_BOX, _vmSleeveM);
+  const sleeve2 = new THREE.Mesh(CH_BOX, _vmSleeveM);
   sleeve2.scale.set(0.07, 0.07, 0.3); sleeve2.position.set(-0.12, -0.13, 0.1); sleeve2.rotation.set(0.4, 0.25, 0); root.add(sleeve2);
   root.userData.handL = sleeve2; root.userData.handLY = sleeve2.position.y; root.userData.handLZ = sleeve2.position.z; root.userData.handLX = sleeve2.position.x;
   // 枪口火光
@@ -5334,21 +5504,21 @@ function buildDogTagMesh(accentHex) {
   const gold = new THREE.MeshLambertMaterial({ color: 0xe6bf62, emissive: 0x3a2a08, emissiveIntensity: 0.55 });
   const accentM = new THREE.MeshBasicMaterial({ color: accentHex || 0x3ad7ff });
   // 底色轮廓（圆角金属牌）：外层深色描边 + 内层亮钢面
-  const rim = new THREE.Mesh(UNIT_BOX, steelDark); rim.scale.set(0.33, 0.43, 0.035); grp.add(rim);
-  const plate = new THREE.Mesh(UNIT_BOX, steel); plate.scale.set(0.285, 0.385, 0.05); plate.position.z = 0.012; grp.add(plate);
-  const groove = new THREE.Mesh(UNIT_BOX, steelDark); groove.scale.set(0.235, 0.335, 0.008); groove.position.z = 0.04; grp.add(groove);
-  const face = new THREE.Mesh(UNIT_BOX, steel); face.scale.set(0.215, 0.315, 0.012); face.position.z = 0.046; grp.add(face);
+  const rim = new THREE.Mesh(CH_BOX, steelDark); rim.scale.set(0.33, 0.43, 0.035); grp.add(rim);
+  const plate = new THREE.Mesh(CH_BOX, steel); plate.scale.set(0.285, 0.385, 0.05); plate.position.z = 0.012; grp.add(plate);
+  const groove = new THREE.Mesh(CH_BOX, steelDark); groove.scale.set(0.235, 0.335, 0.008); groove.position.z = 0.04; grp.add(groove);
+  const face = new THREE.Mesh(CH_BOX, steel); face.scale.set(0.215, 0.315, 0.012); face.position.z = 0.046; grp.add(face);
   // 军衔浮雕（三道金色 V 形条纹）
   for (let i = 0; i < 3; i++) {
     const w = 0.13 - i * 0.022;
     for (const sx of [-1, 1]) {
-      const bar = new THREE.Mesh(UNIT_BOX, gold); bar.scale.set(w * 0.62, 0.028, 0.014);
+      const bar = new THREE.Mesh(CH_BOX, gold); bar.scale.set(w * 0.62, 0.028, 0.014);
       bar.position.set(sx * w * 0.28, 0.035 - i * 0.055 - 0.03, 0.056); bar.rotation.z = sx * 0.55; grp.add(bar);
     }
   }
   // 编号刻线 + 阵营色小铭条
-  const stripe = new THREE.Mesh(UNIT_BOX, accentM); stripe.scale.set(0.15, 0.022, 0.012); stripe.position.set(0, -0.115, 0.056); grp.add(stripe);
-  const line = new THREE.Mesh(UNIT_BOX, steelDark); line.scale.set(0.11, 0.012, 0.01); line.position.set(0, -0.148, 0.054); grp.add(line);
+  const stripe = new THREE.Mesh(CH_BOX, accentM); stripe.scale.set(0.15, 0.022, 0.012); stripe.position.set(0, -0.115, 0.056); grp.add(stripe);
+  const line = new THREE.Mesh(CH_BOX, steelDark); line.scale.set(0.11, 0.012, 0.01); line.position.set(0, -0.148, 0.054); grp.add(line);
   // 顶部挂孔
   const hole = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.014, 6, 14), gold); hole.position.set(0, 0.228, 0.02); grp.add(hole);
   // 珠链：沿弧线排布的小金属珠 + 链环

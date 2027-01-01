@@ -173,11 +173,12 @@ Object.assign(Game, {
     // 第 106 批：载具使用专属「vehicle」贴图（装甲迷彩/铆钉/散热槽/轮胎纹），不再与建筑砖墙/木板/地砖共用贴图
     const VS = 'vehicle';
     // 第 15 批修复：pixelBox 返回的是 1m 单位方块（w/h/d 仅用于 UV 像素密度），必须再 scale 成真实尺寸
-    const P = (w, h, d, c, k) => { const m = pixelBox(w, h, d, c, k || 'panel', VS); m.scale.set(w, h, d); return m; };
-    const vCyl = (c, k) => pixelCyl(c, k || 'pillar', VS);
-    const vSphere = c => pixelSphere(c, VS);
+    // 第 161 批：全车改用 Ravenfield 式切角高模（像素贴图不变）
+    const P = (w, h, d, c, k) => { const m = pixelBoxHi(w, h, d, c, k || 'panel', VS); m.scale.set(w, h, d); return m; };
+    const vCyl = (c, k) => pixelCylHi(c, k || 'pillar', VS);
+    const vSphere = c => pixelSphereHi(c, VS);
     const put = (par, m, x, y, z, rx, ry, rz) => { m.position.set(x, y, z); if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz; par.add(m); return m; };
-    const lamp = (par, x, y, z, c, w, h, d) => { const m = new THREE.Mesh(UNIT_BOX, new THREE.MeshBasicMaterial({ color: c })); m.scale.set(w, h, d || w); m.position.set(x, y, z); par.add(m); return m; };
+    const lamp = (par, x, y, z, c, w, h, d) => { const m = new THREE.Mesh(G.CH_BOX, new THREE.MeshBasicMaterial({ color: c })); m.scale.set(w, h, d || w); m.position.set(x, y, z); par.add(m); return m; };
     const turret = new THREE.Group(); grp.add(turret);
     const muzzle = new THREE.Object3D(); turret.add(muzzle);
     const glass = 0x16202a, dark = 0x202428;
@@ -208,7 +209,7 @@ Object.assign(Game, {
       put(grp, P(1.08, 0.8, 0.35, 0x22282d), 0, 1.24, 2.95);
       for (const sx of [-1, 1]) {
         cyl(grp, 0.3, 0.5, 0x2a3035, sx * 0.34, 1.24, 3.05, Math.PI / 2);
-        const fl = new THREE.Mesh(UNIT_SPH, new THREE.MeshBasicMaterial({ color: 0x67c8ff, transparent: true, opacity: 0.85 })); fl.scale.set(0.3, 0.3, 0.75); put(grp, fl, sx * 0.34, 1.24, 3.32);
+        const fl = new THREE.Mesh(G.CH_SPH, new THREE.MeshBasicMaterial({ color: 0x67c8ff, transparent: true, opacity: 0.85 })); fl.scale.set(0.3, 0.3, 0.75); put(grp, fl, sx * 0.34, 1.24, 3.32);
         put(grp, P(0.1, 0.2, 1.25, 0x39444c), sx * 1.08, 1.24, 0.4);
       }
       lamp(grp, -0.34, 1.3, -3.35, 0xd8f3ff, 0.22, 0.13, 0.08); lamp(grp, 0.34, 1.3, -3.35, 0xd8f3ff, 0.22, 0.13, 0.08);
@@ -425,6 +426,7 @@ Object.assign(Game, {
       grp.userData.lod = lodm;
       grp.userData.hi = grp.children.filter(c => c !== lodm);
     } catch (e) { /* 忽略 */ }
+    grp.userData.visualStyle = 'ravenfield-chamfer'; grp.userData.chamferHi = true;
     return { group: grp, turret, muzzle, rotor, rotor2, wheels };
   },
 
