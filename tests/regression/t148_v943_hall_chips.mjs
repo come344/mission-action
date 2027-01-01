@@ -18,7 +18,7 @@ const chk = (name, ok, info) => { console.log((ok ? '  PASS ' : '  FAIL ') + nam
 
 chk('源码：大厅左下模式面板与模式格容器已删除，快速匹配静态文案提示点击选择模式',
   !/id="modePanel"/.test(HTML) && !/id="quickModes"/.test(HTML) && !/class="modePanel"/.test(HTML)
-  && /id="btnQuick"[\s\S]*?16 种模式 · 51 张地图/.test(HTML) && /id="modeChips"/.test(HTML));
+  && /id="btnQuick"[\s\S]*?15 种模式 · 51 张地图/.test(HTML) && /id="modeChips"/.test(HTML));
 
 async function run(tag, cfg) {
   console.log('==== ' + tag + ' ====');
@@ -35,11 +35,11 @@ async function run(tag, cfg) {
       return { modePanel: !!(document.querySelector('.modePanel') || document.getElementById('modePanel')), chips: document.querySelectorAll('.qchip').length,
         quick: q ? q.innerText : '' };
     })())`));
-    chk(tag + ' 大厅不再显示「全部模式」板块与 14 个模式格', !res.modePanel && res.chips === 0 && /点击选择/.test(res.quick) && /16 种模式 · 51 张地图/.test(res.quick), res);
+    chk(tag + ' 大厅不再显示「全部模式」板块与 14 个模式格', !res.modePanel && res.chips === 0 && /点击选择/.test(res.quick) && /15 种模式 · 51 张地图/.test(res.quick), res);
 
     await ev(`document.getElementById('btnQuick').click()`); await wait(180);
     const dp = J(await ev(`JSON.stringify((()=>{ const chips=[...document.querySelectorAll('#modeChips .chip')]; return { screen:G.Game.state, on:document.getElementById('deploy').classList.contains('on'), n:chips.length, active:chips.filter(x=>x.classList.contains('on')).map(x=>x.dataset.mode) }; })())`));
-    chk(tag + ' 快速匹配部署页列出 14 种模式，可直接选择', dp.screen === 'deploy' && dp.on && dp.n === 16 && dp.active.join(',') === 'tdm', dp);
+    chk(tag + ' 快速匹配部署页列出 14 种模式，可直接选择', dp.screen === 'deploy' && dp.on && dp.n === 15 && dp.active.join(',') === 'tdm', dp);
     await ev(`document.querySelector('#modeChips .chip[data-mode="melee"]').click()`); await wait(100);
     const dp2 = J(await ev(`JSON.stringify((()=>({ mode:G.UI.deploy.mode, active:[...document.querySelectorAll('#modeChips .chip.on')].map(x=>x.dataset.mode), tag:document.getElementById('dpModeTag').innerText }))())`));
     chk(tag + ' 部署页内切换「近战对决」后模式与标签同步更新', dp2.mode === 'melee' && dp2.active.join(',') === 'melee' && /MELEE|近战/.test(dp2.tag), dp2);

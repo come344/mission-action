@@ -2522,7 +2522,7 @@ Object.assign(Game, {
     if (this.actors && this.subState === 'playing') {
       for (const a of this.actors) {
         if (!a.isBot) continue;
-        if (this.mode === 'guard' || this.mode === 'infect') continue;   // 第 154 批：守卫战队友不抢车离岗 / 感染模式无载具需求
+        if (this.mode === 'guard') continue;   // 第 154 批：守卫战队友不抢车离岗
         if (!a.alive || a.vehicle) { a._climbBot = null; continue; }
         if (a.vehGoal && a.vehGoal.veh) {
           const gv = a.vehGoal.veh;

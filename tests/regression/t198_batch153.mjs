@@ -1,4 +1,4 @@
-// 第 153 批（v94.59）：删除生存模式——MODES/MMAP 仅 14 种模式、大厅与部署页入口/文案同步、生存相关任务/成就/名片解锁全部清理；正常模式可进入
+// 第 153 批（v94.59）：删除生存模式；第 180 批（v94.86）：删除感染模式——MODES/MMAP 仅 15 种模式、大厅与部署页入口/文案同步、无感染/生存残留；正常模式可进入
 import { launch } from '../lib/cdp.mjs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import fs from 'node:fs';
@@ -13,10 +13,10 @@ let pass = 0, fail = 0; const fails = [];
 const chk = (n, ok, info) => { console.log((ok ? '  PASS ' : '  FAIL ') + n + (ok ? '' : ' :: ' + JSON.stringify(info === undefined ? null : info).slice(0, 1600))); if (ok) pass++; else { fail++; fails.push(n); } };
 
 const MODES_SRC = (HTML.match(/const MODES = \[([\s\S]*?)\n\];/) || ['', ''])[1];
-chk('源码：MODES 已移除 surv（14 个模式定义），快速匹配文案同步 14 种模式 · 51 张地图',
-  MODES_SRC.length > 0 && !/id:\s*'surv'/.test(MODES_SRC)
-  && /选择模式与地图 · 16 种模式 · 51 张地图/.test(HTML)
-  && !/选择模式与地图 · 15 种模式/.test(HTML)
+chk('源码：MODES 已移除 surv 与 infect（15 个模式定义），快速匹配文案同步 15 种模式 · 51 张地图',
+  MODES_SRC.length > 0 && !/id:\s*'surv'/.test(MODES_SRC) && !/id:\s*'infect'/.test(MODES_SRC) && !/updateInfect\(dt\)/.test(HTML) && !/_infectConvert/.test(HTML)
+  && /选择模式与地图 · 15 种模式 · 51 张地图/.test(HTML)
+  && !/选择模式与地图 · 16 种模式/.test(HTML)
   && !/qchip\[data-mode="surv"\]/.test(HTML));
 chk('源码：生存模式相关任务/成就/名片解锁/统计文案已清理（周常/日常/成就/名片/战绩面板无残留）',
   !/生存模式撑过 3 波/.test(HTML) && !/本周生存模式撑过 20 波/.test(HTML) && !/survWave|wk_surv/.test(HTML)
@@ -38,10 +38,11 @@ async function run(tag, cfg) {
       const out = {};
       out.modes = G.MODES.length; out.ids = G.MODES.map(m => m.id);
       out.mmapHasSurv = !!G.MMAP.surv; out.modeHasSurv = G.MODES.some(m => m.id === 'surv' || /生存/.test(m.name + m.desc));
+      out.mmapHasInfect = !!G.MMAP.infect; out.modeHasInfect = G.MODES.some(m => m.id === 'infect' || /感染/.test(m.name + m.desc)); out.modeMapsHasInfect = !!G.MODE_MAPS.infect; out.infectMaps = G.modeMaps('infect').length;
       out.quickBtn = (document.querySelector('#btnQuick span') || {}).textContent || '';
       G.UI.openDeploy('tdm', { randomMap: true });
       out.deploy = { n: document.querySelectorAll('#modeChips .chip').length, ids: [...document.querySelectorAll('#modeChips .chip')].map(x => x.dataset.mode),
-        hasSurv: !!document.querySelector('#modeChips .chip[data-mode="surv"]'), mode: G.UI.deploy.mode };
+        hasSurv: !!document.querySelector('#modeChips .chip[data-mode="surv"]'), hasInfect: !!document.querySelector('#modeChips .chip[data-mode="infect"]'), mode: G.UI.deploy.mode };
       G.UI.closeModal();
       out.cards = G.CARDS.length; out.cardSurv = G.CARDS.filter(c => /生存/.test((c.tag || '') + (c.name || '') + (c.title || ''))).length;
       const cu = G.cardsUnlocked({ kills: 100, rank: 1, bestWinStreak: 0, rp: 0, headshots: 0, bestWave: 0 });
@@ -58,11 +59,11 @@ async function run(tag, cfg) {
       return JSON.parse(JSON.stringify(out));
     })()`);
 
-    chk(tag + ' 模式池：仅 14 种模式，MODES/MMAP 无 surv，快速匹配大厅文案已同步 14 种模式 · 51 张地图',
-      R.modes === 16 && !R.modeHasSurv && !R.mmapHasSurv && R.ids.length === 16 && R.ids.join(',') === 'tdm,dom,sd,koth,kc,ffa,gg,sniper,melee,pistol,shotgun,roulette,war,armor,guard,infect'
-      && /16 种模式 · 51 张地图/.test(R.quickBtn), R);
-    chk(tag + ' 部署页：模式条 14 个、无生存模式可选，默认可选团队死斗',
-      R.deploy.n === 16 && R.deploy.ids.length === 16 && !R.deploy.hasSurv && !R.deploy.ids.includes('surv') && R.deploy.mode === 'tdm', R.deploy);
+    chk(tag + ' 模式池：仅 15 种模式，MODES/MMAP/MODE_MAPS 无 surv 与 infect，快速匹配大厅文案已同步 15 种模式 · 51 张地图',
+      R.modes === 15 && !R.modeHasSurv && !R.mmapHasSurv && !R.modeHasInfect && !R.mmapHasInfect && !R.modeMapsHasInfect && R.infectMaps === 0 && R.ids.length === 15 && R.ids.join(',') === 'tdm,dom,sd,koth,kc,ffa,gg,sniper,melee,pistol,shotgun,roulette,war,armor,guard'
+      && /15 种模式 · 51 张地图/.test(R.quickBtn), R);
+    chk(tag + ' 部署页：模式条 15 个、无生存/感染模式可选，默认可选团队死斗',
+      R.deploy.n === 15 && R.deploy.ids.length === 15 && !R.deploy.hasSurv && !R.deploy.hasInfect && !R.deploy.ids.includes('surv') && !R.deploy.ids.includes('infect') && R.deploy.mode === 'tdm', R.deploy);
     chk(tag + ' 名片/成就：总数不变（372 名片 / 130 成就），无生存模式文案；3 张旧生存解锁名片改按累计击杀解锁',
       R.cards === 372 && R.cardSurv === 0 && R.achs === 130 && R.achSurv === 0 && R.achNew
       && R.cardUnlock.frost && !R.cardUnlock.magic0 && R.cardUnlock.magic20 && R.cardUnlock.crimson80, { cards: R.cards, cardSurv: R.cardSurv, achs: R.achs, achSurv: R.achSurv, achNew: R.achNew, cu: R.cardUnlock });

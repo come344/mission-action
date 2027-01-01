@@ -1691,8 +1691,8 @@ const Game = G.Game = {
   },
   /* ============================ 配置 / 名单 ============================ */
   // 第 82 批：装甲模式总人数 30 → 16（蓝隼 6 人含玩家 / 赤焰 5 / 沙暴 5，按 200×200 装甲图精简，交火更集中）
-  allyCount() { const m = this.cfg.mode; return (m === 'ffa' || m === 'gg') ? 0 : (m === 'surv' ? 1 : (m === 'infect' ? 7 : (m === 'war' ? 7 : (m === 'armor' ? 5 : 3)))); },   // 第 59 批：生存模式配 1 名智能 AI 队友；第 154 批：守卫战 3 名 AI 队友 / 感染模式 7 名人类队友
-  foeCount() { const m = this.cfg.mode; return (m === 'ffa' || m === 'gg') ? 7 : ((m === 'surv' || m === 'guard') ? 0 : (m === 'infect' ? 2 : (m === 'war' ? 8 : (m === 'armor' ? 5 : 4)))); },
+  allyCount() { const m = this.cfg.mode; return (m === 'ffa' || m === 'gg') ? 0 : (m === 'surv' ? 1 : (m === 'war' ? 7 : (m === 'armor' ? 5 : 3))); },   // 第 59 批：生存模式配 1 名智能 AI 队友；第 154 批：守卫战 3 名 AI 队友
+  foeCount() { const m = this.cfg.mode; return (m === 'ffa' || m === 'gg') ? 7 : ((m === 'surv' || m === 'guard') ? 0 : (m === 'war' ? 8 : (m === 'armor' ? 5 : 4))); },
   /* 第 25 批：军备竞赛统一规则 —— 固定瞄具（狙击枪用高倍镜，其余机瞄），不再随机配镜 */
   ggOptic(id) { const w = WMAP[id]; return (w && !w.melee && w.zoom > 2) ? 'sniper' : 'iron'; },
   makeProfile(isAlly) {
@@ -1755,7 +1755,7 @@ const Game = G.Game = {
     const nA = this.allyCount(), nB = this.foeCount();
     const allies = [], foes = [];
     for (let i = 0; i < nA; i++) { const p = this.makeProfile(cfg.mode === 'surv'); if (cfg.mode === 'sniper') p.weapon = choice(MODE_WEAPON.sniper); if (cfg.mode === 'gg') p.weapon = MODE_WEAPON.gg[0]; if (cfg.mode === 'melee') p.weapon = choice(MODE_WEAPON.melee); if (cfg.mode === 'pistol') p.weapon = choice(MODE_WEAPON.pistol); if (cfg.mode === 'shotgun') p.weapon = choice(MODE_WEAPON.shotgun); allies.push(p); }
-    for (let i = 0; i < nB; i++) { const p = this.makeProfile(); if (cfg.mode === 'melee') p.weapon = choice(MODE_WEAPON.melee); if (cfg.mode === 'pistol') p.weapon = choice(MODE_WEAPON.pistol); if (cfg.mode === 'shotgun') p.weapon = choice(MODE_WEAPON.shotgun); if (cfg.mode === 'infect') p.weapon = 'knife'; foes.push(p); }
+    for (let i = 0; i < nB; i++) { const p = this.makeProfile(); if (cfg.mode === 'melee') p.weapon = choice(MODE_WEAPON.melee); if (cfg.mode === 'pistol') p.weapon = choice(MODE_WEAPON.pistol); if (cfg.mode === 'shotgun') p.weapon = choice(MODE_WEAPON.shotgun); foes.push(p); }
     const third = [];
     if (cfg.mode === 'war') for (let i = 0; i < 8; i++) third.push(this.makeProfile());
     if (cfg.mode === 'armor') for (let i = 0; i < 5; i++) third.push(this.makeProfile());   // 第 82 批：沙暴 5 人（三方 16 人）
@@ -1966,15 +1966,12 @@ const Game = G.Game = {
       round: 1, winsA: 0, winsB: 0, roundPhase: 'live', bomb: null, roundEndT: 0, roundTime: 0, roundWinner: 0, roundReason: '',
       wave: 0, waveBots: [], phase: 'inter', interT: 2.6, pending: 0, spawnT: 0, plantSite: 0, defuseProg: 0, defuser: null, survLives: 5, allyLives: 5, survTotal: (mode === 'surv' ? rndInt(6, 10) : 0),
       kothIdx: 0, kothT: 30, kothOwner: 0, kothProg: [0, 0], kothTick: 0,
-      warScores: [0, 0, 0], warSpawns: null, warWanted: -1, warZoneTick: 0, guard: null, infect: null
+      warScores: [0, 0, 0], warSpawns: null, warWanted: -1, warZoneTick: 0, guard: null
     };
-    // 第 154 批：PVE 合作守卫战 / 感染模式 模式状态
+    // 第 154 批：PVE 合作守卫战 模式状态
     if (mode === 'guard') {
       const b0 = (map.nav && map.nav.nearestOpen) ? map.nav.nearestOpen(0, 0, 6) : { x: 0, z: 0 };
       this.ms.guard = { wave: 0, phase: 'inter', interT: 3.2, pending: 0, spawnT: 0, waveBots: [], bosses: [], total: 15, baseHp: 1000, baseMax: 1000, baseX: b0.x, baseZ: b0.z };
-    } else if (mode === 'infect') {
-      const d0 = (map.nav && map.nav.nearestOpen) ? map.nav.nearestOpen(0, 0, 5) : { x: 0, z: 0 };
-      this.ms.infect = { defX: d0.x, defZ: d0.z, converted: 0, startHumans: 8, startInfect: 2 };
     }
     if (mode === 'roulette') this.initRoulette(); else this.roulette = null;   // 第 104 批：轮盘大乱斗
     if (this.cfg.training) this.ms.timeLeft = 99999;   // 第 133 批：训练场不计时结束
@@ -2136,11 +2133,6 @@ const Game = G.Game = {
     else if (mode === 'guard') {
       // 第 154 批：PVE 合作守卫战 —— 3 名智能 AI 队友与玩家并肩守卫基地，可用技能 / 连杀
       roster.allies.forEach((prof) => { const b = mk(prof, 0, DIFFS[clamp(diffIdx + (Math.random() < 0.5 ? 0 : 1), 0, 3)]); b.isGuardAlly = true; });
-    } else if (mode === 'infect') {
-      // 第 154 批：感染模式 —— 玩家 + 7 名人类队友持枪防守，2 名感染者持近战武器扩散
-      roster.allies.forEach((prof) => { const b = mk(prof, 0, DIFFS[clamp(diffIdx, 0, 3)]); b.isHuman = true; });
-      // 第 155 批：感染平衡 —— 初始感染者强化为 450 血 / 1.7 倍移速 / 近战增伤 + 子弹减伤 65%（感染体质），避免开局被 8 把枪瞬间集火秒杀
-      roster.foes.forEach((prof) => { const b = mk(prof, 1, diff); b._infect = true; b._infectSpeed = 1.7; b.dmgScale = 1.35; b.mods = Object.assign(G.baseMods(), { bulletArmor: 0.35, meleeArmor: 0.7 }); b.setWeapon('knife', [], 'iron'); b.maxHp = 450; b.hp = 450; b.perks = []; b.botSkills = null; b.nadeSkill = false; b.tacSkill = false; b.botStreaks.length = 0; });
     }
     else if (this.ffa) {
       // 个人战：散布在各出生点
@@ -2178,31 +2170,6 @@ const Game = G.Game = {
       this.spawnGuardVehicle('jeep', gd.baseX + 6.5, gd.baseZ + 4.5, dirToYaw(-gd.baseX, -gd.baseZ), 0, false);
       this.spawnGuardVehicle('tank', gd.baseX - 7.5, gd.baseZ + 5.5, dirToYaw(gd.baseX, -gd.baseZ), 0, false);
       G.UI.banner('PVE 合作守卫战', '与 3 名 AI 队友守卫基地 · 抵御 15 波敌军 · 第 5 / 10 / 15 波坦克 / 直升机 Boss');
-    } else if (mode === 'infect') {
-      // 第 154 批：感染模式 —— 人类围绕防守点布防，初始感染者在远端出生并冲来
-      const inf = this.ms.infect;
-      player.respawnFull(inf.defX + rnd(-1.2, 1.2), inf.defZ + rnd(-1.2, 1.2), 0);
-      let hi = 0;
-      for (const a of this.actors) {
-        if (a.isPlayer || a.team !== 0) continue;
-        const ang = (hi++) * 1.35 + rnd(0, 0.5), rr = rnd(2.4, 4.4);
-        a.respawnAt(inf.defX + Math.cos(ang) * rr, inf.defZ + Math.sin(ang) * rr, rnd(TAU));
-        a.spawnProtect = 0.4;   // 第 155 批：人类 AI 开局保护缩短，感染者冲脸即可近战感染
-      }
-      // 第 155 批：感染者不再从地图最远端长途跋涉（会被 8 把枪集火），改为在防守点外 13~18m 环形包抄点出生
-      const inft = this.actors.filter(a => a.team === 1), inN = Math.max(1, inft.length);
-      let fi = 0;
-      for (const a of inft) {
-        const ang = (fi / inN) * Math.PI * 2 + 0.6 + rnd(-0.15, 0.15);
-        const rr = 13 + fi * 2.2 + rnd(-0.8, 0.8);
-        let sx = inf.defX + Math.cos(ang) * rr, sz = inf.defZ + Math.sin(ang) * rr;
-        if (map.nav && map.nav.nearestOpen) { const op = map.nav.nearestOpen(sx, sz, 4); if (op) { sx = op.x; sz = op.z; } }
-        const rp = G.collideStep ? G.collideStep(map, sx, sz, 0.46, sx, sz) : { x: sx, z: sz };
-        a.respawnAt(rp.x, rp.z, dirToYaw(inf.defX - rp.x, inf.defZ - rp.z));
-        a.spawnProtect = 1.6;
-        fi++;
-      }
-      G.UI.banner('感染模式', '开局 2 名感染者持近战感染人类 · 人类持枪守住阵地 · 全灭感染者或人类全员感染即分胜负');
     } else if (this.ffa) {
       const pool = map.spawns.a.concat(map.spawns.b);
       const shuffled = [];
@@ -4112,11 +4079,6 @@ const Game = G.Game = {
     victim.alive = false; victim.deaths++; victim.streak = 0; victim.deadT = 0; victim.corpseT = 0;
     victim.reloading = false; victim.reloadT = 0; victim.respawnT = 0; victim.speedNow = 0; victim.vel.x = 0; victim.vel.z = 0; victim.target = null;
     victim.medT = 0; if (victim._medProp) victim._medProp.visible = false; if (victim.isPlayer) this.hideFpMed();
-    // 第 154 批：感染模式 —— 感染者用近战击杀人类后，人类 1.8 秒后转化为感染者继续扩散
-    if (this.mode === 'infect' && killer && killer !== victim && victim.team === 0 && victim.isBot && killer.team === 1 && (opts.melee || (killer.wdef && killer.wdef.melee))) {
-      victim._infectConvert = 1.8; victim._infectX = victim.pos.x; victim._infectZ = victim.pos.z;
-      if (G.UI && G.UI.toast) G.UI.toast('🧟 ' + killer.name + ' 用近战感染了 ' + victim.name + '！');
-    }
     if (victim.isPlayer) { this.pMatch.deaths++; victim.fireHeld = false; victim.adsHeld = false; victim.smartTarget = null; if (victim.mesh) victim.mesh.visible = false; this._pDeathT = this.time || 0; this._pDeathBy = killer || null; }
     // 助攻
     if (victim.hits && victim.hits.length) {
@@ -4580,13 +4542,6 @@ const Game = G.Game = {
       G.UI.setSpectate(null);
       return;
     }
-    // 第 154 批：感染模式 —— 玩家（人类）阵亡后不复活，转入观战看队友继续防守；人类全灭即判负
-    if (this.mode === 'infect') {
-      if (this.startSpectate()) return;
-      this.subState = 'deadwait'; this.playerLocked = true; this.frozenAI = false;
-      G.UI.setSpectate(null);
-      return;
-    }
     this.subState = 'respawning'; this.respawnT = 3.0; this.playerLocked = true;
     G.UI.showSpawnOv('重新部署', 3.0, 3.0);
   },
@@ -4892,7 +4847,7 @@ const Game = G.Game = {
     return pick;
   },
   updateRespawns(dt) {
-    const allow = this.mode !== 'surv' && this.mode !== 'sd' && this.mode !== 'infect';
+    const allow = this.mode !== 'surv' && this.mode !== 'sd';
     for (const a of this.actors) {
       if (!a.alive) {
         a.corpseT = (a.corpseT || 0) + dt;
@@ -5655,29 +5610,6 @@ const Game = G.Game = {
       }
     }
   },
-  /* ---------------- 第 154 批：感染模式 ---------------- */
-  updateInfect(dt) {
-    const inf = this.ms && this.ms.infect; if (!inf) return;
-    this.ms.timeLeft -= dt;
-    // 被感染者 1.8 秒后转化为感染者，加入扩散
-    for (const a of this.actors) {
-      if (!a || a.alive || !(a._infectConvert > 0)) continue;
-      a._infectConvert -= dt;
-      if (a._infectConvert > 0) continue;
-      a.team = 1; a._infect = true; a._infectSpeed = 1.26; a._infectConvert = 0;
-      a.maxHp = 130; a.hp = 130; a.perks = []; a.mods = G.baseMods(); a.lootHp = 0;
-      a.botSkills = null; a.nadeSkill = false; a.tacSkill = false; a.botStreaks.length = 0; a.streaksReady = [];
-      if (a.markOwnWeapon) { a._ownWeapon = 'knife'; a._pickedWeapon = false; }
-      const rx = isFinite(a._infectX) ? a._infectX : inf.defX, rz = isFinite(a._infectZ) ? a._infectZ : inf.defZ;
-      a.respawnAt(rx + rnd(-0.8, 0.8), rz + rnd(-0.8, 0.8), rnd(TAU));
-      a.setWeapon('knife', [], 'iron');
-      a.color = '#ff5560'; a.spawnProtect = 1.2;
-      inf.converted = (inf.converted || 0) + 1;
-      G.UI.toast('🧟 ' + a.name + ' 已被感染，转为感染者继续扩散！');
-      if (a.plate) a.plate.visible = false;
-    }
-  },
-
   /* ---------------- 生存模式 ---------------- */
   startWave(n) {
     const ms = this.ms; ms.wave = n; ms.phase = 'live';
@@ -5833,7 +5765,7 @@ const Game = G.Game = {
   /* ---------------- 模式回合更新 ---------------- */
   updateMode(dt) {
     const ms = this.ms, mode = this.mode, map = this.map, p = this.player;
-    if (mode !== 'sd' && mode !== 'surv' && mode !== 'guard' && mode !== 'infect') this.updateAirdrop(dt);
+    if (mode !== 'sd' && mode !== 'surv' && mode !== 'guard') this.updateAirdrop(dt);
     if (mode === 'roulette') this.updateRoulette(dt);   // 第 104 批：轮盘大乱斗每 20 秒同步转盘
     if (mode === 'war' || mode === 'armor') this.updateWar(dt);
     if (mode === 'dom') {
@@ -5975,8 +5907,6 @@ const Game = G.Game = {
       }
     } else if (mode === 'guard') {
       this.updateGuard(dt);
-    } else if (mode === 'infect') {
-      this.updateInfect(dt);
     } else if (mode === 'surv') {
       if (ms.phase === 'inter') {
         ms.interT -= dt;
@@ -6044,16 +5974,6 @@ const Game = G.Game = {
       if (sc[0] >= ms.target) return this.endMatch(true);
       if (foeTop >= ms.target) return this.endMatch(false);
       if (timeUp) this.endMatch(sc[0] > foeTop, { draw: sc[0] === foeTop });
-    } else if (mode === 'infect') {
-      const hum = this.actors.filter(a => a.alive && a.team === 0).length;
-      const infAlive = this.actors.filter(a => a.alive && a.team === 1).length;
-      const pending = this.actors.filter(a => !a.alive && a._infectConvert > 0).length;
-      if (hum === 0 && pending === 0) return this.endMatch(false, { reason: '人类全员被感染' });
-      if (infAlive === 0 && pending === 0) return this.endMatch(true, { reason: '感染者全部被肃清' });
-      if (timeUp) {
-        if (hum > 0) return this.endMatch(true, { reason: '人类坚守到时间结束' });
-        return this.endMatch(false, { reason: '人类全员被感染' });
-      }
     }
   },
 
@@ -7770,7 +7690,7 @@ const Game = G.Game = {
         if (!nearEnemy) return { x: _iv.x, z: _iv.z };
       }
     }
-    if (this.airdrop && mode !== 'sd' && mode !== 'surv' && mode !== 'guard' && mode !== 'infect' && (actor.id % 2 === 0)) {
+    if (this.airdrop && mode !== 'sd' && mode !== 'surv' && mode !== 'guard' && (actor.id % 2 === 0)) {
       const ad = this.airdrop, dd = dist2(actor.pos.x, actor.pos.z, ad.x, ad.z);
       if (dd < 38 && dd > 2.4 && !g.inEnemyHome(actor.team, ad.x, ad.z, 1.0)) {
         const nearEnemy = t && t.alive && g.time - actor.lastSeenT < 1.6 && dist2(actor.pos.x, actor.pos.z, t.pos.x, t.pos.z) < 12;
@@ -7797,22 +7717,6 @@ const Game = G.Game = {
       }
       if (t && t.alive && dist2(actor.pos.x, actor.pos.z, t.pos.x, t.pos.z) < 18) return this.jitterNear(t.pos.x, t.pos.z, 2.4, actor);
       return this.jitterNear(gd.baseX, gd.baseZ, 5.2, actor);
-    }
-    if (mode === 'infect') {
-      // 第 154 批：感染模式 —— 感染者主动扑向最近人类；人类在防守点附近持枪固守
-      const inf = ms.infect;
-      if (actor.team === 1) {
-        let best = null, bd = 1e9;
-        for (const o of this.actors) {
-          if (!o.alive || o.team !== 0) continue;
-          const dd = dist2(actor.pos.x, actor.pos.z, o.pos.x, o.pos.z);
-          if (dd < bd) { bd = dd; best = o; }
-        }
-        if (best) return this.jitterNear(best.pos.x, best.pos.z, 0.9, actor);
-        return null;
-      }
-      if (t && t.alive && dist2(actor.pos.x, actor.pos.z, t.pos.x, t.pos.z) < 15) return this.jitterNear(t.pos.x, t.pos.z, 2.0, actor);
-      return this.jitterNear(inf.defX, inf.defZ, 4.8, actor);
     }
     if (mode === 'war' || mode === 'armor') {
       if (mode === 'armor' && actor.vehGoal && this.time < actor.vehGoal.until) return { x: actor.vehGoal.x, z: actor.vehGoal.z };
@@ -8051,13 +7955,8 @@ const Game = G.Game = {
       a = gd.wave;
       time = gd.phase === 'inter' ? '整备 ' + Math.max(0, Math.ceil(gd.interT)) + 's' : '第 ' + gd.wave + '/' + gd.total + ' 波';
       obj = '🛡 合作守卫战 · 基地核心 ' + Math.ceil(Math.max(0, gd.baseHp)) + ' / ' + gd.baseMax + ' · ' + (gd.phase === 'inter' ? '下一波即将来袭 · 抓紧补给' : '清除敌军（剩余 ' + b + '）') + ' · 第 5 / 10 / 15 波 Boss';
-    } else if (mode === 'infect') {
-      const hum = this.actors.filter(o => o.alive && o.team === 0).length;
-      const infN = this.actors.filter(o => o.alive && o.team === 1).length + this.actors.filter(o => !o.alive && o._infectConvert > 0).length;
-      a = hum; b = infN; time = fmtTime(ms.timeLeft);
-      obj = '🧟 感染模式 · 人类 ' + hum + ' · 感染者 ' + infN + ' · 感染者近战感染人类，人类持枪守住阵地';
     }
-    let label = mode === 'surv' ? '波次/剩余' : mode === 'guard' ? '波次/剩余' : mode === 'infect' ? '人类/感染' : '比分';
+    let label = mode === 'surv' ? '波次/剩余' : mode === 'guard' ? '波次/剩余' : '比分';
     return { a, b, time, obj, label };
   },
 
@@ -8070,7 +7969,6 @@ const Game = G.Game = {
     if (mode === 'gg') { const n = MODE_WEAPON.gg.length; return [p ? Math.min(n, p.ggLevel + 1) : 1, n]; }
     if (mode === 'surv') return [ms.wave || 1, this.actors.filter(a => a.team === 1 && a.alive).length + (ms.pending || 0)];
     if (mode === 'guard') { const gd = ms.guard || {}; return [gd.wave || 1, (gd.pending || 0) + this.actors.filter(a => a.team === 1 && a.alive).length + ((gd.bosses || []).filter(v => v.alive).length)]; }
-    if (mode === 'infect') return [this.actors.filter(a => a.alive && a.team === 0).length, this.actors.filter(a => a.alive && a.team === 1).length];
     return [Math.floor(ms.scoreA || 0), Math.floor(ms.scoreB || 0)];
   },
   recordReplayTick(force) {
@@ -8128,7 +8026,7 @@ const Game = G.Game = {
     // ---------- 经验明细 ----------
     const lines = [];
     let base = mode === 'surv' ? 40 : (win ? 150 : (opts.draw ? 90 : 70));
-    lines.push({ k: mode === 'surv' ? '生存结算' : mode === 'guard' ? '守卫结算' : mode === 'infect' ? '感染对决' : (opts.draw ? '平局' : win ? '胜利' : '失败'), v: base });
+    lines.push({ k: mode === 'surv' ? '生存结算' : mode === 'guard' ? '守卫结算' : (opts.draw ? '平局' : win ? '胜利' : '失败'), v: base });
     if (pm.kills > 0) lines.push({ k: '击杀 ×' + pm.kills, v: pm.kills * 10 });
     if (pm.headshots > 0) lines.push({ k: '爆头 ×' + pm.headshots, v: pm.headshots * 4 });
     if (pm.assists > 0) lines.push({ k: '助攻 ×' + pm.assists, v: pm.assists * 5 });
@@ -8139,7 +8037,6 @@ const Game = G.Game = {
     if (pm.defuses > 0) lines.push({ k: '拆除炸弹 ×' + pm.defuses, v: pm.defuses * 60 });
     if (mode === 'surv') lines.push({ k: '生存波数 ×' + pm.waves, v: pm.waves * 55 });
     if (mode === 'guard') lines.push({ k: '守卫波数 ×' + pm.waves, v: pm.waves * 45 });
-    if (mode === 'infect' && ms.infect) lines.push({ k: '感染人数 ×' + (ms.infect.converted || 0), v: (ms.infect.converted || 0) * 35 });
     const raw = lines.reduce((s, l) => s + l.v, 0);
     const diffMul = diff.xp, trainMul = cfg.training ? 0.5 : 1, boost = !!G.S.boostNext;
     const warRankMul = ((mode === 'war' || mode === 'armor') && cfg.ranked) ? 2 : 1; // 大战场 / 装甲模式排位：经验 ×2
@@ -8222,13 +8119,11 @@ const Game = G.Game = {
     else if (mode === 'gg') scoreText = '武器等级 ' + Math.min(p.ggLevel + 1, MODE_WEAPON.gg.length) + ' / ' + MODE_WEAPON.gg.length;
     else if (mode === 'surv') scoreText = '通过 ' + pm.waves + ' / ' + (ms.survTotal || 8) + ' 波' + (win ? ' · 全部肃清' : ' · 挑战失败');
     else if (mode === 'guard') { const gd = ms.guard || {}; scoreText = '守卫 ' + pm.waves + ' / ' + (gd.total || 15) + ' 波 · 基地核心 ' + Math.ceil(Math.max(0, gd.baseHp || 0)) + ' / ' + (gd.baseMax || 1000) + (win ? ' · 守卫成功' : ' · 基地失守'); }
-    else if (mode === 'infect') { const hum = this.actors.filter(a => a.alive && a.team === 0).length, infN = this.actors.filter(a => a.alive && a.team === 1).length; scoreText = '人类 ' + hum + ' : 感染者 ' + infN + ' · 感染扩散 ' + ((ms.infect && ms.infect.converted) || 0) + ' 人'; }
     else if (mode === 'war' || mode === 'armor') { const sc = ms.warScores || [0, 0, 0]; scoreText = '蓝隼 ' + sc[0] + ' : 赤焰 ' + sc[1] + ' : 沙暴 ' + sc[2]; }
     // 标题
     let title = opts.draw ? '平局' : win ? '胜利' : '失败';
     if (mode === 'surv') title = (win && !opts.draw) ? '通关胜利' : '挑战失败';
     else if (mode === 'guard') title = win ? '守卫成功' : '基地失守';
-    else if (mode === 'infect') title = win ? '人类胜利' : '感染者胜利';
     // 第 10 批：保存对战记录 + 战术回放
     let _rec = null;
     try {

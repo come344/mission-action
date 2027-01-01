@@ -22,8 +22,8 @@ chk('源码：riverbend 地图元数据（溪谷山镇 / 92 / 山坡·石桥·�
   /\{ id: 'riverbend', name: '溪谷山镇', size: 92, sub: '92 × 92 · 山坡、石桥、河流与村屋', kind: 'jungle', zoneR: 6.5, noDistrict: true,/.test(HTML)
   && /function riverbendHeight\(x, z\)/.test(HTML) && /const RIVERBEND_HILLS = \[/.test(HTML) && /function layRiverbend\(B, S, R\)/.test(HTML)
   && /riverbend: layRiverbend/.test(HTML) && /G\.layRiverbend = layRiverbend;/.test(HTML));
-chk('源码：文档与静态文案已同步 51 张地图（快速匹配按钮 16 种模式 · 51 张地图）+ PIX_STYLE_MAP 覆盖 riverbend（51 键）',
-  /选择模式与地图 · 16 种模式 · 51 张地图/.test(HTML) && /riverbend: 'wood'/.test(HTML)
+chk('源码：文档与静态文案已同步 51 张地图（快速匹配按钮 15 种模式 · 51 张地图）+ PIX_STYLE_MAP 覆盖 riverbend（51 键）',
+  /选择模式与地图 · 15 种模式 · 51 张地图/.test(HTML) && /riverbend: 'wood'/.test(HTML)
   && ((HTML.match(/const PIX_STYLE_MAP = \{([\s\S]*?)\n\};/) || ['', ''])[1].match(/[A-Za-z0-9_]+\s*:\s*'[a-z]+'/g) || []).length === 51);
 chk('源码：地形物理接入（colliders.terrainY / groundY 基础地形 / 玩家与人机上坡缓降 / 载具地形高度 / rayWorld 1m 采样 + 4 次二分 / 桥下碰撞跳过 / 建筑 baseY）',
   /B\.colliders\.terrainY = B\.terrainY;/.test(HTML) && /if \(map && typeof map\.terrainY === 'function'\) gy = map\.terrainY\(x, z\);/.test(HTML)
@@ -102,7 +102,7 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
     chk(tag + ' 地图池：全 51 张 / 标准 39 张（riverbend 入标准池、不入装甲/大战场），元数据 溪谷山镇 92×92 / zoneR 6.5 / noDistrict；快速匹配按钮文案 51 张',
       d.pools.maps === 51 && d.pools.std === 39 && d.pools.armor === 12 && d.pools.war === 11 && d.pools.inStd && !d.pools.inArmor && !d.pools.inWar
       && d.pools.last === 'riverbend' && d.pools.meta && d.pools.meta.name === '溪谷山镇' && d.pools.meta.size === 92 && d.pools.meta.zoneR === 6.5 && d.pools.meta.noDistrict === true && d.pools.meta.kind === 'jungle'
-      && /51 张地图/.test(d.quick) && /16 种模式/.test(d.quick), { pools: d.pools, quick: d.quick });
+      && /51 张地图/.test(d.quick) && /15 种模式/.test(d.quick), { pools: d.pools, quick: d.quick });
     chk(tag + ' 起伏地形：四角山丘峰值 6.0 / 5.2 / 4.4 / 4.8m、河床中心 -1.75m、河岸缓坡、平地 0m；地形函数与地形信息挂载',
       d.map.terrainFn === 'function' && d.map.waterY === -0.72 && d.map.info && d.map.info.hills === 4 && d.map.info.waterY === -0.72 && d.h.p1 === 6 && d.h.p2 === 5.2 && d.h.p3 >= 4.3 && d.h.p4 >= 4.7
       && d.h.riverM4 === -1.75 && d.h.bank > -0.6 && d.h.bank < -0.1 && d.h.flat === 0 && d.h.underBridgeBed === -1.75, { map: d.map, h: d.h });

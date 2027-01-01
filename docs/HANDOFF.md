@@ -2,6 +2,14 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.86 / 第 180 批（彻底删除感染模式）— 2027-01-02
+- 文件：`src/g1_data.js`（删 `MODES.infect`、`MODE_MAPS.infect`、`NO_SKILL_MODES` 的 infect）、`src/g4_game.js`（删 `ms.infect` / `updateInfect` / 感染出生强化 / 近战转化 / 不复活观战 / AI 扑人 / HUD / 结算 / 经验全部分支）、`src/g5_ui.js`（删 `modeSub` / 模式副标题 / 敌方名单 / 敌人数感染分支）、`src/g3_actors.js`（删 `_infectSpeed`）、`src/g4_vehicles.js`（清理感染 skip 条件）、`src/02_ui.html`（静态文案 15 种模式）、`package.json` 94.86.0、新增 `tests/regression/t221_batch180.mjs` 14/0。
+- 需求：删除感染者模式（彻底移除，不只隐藏入口）。
+- 结果：`MODES` 15 项（tdm,dom,sd,koth,kc,ffa,gg,sniper,melee,pistol,shotgun,roulette,war,armor,guard）；`MODE_MAPS` 15 键；产物零 `infect` / `感染模式` / `感染者` 残留；`openDeploy('infect')` 回退 `tdm`，`startBattle({mode:'infect'})` 直接 return 不进入战场；51 张地图与其他模式不受影响。
+- 回归同步：`t198` 16/0、`t199` 19/0（保留守卫战并断言感染清理）、`t200` 14/0（保留连杀单选并断言感染清理）、`t218` 14/0；历史计数断言 16→15：t138/t139/t140/t145/t148/t154/t155/t191/t192/t204。通过：t138 34/0、t139 43/0、t140 21/0、t148 13/0、t154 28/0、t191 22/0、t192 28/0、t204 35/0；既有无关失败：t145 23/5（云港物流城贴地层历史断言）、t155 25/1（t177 推荐池改图导致旧主题贴图断言不匹配）。
+- 截图：`tests/screenshots/t221_deploy_modes_pc.png`、`tests/screenshots/t221_deploy_modes_mb.png`。
+- 发布：release 7725917001038138638 finished，产物 3476270 字节。
+
 ## 0. v94.85 / 第 179 批（吉普车轮胎再放大、宽度不变）— 2027-01-02
 - 文件：`src/g4_vehicles.js`（`_vBuildM151` / `_vBuildGaz69` 四主轮参数）、`package.json` 94.85.0、新增 `tests/regression/t220_batch179.mjs` 6/0、同步 `tests/regression/t210_batch169.mjs`。
 - 需求：吉普车轮胎再大一点，宽度不变。

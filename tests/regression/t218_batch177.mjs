@@ -26,9 +26,9 @@ try {
   for (let i = 0; i < 260; i++) { if (await ev('!!(window.G&&G.Game&&G.UI&&G.UI.screen==="menu")')) break; await wait(100); }
   chk('启动无脚本错误', b.errors.length === 0, b.errors.slice(0, 3));
 
-  // ① 数据层：16 个模式均有推荐池，均为全量地图的真子集且地图合法
+  // ① 数据层：15 个模式均有推荐池，均为全量地图的真子集且地图合法
   const data = J(await ev(`JSON.stringify((()=>{
-    const out={ pools:{}, modes:G.MODES.map(m=>m.id), std:G.STD_MAPS.length, armor:G.ARMOR_MAPS.length, war:G.WAR_MAPS.length, maps:G.MAPS.length };
+    const out={ pools:{}, modes:G.MODES.map(m=>m.id), modeIds:G.MODES.map(m=>m.id), modeMaps:{ hasInfect:!!G.MODE_MAPS.infect, fnInfect:G.modeMaps('infect').length }, std:G.STD_MAPS.length, armor:G.ARMOR_MAPS.length, war:G.WAR_MAPS.length, maps:G.MAPS.length };
     out.ok = true; out.bad = [];
     for (const m of G.MODES) {
       const p = G.MODE_MAPS[m.id], pm = G.modeMaps(m.id);
@@ -42,12 +42,12 @@ try {
     }
     return out;
   })())`));
-  chk('16 个模式全部配置推荐地图池（5–13 张、无重复、地图 ID 合法，且均为本类全量地图的真子集）', data.modes.length === 16 && Object.keys(data.pools).length === 16 && data.ok, { bad: data.bad, pools: data.pools });
+  chk('15 个模式全部配置推荐地图池（5–13 张、无重复、地图 ID 合法，且均为本类全量地图的真子集；无 infect 池）', data.modes.length === 15 && Object.keys(data.pools).length === 15 && data.ok && !data.modeIds.includes('infect') && !data.pools.infect && !data.modeMaps.hasInfect, { bad: data.bad, pools: data.pools });
   chk('全量地图清单保持 51 张 / 标准 39 / 装甲 12 / 大战场 11 不被破坏', data.maps === 51 && data.std === 39 && data.armor === 12 && data.war === 11, data);
   chk('TDM 推荐池按均衡中大型图筛选（13 张，含沙漠小镇 / 临河古镇 / 溪谷山镇，不含全量 39 张中的训练基地/装甲图）',
     data.pools.tdm && data.pools.tdm.n === 13 && ['desert','oldtown','riverbend','campus','skyport','island'].every(x => data.pools.tdm.list.includes(x)) && !data.pools.tdm.list.includes('train') && !data.pools.tdm.list.includes('armorfield'), data.pools.tdm);
   chk('特色模式推荐池不包含无关地图（装甲图仅装甲池、大战场图按推荐 8 张、近战/手枪/狙击等各自筛选）',
-    data.pools.armor.n === 8 && data.pools.war.n === 8 && data.pools.melee.list.includes('oldtown') && data.pools.pistol.list.includes('campus') && data.pools.sniper.list.includes('canyon') && data.pools.kc.list.includes('skycarrier') && data.pools.guard.n === 5 && data.pools.infect.n === 7,
+    data.pools.armor.n === 8 && data.pools.war.n === 8 && data.pools.melee.list.includes('oldtown') && data.pools.pistol.list.includes('campus') && data.pools.sniper.list.includes('canyon') && data.pools.kc.list.includes('skycarrier') && data.pools.guard.n === 5,
     { armor: data.pools.armor, war: data.pools.war, melee: data.pools.melee, guard: data.pools.guard });
 
   // ② 部署页：每个模式随机打开时地图与地图条均为本模式推荐池
@@ -63,7 +63,7 @@ try {
     }
     return { ok, out };
   })())`));
-  chk('全部 16 个模式部署页：随机地图落在推荐池内，地图条只展示且完整展示本模式推荐池', deploy.ok, deploy.out);
+  chk('全部 15 个模式部署页：随机地图落在推荐池内，地图条只展示且完整展示本模式推荐池', deploy.ok, deploy.out);
   const tdmUI = J(await ev(`JSON.stringify((()=>{
     G.UI.openDeploy('tdm', { randomMap: true });
     const chips=[...document.querySelectorAll('#mapChips .chip')]; const txt=chips.map(x=>x.innerText).join('|');
@@ -71,7 +71,7 @@ try {
     return { n:chips.length, txt, quick, mapId:G.UI.deploy.mapId, pool:G.modeMaps('tdm') };
   })())`));
   chk('TDM 部署页地图条 13 张（少于全量 39），含「临河古镇」「沙漠小镇」及 92×92 溪谷山镇；大厅快速匹配文案保留地图总数并标注每模式推荐池',
-    tdmUI.n === 13 && tdmUI.pool.includes(tdmUI.mapId) && /临河古镇/.test(tdmUI.txt) && /沙漠小镇/.test(tdmUI.txt) && /溪谷山镇/.test(tdmUI.txt) && !/训练基地/.test(tdmUI.txt) && /每模式推荐池/.test(tdmUI.quick) && /51 张地图/.test(tdmUI.quick) && /16 种模式/.test(tdmUI.quick), tdmUI);
+    tdmUI.n === 13 && tdmUI.pool.includes(tdmUI.mapId) && /临河古镇/.test(tdmUI.txt) && /沙漠小镇/.test(tdmUI.txt) && /溪谷山镇/.test(tdmUI.txt) && !/训练基地/.test(tdmUI.txt) && /每模式推荐池/.test(tdmUI.quick) && /51 张地图/.test(tdmUI.quick) && /15 种模式/.test(tdmUI.quick), tdmUI);
 
   // ③ 切换模式：点击模式 chip 后地图自动换到该模式推荐池，地图条同步
   const sw = J(await ev(`JSON.stringify((()=>{
@@ -91,20 +91,21 @@ try {
     const g = G.Game; const check = (mode, mapId) => { g.startBattle({ mode, mapId, diff:1, ranked:false, training:false, weather:'clear' }); return { mode:g.cfg.mode, mapId:g.cfg.mapId, map:g.map.meta.id, inPool:G.modeMaps(mode).includes(g.cfg.mapId), pool:G.modeMaps(mode) }; };
     const out = {
       sniperOff: check('sniper', 'campus'), meleeOff: check('melee', 'canyon'), kcOff: check('kc', 'canyon'),
-      guardOff: check('guard', 'campus'), infectOff: check('infect', 'canyon'),
+      guardOff: check('guard', 'campus'),
       warOff: check('war', 'vineyard'), armorOff: check('armor', 'armorjungle'),
       sniperIn: check('sniper', 'canyon'), tdmIn: check('tdm', 'oldtown'), armorIn: check('armor', 'armorfield'), warIn: check('war', 'skyport'),
-      trainTdm: check('tdm', 'train')
+      trainTdm: check('tdm', 'train'),
+      infectGone: !G.MMAPD.infect && !G.MODE_MAPS.infect && G.modeMaps('infect').length === 0 && !G.MODES.some(m => m.id === 'infect')
     };
     g.quitBattle(true);
     g.startBattle({ mode:'tdm', mapId:'desert', training:true, diff:0 }); out.training = { mode:g.cfg.mode, mapId:g.cfg.mapId, training:!!g.cfg.training };
     G.UI.openDeploy('tdm', { training:true }); out.trainUI = { mapId:G.UI.deploy.mapId, chips:[...document.querySelectorAll('#mapChips .chip')].map(x=>x.dataset.map), modes:[...document.querySelectorAll('#modeChips .chip')].map(x=>x.dataset.mode) };
     return out;
   })())`));
-  chk('startBattle：池外地图按模式推荐池回落（狙击/近战/确认击杀/守卫/感染/大战场/装甲），池内显式地图保持',
-    boot.sniperOff.inPool && boot.sniperOff.mapId !== 'campus' && boot.meleeOff.inPool && boot.meleeOff.mapId !== 'canyon' && boot.kcOff.inPool && boot.guardOff.inPool && boot.guardOff.mapId !== 'campus' && boot.infectOff.inPool && boot.warOff.inPool && boot.warOff.mapId !== 'vineyard' && boot.armorOff.inPool && boot.armorOff.mapId !== 'armorjungle'
+  chk('startBattle：池外地图按模式推荐池回落（狙击/近战/确认击杀/守卫/大战场/装甲），池内显式地图保持；infect 已不可用',
+    boot.sniperOff.inPool && boot.sniperOff.mapId !== 'campus' && boot.meleeOff.inPool && boot.meleeOff.mapId !== 'canyon' && boot.kcOff.inPool && boot.guardOff.inPool && boot.guardOff.mapId !== 'campus' && boot.warOff.inPool && boot.warOff.mapId !== 'vineyard' && boot.armorOff.inPool && boot.armorOff.mapId !== 'armorjungle' && boot.infectGone
     && boot.sniperIn.mapId === 'canyon' && boot.tdmIn.mapId === 'oldtown' && boot.armorIn.mapId === 'armorfield' && boot.warIn.mapId === 'skyport',
-    { sniperOff: boot.sniperOff, meleeOff: boot.meleeOff, kcOff: boot.kcOff, guardOff: boot.guardOff, infectOff: boot.infectOff, warOff: boot.warOff, armorOff: boot.armorOff, sniperIn: boot.sniperIn, tdmIn: boot.tdmIn, armorIn: boot.armorIn, warIn: boot.warIn });
+    { sniperOff: boot.sniperOff, meleeOff: boot.meleeOff, kcOff: boot.kcOff, guardOff: boot.guardOff, warOff: boot.warOff, armorOff: boot.armorOff, sniperIn: boot.sniperIn, tdmIn: boot.tdmIn, armorIn: boot.armorIn, warIn: boot.warIn });
   chk('训练场仍锁定唯一地图「训练基地」与团队死斗（开局 + 部署页不受推荐池影响）', boot.training.mode === 'tdm' && boot.training.mapId === 'train' && boot.training.training && boot.trainUI.mapId === 'train' && boot.trainUI.chips.length === 1 && boot.trainUI.chips[0] === 'train' && boot.trainUI.modes.length === 1 && boot.trainUI.modes[0] === 'tdm', { training: boot.training, ui: boot.trainUI });
 
   // ⑤ 再来一局：始终在推荐池内且与上一张不同

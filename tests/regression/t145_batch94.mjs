@@ -19,7 +19,7 @@ const J = s => JSON.parse(s);
 // ---------- 静态源码检查 ----------
 chk('源码：MODES 新增霰弹对决 shotgun（4v4/300s/40杀/排位）；NO_SKILL_MODES 与 MODE_WEAPON.shotgun 已注册', /id: 'shotgun', name: '霰弹对决', short: 'SHOTGUN', team: 4, time: 300, target: 40, ranked: true/.test(HTML) && /NO_SKILL_MODES = \[[^\]]*'shotgun'/.test(HTML) && /shotgun: WEAPONS\.filter\(w => w\.cls === '霰弹枪'\)/.test(HTML));
 chk('源码：霰弹对决统一规则/拾取限制/复活/配装禁用/模式计分/结算均已接线，大厅模式格统一黑底（第 97 批取消专属高亮）', /mode === 'shotgun'\) \{ const _sg/.test(HTML) && /applyShotgunWeapon/.test(HTML) && /霰弹对决仅可拾取霰弹枪/.test(HTML) && /霰弹对决仅限霰弹枪：本模式不能切换配装组/.test(HTML) && /霰弹对决 · 仅霰弹枪/.test(HTML) && !/qchip\[data-mode="(melee|pistol|shotgun)"\]/.test(HTML));
-chk('源码：快速匹配静态文案 15 种模式 / 51 张地图（第159批溪谷山镇）+ modeSub shotgun', /选择模式与地图 · 16 种模式 · 51 张地图/.test(HTML) && /id="modeChips"/.test(HTML) && /case 'shotgun': return '4v4 · 霰弹 ' \+ n \+ ' 杀'/.test(HTML));
+chk('源码：快速匹配静态文案 15 种模式 / 51 张地图（第159批溪谷山镇）+ modeSub shotgun', /选择模式与地图 · 15 种模式 · 51 张地图/.test(HTML) && /id="modeChips"/.test(HTML) && /case 'shotgun': return '4v4 · 霰弹 ' \+ n \+ ' 杀'/.test(HTML));
 chk('源码：云港物流城黄色导流线改为独立抬高贴地层（y=0.10 / h=0.025），灰色传送带 y=0.10 / h=0.015，不与地台 y=0.08 共面', /B\.addBox\(0, -4 \+ i \* 4\.4, 6\.2, 0\.5, 0\.025, yellow, \{ y: 0\.10, kind: 'floor', noCollide: true \}\)/.test(HTML) && /B\.addBox\(0, -9, 1\.2, 20, 0\.015, steelD, \{ y: 0\.10, kind: 'floor', noCollide: true \}\)/.test(HTML));
 
 for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 390, m: true, tag: '手机' }]) {
@@ -40,7 +40,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
         pool:pool.length, allShotgun:pool.length>0&&pool.every(id=>WMAP[id]&&WMAP[id].cls==='霰弹枪'), skillsOff:G.skillsOff('shotgun'), noHexBase:G.NO_SKILL_MODES.includes('shotgun'),
         sub:G.UI.modeSub(m), hasChip:chips.includes('shotgun'), chips:chips.length, quickTxt:(document.getElementById('btnQuick')||{}).innerText||'',
         rosterN:all.length, rosterAllShotgun:all.length===7&&all.every(p=>WMAP[p.weapon]&&WMAP[p.weapon].cls==='霰弹枪'), allyN:(r.allies||[]).length, foeN:(r.foes||[]).length }; })())`));
-    chk(tag + ' 模式元数据：霰弹对决 / SHOTGUN / 4v4 / 300s / 40 杀 / 排位；共 14 种模式，快速匹配部署页模式列表与大厅文案同步', meta.n === 16 && meta.id === 'shotgun' && meta.name === '霰弹对决' && meta.short === 'SHOTGUN' && meta.team === 4 && meta.time === 300 && meta.target === 40 && meta.ranked && meta.hasChip && meta.chips === 16 && /16 种模式 · 51 张地图/.test(meta.quickTxt) && /霰弹/.test(meta.sub), meta);
+    chk(tag + ' 模式元数据：霰弹对决 / SHOTGUN / 4v4 / 300s / 40 杀 / 排位；共 14 种模式，快速匹配部署页模式列表与大厅文案同步', meta.n === 15 && meta.id === 'shotgun' && meta.name === '霰弹对决' && meta.short === 'SHOTGUN' && meta.team === 4 && meta.time === 300 && meta.target === 40 && meta.ranked && meta.hasChip && meta.chips === 15 && /15 种模式 · 51 张地图/.test(meta.quickTxt) && /霰弹/.test(meta.sub), meta);
     await ev(`document.getElementById('btnDeployBack').click()`); await wait(100);
     chk(tag + ' 武器池：全部为霰弹枪（' + meta.pool + ' 把），技能/海克斯禁用；部署名单 3 友 + 4 敌全部为霰弹枪', meta.pool >= 20 && meta.allShotgun && meta.skillsOff && meta.noHexBase && meta.rosterN === 7 && meta.rosterAllShotgun, { pool: meta.pool, all: meta.allShotgun, skillsOff: meta.skillsOff, roster: meta.rosterN });
 

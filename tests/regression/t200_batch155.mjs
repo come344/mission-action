@@ -1,5 +1,5 @@
 // 第 155 批（v94.61）：① 连杀技能按连杀数分类，每一类只能选择 1 种（同类互斥替换、按配装组保存、旧存档自动归并）；
-// ② 感染模式平衡：初始感染者强化为 450 血 / 1.7 倍速 / 近战增伤 + 65% 子弹减伤（感染体质），改为防守点外 13~18m 环形出生，人类 AI 出生保护缩短到 0.4s
+// ② （第 180 批删除感染模式，本测试保留连杀技能单选与战斗内解锁校验，并校验感染代码/文案已移除）
 import { launch } from '../lib/cdp.mjs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import fs from 'node:fs';
@@ -20,13 +20,9 @@ chk('源码：第 155 批连杀技能分类单选（STREAK_CATS / sanitizeStreak
   && /out\.streaks = G\.sanitizeStreaks\(/.test(HTML) && /G\.STREAK_CATS \|\| \[\]\)\.map\(cat =>/.test(HTML)
   && /同类卡片互斥，点选即替换/.test(HTML) && /已选 \$\{selIds\.length\} \/ \$\{_streakCatN\} 类/.test(HTML)
   && /o\.kills !== sk\.kills/.test(HTML));
-chk('源码：第 155 批感染平衡（初始感染者 450 血 / 1.7 速 / 1.35 伤害 / 感染体质减伤 + 13~18m 环形出生 + 人类 AI 0.4s 保护）',
-  /b\._infectSpeed = 1\.7; b\.dmgScale = 1\.35; b\.mods = Object\.assign\(G\.baseMods\(\), \{ bulletArmor: 0\.35, meleeArmor: 0\.7 \}\)/.test(HTML)
-  && /b\.maxHp = 450; b\.hp = 450/.test(HTML)
-  && /a\.spawnProtect = 0\.4;/.test(HTML)
-  && /const rr = 13 \+ fi \* 2\.2 \+ rnd\(-0\.8, 0\.8\)/.test(HTML)
-  && /a\.respawnAt\(rp\.x, rp\.z, dirToYaw\(inf\.defX - rp\.x, inf\.defZ - rp\.z\)\)/.test(HTML)
-  && /a\.spawnProtect = 1\.6;/.test(HTML));
+chk('源码：感染模式已彻底删除（无感染平衡/转化/横幅/结算文案残留，MODES 无 infect）',
+  !/_infectSpeed|_infectConvert|updateInfect\(dt\)|mode === 'infect'/.test(HTML)
+  && !/感染模式|感染者|初始感染者|感染扩散|人类全员被感染/.test(HTML));
 
 async function run(tag, cfg) {
   const b = await launch({ width: cfg.w, height: cfg.h, mobile: cfg.m });
@@ -109,40 +105,6 @@ async function run(tag, cfg) {
     })())`));
     chk(tag + ' 战斗内按连杀数解锁：默认 3/5/7/9 杀依次解锁 uav/sentry/heli/emp；改选反侦察机/喷火器/激光炮后只解锁这 3 个；存档同类塞多个只解锁每类第 1 个',
       U.def.join(',') === 'uav,sentry,heli,emp' && U.alt.join(',') === 'counteruav,flamer,laser,emp' && U.dup.join(',') === 'uav,sentry,heli', U);
-
-    // ---------- ③ 感染模式平衡：开局属性 / 环形出生 / 实战模拟 ----------
-    const I = J(await ev(`JSON.stringify((()=>{
-      const out = {}; const G1 = G.Game;
-      const runOne = (mapId, diff) => {
-        G1.startBattle({ mode:'infect', mapId, diff, ranked:false });
-        const inf = G1.ms.infect;
-        const inft = G1.actors.filter(a => a.team === 1);
-        const hums = G1.actors.filter(a => !a.isPlayer && a.team === 0);
-        const humanProtectInit = hums.map(a => a.spawnProtect);
-        const rs = inft.map(a => ({ hp:a.maxHp, hpCur:a.hp, sp:a._infectSpeed, dmg:a.dmgScale, ba:a.mods && a.mods.bulletArmor, ma:a.mods && a.mods.meleeArmor,
-          d:+Math.hypot(a.pos.x - inf.defX, a.pos.z - inf.defZ).toFixed(1), spP:a.spawnProtect, knife:!!(a.wdef && a.wdef.melee) }));
-        const allKnife0 = inft.every(a => !!(a.wdef && a.wdef.melee));
-        // 模拟至结束或 90 秒
-        let steps = 0;
-        for (let i = 0; i < 1800; i++) { G1.updateBattle(0.05); steps++; if (G1.subState === 'ended') break; }
-        const r = G1._lastResult || G.UI.res || {};
-        return { mapId, diff, steps, t:+(steps * 0.05).toFixed(1), sub:G1.subState,
-          title:r.title || '', score:r.scoreText || '', conv:inf.converted,
-          humans:G1.actors.filter(a => a.alive && a.team === 0).length, infs:G1.actors.filter(a => a.alive && a.team === 1).length,
-          rs, allKnife: allKnife0, humanProtectInit: humanProtectInit.slice(), humanProtectMax: Math.max(...humanProtectInit), startH:hums.length + 1, startI:inft.length };
-      };
-      out.runs = [runOne('warehouse', 1), runOne('city', 2)];
-      return out;
-    })())`));
-    chk(tag + ' 感染模式开局：2 名初始感染者 450 血 / 1.7 倍速 / 1.35 伤害 / 子弹减伤 35% / 近战减伤 70%，持近战武器，出生在防守点外 8~23m 环上（不再从最远端出生）',
-      I.runs.every(r => r.startH === 8 && r.startI === 2 && r.allKnife && r.rs.length === 2 && r.rs.every(a => a.hp === 450 && a.hpCur === 450 && a.sp === 1.7 && a.dmg === 1.35 && a.ba === 0.35 && a.ma === 0.7 && a.d >= 8 && a.d <= 23 && a.spP > 0 && a.spP <= 1.6)), I.runs.map(r => ({ rs:r.rs, hp:r.humanProtectMax, sh:r.startH, si:r.startI, ak:r.allKnife })));
-    chk(tag + ' 人类 AI 队友开局保护缩短到 0.4 秒（模拟范围内），防止感染者冲到面前时人类仍无敌',
-      I.runs.every(r => r.humanProtectMax <= 0.4), I.runs.map(r => r.humanProtectMax));
-    chk(tag + ' 感染模式实战模拟（无玩家操作，仓库/城市 2 组）：感染者能成功扩散并获胜，不再是人类一边倒',
-      I.runs.every(r => r.sub === 'ended' && r.conv >= 1) && I.runs.some(r => /感染者胜利/.test(r.title)) && I.runs.every(r => !/人类胜利/.test(r.title) || r.conv >= 1),
-      I.runs.map(r => ({ map:r.mapId, diff:r.diff, t:r.t, title:r.title, conv:r.conv, humans:r.humans, infs:r.infs, score:r.score })));
-    await wait(80);
-    await b.shot(DIR + 't200_infect_balance_' + (cfg.m ? 'mb' : 'pc') + '.png');
 
     chk(tag + ' 全程无脚本错误', b.errors.length === 0, b.errors.slice(0, 4));
   } catch (e) {

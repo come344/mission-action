@@ -1481,7 +1481,7 @@ class Actor {
       }
     }
     if (this.medT > 0) { this.speedNow = 0; this.vel.x = 0; this.vel.z = 0; this.sprinting = false; this.animate(dt); return; }
-    let mvx = 0, mvz = 0, spd = 4.05 * skill.speed * (w.mob || 1) * this.stanceSpeedMul() * ((this.mods && this.mods.speed) || 1) * (this._infectSpeed || 1);
+    let mvx = 0, mvz = 0, spd = 4.05 * skill.speed * (w.mob || 1) * this.stanceSpeedMul() * ((this.mods && this.mods.speed) || 1);
     /* 第 104 批：人机同样享受新增机动强化（蹲行 / 残血 / 击杀冲刺 / 横移 / 冲刺） */
     if (this.mods) {
       if (this.stance !== 'stand') spd *= (this.mods.crouchSpeed || 1);

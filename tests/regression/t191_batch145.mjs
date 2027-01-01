@@ -20,7 +20,7 @@ chk('源码：WAR_MAPS 扩至 11 张（末尾新增 stormbridge / icecamp），�
   && /stormbridge: layStormbridge, icecamp: layIcecamp/.test(HTML)
   && /stormbridge: 'metal', icecamp: 'snow'/.test(HTML));
 chk('源码：快速匹配静态文案同步 14 种模式 · 51 张地图，且新图在 PIX_STYLE_MAP 全覆盖（51 键 / 10 套贴图）',
-  /选择模式与地图 · 16 种模式 · 51 张地图/.test(HTML)
+  /选择模式与地图 · 15 种模式 · 51 张地图/.test(HTML)
   && ((HTML.match(/const PIX_STYLE_MAP = \{([\s\S]*?)\n\};/) || ['', ''])[1].match(/[A-Za-z0-9_]+\s*:\s*'[a-z]+'/g) || []).length === 51);
 
 async function run(tag, cfg) {

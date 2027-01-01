@@ -438,7 +438,6 @@ const UI = G.UI = {
       case 'war': return '24 人 · 三方混战';
       case 'armor': return '16 人 · 装甲载具';
       case 'guard': return 'PVE · 15 波守卫基地';
-      case 'infect': return '10 人 · 人类 vs 感染者';
       default: return m.short || '';
     }
   },
@@ -983,7 +982,7 @@ const UI = G.UI = {
     // 第 177 批：部署页地图条只展示本模式推荐地图池
     const recPool = d.training ? ['train'] : G.modeMaps(d.mode);
     if (recPool.length && !recPool.includes(d.mapId)) d.mapId = recPool.includes('desert') ? 'desert' : recPool[0];
-    const subOf = m => m.id === 'armor' ? '16 人 · 装甲战场 · 9 载具' : m.id === 'war' ? '24 人 · 三阵营' : m.id === 'guard' ? '1-4 人 · PVE 15 波' : m.id === 'infect' ? '10 人 · 人类 vs 感染者' : (m.team === 1 ? '单人' : ((m.id === 'ffa' || m.id === 'gg') ? '8 人个人战' : '4 V 4'));
+    const subOf = m => m.id === 'armor' ? '16 人 · 装甲战场 · 9 载具' : m.id === 'war' ? '24 人 · 三阵营' : m.id === 'guard' ? '1-4 人 · PVE 15 波' : (m.team === 1 ? '单人' : ((m.id === 'ffa' || m.id === 'gg') ? '8 人个人战' : '4 V 4'));
     this.$('modeChips').innerHTML = modes.map(m => `<button class="chip${m.id === d.mode ? ' on' : ''}" data-mode="${m.id}"><b>${m.name}</b><span>${m.short} · ${subOf(m)}</span></button>`).join('');
     const mapList = d.training ? MAPS.filter(m => m.id === 'train') : MAPS.filter(m => recPool.includes(m.id));
     this.$('mapChips').innerHTML = mapList.map(m => `<button class="chip${m.id === d.mapId ? ' on' : ''}" data-map="${m.id}"><b>${m.name}</b><span>${m.sub.split(' · ')[0]}</span></button>`).join('');
@@ -1048,14 +1047,13 @@ const UI = G.UI = {
     let foesHtml;
     if (d.mode === 'surv') foesHtml = `<div class="roster foe"><div class="rAv">∞</div><div class="rInfo"><b>无尽波次敌人</b><span>逐波增强 · 每 4 波提升一档难度</span></div></div>`;
     else if (d.mode === 'guard') foesHtml = `<div class="roster foe"><div class="rAv">⚔</div><div class="rInfo"><b>15 波来袭敌军</b><span>逐波增强 · 第 5 / 10 / 15 波坦克 / 武装直升机 Boss</span></div></div>`;
-    else if (d.mode === 'infect') foesHtml = (roster.foes || []).map(p => { p.foe = true; p.teamTag = '初始感染者 · 近战'; return row(p, false); }).join('');
     else {
       foesHtml = (roster.foes || []).map(p => { p.foe = true; p.teamTag = (d.mode === 'war' || d.mode === 'armor') ? '赤焰军团' : ''; return row(p, false); }).join('')
         + (roster.third || []).map(p => { p.foe = true; p.teamTag = '沙暴佣兵'; return row(p, false); }).join('');
     }
     this.$('dpTeamsFoe').innerHTML = foesHtml;
     this.setText('allyCount', String(1 + (roster.allies ? roster.allies.length : 0)));
-    this.setText('foeCount', d.training ? '0' : d.mode === 'surv' ? '∞' : d.mode === 'guard' ? '15 波 + Boss' : d.mode === 'infect' ? '2 初始感染者（可感染扩散）' : (d.mode === 'armor' ? '10（赤焰 5 + 沙暴 5）' : (d.mode === 'war' ? '16（赤焰 8 + 沙暴 8）' : String(roster.foes.length))));
+    this.setText('foeCount', d.training ? '0' : d.mode === 'surv' ? '∞' : d.mode === 'guard' ? '15 波 + Boss' : (d.mode === 'armor' ? '10（赤焰 5 + 沙暴 5）' : (d.mode === 'war' ? '16（赤焰 8 + 沙暴 8）' : String(roster.foes.length))));
   },
   frameDeploy() {
     const cv = this.$('dpCanvas'); if (!cv) return;
