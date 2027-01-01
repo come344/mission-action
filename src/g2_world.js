@@ -4077,9 +4077,10 @@ function opMat(kind, a, b, seed, emissive) {
     m = new THREE.MeshLambertMaterial(opt);
   } else {
     // 第 163 批：战地模拟器（Ravenfield）式纯色平直着色 —— 战术服/背心/头盔/皮肤/靴子全部平涂纯色，不再叠像素噪点贴图
-    const col = kind === 'visor' ? b : a;
+    // 第 165 批：护目镜改回参考图样式 —— 深色镜片底 + 暗青蓝自发光 0.5（不随角色变色、不刺眼）
+    const col = a;
     m = new THREE.MeshLambertMaterial({ color: col, flatShading: true });
-    if (kind === 'visor') { m.emissive = new THREE.Color(col); m.emissiveIntensity = 0.75; }
+    if (kind === 'visor') { m.emissive = new THREE.Color(b); m.emissiveIntensity = 0.5; }
     else if (emissive != null) { m.emissive = new THREE.Color(emissive); m.emissiveIntensity = 0.5; }
     else { m.emissive = new THREE.Color(col).multiplyScalar(0.10); }
   }
@@ -4087,7 +4088,6 @@ function opMat(kind, a, b, seed, emissive) {
   OP_MAT_CACHE.set(key, m); return m;
 }
 G.opPixelTex = opPixelTex;
-G.OP_VISOR_PALETTE = [0x63e2ff, 0xff3b3b, 0xff8a1f, 0x8cff3b, 0xb06bff, 0xffd23f, 0xff4fd8, 0x3f7bff, 0x1fffc4, 0xe8f4ff];
 
 
 /* ---- 第 24 批：远距离 LOD 低模「可动手脚架」—— 不是单网格冻住的立正模型，而是带髋/肩枢轴的 Q 版方块小人（躯干/头/双腿/双臂/简化枪，约 8 个网格），
@@ -4274,11 +4274,8 @@ function buildOperator(opt) {
   const hairM = opMat('uni', of.hair != null ? of.hair : of.helm, of.accent, 18);
   const faceM = opMat('face', of.skin, of.eye != null ? of.eye : 0x3fb8ff, 19);
   const closedFaceM = anime ? opMat('face_closed', of.skin, of.eye != null ? of.eye : 0x3fb8ff, 19) : null;   // 第 148 批：露脸角色闭眼材质（共享缓存）
-  // 第 164 批：护目镜不再全员统一青色，按角色随机霓虹色（机器人按 id 稳定随机，玩家/预览每次随机），保留自发光
-  const _vp = G.OP_VISOR_PALETTE;
-  const _vSeed = (opt.seed != null && opt.seed !== 0) ? ((opt.seed * 2654435761) >>> 0) : (Math.random() * 0xffffffff) >>> 0;
-  const _vCol = _vp[_vSeed % _vp.length];
-  const visorM = opMat('visor', 0x101820, _vCol, 20, 0x0a3546);
+  // 第 165 批：按参考图改回深色暗青蓝护目镜（固定色、低自发光），配鼻梁 + 耳朵，不再是霓虹随机色
+  const visorM = opMat('visor', 0x111b22, 0x1e5f73, 20);
   const parts = { legs: [], arms: [], elbows: [], knees: [], hands: [], palms: [], head: null, gunHand: null };
   const _shoePick = anime ? animeShoePick(of, opt.seed != null ? opt.seed : 0) : null;
   const box = (parent, w, h, d, mat, x, y, z, rx, ry, rz) => {
@@ -4579,6 +4576,14 @@ function buildOperator(opt) {
       } else {
         box(headG, 0.05, 0.12, 0.13, helmM, 0.155, -0.03, 0.095);
       }
+    }
+  }
+  // 第 165 批：参考图头部细节 —— 战术角色补鼻梁 + 双耳，鼻子凸出于暗青蓝护目镜前形成图中的缺口轮廓
+  if (!anime) {
+    const hatL = of.hat || 'helmet';
+    if (hatL === 'helmet' || hatL === 'cap' || hatL === 'boonie' || hatL === 'beret' || hatL === 'headset') {
+      box(headG, 0.058, 0.082, 0.07, skinM, 0, -0.028, 0.155);
+      box(headG, 0.042, 0.085, 0.06, skinM, -0.148, -0.005, 0.0); box(headG, 0.042, 0.085, 0.06, skinM, 0.148, -0.005, 0.0);
     }
   }
   // 第 115 批：全角色 YSM 方块大头比例（头身比放大、像素脸/刘海更醒目）

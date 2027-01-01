@@ -2,6 +2,10 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.71 / 第 165 批（护目镜按参考图改回暗青蓝镜片）— 2027-01-01
+- 文件：`src/g2_world.js`（`opMat` visor 固定暗青蓝、删除 `OP_VISOR_PALETTE`、`buildOperator` 补鼻梁+双耳）、`package.json` 94.71.0、`tests/regression/t206_batch164.mjs` 重写。
+- 发布：release 7725802381757615064，产物 3,428,316 字节。
+
 ## 0. v94.70 / 第 164 批（角色护目镜随机配色）— 2027-01-01
 - 文件：`src/g2_world.js`（`G.OP_VISOR_PALETTE` + `buildOperator` visorM 取色）、`package.json` 94.70.0、`tests/regression/t206_batch164.mjs` 7/0。
 - 改动：护目镜从统一青色改为 10 色霓虹随机（seed 哈希，玩家/预览随机），造型与自发光不变。
