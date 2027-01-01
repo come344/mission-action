@@ -93,7 +93,10 @@ function lpBasicMat(color) {
   return _LP_BASIC_MATS.get(color);
 }
 G.ART_STYLE.lowpoly = 'ravenfield';
-G.ART_STYLE.lowpolyPilot = { soldiers: 'tactical', guns: ['m4a1', 'ak47'], vehicles: ['jeep', 'tank'] };
+// 第 159 批：试点确认后全量替换 —— 全部角色（二次元保留大眼脸贴图/眨眼/头发摆动）、全部枪械（含近战）、全部载具
+G.ART_STYLE.lowpolyScope = 'all';
+G.ART_STYLE.lowpolyAll = true;
+G.ART_STYLE.lowpolyPilot = { soldiers: ['all'], guns: ['all'], vehicles: ['all'] };
 
 /* ============================================================
  * 第 13 批：像素方块风材质系统（参考《像素射击》《迷你世界》）
@@ -126,7 +129,7 @@ const PIX_STYLE_MAP = {
   reactor: 'industrial', fortress: 'industrial', volcano: 'industrial', armorfield: 'industrial',
   airport: 'modern', casino: 'modern', megacity: 'modern', night: 'modern', hospital: 'modern',
   stadium: 'modern', skycarrier: 'metal', amusepark: 'plaster', stormbridge: 'metal', icecamp: 'snow',
-  armorvolcano: 'industrial', armorspace: 'modern'
+  armorvolcano: 'industrial', armorspace: 'modern', riverbend: 'wood'
 };
 function pixelStyleForMap(meta) {
   const id = (meta && meta.id) || '';
@@ -1458,12 +1461,14 @@ MapBuilder.prototype.addSandbag = function (x, z, len, h, vertical) {
   if (vertical) this.addBox(x, z, t, len, h, 0x8c7d5c, { kind: 'bag' });
   else this.addBox(x, z, len, t, h, 0x8c7d5c, { kind: 'bag' });
 };
-MapBuilder.prototype.addTree = function (x, z, trunkH, r, leafColor) {
-  this.addCyl(x, z, 0.28, trunkH || 3, 0x4a3a26, { kind: 'tree' });
+MapBuilder.prototype.addTree = function (x, z, trunkH, r, leafColor, baseY) {
+  // 第 159 批：支持 baseY（多地形地图的山坡树木落在真实地形高度上）
+  const by = baseY || 0;
+  this.addCyl(x, z, 0.28, trunkH || 3, 0x4a3a26, { kind: 'tree', y: by });
   const f1 = pixelCone(leafColor || 0x33502c);
-  f1.scale.set(r * 2, r * 1.6, r * 2); f1.position.set(x, (trunkH || 3) + r * 0.5, z);
+  f1.scale.set(r * 2, r * 1.6, r * 2); f1.position.set(x, by + (trunkH || 3) + r * 0.5, z);
   const f2 = pixelCone(leafColor || 0x3f6b3a);
-  f2.scale.set(r * 1.5, r * 1.3, r * 1.5); f2.position.set(x, (trunkH || 3) + r * 1.3, z);
+  f2.scale.set(r * 1.5, r * 1.3, r * 1.5); f2.position.set(x, by + (trunkH || 3) + r * 1.3, z);
   this.group.add(f1); this.group.add(f2);
 };
 MapBuilder.prototype.addPillar = function (x, z, r, h) {
@@ -1534,9 +1539,9 @@ MapBuilder.prototype.tryCyl = function (x, z, r, h, color, kind) {
   if (!this.rectFree(x, z, r * 2, r * 2, 0.9)) return false;
   this.addCyl(x, z, r, h, color, { kind: kind || 'cyl' }); return true;
 };
-MapBuilder.prototype.tryTree = function (x, z, th, r, lc) {
+MapBuilder.prototype.tryTree = function (x, z, th, r, lc, baseY) {
   if (!this.rectFree(x, z, r * 1.1, r * 1.1, 1.2)) return false;
-  this.addTree(x, z, th, r, lc); return true;
+  this.addTree(x, z, th, r, lc, baseY); return true;
 };
 MapBuilder.prototype.addBuilding = function (opt) {
   const x = opt.x, z = opt.z, w = opt.w, d = opt.d, h = opt.h || 5.0;
@@ -1544,14 +1549,15 @@ MapBuilder.prototype.addBuilding = function (opt) {
   const roofC = opt.roof != null ? opt.roof : 0x4a5058;
   const floorC = opt.floor != null ? opt.floor : 0x6e747a;
   const t = opt.t || 0.6, kind = opt.kind || 'wall';
+  const by = Number(opt.baseY) || 0;   // 第 159 批：建筑基础高度（多地形地图依山/台地建房）；0 时与原坐标完全一致
   const doors = opt.doors || {};
   const doorW = opt.doorW || 3.4, doorH = Math.min(2.7, h - 1.3);
   const winLo = 1.08, winHi = Math.min(2.3, h - 1.4), winW = opt.winW || 2.3;
   const x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2;
   const wallSeg = (horiz, fixed, a, b, yb, yt, th) => {
     if (b - a < 0.12 || yt - yb < 0.05) return;
-    if (horiz) this.addBox((a + b) / 2, fixed, b - a, th, yt - yb, col, { y: yb, kind });
-    else this.addBox(fixed, (a + b) / 2, th, b - a, yt - yb, col, { y: yb, kind });
+    if (horiz) this.addBox((a + b) / 2, fixed, b - a, th, yt - yb, col, { y: yb + by, kind });
+    else this.addBox(fixed, (a + b) / 2, th, b - a, yt - yb, col, { y: yb + by, kind });
   };
   const buildWall = (horiz, fixed, a, b, side) => {
     const L = b - a, mid = (a + b) / 2, ops = [];
@@ -1587,8 +1593,8 @@ MapBuilder.prototype.addBuilding = function (opt) {
   buildWall(true, z0, x0, x1, 'n'); buildWall(true, z1, x0, x1, 's');
   buildWall(false, x0, z0 + t / 2, z1 - t / 2, 'w'); buildWall(false, x1, z0 + t / 2, z1 - t / 2, 'e');
   // 地板（薄，不碰撞）与屋顶（整块碰撞：挡住高处打下来的子弹；miny=h 属头顶体积）
-  this.addBox(x, z, w - 0.2, d - 0.2, 0.12, floorC, { kind: 'floor', noCollide: true });
-  this.addBox(x, z, w + 0.5, d + 0.5, 0.3, roofC, { kind: 'roof', y: h });
+  this.addBox(x, z, w - 0.2, d - 0.2, 0.12, floorC, { kind: 'floor', noCollide: true, y: by });
+  this.addBox(x, z, w + 0.5, d + 0.5, 0.3, roofC, { kind: 'roof', y: h + by });
   // 可选内部隔墙（带 2.4m 门洞，把大建筑分成前后两间）
   if (opt.inner) {
     const inn = opt.inner, ix = x + (inn.dx || 0), iz = z + (inn.dz || 0);
@@ -1647,7 +1653,8 @@ const BLD_STYLE = {
   skyport: [0x8a98a4, 0x3f4a54, 0x6a7478],
   armorsolar: [0xa6a8a2, 0x4a5866, 0xb8b4a6],
   stormbridge: [0x8a98a4, 0x3f4a54, 0x6a7478], icecamp: [0xc6d6e0, 0x5e7482, 0xaebfca],
-  armorvolcano: [0x5a4e48, 0x2e2624, 0x6a5a50], armorspace: [0xb2bcc2, 0x4e5b66, 0x8e9aa2]
+  armorvolcano: [0x5a4e48, 0x2e2624, 0x6a5a50], armorspace: [0xb2bcc2, 0x4e5b66, 0x8e9aa2],
+  riverbend: [0xc9b693, 0x86483a, 0x8d887c]
 };
 MapBuilder.prototype.addDistrict = function (baseId, S, opt) {
   opt = opt || {};
@@ -1723,7 +1730,8 @@ const DOM_EXTRA = {
   armorsolar: [[-0.31, 0.25], [0.31, 0.25]],
   skycarrier: [[-0.27, 0.30], [0.27, 0.30]], amusepark: [[-0.27, 0.28], [0.27, 0.28]],
   stormbridge: [[-0.38, 0.28], [0.38, -0.34]], icecamp: [[-0.27, 0.02], [0.25, -0.29]],
-  armorvolcano: [[-0.30, 0.26], [0.30, 0.26]], armorspace: [[-0.30, 0.25], [0.30, 0.25]]
+  armorvolcano: [[-0.30, 0.26], [0.30, 0.26]], armorspace: [[-0.30, 0.25], [0.30, 0.25]],
+  riverbend: [[-0.30, 0.28], [0.30, 0.28]]
 };
 G.DOM_EXTRA = DOM_EXTRA;
 function _buildMapInner(mapId, big, opt) {
@@ -1738,7 +1746,7 @@ function _buildMapInner(mapId, big, opt) {
   }
   const B = new MapBuilder(meta);
   const S = meta.size;
-  const ZR = Math.max(8, +(S * 0.1).toFixed(1)), SR = Math.max(5, +(S * 0.0625).toFixed(1)), HR = Math.max(7.2, +(S * 0.09).toFixed(1));
+  const ZR = meta.zoneR || Math.max(8, +(S * 0.1).toFixed(1)), SR = Math.max(5, +(S * 0.0625).toFixed(1)), HR = Math.max(7.2, +(S * 0.09).toFixed(1));
   const g = B.group;
   // 地面（第 13 批：16×16 像素格贴图 + NearestFilter 硬边，1 像素 ≈ 0.25m）
   const gTex = pixelGround(meta.gnd, meta.kind);
@@ -1807,9 +1815,14 @@ function _buildMapInner(mapId, big, opt) {
     hospital: layHospital, museum: layMuseum, railway: layRailway, shipyard: layShipyard, farmland: layFarmland,
     resort: layResort, stadium: layStadium, armorvalley: layArmorvalley, armornaval: layArmornaval,
     skycarrier: laySkycarrier, amusepark: layAmusepark, stormbridge: layStormbridge, icecamp: layIcecamp,
-    armorvolcano: layArmorvolcano, armorspace: layArmorspace
+    armorvolcano: layArmorvolcano, armorspace: layArmorspace, riverbend: layRiverbend
   }[meta.id] || layTrain;
   theme(B, S, B.rng);
+  // 第 159 批：多地形地图（山坡 / 河床 / 水面 / 桥台）—— 真实地形高度写入 colliders 供射线 / 视线 / 子弹遮挡；原平面地面下沉作兜底
+  if (B.terrainY) {
+    B.colliders.terrainY = B.terrainY;
+    ground.position.y = -2.6;
+  }
   // 第 22 批：主题建筑之后，按固定网格补建带门 / 窗 / 屋顶的正规建筑与前院（自动避开已有建筑、出生走廊、停机坪）
   // 第 141 批：天空母舰 / 星环游乐园为主题专用布局，不再叠加通用网格建筑
   const districtPlaced = (opt.noDistrict || meta.noDistrict || meta.id === 'skycarrier' || meta.id === 'amusepark') ? 0 : B.addDistrict(meta.id, S);
@@ -1904,6 +1917,7 @@ function _buildMapInner(mapId, big, opt) {
     id: meta.id + (big ? '#war' : ''), baseId: meta.id, big: !!big, meta, size: S, group: g, colliders: B.colliders, allColliders: B.colliders,
     spawns: { a: spawnsA, b: spawnsB, c: spawnsC }, zones, sites, nav, hpSpots,
     destructibles, vehPads: B.vehPads || [], ladders: B.ladders || [], platforms: B.platforms || [],
+    terrainY: B.terrainY || null, terrainInfo: B.terrainInfo || null, waterY: B.waterY != null ? B.waterY : null,
     mergedStatic, mergeInfo: _mapMerge, districtPlaced,
     hemi, dir, ground, gTex, gMat, skyDome, skyTex, skyMat, clouds, pixelized,
     rocketLaunch: B.rocketLaunch || null
@@ -3479,6 +3493,196 @@ function layArmorjungle(B, S, R) {
 G.layArmorfield = layArmorfield;
 G.layArmorport = layArmorport; G.layArmorsnow = layArmorsnow; G.layArmordunes = layArmordunes; G.layArmorruins = layArmorruins; G.layArmorjungle = layArmorjungle;
 
+
+/* ============================================================
+ * 第 159 批：多地形试水图「溪谷山镇」—— 山坡 / 河流 / 石桥 / 木桥 / 村屋 / 山坡木屋
+ *  - 真实地形高度函数 terrainH(x,z)：河床（中心 -1.75m，水面 -0.72m）+ 四角紧凑支撑山丘（峰值 4.4~6.0m）
+ *  - 地形网格按 2m 格三角面位移 + 每面纯色顶点色 + flatShading 低多边形风格；水面为全图透明平面（只露出河床低于水面处）
+ *  - 桥面写入 platforms（G.groundY 可站立），桥下河道可涉水通行；房屋/山坡木屋用 addBuilding baseY 依地形落地
+ * ============================================================ */
+const RIVERBEND_HILLS = [[-28, -36, 6.0, 13], [35, -36, 5.2, 11.5], [-37, 37, 4.4, 11], [37, 37, 4.8, 11]];
+function riverbendRiverCx(z) { return 13 + 3 * Math.sin((z - 5.5) * 0.06); }
+function riverbendHeight(x, z) {
+  const cx = riverbendRiverCx(z), d = Math.abs(x - cx);
+  let h = 0;
+  if (d < 5.6) {
+    const u = clamp((d - 2.8) / 2.8, 0, 1);
+    const s = 1 - u * u * (3 - 2 * u);
+    h += -1.75 * s;
+  }
+  for (let i = 0; i < RIVERBEND_HILLS.length; i++) {
+    const H = RIVERBEND_HILLS[i], dd = Math.hypot(x - H[0], z - H[1]);
+    if (dd < H[3]) { const t = 1 - dd / H[3], sm = t * t * (3 - 2 * t); h += H[2] * sm; }
+  }
+  return Math.round(h * 1000) / 1000;
+}
+function layRiverbend(B, S, R) {
+  const waterY = -0.72, terrainH = riverbendHeight;
+  const stone = 0xb3ab97, stoneD = 0x8a8373, stoneL = 0xc3bda9, wood = 0x8a6a44, woodD = 0x5f4630, roofR = 0x8a4636, roofB = 0x515760;
+  B.terrainY = terrainH; B.waterY = waterY;
+  B.terrainInfo = { riverCx: riverbendRiverCx, hills: RIVERBEND_HILLS, waterY: waterY };
+
+  // ---- 1. 低多边形地形网格（非索引三角面 → 每面纯色 + 平直法线；顶点高度取真实 terrainH）----
+  const seg = 46;
+  let tg = new THREE.PlaneGeometry(S, S, seg, seg);
+  tg.rotateX(-Math.PI / 2);
+  tg = tg.toNonIndexed();
+  {
+    const pos = tg.attributes.position, colArr = new Float32Array(pos.count * 3);
+    const cTmp = new THREE.Color();
+    const hash2 = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
+    const colAt = (x, z, h) => {
+      const cxr = riverbendRiverCx(z), d = Math.abs(x - cxr), rv = hash2(x, z);
+      let c;
+      if (d < 3.9) c = mixColor(0x67604c, 0x46554f, clamp((3.9 - d) / 3.9, 0, 1) * 0.85 + rv * 0.1);
+      else if (d < 6.4) c = mixColor(0xb2a27b, 0x8f8767, rv * 0.7);
+      else if (h > 2.4) c = mixColor(0x8d897a, 0x666557, rv * 0.75);
+      else if (h > 0.35) c = mixColor(0x6d8050, 0x586b42, rv * 0.75);
+      else c = rv > 0.82 ? mixColor(0x91875d, 0x7c7b55, rv * 0.45) : mixColor(0x71905a, 0x5e7a4b, rv * 0.75);
+      return c;
+    };
+    for (let i = 0; i < pos.count; i += 3) {
+      let sx = 0, sz = 0;
+      for (let k = 0; k < 3; k++) {
+        const vi = i + k, vx = pos.getX(vi), vz = pos.getZ(vi);
+        pos.setY(vi, terrainH(vx, vz)); sx += vx; sz += vz;
+      }
+      const cx2 = sx / 3, cz2 = sz / 3, hh = terrainH(cx2, cz2);
+      const f = 0.92 + hash2(cx2 * 1.7 + 3.1, cz2 * 1.3 - 1.7) * 0.16;
+      cTmp.setHex(colAt(cx2, cz2, hh)).multiplyScalar(f);
+      for (let k = 0; k < 3; k++) { const vi = i + k; colArr[vi * 3] = cTmp.r; colArr[vi * 3 + 1] = cTmp.g; colArr[vi * 3 + 2] = cTmp.b; }
+    }
+    tg.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+    tg.computeVertexNormals(); tg.computeBoundingSphere(); tg.computeBoundingBox();
+  }
+  const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0.02, flatShading: true });
+  const terrain = new THREE.Mesh(tg, terrainMat);
+  terrain.name = 'terrain'; terrain.userData.noMerge = true;
+  B.group.add(terrain);
+
+  // ---- 2. 河水（全图透明平面，河床高于水面处被地形遮挡；桥下可见）----
+  const wMat = new THREE.MeshStandardMaterial({ color: 0x3f8bb0, roughness: 0.16, metalness: 0.28, transparent: true, opacity: 0.78, emissive: 0x0e3446, emissiveIntensity: 0.32, depthWrite: false });
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(S - 0.4, S - 0.4), wMat);
+  water.name = 'riverWater'; water.rotation.x = -Math.PI / 2; water.position.y = waterY; water.renderOrder = 2;
+  water.userData.noMerge = true; B.group.add(water);
+  // 河面细碎水纹（不透明浅色细条，略高于水面，增加流动感；不参与合批的透明件保持独立）
+  {
+    const foamMat = new THREE.MeshBasicMaterial({ color: 0xcfeaf5, transparent: true, opacity: 0.34, depthWrite: false });
+    for (let i = 0; i < 16; i++) {
+      const z = -42 + i * 5.3, cxr = riverbendRiverCx(z);
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(2.0 + (i % 3) * 0.7, 0.1), foamMat);
+      f.rotation.x = -Math.PI / 2; f.rotation.z = 0.35 * Math.sin(i * 1.7);
+      f.position.set(cxr + Math.sin(i * 2.3) * 1.6, waterY + 0.014, z);
+      f.renderOrder = 3; f.userData.noMerge = true; B.group.add(f);
+    }
+  }
+
+  // ---- 3. 中央五孔石桥（z=-4）+ 北侧木桥（z=-24）：桥面写入 platforms 便于站立/通行 ----
+  const addBridge = (bz, span, depth, deckY, col, colD, railH, nPiers, woodBridge) => {
+    const bcx = riverbendRiverCx(bz);
+    B.addBox(bcx, bz, span, depth, deckY, col, { kind: 'floor', noCollide: true });
+    B.platforms.push({ minx: bcx - span / 2, maxx: bcx + span / 2, minz: bz - depth / 2, maxz: bz + depth / 2, y: deckY });
+    // 桥面石板/木板分缝
+    const stripN = woodBridge ? Math.floor(span / 1.1) : 0;
+    for (let i = 0; i < stripN; i++) {
+      B.addBox(bcx - span / 2 + 0.55 + i * 1.1, bz, 0.07, depth - 0.12, 0.03, woodD, { kind: 'floor', noCollide: true, y: deckY });
+    }
+    for (const sz of [-1, 1]) {
+      const rz = bz + sz * (depth / 2 - 0.14);
+      if (woodBridge) {
+        B.addBox(bcx, rz, span, 0.16, 0.22, woodD, { kind: 'floor', noCollide: true, y: deckY + railH - 0.22 });
+        for (let i = 0; i <= 8; i++) B.addCyl(bcx - span / 2 + 0.4 + i * (span - 0.8) / 8, rz, 0.09, railH, woodD, { kind: 'pillar', y: deckY, noCollide: true });
+      } else {
+        B.addBox(bcx, rz, span, 0.24, 0.24, stoneL, { kind: 'wall', y: deckY + railH - 0.24 });
+        for (let i = 0; i <= 6; i++) B.addBox(bcx - span / 2 + 0.5 + i * (span - 1.0) / 6, rz, 0.5, 0.42, railH + 0.12, stone, { kind: 'wall', y: deckY });
+      }
+      // 栏杆碰撞（仅桥面高度生效：miny=deckY，涉水/桥下角色因 y 远低于 miny 被 circleResolveOnce 放行）
+      B.colliders.push({
+        x: bcx, z: rz, w: span, d: 0.24, h: deckY + railH, top: deckY + railH,
+        minx: bcx - span / 2, maxx: bcx + span / 2, miny: deckY, maxy: deckY + railH,
+        minz: rz - 0.12, maxz: rz + 0.12, kind: 'rail'
+      });
+    }
+    // 桥墩（入水石墩/木桩；不阻挡桥面通行，碰撞体仅作视觉与桥下遮挡用 noCollide + 独立立柱碰撞简化）
+    for (let i = 0; i < nPiers; i++) {
+      const px = bcx - span * 0.32 + i * (span * 0.64 / Math.max(1, nPiers - 1));
+      if (woodBridge) {
+        for (const dz of [-depth * 0.28, depth * 0.28]) B.addCyl(px, bz + dz, 0.22, deckY + 2.25, woodD, { kind: 'pillar', y: -2.25, noCollide: true });
+        B.addBox(px, bz, 0.34, depth * 0.86, 0.26, woodD, { kind: 'floor', y: deckY - 0.26, noCollide: true });
+      } else {
+        B.addBox(px, bz, 1.9, depth - 0.7, 2.25, stoneD, { kind: 'solid', y: -2.25 });
+        B.addBox(px, bz, 2.25, depth - 0.3, 0.34, stone, { kind: 'floor', y: deckY - 0.34, noCollide: true });
+        B.addBox(px, bz, 1.5, depth - 0.95, 2.4, stoneD, { kind: 'solid', y: -2.25 });
+      }
+    }
+    // 桥头石阶坡（两侧岸上，视觉过渡）
+    for (const sx of [-1, 1]) {
+      B.addBox(bcx + sx * (span / 2 + 0.82), bz, 1.65, depth + 0.5, Math.max(0.08, deckY), stoneD, { kind: 'floor', noCollide: true });
+    }
+  };
+  addBridge(-4, 21, 5.2, 0.35, stone, stoneD, 0.86, 4, false);
+  addBridge(-24, 16, 3.0, 0.16, wood, woodD, 0.76, 2, true);
+
+  // ---- 4. 村屋与山坡木屋（addBuilding 支持 baseY；地形基础石板补平坡地缝隙）----
+  const addHouse = (x, z, w, d, h, col, roof, doors, opt) => {
+    opt = opt || {};
+    const by = Math.round(terrainH(x, z) * 10) / 10 + (opt.dy || 0);
+    B.addBuilding({ x, z, w, d, h, color: col, roof: roof, floor: opt.floor || 0x8d887c, doors: doors, baseY: by, win: opt.win, winW: opt.winW, inner: opt.inner, t: opt.t, doorW: opt.doorW });
+    // 石砌台基（嵌入坡地，顶部略高于室内地板下沿；不参与碰撞）
+    B.addBox(x, z, w + 1.6, d + 1.6, 1.75, 0x8a8577, { kind: 'floor', noCollide: true, y: by - 1.68 });
+    // 门口石阶（南/北/东/西四向任选，统一在门前铺一块低台阶）
+    B.addBox(x, z + d / 2 + 0.75, 2.4, 1.3, 0.14, 0x9a9484, { kind: 'floor', noCollide: true, y: Math.max(0, by - 0.02) });
+    if (by > 1.5) B.addBox(x, z + d / 2 + 1.85, 2.6, 1.4, 0.5, 0x8a8577, { kind: 'floor', noCollide: true, y: Math.max(0, terrainH(x, z + d / 2 + 2.2) - 0.2) });
+    return by;
+  };
+  // 西岸村屋
+  addHouse(-12, -10, 8.0, 7.4, 4.4, 0xc9b693, roofR, { e: true, n: true }, { winW: 2.1 });
+  addHouse(-13, 10, 7.6, 8.2, 4.9, 0xb97a58, roofB, { e: true, s: true }, { winW: 2.1, inner: { axis: 'z', dx: 0, dz: 0 } });
+  addHouse(-11, 27, 8.0, 7.0, 4.2, 0xcbb891, roofR, { n: true, e: true }, { winW: 2.0 });
+  addHouse(-10, -27, 7.6, 7.0, 4.0, 0x9e6b4c, 0x7a3f34, { e: true, s: true }, { winW: 2.0 });
+  // 东岸村屋
+  addHouse(23.2, -12.5, 7.0, 7.6, 4.5, 0xc4ae8a, roofB, { w: true, n: true }, { winW: 2.0 });
+  addHouse(27, -30, 7.0, 6.5, 4.0, 0xc7b28e, roofB, { n: true, w: true }, { winW: 2.0 });
+  // 山顶瞭望木屋（山坡地形，依山而建）
+  addHouse(-28, -36, 4.4, 4.4, 3.2, 0x9c7a52, 0x6b3f30, { s: true }, { win: false, floor: 0x7a6a55, doorW: 2.4, t: 0.5 });
+  addHouse(35, -36, 4.2, 4.2, 3.0, 0x947250, 0x6b3f30, { s: true }, { win: false, floor: 0x7a6a55, doorW: 2.3, t: 0.5 });
+
+  // ---- 5. 山坡与河岸树木 / 岩石（依地形 baseY 落地；避开出生走廊、据点中心与建筑）----
+  const avoidPts = [[0, 5.52], [-S * 0.28, -S * 0.22], [S * 0.28, -S * 0.22], [-S * 0.30, S * 0.28], [S * 0.30, S * 0.28],
+    [-S * 0.26, S * 0.2], [S * 0.26, -S * 0.2], [S * 0.30, S * 0.24], [-S * 0.30, S * 0.24]];
+  const nearAvoid = (x, z, r) => { for (const a of avoidPts) if (Math.hypot(x - a[0], z - a[1]) < r) return true; return false; };
+  const leafCols = [0x3d6338, 0x497446, 0x345934, 0x56804a];
+  let planted = 0;
+  for (let k = 0; k < 520 && planted < 54; k++) {
+    const x = (R() - 0.5) * (S - 6), z = (R() - 0.5) * (S - 6);
+    if (Math.abs(x - riverbendRiverCx(z)) < 7.0) continue;   // 河道与河滩不种树
+    if (x < -24 && z > -26 && z < 15) continue;                // 西侧出生走廊
+    if (x > 24 && z > -26 && z < 15) continue;                 // 东侧出生走廊
+    if (nearAvoid(x, z, 5.5)) continue;
+    const th = 2.4 + R() * 1.5, rr = 1.15 + R() * 0.6;
+    if (!B.rectFree(x, z, rr * 1.2, rr * 1.2, 1.2)) continue;
+    B.addTree(x, z, th, rr, leafCols[(k + planted) % leafCols.length], Math.max(0, terrainH(x, z) - 0.12));
+    planted++;
+  }
+  // 岩石（河滩与坡地散石，带碰撞）
+  [[-20, -31], [-36, -33], [-24, -41], [30, -33], [40, -32], [29, -39], [-33, 33], [-41, 35], [-35, 41], [32, 33], [41, 32], [35, 41],
+    [-1, -14], [19, 4], [8, 16], [-6, 20], [20, -35]].forEach((q, i) => {
+    if (!B.rectFree(q[0], q[1], 2.4, 2.4, 1.2)) return;
+    const by = Math.max(0, terrainH(q[0], q[1]) - 0.15), rr = 0.75 + (i % 3) * 0.24, hh = 0.9 + (i % 4) * 0.3;
+    B.addCyl(q[0], q[1], rr, hh, i % 2 ? 0x858074 : 0x777468, { kind: 'solid', y: by - 0.2 });
+  });
+  // 桥头与村口的沙袋 / 木箱矮掩体（只放在平地上）
+  [[-2.5, -7.9, 4.0, false], [22.0, -7.6, 3.8, false], [5.0, 1.8, 3.8, true], [18.6, -28.2, 3.6, false],
+    [-18.5, -11.0, 3.6, true], [-16.5, 12.5, 3.8, false], [-6.5, 22.5, 3.6, true], [-5.2, -22.0, 3.4, false], [19.0, -17.8, 3.4, true]].forEach(b => {
+    if (Math.abs(terrainH(b[0], b[1])) < 0.25) B.trySandbag(b[0], b[1], b[2], 1.12, b[3]);
+  });
+  [[-6.5, -8.5, 1.9, 1.7, 0x7a6048], [20.0, -6.5, 1.8, 1.6, 0x6c7a86], [-15.8, 5.0, 1.9, 1.7, 0x9a7a52], [-15.2, 17.0, 1.8, 1.6, 0x7a6048],
+    [-4.5, -17.5, 1.8, 1.6, 0x6c7a86], [19.0, -14.5, 1.9, 1.7, 0x7a6048], [-2.0, 10.5, 1.8, 1.6, 0x9a7a52]].forEach(c => {
+    if (Math.abs(terrainH(c[0], c[1])) < 0.25) B.tryCrate(c[0], c[1], c[2], c[3], c[4]);
+  });
+}
+G.layRiverbend = layRiverbend;
+
 G.makeNav = makeNav;
 
 /* ------------------------------ 全局世界射线 ------------------------------ */
@@ -3488,6 +3692,32 @@ function rayWorld(colliders, o, d, maxT) {
     const r = rayCollider(o, d, c, maxT);
     if (r && r.t >= 0 && r.t < (best ? best.t : maxT)) {
       best = { t: r.t, axis: r.axis, sign: r.sign, collider: c };
+    }
+  }
+  // 第 159 批：多地形地图 —— 射线与起伏地形（山坡 / 河床）求交：1m 粗采样 + 4 次二分细化；仅对带 terrainY 的地图启用
+  const ty = colliders && colliders.terrainY;
+  if (typeof ty === 'function' && maxT > 0) {
+    const lim = best ? best.t : maxT;
+    let pt = 0, ph = o.y - ty(o.x, o.z);
+    if (ph > 0.001) {
+      const step = 1.0;
+      let found = -1;
+      while (pt < lim) {
+        const nt = Math.min(lim, pt + step);
+        const nx = o.x + d.x * nt, ny = o.y + d.y * nt, nz = o.z + d.z * nt;
+        const nh = ny - ty(nx, nz);
+        if (nh <= 0) {
+          let lo = pt, hi = nt;
+          for (let k = 0; k < 4; k++) {
+            const mid = (lo + hi) * 0.5;
+            const mh = (o.y + d.y * mid) - ty(o.x + d.x * mid, o.z + d.z * mid);
+            if (mh <= 0) hi = mid; else lo = mid;
+          }
+          found = hi; break;
+        }
+        pt = nt; ph = nh;
+      }
+      if (found >= 0 && found <= lim) best = { t: found, axis: 'terrain', sign: -1, collider: null };
     }
   }
   return best;
@@ -3834,7 +4064,7 @@ function buildOperatorRig(of, gender, gear) {
   const hairC = of.hair != null ? of.hair : of.helm;
   const mHair = rigMat(hairC);
   // 第 158 批：战术角色远距低模同步改用切角低模方块 + 小头盔圆顶；二次元仍用原方块骨架
-  const _rigGeo = of.anime ? UNIT_BOX : LP_BOX;
+  const _rigGeo = LP_BOX;   // 第 159 批：全量低模（含二次元混合低模）
   const box = (parent, w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(_rigGeo, mat); m.scale.set(w, h, d); m.position.set(x || 0, y || 0, z || 0); parent.add(m); return m; };
   // 躯干 + 战术背心 + 骨盆（第 87 批：角色正面为 -Z，背心前板与背包按真实前后方向摆放；整体下移避免挡脸）
   box(root, 0.5 * s, 0.5, 0.3, mUni, 0, 1.3, 0);
@@ -3894,7 +4124,7 @@ function buildOperatorRig(of, gender, gear) {
   root.add(gun);
   root.userData.shoes = of.anime ? animeShoePick(of, (gear && gear.seed) || 0) : null;
   root.userData.style = 'ysm';   // 历史兼容字段（t165 等回归沿用）
-  root.userData.lowpoly = !of.anime; root.userData.visualStyle = of.anime ? 'anime' : 'lowpoly';
+  root.userData.lowpoly = true; root.userData.visualStyle = of.anime ? 'anime-lowpoly' : 'lowpoly';
   return { root, parts: { legs, arms, gun, head: null, gunHand: null }, gun };
 }
 
@@ -3904,9 +4134,9 @@ function buildOperator(opt) {
   const of = OUTFITS[clamp(opt.outfit || 0, 0, OUTFITS.length - 1)] || OUTFITS[0];
   const group = new THREE.Group();
   const female = gender === 'female', anime = !!of.anime;
-  const lowpoly = !anime;   // 第 158 批：战术干员统一改为 Ravenfield 式低多边形硬边军事风（二次元保持原样）
+  const lowpoly = true;   // 第 159 批：全员低模 —— 战术干员纯色切角；二次元保留大眼脸贴图/眨眼/发束摆动（混合低模）
   const s = female ? 0.93 : 1.0;
-  // 材质：二次元角色沿用高清像素贴图；战术干员改用无贴图纯色平直着色低模材质（缓存共享）
+  // 材质：全员无贴图纯色平直着色低模材质（缓存共享）；仅二次元脸部保留高清正脸/闭眼贴图材质
   const uniM = lowpoly ? lpColMat(of.uni, 0.10) : opMat('uni', of.uni, of.accent, 11);
   const vestM = lowpoly ? lpColMat(of.vest, 0.10) : opMat('vest', of.vest, of.accent, 12);
   const skinM = lowpoly ? lpColMat(of.skin, 0.16) : opMat('skin', of.skin, of.skin, 13);
@@ -3915,8 +4145,8 @@ function buildOperator(opt) {
   const bootM = lowpoly ? lpColMat(opShade(of.helm, -0.26), 0.08) : opMat('boot', opShade(of.helm, -0.22), of.accent, 16);
   const gloveM = lowpoly ? lpColMat(opShade(of.vest, -0.16), 0.08) : opMat('glove', opShade(of.vest, -0.08), of.accent, 17);
   const beardM = lowpoly ? lpColMat(of.hair != null ? of.hair : 0x35281c, 0.08) : opMat('uni', of.hair != null ? of.hair : 0x35281c, of.accent, 27);   // 第 16 批：胡须 / 发色
-  const hairM = lowpoly ? lpColMat(of.hair != null ? of.hair : of.helm, 0.08) : opMat('uni', of.hair != null ? of.hair : of.helm, of.accent, 18);
-  const faceM = lowpoly ? lpColMat(of.skin, 0.16) : opMat('face', of.skin, of.eye != null ? of.eye : 0x3fb8ff, 19);
+  const hairM = lpColMat(of.hair != null ? of.hair : of.helm, 0.08);   // 第 159 批：低模发束（二次元仍保留 hairSway 摆动）
+  const faceM = anime ? opMat('face', of.skin, of.eye != null ? of.eye : 0x3fb8ff, 19) : lpColMat(of.skin, 0.16);
   const closedFaceM = anime ? opMat('face_closed', of.skin, of.eye != null ? of.eye : 0x3fb8ff, 19) : null;   // 第 148 批：露脸角色闭眼材质（共享缓存）
   const visorM = lowpoly ? lpColMat(0x111b22, 0.45, 0x1e5f73) : opMat('visor', 0x101820, 0x63e2ff, 20, 0x0a3546);
   const parts = { legs: [], arms: [], head: null, gunHand: null };
@@ -3941,7 +4171,7 @@ function buildOperator(opt) {
     box(hip, 0.2 * s, 0.42, 0.23, uniM, 0, -0.21, 0);
     box(hip, 0.215 * s, 0.085, 0.25, helmM, 0, -0.42, -0.01);
     box(hip, 0.18 * s, 0.4, 0.21, uniM, 0, -0.66, 0);
-    if (anime) addAnimeShoe(hip, s, of, opt.seed != null ? opt.seed : 0, box, (c, k) => opMat('shoe' + k, c, of.accent, k), false);   // 第 104 批：仅二次元角色换随机鞋
+    if (anime) addAnimeShoe(hip, s, of, opt.seed != null ? opt.seed : 0, box, (c, k) => lpColMat(c, 0.12), false);   // 第 159 批：二次元低模鞋（纯色切角）
     else box(hip, 0.2 * s, 0.16, 0.32, bootM, 0, -0.86, -0.045);
     group.add(hip); parts.legs.push(hip);
   }
@@ -4327,7 +4557,7 @@ function buildOperator(opt) {
   group.userData.parts = parts;
   group.userData.gender = gender;
   group.userData.outfit = of.name; group.userData.anime = anime; group.userData.style = 'ysm'; group.userData.poly = true;
-  group.userData.lowpoly = lowpoly; group.userData.visualStyle = lowpoly ? 'lowpoly' : 'anime';   // 第 158 批：低模战术风 / 二次元原风格
+  group.userData.lowpoly = true; group.userData.visualStyle = anime ? 'anime-lowpoly' : 'lowpoly';   // 第 159 批：全员低模（二次元为混合低模）
   group.userData.gear = { vest: vestStyle, pack: packStyle };   // 第 82 批：战斗背心 / 战术背包款式（0-2 / 0-3）
   group.userData.shoes = _shoePick ? { idx: _shoePick.idx, style: _shoePick.style, name: _shoePick.name, count: 2 } : null;   // 第 104 批：二次元专属鞋
   if (anime && faceMats && closedFaceM) {
@@ -4668,26 +4898,18 @@ function applyWeaponVariant(g, w, add, mats, ctx) {
 
 /* 第 158 批（v94.64）：M4A1 / AK-47 低多边形硬边 PBR 材质组（纯色无贴图、平直着色；缓存共享）
  * 6+ 个材质分区 → 合批后仍保留足够 PBR 金属/哑光层次，兼容 t166 的 TaCZ PBR 断言与旧 userData.style 标记 */
-const _LP_GUN_MATS = new Map();
 function lowpolyGunMats(sk, w) {
-  const key = sk.id + '|lp|' + (w.id === 'ak47' ? 'ak' : 'm4');
-  let m = _LP_GUN_MATS.get(key); if (m) return m;
-  const mk = (color, roughness, metalness, role, emissiveHex) => {
-    const mat = new THREE.MeshStandardMaterial({ color, roughness, metalness, flatShading: true });
-    if (emissiveHex != null) { mat.emissive = new THREE.Color(emissiveHex); mat.emissiveIntensity = 0.24; }
-    mat.__shared = true; mat.userData.lpRole = role; return mat;
+  // 第 159 批：全枪种共享 lpPbrMat 缓存（按颜色签名复用，不再按枪型复制 8 张材质）
+  return {
+    body: lpPbrMat(mixColor(sk.a, 0x20272d, 0.18), 0.66, 0.26, 'body'),
+    sec: lpPbrMat(mixColor(sk.b, 0x39424a, 0.22), 0.72, 0.16, 'sec'),
+    metal: lpPbrMat(mixColor(sk.c, 0x8e99a3, 0.58), 0.28, 0.85, 'metal'),
+    acc: lpPbrMat(mixColor(sk.d, 0x3a434b, 0.34), 0.46, 0.55, 'acc'),
+    wood: lpPbrMat(mixColor(0x7f4f2d, sk.b, 0.12), 0.64, 0.05, 'wood'),
+    rubber: lpPbrMat(0x1b1f22, 0.72, 0.06, 'rubber'),
+    dark: lpPbrMat(mixColor(sk.a, 0x0b0e11, 0.52), 0.68, 0.22, 'dark'),
+    glow: lpBasicMat(sk.d)
   };
-  m = {
-    body: mk(mixColor(sk.a, 0x20272d, 0.18), 0.66, 0.26, 'body', sk.dyn ? sk.d : null),
-    sec: mk(mixColor(sk.b, 0x39424a, 0.22), 0.72, 0.16, 'sec'),
-    metal: mk(mixColor(sk.c, 0x8e99a3, 0.58), 0.28, 0.85, 'metal'),
-    acc: mk(mixColor(sk.d, 0x3a434b, 0.34), 0.46, 0.55, 'acc'),
-    wood: mk(mixColor(0x7f4f2d, sk.b, 0.12), 0.64, 0.05, 'wood'),
-    rubber: mk(0x1b1f22, 0.72, 0.06, 'rubber'),
-    dark: mk(mixColor(sk.a, 0x0b0e11, 0.52), 0.68, 0.22, 'dark'),
-    glow: new THREE.MeshBasicMaterial({ color: sk.d })
-  };
-  m.glow.__shared = true; _LP_GUN_MATS.set(key, m); return m;
 }
 function buildGun(wid, skinArg, opticId, attsArg) {
   const w = WMAP[wid] || WMAP.m4a1;
@@ -4699,9 +4921,9 @@ function buildGun(wid, skinArg, opticId, attsArg) {
   const g = new THREE.Group();
   // 第 16 批：皮肤材质（100 款像素贴图皮肤 / 未装备时为原厂涂装，仍按品质着色点缀）
   const skin = resolveGunSkin(skinArg, w);
-  // 第 158 批：M4A1 / AK-47 试点低多边形硬边 PBR 枪模（切角低模方块 + 纯色平直着色；其余枪械仍用 TaCZ 贴图材质）
-  const lowpolyGun = !w.melee && (w.id === 'm4a1' || w.id === 'ak47');
-  const SM = lowpolyGun ? lowpolyGunMats(skin, w) : skinMats(skin);
+  // 第 159 批：全部枪械（含近战 39 把）统一切角低模 + 纯色平直着色 PBR；旧 TaCZ 字段保留兼容
+  const lowpolyGun = true;
+  const SM = lowpolyGunMats(skin, w);
   const bodyM = SM.body, secM = SM.sec, metal = SM.metal, accM = SM.acc;
   // 像素方块部件（按真实尺寸缩放 + 像素贴图平铺）；低模试点枪使用切角低模几何
   const add = (par, mat, ww, hh, dd, x, y, z, rx, ry, rz) => {
@@ -4771,6 +4993,7 @@ function buildGun(wid, skinArg, opticId, attsArg) {
     g.userData.len = mLen; g.userData.skin = skin.id; g.userData.optic = 'iron'; g.userData.mag = null;
     applyWeaponVariant(g, w, add, { bodyM, secM, metal, accM }, { melee: true, len: mLen, reach: mReach });
     mergeGunParts(g);   // 第 19 批：枪身刚性部件按材质合批
+    g.userData.lowpoly = true; g.userData.visualStyle = 'lowpoly';   // 第 159 批：近战同样低模
     return g;
   }
   let len = 0.62, thick = 0.095, wide = 0.062, muzzleY = 0.014, muzzleZ = -0.6;
@@ -4807,7 +5030,7 @@ function buildGun(wid, skinArg, opticId, attsArg) {
     add(mag, accM, 0.044, 0.018, 0.074, 0, -0.012, 0.004, -0.16, 0, 0);
     add(g, metal, 0.052, 0.03, 0.055, 0.004, 0.024, 0.045);          // 抛壳窗
     // 第 158 批：低模试点 —— M4A1（缓冲管 / 伸缩托 / 橡胶握把与腮托 / 护木散热片）与 AK-47（木质护木 / 枪托 / 握把 + 导气管 + 弧形弹匣）
-    if (lowpolyGun) {
+    if (w.id === 'm4a1' || w.id === 'ak47') {
       const rubber = SM.rubber, dark = SM.dark, wood = SM.wood;
       if (w.id === 'ak47') {
         add(g, wood, 0.08, 0.088, 0.25, 0, 0.006, -0.33);

@@ -17,7 +17,7 @@ chk('源码：第 154 批模式与守卫/感染核心代码已写入（MODES 16 
   /id: 'guard'/.test(HTML) && /id: 'infect'/.test(HTML)
   && /startGuardWave\(/.test(HTML) && /spawnGuardBoss\(/.test(HTML) && /updateGuard\(dt\)/.test(HTML)
   && /updateInfect\(dt\)/.test(HTML) && /_infectConvert/.test(HTML) && /mode === 'infect'/.test(HTML)
-  && /选择模式与地图 · 16 种模式 · 50 张地图/.test(HTML));
+  && /选择模式与地图 · 16 种模式 · 51 张地图/.test(HTML));
 
 async function run(tag, cfg) {
   const b = await launch({ width: cfg.w, height: cfg.h, mobile: cfg.m });

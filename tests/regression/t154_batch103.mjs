@@ -42,7 +42,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
     })())`));
     chk(tag + ' 大厅：右侧无枪械改装、左下无模式板块 / 模式格，快速匹配提示选择模式',
       !lob.hasGS && !lob.hasMode && lob.chips === 0 && lob.side.slice(0, 2).join(',') === 'btnChar,btnLoadout'
-      && !lob.side.includes('btnGunsmith') && /点击选择/.test(lob.quick) && /50 张地图/.test(lob.quick), lob);
+      && !lob.side.includes('btnGunsmith') && /点击选择/.test(lob.quick) && /51 张地图/.test(lob.quick), lob);
     chk(tag + ' 黑市入口与其他侧栏按钮统一黑色底（背景 / 渐变 / 文字色一致，非橙色高亮）',
       lob.bmBg === lob.refBg && lob.bmImg === lob.refImg && lob.bmColor === lob.refColor && /rgba\(20, 28, 36/.test(lob.bmBg), lob);
 

@@ -31,7 +31,7 @@ try {
   const balOut = path.join(os.tmpdir(), 'cod_balance_t140.json');
   execFileSync(process.execPath, [path.join(ROOT, 'scripts/balance_report.mjs'), '--no-match', '--out=' + balOut], { cwd: ROOT, timeout: 300000, stdio: 'pipe' });   // 第 106 批：本机无头软件 WebGL 构建 53 图约 125–130s，放宽至 300s 避免环境性假失败
   const bal = JSON.parse(fs.readFileSync(balOut, 'utf8'));
-  chk('平衡报告脚本：328 武器分系统计 / 14 模式 rollRoster / 61 地图连通性全通过且 issues=0', bal.issues.length === 0 && bal.weapons.total === 328 && bal.modes && Object.keys(bal.modes).length === 16 && bal.maps.ok === bal.maps.totalChecked && bal.maps.bad === 0 && bal.weapons['突击步枪'].n >= 30, { issues: bal.issues, maps: bal.maps });
+  chk('平衡报告脚本：328 武器分系统计 / 16 模式 rollRoster / 62 地图连通性全通过且 issues=0', bal.issues.length === 0 && bal.weapons.total === 328 && bal.modes && Object.keys(bal.modes).length === 16 && bal.maps.ok === bal.maps.totalChecked && bal.maps.bad === 0 && bal.weapons['突击步枪'].n >= 30, { issues: bal.issues, maps: bal.maps });
   try { fs.unlinkSync(balOut); } catch (e) { }
 } catch (e) { chk('平衡报告脚本：运行成功且 issues=0', false, String(e.message || e)); }
 
@@ -122,7 +122,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
         for(const id of G.WAR_MAPS) run(id,true);
         const worstRR=Math.min(...rows.filter(r=>r.rr!=null).map(r=>r.rr)); const maxFair=Math.max(...rows.filter(r=>r.fair!=null).map(r=>r.fair));
         return { total:rows.length, bad, worstRR, maxFair, badRows:rows.filter(r=>!r.ok).slice(0,5) }; })())`));
-      chk('地图质量门禁：50 张地图 + 11 张大战场加宽版全部连通（出生/据点/炸弹点/热点可达、基地到目标点有路、公平度 ≤2.6）', conn.total === 61 && conn.bad === 0 && conn.worstRR >= 0.90 && conn.maxFair <= 2.6, conn);
+      chk('地图质量门禁：51 张地图 + 11 张大战场加宽版全部连通（出生/据点/炸弹点/热点可达、基地到目标点有路、公平度 ≤2.6）', conn.total === 62 && conn.bad === 0 && conn.worstRR >= 0.90 && conn.maxFair <= 2.6, conn);
 
       // -------- 跨设备云端恢复（第二个全新浏览器上下文） --------
       const b2 = await launch({ width: 960, height: 540, mobile: false, seed: 0x2222 });

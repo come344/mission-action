@@ -114,6 +114,7 @@ function circleResolveOnce(map, r, nx, nz, y) {
     const c = cols[k];
     if (c.top < 0.45 || (c.miny || 0) >= 1.9) continue;   // 第 22 批：门楣 / 窗楣 / 屋顶 / 高架连廊属头顶体积，不挡地面移动（可从门洞 / 桥下穿行）
     if (y != null && y > 1.2 && (c.top || 0) <= y + 0.35) continue;   // 第 121 批：站在航母甲板等高处平台（y=8.4）时不再被脚下高度以内的墙体碰撞体挡住
+    if (y != null && (c.miny || 0) > y + 1.15) continue;   // 第 159 批：高处桥栏 / 二层构件（底面高出角色 1.15m 以上）不阻挡桥下涉水或楼下通行的角色
     // 第 21 批：圆柱类障碍按「圆 vs 圆」推出（此前按外接正方形，四角空气也会挡路）
     if (c.shape === 'cyl') {
       const dx = nx - c.x, dz = nz - c.z, rr = r + c.r, d2 = dx * dx + dz * dz;
@@ -229,6 +230,8 @@ G.PRONE_HALF = PRONE_HALF; G.PRONE_R = PRONE_R; G.PRONE_BODY_CENTER = PRONE_BODY
 /* 第 121 批：高处平台地面高度（航母飞行甲板 y=8.4）—— 只有当角色已在平台高度附近时才把平台视为地面，避免地面角色被吸上去 */
 G.groundY = function (map, x, z, y) {
   let gy = 0;
+  // 第 159 批：多地形地图基础地面取真实起伏高度（山坡 / 河床），桥面等 platform 高于地形时再覆盖
+  if (map && typeof map.terrainY === 'function') gy = map.terrainY(x, z);
   const pl = map && map.platforms;
   if (pl) for (let i = 0; i < pl.length; i++) {
     const q = pl[i];
@@ -1007,7 +1010,8 @@ class Actor {
   respawnAt(x, z, yaw) {
     // 第 57 批：随机复活偏移 / 据点复活坐标统一过 0.46m 身体净空解算，避免出生瞬间卡在墙角或墙体里
     if (this.game && this.game.map && G.collideStep) { const rr = G.collideStep(this.game.map, x, z, 0.46, x, z); x = rr.x; z = rr.z; }
-    this.pos.set(x, 0, z); this.vy = 0; this.onGround = true;
+    const _sy = (this.game && this.game.map && typeof this.game.map.terrainY === 'function') ? this.game.map.terrainY(x, z) : 0;   // 第 159 批：出生即落在地形高度
+    this.pos.set(x, _sy, z); this.vy = 0; this.onGround = true;
     this.stance = 'stand'; this._stVis = 0; this.eyeH = this.isBot ? 1.46 : 1.56; this.stanceThinkT = rnd(1.5, 3.5);
     this.yaw = yaw; this.pitch = 0;
     this.hp = this.maxHp; this.alive = true; this.deadT = 0;
@@ -1886,7 +1890,14 @@ class Actor {
     // 第 73 批：人机小跳的垂直物理（着地即恢复；翻越/滑铲走各自轨迹）；第 121 批：支持航母甲板高处平台（G.groundY）
     if (this.vaultT <= 0 && this.slideT <= 0 && !(this._climbBot != null)) {
       const _gy = G.groundY ? G.groundY(g.map, this.pos.x, this.pos.z, this.pos.y) : 0;
-      if (this.onGround && this.pos.y > _gy + 0.05) this.onGround = false;
+      // 第 159 批：多地形行走 —— 上坡自动抬升、缓下坡贴地，超过 0.45m 落差才转入坠落
+      if (this.onGround) {
+        if (this.pos.y < _gy - 0.002) this.pos.y = Math.min(_gy, this.pos.y + 9 * dt);
+        else if (this.pos.y > _gy + 0.05) {
+          if (this.pos.y - _gy > 0.45) this.onGround = false;
+          else this.pos.y = Math.max(_gy, this.pos.y - 9 * dt);
+        }
+      }
       if (!this.onGround) {
         this.vy -= 16.5 * dt; this.pos.y += this.vy * dt;
         if (this.pos.y <= _gy) {

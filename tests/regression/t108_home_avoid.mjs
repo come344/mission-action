@@ -74,9 +74,9 @@ try {
     g.map=old.map; g.ms=old.ms; g.mode=old.mode; g.ffa=old.ffa; g.time=old.time;
     return out;
   })())`));
-  chk('50 张地图（含第 146 批装甲图扩池）全部生成双方出生基地胶囊（覆盖全部本家出生点，半径 8~16m 且不越界）', mapRes.n === 50 && mapRes.bad.length === 0 && mapRes.ownBad.length === 0 && mapRes.ranges[0] >= 8 && mapRes.ranges[1] <= 16, mapRes);
-  chk('50 张地图中心点不在任何一方敌方基地保护区内', mapRes.centerIn.length === 0, mapRes.centerIn);
-  chk('50 张地图双方 frontlineGoal 落点都在敌方基地保护区之外', mapRes.frontIn.length === 0, mapRes.frontIn);
+  chk('51 张地图（含第 159 批溪谷山镇）全部生成双方出生基地胶囊（覆盖全部本家出生点，半径 8~16m 且不越界）', mapRes.n === 51 && mapRes.bad.length === 0 && mapRes.ownBad.length === 0 && mapRes.ranges[0] >= 8 && mapRes.ranges[1] <= 16, mapRes);
+  chk('51 张地图中心点不在任何一方敌方基地保护区内', mapRes.centerIn.length === 0, mapRes.centerIn);
+  chk('51 张地图双方 frontlineGoal 落点都在敌方基地保护区之外', mapRes.frontIn.length === 0, mapRes.frontIn);
   chk('装甲 200×200 地图三方基地：team0/1 都避开 C，team2 只避开 A/B', Object.keys(mapRes.sizes).some(s => +s === 200) && mapRes.bad.every(b => !/C$/.test(b.why || '')), mapRes.bad);
 
   // ---------- 3. clampPursuitGoal / 横穿绕行 / 误入退出 ----------
@@ -220,8 +220,8 @@ try {
     p.alive=true; p.hp=p.maxHp; p.pos.set(B.x,0,B.z); p.team=1; p.stance='stand'; p.vel.x=0; p.vel.z=0;
     bot.alive=true; bot.hp=bot.maxHp; bot.team=0; bot.vehicle=null; bot.target=p; bot.lastSeenT=g.time; bot.seesTarget=true; bot.thinkT=999; bot.fireCd=999; bot._zoneTgt=null; bot._zoneTgtT=-99; bot.stance='stand';
     // 在 B 基地外 6m 处面向基地
-    const q=g.xzSegNearest(B.x,B.z,B.x1,B.z1,B.x2,B.z2); let ox=q.x,oz=q.z; const ol=Math.hypot(ox,oz)||1; ox/=ol; oz/=ol;
-    const startD=B.r+6; let bx=ox*startD, bz=oz*startD; bot.pos.set(bx,0,bz); bot.yaw=Math.atan2(-(B.x-bx),-(B.z-bz));
+    const q=g.xzSegNearest(0,0,B.x1,B.z1,B.x2,B.z2); let ox=-q.x,oz=-q.z; const ol=Math.hypot(ox,oz)||1; ox/=ol; oz/=ol;
+    const startD=B.r+6; let bx=q.x+ox*startD, bz=q.z+oz*startD; bot.pos.set(bx,0,bz); bot.yaw=Math.atan2(-(B.x-bx),-(B.z-bz));
     // 清空掩体避免被墙挡视线，直接验证交火走位分支
     const oldCols=g.map.colliders; g.map.colliders=[]; g.frozenAI=false;
     let minBD=1e9, enterB=0;

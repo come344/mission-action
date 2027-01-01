@@ -30,7 +30,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
     const mp = J(await ev(`JSON.stringify((()=>{ const m=G.MMAPD.armorairbase||{}; return { maps:G.MAPS.length, std:G.STD_MAPS.length, armor:G.ARMOR_MAPS.length, war:G.WAR_MAPS.length,
       airArmor:G.ARMOR_MAPS.includes('armorairbase'), airInMaps:G.MAPS.some(x=>x.id==='armorairbase'), oldWar:G.WAR_MAPS.includes('oldtown'), oldStd:G.STD_MAPS.some(x=>x.id==='oldtown'),
       name:m.name, size:m.size, armorFlag:m.armor===true, kind:m.kind, desc:m.desc||'', overcast:G.MAPS.filter(x=>!!x.overcast).length }; })())`));
-    chk(tag + ' 地图总数 50（第 146 批装甲图扩池）/ 装甲 12 张 / 大战场 11 张（临河古镇与赤岩机场仍在新批次中保留）', mp.maps === 50 && mp.std === 38 && mp.airArmor && mp.airInMaps && mp.armor === 12 && mp.war === 11 && mp.oldWar && mp.oldStd, mp);
+    chk(tag + ' 地图总数 51（第 159 批溪谷山镇）/ 装甲 12 张 / 大战场 11 张（临河古镇与赤岩机场仍在新批次中保留）', mp.maps === 51 && mp.std === 39 && mp.airArmor && mp.airInMaps && mp.armor === 12 && mp.war === 11 && mp.oldWar && mp.oldStd, mp);
     chk(tag + ' 赤岩机场元数据：200×200 装甲图、含跑道/机库/塔台/油罐描述、非阴天（当前阴天地图 22 张）', mp.size === 200 && mp.armorFlag && /赤岩机场/.test(mp.name) && /跑道/.test(mp.desc) && /机库/.test(mp.desc) && mp.kind !== 'overcast' && mp.overcast === 22, mp);
 
     // ---------- ⑥ 七张装甲图载具编成两两不同 ----------

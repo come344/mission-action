@@ -20,7 +20,7 @@ const J = s => JSON.parse(s);
 chk('源码：第 157 批狗牌修复（kcPickTag 敌牌优先/时效估算 + dropTag 落点迁出基地与吸附可走格 + 交火寻路抢牌 + 贴地高度）',
   /kcPickTag\(actor\)[\s\S]*?const foeTag = tg\.team !== actor\.team;[\s\S]*?if \(foeTag\) \{ if \(d > 78 \|\| d > reach\) continue; \}[\s\S]*?const sc = foeTag \? d - 60 : d \+ 30;/.test(HTML)
   && /第 157 批：狗牌落点修正[\s\S]*?落在己方出生保护圈内 → 沿出生线法线（朝地图中心一侧）推到胶囊外[\s\S]*?const need = home\.r \+ 2\.4 \+ k \* 1\.6/.test(HTML)
-  && /if \(!c \|\| !nav\.open\(c\.i, c\.j\)\) \{ const n = nav\.nearestOpen\(tx, tz, 6\)/.test(HTML)
+  && /const snapOpen = \(x, z, radii\) =>/.test(HTML) && /const sn = snapOpen\(tx, tz, \[6, 12, 22\]\)/.test(HTML)
   && /mesh\.position\.set\(tx, gy \+ 0\.95, tz\)/.test(HTML)
   && /第 18\/157 批：确认击杀[\s\S]*?g\.kcPickTag\(this\)[\s\S]*?g\.map\.nav\.findPath\(this\.pos, oK\)/.test(HTML)
   && /\(tg\._baseY \|\| 0\.95\) \+ Math\.sin/.test(HTML)
@@ -42,32 +42,42 @@ async function run(tag, cfg) {
       g.frozenAI = true; g.subState = 'playing'; g.countdown = 0; g.playerLocked = false;
       const p = g.player, B = g.teamSpawnHome(1);
       const actor = { team:0, pos:{ x:0, y:0, z:0 } };
-      // 敌牌 12m 与队友牌 2m 同时存在 → 必须去捡敌牌
-      g.kcTags = [{ x:2, z:0, team:0, t:14 }, { x:12, z:0, team:1, t:14 }];
-      const a = g.kcPickTag(actor); out.preferFoe = { x:a && a.x, team:a && a.team };
+      // 随机出生点可能让固定坐标落进敌方基地 → 动态挑选基地外候选点
+      const pickCand = (list) => { for (const c of list) { const d = Math.hypot(c[0], c[1]); if (d >= 8 && d <= 30 && !g.inEnemyHome(0, c[0], c[1], 0.8)) return c; } return list[0]; };
+      const fc = pickCand([[12,0],[0,12],[-12,0],[0,-12],[10,10],[-10,10],[10,-10],[-10,-10]]);
+      const sc2 = pickCand([[8,-6],[-8,6],[8,6],[-8,-6],[6,8],[-6,-8],[6,-10],[-6,10]]);
+      let pc = [12,0];
+      for (const c of [[12,0],[0,12],[-12,0],[0,-12],[10,10],[-10,10],[10,-10],[-10,-10]]) {
+        const x = p.pos.x + c[0], z = p.pos.z + c[1];
+        if (Math.abs(x) < 34 && Math.abs(z) < 34 && !g.inEnemyHome(p.team, x, z, 0.8)) { pc = c; break; }
+      }
+      out.fc = fc; out.sc2 = sc2; out.pc = pc;
+      // 敌牌 ~12m 与队友牌 2m 同时存在 → 必须去捡敌牌
+      g.kcTags = [{ x:2, z:0, team:0, t:14 }, { x:fc[0], z:fc[1], team:1, t:14 }];
+      const a = g.kcPickTag(actor); out.preferFoe = { x:a && a.x, z:a && a.z, team:a && a.team };
       // 敌牌在敌方出生基地内 → 跳过，改去场地内敌牌
-      g.kcTags = [{ x:B.x, z:B.z, team:1, t:14 }, { x:8, z:-6, team:1, t:14 }];
+      g.kcTags = [{ x:B.x, z:B.z, team:1, t:14 }, { x:sc2[0], z:sc2[1], team:1, t:14 }];
       const b2 = g.kcPickTag(actor); out.skipHome = { x:b2 && b2.x, z:b2 && b2.z, inHome:b2 ? !!g.inEnemyHome(0,b2.x,b2.z,0) : null };
       // 只有基地内敌牌 → 返回 null，不冲基地
       g.kcTags = [{ x:B.x, z:B.z, team:1, t:14 }]; out.onlyHome = g.kcPickTag(actor) === null;
       // 远处敌牌剩余时间不足（t=1s，距离 40m）→ 不追；缺 t 的旧测试对象仍按 15s 计
       g.kcTags = [{ x:40, z:0, team:1, t:1 }]; out.tooLate = g.kcPickTag(actor) === null;
-      g.kcTags = [{ x:8, z:0, team:1 }]; const c2 = g.kcPickTag(actor); out.noT = { x:c2 && c2.x };
+      g.kcTags = [{ x:sc2[0], z:sc2[1], team:1 }]; const c2 = g.kcPickTag(actor); out.noT = { x:c2 && c2.x, z:c2 && c2.z };
       // 只剩 16m 外队友牌 → 不顺路追
       g.kcTags = [{ x:30, z:0, team:0, t:14 }]; out.ownFar = g.kcPickTag(actor) === null;
       g.kcTags = [];
       // playerGoal 同样优先敌牌
-      g.kcTags = [{ x:p.pos.x + 2, z:p.pos.z, team:p.team, t:14 }, { x:p.pos.x + 12, z:p.pos.z, team:1 - p.team, t:14 }];
-      p.smartTarget = null; const pg = g.playerGoal(); out.playerGoal = { x:+pg.x.toFixed(1), z:+pg.z.toFixed(1) };
+      g.kcTags = [{ x:p.pos.x + 2, z:p.pos.z, team:p.team, t:14 }, { x:p.pos.x + pc[0], z:p.pos.z + pc[1], team:1 - p.team, t:14 }];
+      p.smartTarget = null; const pg = g.playerGoal(); out.playerGoal = { x:+pg.x.toFixed(1), z:+pg.z.toFixed(1), px:+p.pos.x.toFixed(1), pz:+p.pos.z.toFixed(1) };
       g.kcTags = [];
       return out;
     })())`));
     chk(tag + ' 选牌：敌牌优先于身边队友牌；跳过敌方基地内敌牌、只剩基地内牌不冲家；剩余时效不足的远牌不追；缺 t 兼容旧数据；队友牌 16m 内才顺路回收',
-      U.preferFoe.team === 1 && +U.preferFoe.x === 12 && Math.abs(U.skipHome.x - 8) < 0.01 && Math.abs(U.skipHome.z + 6) < 0.01 && U.skipHome.inHome === false
-      && U.onlyHome === true && U.tooLate === true && U.noT.x === 8 && U.ownFar === true
-      && Math.abs(U.playerGoal.x - (await ev(`G.Game.player.pos.x`)) - 12) < 0.6, U);
+      U.preferFoe.team === 1 && Math.abs(U.preferFoe.x - U.fc[0]) < 0.01 && Math.abs(U.preferFoe.z - U.fc[1]) < 0.01 && Math.abs(U.skipHome.x - U.sc2[0]) < 0.01 && Math.abs(U.skipHome.z - U.sc2[1]) < 0.01 && U.skipHome.inHome === false
+      && U.onlyHome === true && U.tooLate === true && Math.abs(U.noT.x - U.sc2[0]) < 0.01 && U.ownFar === true
+      && Math.abs(U.playerGoal.x - U.playerGoal.px - U.pc[0]) < 0.6 && Math.abs(U.playerGoal.z - U.playerGoal.pz - U.pc[1]) < 0.6, U);
 
-    // ---------- ② 38 张标准地图：狗牌落点全部可争抢且可通行 ----------
+    // ---------- ② 39 张标准地图：狗牌落点全部可争抢且可通行 ----------
     const M = J(await ev(`JSON.stringify((()=>{
       const out = { n:0, bad:[], own:[], maps:[], stdCount:G.STD_MAPS.length };
       const g = G.Game;
@@ -99,8 +109,8 @@ async function run(tag, cfg) {
       g.map = saved.map; g.ms = saved.ms; g.mode = saved.mode; g.ffa = saved.ffa; g.kcTags = saved.kcTags; g.wzGroup = saved.wz;
       return out;
     })())`));
-    chk(tag + ' 全部 38 张标准地图：己方基地内阵亡的军牌被挪到基地外可通行格（双方均可争抢），场地中央军牌双方人机都能选中',
-      M.stdCount === 38 && M.n === 38 && M.bad.length === 0, M.bad);
+    chk(tag + ' 全部 39 张标准地图：己方基地内阵亡的军牌被挪到基地外可通行格（双方均可争抢），场地中央军牌双方人机都能选中',
+      M.stdCount === 39 && M.n === 39 && M.bad.length === 0, M.bad);
 
     // ---------- ③ 实机模拟：双方人机都能捡到敌方军牌得分 ----------
     const maps = cfg.fullAudit ? ['skycarrier', 'hospital', 'desert', 'campus', 'train', 'harbor'] : ['skycarrier', 'hospital', 'desert'];

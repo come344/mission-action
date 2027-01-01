@@ -3782,7 +3782,10 @@ const MAPS = [
   { id: 'stormbridge', name: '跨海大桥·风暴湾', size: 100, sub: '100 × 100 · 跨海大桥与人工岛港区', kind: 'harbor', overcast: true, noDistrict: true,
     desc: '风暴笼罩的跨海大桥：横贯东西的双塔斜拉桥连接两端港区，中央人工岛设调度塔与补给站，桥面护栏与沙袋掩体提供中远距离对枪；风暴湾海面停泊货轮与吊机，桥塔、港区仓库与人工岛组成多路进攻路线，大战场加宽后桥面与人工岛同步放大。', sky: 0x7d93a6, fog: 0x94a8b8, gnd: 0x506a78 },
   { id: 'icecamp', name: '极地破冰科考站', size: 96, sub: '96 × 96 · 穹顶科考站与破冰船冻港', kind: 'snow', overcast: true, noDistrict: true,
-    desc: '极地冰原科考站：北侧玻璃穹顶主站与东西实验楼组成核心区，东侧冻港停泊红色破冰船与栈桥，西南油罐区、雪地冰裂带与冰墙掩体交错；站区道路开阔、建筑门窗可架枪，适合中远距离控制与侧翼绕后。', sky: 0xa9bccd, fog: 0xc0cfdb, gnd: 0xc9dbe6 }
+    desc: '极地冰原科考站：北侧玻璃穹顶主站与东西实验楼组成核心区，东侧冻港停泊红色破冰船与栈桥，西南油罐区、雪地冰裂带与冰墙掩体交错；站区道路开阔、建筑门窗可架枪，适合中远距离控制与侧翼绕后。', sky: 0xa9bccd, fog: 0xc0cfdb, gnd: 0xc9dbe6 },
+  /* ---------- 第 159 批：首张多地形试水图（真实起伏山坡 / 贯通河流 / 石桥木桥 / 村镇木屋，92×92 常规/排位池） ---------- */
+  { id: 'riverbend', name: '溪谷山镇', size: 92, sub: '92 × 92 · 山坡、石桥、河流与村屋', kind: 'jungle', zoneR: 6.5, noDistrict: true,
+    desc: '群山环抱的河谷小镇：一条清溪自北向南蜿蜒穿过镇东，中央五孔石桥与北侧木桥横跨河面；四角起伏山坡可登高望远，西岸与东岸散布石砌村屋与山坡木屋，河滩、草地、岩坡与水面四种地形俱全，适合试水立体走位与远距对枪。', sky: 0x9cc4e4, fog: 0xb8d4e6, gnd: 0x7d945f }
 ];
 const MMAPD = {}; MAPS.forEach(m => MMAPD[m.id] = m);
 G.MAPS = MAPS; G.MMAPD = MMAPD;

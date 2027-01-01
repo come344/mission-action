@@ -3005,9 +3005,16 @@ const Game = G.Game = {
       if (p.stance !== 'stand') { p.setStance('stand'); this.input.jump = false; sfx('step'); }
       else { p.vy = 5.5 * (p.perks.includes('runner') ? 1.12 : 1); p.onGround = false; this.input.jump = false; sfx('step'); }
     } else if (this.input.jump && !p.onGround) { this.input.jump = false; }
-    // 第 121 批：地面高度支持航母飞行甲板（G.groundY）；走下甲板边缘自动坠落到地面
+    // 第 121 批：地面高度支持航母飞行甲板（G.groundY）；第 159 批：多地形上坡自动抬升 / 缓下坡贴地，>0.45m 落差才坠落
     const _gy = G.groundY ? G.groundY(this.map, p.pos.x, p.pos.z, p.pos.y) : 0;
-    if (!p.onGround || p.pos.y > _gy) {
+    if (p.onGround) {
+      if (p.pos.y < _gy - 0.002) p.pos.y = Math.min(_gy, p.pos.y + 9 * dt);
+      else if (p.pos.y > _gy + 0.002) {
+        if (p.pos.y - _gy > 0.45) p.onGround = false;
+        else p.pos.y = Math.max(_gy, p.pos.y - 9 * dt);
+      }
+    }
+    if (!p.onGround) {
       p.vy -= 17 * dt; p.pos.y += p.vy * dt;
       if (p.pos.y <= _gy) { p.pos.y = _gy; p.vy = 0; p.onGround = true; }
     }
@@ -5261,9 +5268,23 @@ const Game = G.Game = {
     let tx = victim.pos.x, tz = victim.pos.z;
     try {
       const nav = this.map && this.map.nav;
+      // 第 159 批：吸附最近可走格时逐级扩大搜索半径，并复核结果确实为可通行格（避免落进海面/障碍仍判 closed）
+      const snapOpen = (x, z, radii) => {
+        if (!nav || !nav.toCell || !nav.open || !nav.nearestOpen) return { x, z, ok: false };
+        const c0 = nav.toCell(x, z);
+        if (c0 && nav.open(c0.i, c0.j)) return { x, z, ok: true };
+        for (const rr of radii) {
+          const n = nav.nearestOpen(x, z, rr);
+          if (n && isFinite(n.x) && isFinite(n.z)) {
+            const c = nav.toCell(n.x, n.z);
+            if (c && nav.open(c.i, c.j)) return { x: n.x, z: n.z, ok: true };
+          }
+        }
+        return { x, z, ok: false };
+      };
       if (nav && nav.toCell && nav.open && nav.nearestOpen) {
         const c = nav.toCell(tx, tz);
-        if (!c || !nav.open(c.i, c.j)) { const n = nav.nearestOpen(tx, tz, 6); if (n && isFinite(n.x)) { tx = n.x; tz = n.z; } }
+        if (!c || !nav.open(c.i, c.j)) { const sn = snapOpen(tx, tz, [6, 12, 22]); if (sn.ok) { tx = sn.x; tz = sn.z; } }
       }
       // 落在己方出生保护圈内 → 沿出生线法线（朝地图中心一侧）推到胶囊外，双方都能来捡
       const home = this.teamSpawnHome(victim.team);
@@ -5273,13 +5294,19 @@ const Game = G.Game = {
         let nx = -abz / al, nz = abx / al;
         if (nx * (-q.x) + nz * (-q.z) < 0) { nx = -nx; nz = -nz; }
         const lim = (this.map.size || 120) / 2 - 2;
-        for (let k = 0; k < 5; k++) {
+        for (let k = 0; k < 8; k++) {
           const need = home.r + 2.4 + k * 1.6;
           let gx = clamp(q.x + nx * need, -lim, lim), gz = clamp(q.z + nz * need, -lim, lim);
-          if (nav && nav.nearestOpen) { const n = nav.nearestOpen(gx, gz, 6); gx = n.x; gz = n.z; }
+          if (nav && nav.nearestOpen) {
+            const sn = snapOpen(gx, gz, [6, 12, 22]);
+            if (!sn.ok) continue;
+            gx = sn.x; gz = sn.z;
+          }
           tx = gx; tz = gz;
           if (!this.inSpawnHome(home, tx, tz, 0.3)) break;
         }
+        // 最终保险：落点必须是可通行格
+        if (nav && nav.nearestOpen) { const sn = snapOpen(tx, tz, [8, 16, 30]); if (sn.ok) { tx = sn.x; tz = sn.z; } }
       }
     } catch (e) { }
     const gy = (G.groundY ? G.groundY(this.map, tx, tz, 0.5) : 0) || 0;

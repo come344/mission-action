@@ -20,7 +20,7 @@ const ev = null;
 // ---------- 静态源码检查 ----------
 chk('源码：第 88 批 3 张新地图与手枪模式元数据已注册', /id: 'campus', name: '星海大学城'/.test(HTML) && /id: 'skyport', name: '云港物流城'/.test(HTML) && /id: 'armorsolar', name: '曜日光伏站·装甲战场'/.test(HTML) && /id: 'pistol', name: '手枪对决'/.test(HTML));
 chk('源码：新三图布局函数 + 主题表注册；隐藏奖励相关实现已从公开产物移除', /layCampus\s*\(B, S, R\)/.test(HTML) && /laySkyport\s*\(B, S, R\)/.test(HTML) && /layArmorsolar\s*\(B, S, R\)/.test(HTML) && !/HIDDEN_CARDS\s*=/.test(HTML) && !/spawnHiddenCache\s*\(/.test(HTML) && !/updateHiddenCache\s*\(/.test(HTML) && !/grantHiddenReward\s*\(/.test(HTML) && !/openHidden\s*\(/.test(HTML));
-chk('源码：快速匹配静态文案同步 15 种模式 / 50 张地图（第146批装甲图扩池），且无隐藏发现按钮', /选择模式与地图 · 16 种模式 · 50 张地图/.test(HTML) && /id="modeChips"/.test(HTML) && !/id="btnHidden"/.test(HTML) && !/hiddenBadge/.test(HTML));
+chk('源码：快速匹配静态文案同步 15 种模式 / 51 张地图（第159批溪谷山镇），且无隐藏发现按钮', /选择模式与地图 · 16 种模式 · 51 张地图/.test(HTML) && /id="modeChips"/.test(HTML) && !/id="btnHidden"/.test(HTML) && !/hiddenBadge/.test(HTML));
 
 for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 390, m: true, tag: '手机' }]) {
   const b = await launch({ width: cfg.w, height: cfg.h, mobile: cfg.m });
@@ -55,7 +55,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
       }
       return out;
     })())`));
-    chk(tag + ' 地图总数 50（第146批装甲图扩池）/ 常规 38 / 装甲 12 / 大战场 11；三张新图各入其池', mp.n === 50 && mp.std === 38 && mp.armor === 12 && mp.war === 11 && mp.inStdC && mp.inStdS && mp.inArmor && mp.inWar && !mp.armorFlagC && !mp.armorFlagS && mp.armorFlagA, { n: mp.n, std: mp.std, armor: mp.armor, war: mp.war, inStdC: mp.inStdC, inStdS: mp.inStdS, inArmor: mp.inArmor });
+    chk(tag + ' 地图总数 51（第159批溪谷山镇）/ 常规 39 / 装甲 12 / 大战场 11；三张新图各入其池', mp.n === 51 && mp.std === 39 && mp.armor === 12 && mp.war === 11 && mp.inStdC && mp.inStdS && mp.inArmor && mp.inWar && !mp.armorFlagC && !mp.armorFlagS && mp.armorFlagA, { n: mp.n, std: mp.std, armor: mp.armor, war: mp.war, inStdC: mp.inStdC, inStdS: mp.inStdS, inArmor: mp.inArmor });
     chk(tag + ' 阴天地图 22 张（新增熔岩火山要塞）；星海大学城 88×88 urban / 云港物流城 94×94 harbor / 曜日光伏站 200×200 armor', mp.overcast === 22 && mp.campus.size === 88 && mp.campus.kind === 'urban' && mp.skyport.size === 94 && mp.skyport.kind === 'harbor' && mp.solar.size === 200 && mp.solar.armor === true && /大学|教学楼/.test(mp.campus.desc || '') && /物流|仓库/.test(mp.skyport.desc || '') && /光伏/.test(mp.solar.desc || ''), { oc: mp.overcast, c: mp.campus, s: mp.skyport, a: mp.solar });
     for (const id of ['campus', 'skyport', 'armorsolar']) {
       const m = mp.maps[id];

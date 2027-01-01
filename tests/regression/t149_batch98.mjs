@@ -116,7 +116,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
       const jet=G.VMAP.jet||{}; const slots=Object.fromEntries(vids.map(id=>[id,(G.VEH_WEAPONS[id]||[]).map(x=>x.name)]));
       const sfx=['apc','spaa','jet'].every(id=>G.VEH_SFX[id]&&G.VEH_SFX[id].engine&&G.VEH_SFX[id].fire);
       return { maps, meta, vs, jetFly:jet.fly===true, jetAlt:jet.alt, slots, sfx, dry:typeof G.buildVehicleMesh==='function' }; })())`));
-    chk(tag + ' 内容扩展：当前 50 图含第 98 批 9 张新图、3 种新载具定义/武器槽/独立音效齐全', cnt.maps === 50 && cnt.meta.length === 9 && cnt.vs.length === 3 && cnt.jetFly && cnt.sfx && cnt.slots.apc && cnt.slots.apc.length === 2 && cnt.slots.spaa.length === 2 && cnt.slots.jet.length === 3, cnt);
+    chk(tag + ' 内容扩展：当前 51 图含第 98 批 9 张新图、3 种新载具定义/武器槽/独立音效齐全', cnt.maps === 51 && cnt.meta.length === 9 && cnt.vs.length === 3 && cnt.jetFly && cnt.sfx && cnt.slots.apc && cnt.slots.apc.length === 2 && cnt.slots.spaa.length === 2 && cnt.slots.jet.length === 3, cnt);
 
     const armNav = J(await ev(`JSON.stringify((()=>{ const m=G.buildMap('armornaval'); const pads=(m.vehPads||[]).map(p=>({ type:p.type||p[2], y:(p.y!=null?p.y:p[4]||0) }));
       const jets=pads.filter(p=>p.type==='jet'); const m2=G.buildMap('railway'); const badSpawn=[]; for(const k of ['a','b','c']) for(const sp of (m2.spawns[k]||[])){ const r=G.collideStep(m2,sp.x,sp.z,0.46,sp.x,sp.z); if(Math.hypot(r.x-sp.x,r.z-sp.z)>0.05) badSpawn.push(k+':'+sp.x.toFixed(1)+','+sp.z.toFixed(1)); }
