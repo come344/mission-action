@@ -144,6 +144,8 @@ function _chamferMakeCyl(seg, b, capSeg, uvRep) {
 }
 const CH_BOX_REPS = [[1,1],[1,1],[1,1],[1,1],[1,1],[1,1]];
 const CH_BOX = _chamferMakeBox(CH_BOX_REPS);
+// 第 166 批：战术角色专用圆润头型 —— 更大倒角（0.24）+ 更细分段，脸颊/下颌/额头明显圆润，二次元头盒仍用 CH_BOX 保 6 面贴图
+const CH_HEAD = _chamferMakeBox(CH_BOX_REPS, { bevel: 0.24, faceSeg: 3, edgeSeg: 3, bevelSeg: 4, cornerSeg: 4 }); CH_HEAD.__shared = true;
 const CH_CYL = _chamferMakeCyl(18, 0.13, 3, 1);
 const CH_CYL_PIX = _chamferMakeCyl(18, 0.13, 3, 1);
 const _CH_SPH = new THREE.SphereGeometry(0.5, 16, 12); _CH_SPH.__shared = true; _CH_SPH.userData = { chamferHi: true, hiSphere: true };
@@ -793,7 +795,7 @@ function pixelSphereHi(color, style) {
   return new THREE.Mesh(G._chSphPix, _rfVehMat(color, 'panel'));
 }
 G.pixelSet = pixelSet; G.pixelBox = pixelBox; G.pixelBoxHi = pixelBoxHi; G.pixelCylHi = pixelCylHi; G.pixelSphereHi = pixelSphereHi; G.PIX_Q = PIX_Q;
-G.CH_BOX = CH_BOX; G.CH_CYL = CH_CYL; G.CH_SPH = _CH_SPH; G.chamferBoxGeoFor = chamferBoxGeoFor; G.CHAMFER = { box: CH_BOX, cyl: CH_CYL, tris: CH_BOX.userData.tris, bevel: CH_BOX.userData.bevel, seg: CH_BOX.userData.seg };
+G.CH_BOX = CH_BOX; G.CH_HEAD = CH_HEAD; G.CH_CYL = CH_CYL; G.CH_SPH = _CH_SPH; G.chamferBoxGeoFor = chamferBoxGeoFor; G.CHAMFER = { box: CH_BOX, cyl: CH_CYL, tris: CH_BOX.userData.tris, bevel: CH_BOX.userData.bevel, seg: CH_BOX.userData.seg };
 
 /* 第 13 批：主题布置完成后，把布局函数里直接用 mat() 创建的不透明装饰方块 / 圆柱 / 圆锥统一换成像素贴图版本
  * （霓虹灯、熔岩、信标等自发光件与透明件保留原材质；保证整张地图的像素方块画风统一） */
@@ -4393,9 +4395,10 @@ function buildOperator(opt) {
   const headG = new THREE.Group();
   headG.position.y = 1.7;
   headG.rotation.y = Math.PI;   // 第 14 批修正：枪口 / 前进方向为 -Z，头部细节建在 +Z，整体旋转 180° 让正脸、刘海、护目镜朝前
+  let wrapGog = false;
   const faceMats = anime ? [skinM, skinM, hairM, skinM, faceM, hairM] : null;
-  const head = new THREE.Mesh(CH_BOX, anime ? faceMats : skinM);
-  head.scale.set(0.3, 0.3, 0.29); headG.add(head);
+  const head = new THREE.Mesh(anime ? CH_BOX : CH_HEAD, anime ? faceMats : skinM);
+  head.scale.set(anime ? 0.3 : 0.315, anime ? 0.3 : 0.315, anime ? 0.29 : 0.305); headG.add(head);
   if (anime) {
     box(headG, 0.33, 0.12, 0.33, hairM, 0, 0.14, 0);                   // 头顶（第 106 批：略缩，避免与 bob/ahoge/wolf 发型外罩共面）
     box(headG, 0.31, 0.075, 0.05, hairM, 0, 0.085, 0.16);              // 齐刘海
@@ -4495,25 +4498,41 @@ function buildOperator(opt) {
   } else {
     // 第 16 批：战地 / 使命风角色区分头饰（奔尼帽 / 鸭舌帽 / 贝雷帽 / 兜帽 / 骷髅面罩 / 防毒面具 / 科技护目镜 / 通讯耳机 / 战术头盔）
     const hat = of.hat || 'helmet';
+    // 第 166 批：写实战术护目镜 —— 中央镜片 + 两侧包覆镜翼 + 深色镜框上下沿/侧扣 + 绕头绑带 + 镜片高光条（替代单块贴片护目镜）
+    const frameM = opMat('uni', 0x151a1e, of.accent, 35);
+    const lensHiM = opMat('uni', 0x3a94ad, of.accent, 36, 0x1e5f73);
+    const gog = (gy, gz, gw, gh) => {
+      wrapGog = true;
+      box(headG, gw, gh, 0.032, visorM, 0, gy, gz + 0.008);
+      box(headG, gw + 0.03, 0.018, 0.042, frameM, 0, gy + gh / 2 + 0.008, gz + 0.006);
+      box(headG, gw + 0.02, 0.013, 0.038, frameM, 0, gy - gh / 2 - 0.006, gz + 0.006);
+      for (const sx of [-1, 1]) {
+        box(headG, 0.026, gh + 0.045, 0.048, frameM, sx * (gw / 2 + 0.028), gy, gz + 0.004);
+        box(headG, 0.068, gh * 0.86, 0.03, visorM, sx * (gw / 2 + 0.062), gy, gz - 0.018, 0, sx * 0.68, 0);
+        box(headG, 0.022, 0.034, 0.285, frameM, sx * 0.158, gy, -0.026);
+      }
+      box(headG, 0.325, 0.034, 0.022, frameM, 0, gy, -0.168);
+      box(headG, gw * 0.68, 0.01, 0.012, lensHiM, -gw * 0.1, gy + gh * 0.27, gz + 0.026);
+    };
     if (hat === 'boonie') {
       box(headG, 0.43, 0.06, 0.43, helmM, 0, 0.15, 0);
       box(headG, 0.3, 0.14, 0.3, helmM, 0, 0.235, 0);
       box(headG, 0.315, 0.04, 0.315, accM, 0, 0.17, 0);
-      box(headG, 0.24, 0.08, 0.05, visorM, 0, 0.03, 0.155);
+      gog(0.03, 0.155, 0.20, 0.08);
       if (of.beard) box(headG, 0.28, 0.12, 0.1, beardM, 0, -0.095, 0.125);
     } else if (hat === 'cap') {
       box(headG, 0.34, 0.1, 0.34, hairM, 0, 0.1, 0);
       box(headG, 0.33, 0.14, 0.33, helmM, 0, 0.2, 0);
       box(headG, 0.3, 0.035, 0.16, helmM, 0, 0.14, 0.22);
       box(headG, 0.055, 0.06, 0.05, accM, 0, 0.235, 0.15);
-      box(headG, 0.24, 0.075, 0.05, visorM, 0, 0.03, 0.155);
+      gog(0.03, 0.155, 0.20, 0.075);
       if (of.beard) box(headG, 0.28, 0.12, 0.1, beardM, 0, -0.095, 0.125);
       if (female) { box(headG, 0.09, 0.3, 0.1, hairM, -0.185, -0.18, -0.08); box(headG, 0.09, 0.3, 0.1, hairM, 0.185, -0.18, -0.08); }
     } else if (hat === 'beret') {
       box(headG, 0.34, 0.1, 0.34, hairM, 0, 0.1, 0);
       box(headG, 0.37, 0.11, 0.35, helmM, 0.03, 0.19, 0, 0, 0, -0.14);
       box(headG, 0.075, 0.07, 0.045, accM, 0.1, 0.2, 0.155);
-      box(headG, 0.24, 0.075, 0.05, visorM, 0, 0.03, 0.155);
+      gog(0.03, 0.155, 0.20, 0.075);
       if (of.beard) box(headG, 0.28, 0.12, 0.1, beardM, 0, -0.095, 0.125);
       if (female) { box(headG, 0.09, 0.32, 0.1, hairM, -0.185, -0.18, -0.08); box(headG, 0.09, 0.32, 0.1, hairM, 0.185, -0.18, -0.08); }
     } else if (hat === 'hood') {
@@ -4556,12 +4575,12 @@ function buildOperator(opt) {
       box(headG, 0.045, 0.045, 0.045, accM, 0.2, 0.04, 0.03);
       box(headG, 0.036, 0.036, 0.14, helmM, 0.13, -0.05, 0.13);
       box(headG, 0.055, 0.055, 0.055, accM, 0.13, -0.05, 0.2);
-      box(headG, 0.24, 0.075, 0.05, visorM, 0, 0.03, 0.155);
+      gog(0.03, 0.155, 0.20, 0.075);
     } else {
       // 默认：战术头盔
       box(headG, 0.35, 0.17, 0.34, helmM, 0, 0.11, -0.01);
       box(headG, 0.37, 0.055, 0.37, helmM, 0, 0.035, 0);
-      box(headG, 0.24, 0.085, 0.05, visorM, 0, 0.015, 0.155);
+      gog(0.015, 0.155, 0.20, 0.085);
       box(headG, 0.1, 0.06, 0.07, accM, 0, 0.2, 0.09);
       box(headG, 0.06, 0.1, 0.08, accM, -0.195, 0.1, 0); box(headG, 0.06, 0.1, 0.08, accM, 0.195, 0.1, 0);
       if (of.heavy) {
@@ -4577,6 +4596,11 @@ function buildOperator(opt) {
         box(headG, 0.05, 0.12, 0.13, helmM, 0.155, -0.03, 0.095);
       }
     }
+  }
+  // 第 166 批：头部/护目镜元数据（圆润头型 + 写实包覆框式护目镜）
+  if (!anime) {
+    group.userData.headStyle = 'round-chamfer';
+    group.userData.goggles = { style: wrapGog ? 'tactical-wrap-frame' : ((of.hat || 'helmet') === 'gasmask' ? 'gasmask' : 'special'), wrapWings: wrapGog ? 2 : 0, frame: wrapGog, strap: wrapGog };
   }
   // 第 165 批：参考图头部细节 —— 战术角色补鼻梁 + 双耳，鼻子凸出于暗青蓝护目镜前形成图中的缺口轮廓
   if (!anime) {

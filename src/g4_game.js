@@ -326,7 +326,8 @@ const Game = G.Game = {
     const pcyl = (r, h, color, style, kind) => { const q = pixelQuad(kind || 'pillar'); const m = new THREE.Mesh(pixelShared().cyl[q], pixelSet(color, style || 'metal').mats[q]); m.scale.set(r * 2, h, r * 2); return m; };
 
     // —— 地面：军绿色整铺地板 + 训练区标线 + 射击位黄黑警示条
-    add(pbox(34, 0.3, 27, 0x4c5b3a, 'floor', 'concrete'), 0, -0.15, -2.0);
+    // 第 166 批：大厅训练场纵深加大 —— 地板/顶棚/侧墙/靶墙整体后移，靶墙由 z=-11 拉远到 z=-16
+    add(pbox(34, 0.3, 32, 0x4c5b3a, 'floor', 'concrete'), 0, -0.15, -3.5);
     add(pbox(16, 0.02, 0.16, 0xd2b35a, 'floor', 'concrete'), 0, 0.012, -4.35);          // 射击线（暖黄）
     add(pbox(0.16, 0.02, 12, 0xb8c0c8, 'floor', 'concrete'), -8.6, 0.012, -0.6);
     add(pbox(0.16, 0.02, 12, 0xb8c0c8, 'floor', 'concrete'), 8.6, 0.012, -0.6);
@@ -334,33 +335,33 @@ const Game = G.Game = {
     add(pbox(16, 0.035, 0.55, 0xd0a22a, 'stripe', 'metal'), 0, 0.022, -3.75);          // 黄黑警示带
 
     // —— 后墙（远）与侧墙（高 7.4m 中灰色墙面，下部深灰墙裙 + 工字钢立柱）
-    add(pbox(32, 7.4, 0.6, 0x70747a, 'wall', 'concrete'), 0, 3.7, -11.0);
-    add(pbox(32, 1.25, 0.16, 0x55595e, 'wall', 'brick'), 0, 0.63, -10.62);
-    add(pbox(32, 0.22, 0.14, 0xd0a22a, 'stripe', 'metal'), 0, 1.38, -10.62);
-    const sideZ = -2.2, sideD = 22.2;
+    add(pbox(32, 7.4, 0.6, 0x70747a, 'wall', 'concrete'), 0, 3.7, -16.0);
+    add(pbox(32, 1.25, 0.16, 0x55595e, 'wall', 'brick'), 0, 0.63, -15.62);
+    add(pbox(32, 0.22, 0.14, 0xd0a22a, 'stripe', 'metal'), 0, 1.38, -15.62);
+    const sideZ = -3.7, sideD = 25.6;
     for (const sx of [-15.0, 15.0]) {
       add(pbox(0.6, 7.4, sideD, 0x696d73, 'wall', 'concrete'), sx, 3.7, sideZ);
       add(pbox(0.16, 1.25, sideD, 0x52565b, 'wall', 'brick'), sx + (sx < 0 ? 0.36 : -0.36), 0.63, sideZ);
     }
-    for (let i = -4; i <= 4; i++) {
-      const pz = -10.2 + (i + 4) * 2.75;
+    for (let i = -4; i <= 5; i++) {
+      const pz = -15.2 + (i + 4) * 2.72;
       for (const sx of [-14.4, 14.4]) {
         add(pbox(0.55, 7.4, 0.45, 0x3a3f45, 'panel', 'metal'), sx, 3.7, pz);
         add(pbox(0.9, 0.22, 0.9, 0x555b61, 'panel', 'metal'), sx, 3.4, pz);
       }
     }
     // 后墙大梁与柱帽
-    add(pbox(31, 0.5, 0.32, 0x3d4248, 'panel', 'metal'), 0, 6.95, -10.55);
-    add(pbox(31, 0.3, 0.32, 0x3d4248, 'panel', 'metal'), 0, 3.5, -10.55);
+    add(pbox(31, 0.5, 0.32, 0x3d4248, 'panel', 'metal'), 0, 6.95, -15.55);
+    add(pbox(31, 0.3, 0.32, 0x3d4248, 'panel', 'metal'), 0, 3.5, -15.55);
 
     // —— 顶棚：深灰色屋面板 + 工字钢桁架 + 纵向系梁
-    add(solidBox(32, 0.35, 23, 0x24282d), 0, 7.55, -2.0);
-    for (let i = 0; i < 8; i++) {
-      const z = -10.4 + i * 2.95;
+    add(solidBox(32, 0.35, 28, 0x24282d), 0, 7.55, -4.0);
+    for (let i = 0; i < 10; i++) {
+      const z = -15.4 + i * 2.82;
       add(pbox(30, 0.30, 0.26, 0x34383e, 'panel', 'metal'), 0, 6.72, z);
       add(pbox(0.34, 0.8, 0.34, 0x3e4349, 'panel', 'metal'), 0, 7.02, z);
     }
-    for (const lx of [-9.5, -3.2, 3.2, 9.5]) add(pbox(0.24, 0.26, 22.5, 0x34383e, 'panel', 'metal'), lx, 6.95, -2.0);
+    for (const lx of [-9.5, -3.2, 3.2, 9.5]) add(pbox(0.24, 0.26, 27.5, 0x34383e, 'panel', 'metal'), lx, 6.95, -3.0);
 
     // —— 后墙靶纸 / 标识牌（Canvas 贴图）
     const texCanvas = (w, h, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
@@ -371,7 +372,7 @@ const Game = G.Game = {
       c.strokeStyle = 'rgba(0,0,0,0.4)'; c.lineWidth = 3; c.strokeRect(3, 3, w - 6, w - 6);
     });
     const targetMat = new THREE.MeshLambertMaterial({ map: targetTex });
-    [-9.6, -5.1, 5.1, 9.6].forEach(tx => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.55), targetMat); m.name = 'menuTarget'; add(m, tx, 2.75, -10.64); });
+    [-9.6, -5.1, 5.1, 9.6].forEach(tx => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.55), targetMat); m.name = 'menuTarget'; add(m, tx, 2.75, -15.64); });
     const signTex = texCanvas(1024, 192, (c, w, h) => {
       c.fillStyle = '#12161c'; c.fillRect(0, 0, w, h);
       c.strokeStyle = '#c9a24a'; c.lineWidth = 8; c.strokeRect(10, 10, w - 20, h - 20);
@@ -380,7 +381,7 @@ const Game = G.Game = {
       c.fillStyle = 'rgba(232,197,106,0.55)'; c.font = 'bold 28px sans-serif'; c.fillText('TACTICAL  TRAINING  RANGE  ·  SECTOR  07', w / 2, h - 34);
     });
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(7.4, 1.38), new THREE.MeshBasicMaterial({ map: signTex, fog: false }));
-    sign.name = 'menuRangeSign'; add(sign, 0, 5.35, -10.63);
+    sign.name = 'menuRangeSign'; add(sign, 0, 5.35, -15.63);
 
     // —— 射击靶道：木隔板 + 射击台 + 枪械剪影板
     const wood = 0x4b3b2c, woodD = 0x2f251c, metal = 0x232930;
@@ -388,9 +389,9 @@ const Game = G.Game = {
     for (let i = -3; i <= 3; i++) {
       const px = i * 3.4;
       add(pbox(0.14, 1.0, 1.1, woodD, 'panel', 'wood'), px, 0.5, -4.35);
-      if (i < 3) add(pbox(0.12, 1.75, 4.2, wood, 'wall', 'wood'), px + 1.7, 0.88, -6.45);   // 靶道隔板
+      if (i < 3) add(pbox(0.12, 1.75, 8.4, wood, 'wall', 'wood'), px + 1.7, 0.88, -8.55);   // 靶道隔板（随靶墙拉长）
     }
-    add(pbox(23, 1.05, 0.12, woodD, 'wall', 'wood'), 0, 0.53, -8.55);              // 靶道尽头挡板
+    add(pbox(23, 1.05, 0.12, woodD, 'wall', 'wood'), 0, 0.53, -12.95);             // 靶道尽头挡板
     for (let i = 0; i < 6; i++) {                                                  // 台面上的弹药箱 / 弹匣
       const bx = -8 + i * 3.2;
       add(pbox(0.62, 0.34, 0.42, 0x3d4a3a, 'panel', 'wood'), bx, 1.27, -4.25);
@@ -412,7 +413,7 @@ const Game = G.Game = {
     });
     for (const bz of [3.6, 4.5]) { add(pcyl(0.34, 1.05, 0x3a4a52, 'metal', 'container'), 12.9, 0.525, bz); add(pcyl(0.35, 0.06, 0x22272c, 'metal', 'container'), 12.9, 1.08, bz); }
     // 沙袋掩体（后墙两角）
-    for (const sx of [-12.3, 12.3]) for (let k = 0; k < 3; k++) add(pbox(2.1 - k * 0.25, 0.36, 0.72, 0x8a7a56, 'bag', 'concrete'), sx, 0.2 + k * 0.32, -9.4);
+    for (const sx of [-12.3, 12.3]) for (let k = 0; k < 3; k++) add(pbox(2.1 - k * 0.25, 0.36, 0.72, 0x8a7a56, 'bag', 'concrete'), sx, 0.2 + k * 0.32, -14.4);
     // 近景长桌与长凳（右侧稍后，丰富画面边缘）
     add(pbox(2.8, 0.12, 0.9, wood, 'floor', 'wood'), 8.4, 0.92, 2.8);
     add(pbox(0.2, 0.85, 0.8, woodD, 'panel', 'wood'), 7.25, 0.44, 2.8);
@@ -441,7 +442,7 @@ const Game = G.Game = {
     this.randomizeMenuSquad();
     this.menuT = 0;
     // 供测试与后续系统识别：明亮的室内训练场（灰墙 / 军绿地板 / 深灰天花板 / 3 盏嵌顶方灯）
-    const info = { style: 'indoor-training-range', dark: false, lamps: [], spotlights: 0, ceilingPanels: ceilingPanels.length, panels: ceilingPanels, targets: 4, ceiling: 7.55, floorY: 0, wallColor: 0x70747a, floorColor: 0x4c5b3a, ceilingColor: 0x24282d };
+    const info = { style: 'indoor-training-range', dark: false, lamps: [], spotlights: 0, ceilingPanels: ceilingPanels.length, panels: ceilingPanels, targets: 4, ceiling: 7.55, depth: 32, backWallZ: -16.0, ceilingDepth: 28, floorY: 0, wallColor: 0x70747a, floorColor: 0x4c5b3a, ceilingColor: 0x24282d };
     sc.userData.menuRange = info;
     this.menuRange = info;
     this.menuMap = { id: 'menu_range', baseId: 'menu_range', group: sc, colliders: [], meta: { id: 'menu_range', name: '战术训练场', kind: 'indoor', sky: 0x15181d, fog: 0x1c2026, gnd: 0x4c5b3a }, size: 34 };

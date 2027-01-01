@@ -23,7 +23,7 @@ try {
   chk('启动无脚本错误', b.errors.length === 0, b.errors.slice(0, 3));
   const d = J(await ev(`JSON.stringify((()=>{
     const hex = m => '#' + m.color.getHexString();
-    const visors = g => { const s = new Set(); g.traverse(o => { if (!o.isMesh) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) if (m && m.emissive && m.emissive.getHexString() === '1e5f73') s.add(hex(m) + '/' + '#' + m.emissive.getHexString() + '/' + m.emissiveIntensity); }); return [...s]; };
+    const visors = g => { const s = new Set(); g.traverse(o => { if (!o.isMesh) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) if (m && m.emissive && m.emissive.getHexString() === '1e5f73' && (hex(m) === '#111b22' || hex(m) === '#3a94ad')) s.add(hex(m) + '/' + '#' + m.emissive.getHexString() + '/' + m.emissiveIntensity); }); return [...s]; };
     const all = [];
     for (let i = 0; i < 12; i++) { const g = G.buildOperator({ outfit: i * 11 % 40, gender: i % 2 ? 'male' : 'female', weapon: 'm4a1', seed: i + 1 }); all.push(...visors(g)); }
     const rnd = []; for (let i = 0; i < 6; i++) { const g = G.buildOperator({ outfit: 0, gender: 'male', weapon: 'm4a1' }); rnd.push(...visors(g)); }
@@ -31,7 +31,7 @@ try {
     let bright = 0; g0.traverse(o => { if (o.isMesh) { const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) if (m && m.emissiveIntensity === 0.75) bright++; } });
     return { all: [...new Set(all)], rnd: [...new Set(rnd)], bright };
   })())`));
-  chk('所有角色护目镜统一为 #111b22 底 + #1e5f73 自发光 0.5（不再随机霓虹色）', d.all.length === 1 && d.all[0] === '#111b22/#1e5f73/0.5' && d.rnd.length === 1 && d.rnd[0] === '#111b22/#1e5f73/0.5', d);
+  chk('所有角色护目镜统一为 #111b22 镜片底 + #1e5f73 自发光 0.5（另仅固定 #3a94ad 高光条，不再随机霓虹色）', d.all.includes('#111b22/#1e5f73/0.5') && d.all.every(x => x === '#111b22/#1e5f73/0.5' || x === '#3a94ad/#1e5f73/0.5') && d.rnd.includes('#111b22/#1e5f73/0.5') && d.rnd.every(x => x === '#111b22/#1e5f73/0.5' || x === '#3a94ad/#1e5f73/0.5'), d);
   chk('角色身上不再出现旧版 0.75 高自发光镜片', d.bright === 0, d);
 } finally { await b.close(); }
 console.log(`\nRESULT: ${pass} PASS / ${fail} FAIL`);

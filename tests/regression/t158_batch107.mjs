@@ -24,8 +24,8 @@ const menuSrc = (HTML.match(/buildMenuScene\(\) \{([\s\S]*?)\n  randomizeMenuSqu
 chk('源码：大厅已移除吊灯/吊杆/灯泡/光锥/光斑/聚光灯代码',
   menuSrc.length > 1000 && !/menuLampCable|menuLampShade|menuLampBulb|menuLightCone|menuLightPool|new THREE\.SpotLight|lampPos/.test(menuSrc), { len: menuSrc.length });
 chk('源码：大厅配色为灰墙 / 军绿地板 / 深灰天花板，并有 3 盏嵌顶方形白灯与提亮照明',
-  /pbox\(34, 0\.3, 27, 0x4c5b3a/.test(menuSrc) && /pbox\(32, 7\.4, 0\.6, 0x70747a/.test(menuSrc)
-  && /solidBox\(32, 0\.35, 23, 0x24282d\)/.test(menuSrc)
+  /pbox\(34, 0\.3, 32, 0x4c5b3a/.test(menuSrc) && /pbox\(32, 7\.4, 0\.6, 0x70747a/.test(menuSrc)
+  && /solidBox\(32, 0\.35, 28, 0x24282d\)/.test(menuSrc)
   && /BoxGeometry\(3\.46, 0\.05, 3\.46\)/.test(menuSrc) && /menuCeilingPanel/.test(menuSrc) && /ceilingPanels\.push/.test(menuSrc)
   && /new THREE\.HemisphereLight\(0xa4afbf, 0x434a3c, 1\.0\)/.test(menuSrc)
   && /new THREE\.AmbientLight\(0x9aa3b2, 0\.48\)/.test(menuSrc) && /new THREE\.DirectionalLight\(0xe2e8f2, 0\.62\)/.test(menuSrc)
@@ -75,6 +75,7 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
     chk(tag + ' 大厅配色信息：中灰墙 / 军绿地板 / 深灰天花板，训练场标签与 4 靶位保留',
       lobby.mr.style === 'indoor-training-range' && lobby.mr.dark === false && lobby.mr.targets === 4
       && lobby.mr.wallColor === 0x70747a && lobby.mr.floorColor === 0x4c5b3a && lobby.mr.ceilingColor === 0x24282d
+      && lobby.mr.depth === 32 && lobby.mr.backWallZ === -16 && lobby.mr.ceilingDepth === 28
       && lobby.names.menuRangeSign === 1 && lobby.names.menuTarget === 4, { mr: lobby.mr, names: lobby.names });
 
     await wait(300);

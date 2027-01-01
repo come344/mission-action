@@ -206,6 +206,45 @@ function _vWheel(grp, put, vCyl, wheels, x, y, z, r, w, tireC, hubC, hubOnly) {
   return g;
 }
 
+/* 第 166 批：坦克履带重做 —— 连续履带环（内承重梁 + 上/下履带带 + 前/后斜向包角）+ 沿环分布的履带齿块，轮组仍保持 8 旋转件/侧 */
+function _vTankTrack(c, sx, o) {
+  const { grp, put, P } = c;
+  const x = sx * (o.x || 1.62), w = o.w || 0.62, len = o.len || 5.02;
+  const yBot = o.yBot != null ? o.yBot : 0.11, yTop = o.yTop != null ? o.yTop : 0.84;
+  const track = o.track || 0x25292b, tread = o.tread || 0x3b4247;
+  if (grp) grp.userData.track = { style: 'continuous-cleats', loop: true, cleats: true, width: w };
+  const midY = (yTop + yBot) / 2, bodyH = Math.max(0.2, yTop - yBot);
+  // 内侧承重梁（遮住车底空隙）
+  put(grp, P(w * 0.9, bodyH * 0.9, len - 0.12, track, 'pillar'), x, midY, 0);
+  // 上、下履带主带
+  put(grp, P(w, 0.15, len, track, 'pillar'), x, yBot, 0);
+  put(grp, P(w, 0.15, len * 0.985, track, 'pillar'), x, yTop, 0);
+  // 前（-Z）/ 后（+Z）斜向履带包角
+  const slopeLen = Math.max(0.82, bodyH * 0.92), sz = len / 2 - 0.22, sAng = Math.atan2(bodyH * 0.55, 0.62);
+  put(grp, P(w, 0.15, slopeLen, track, 'pillar'), x, midY, -sz, -sAng, 0, 0);
+  put(grp, P(w, 0.15, slopeLen, track, 'pillar'), x, midY, sz, sAng, 0, 0);
+  // 下缘履带齿块（接地面）
+  const nB = Math.max(8, Math.round((len - 0.9) / 0.25));
+  for (let i = 0; i < nB; i++) {
+    const z = -(len - 0.9) / 2 + i * (len - 0.9) / (nB - 1);
+    put(grp, P(w + 0.035, 0.05, 0.13, tread, 'pillar'), x, yBot - 0.088, z);
+  }
+  // 上缘履带齿块
+  for (let i = 0; i < nB - 1; i++) {
+    const z = -(len - 1.0) / 2 + i * (len - 1.0) / (nB - 2);
+    put(grp, P(w + 0.035, 0.05, 0.13, tread, 'pillar'), x, yTop + 0.086, z);
+  }
+  // 前/后斜段齿块
+  for (const sd of [-1, 1]) {
+    const rx = sd * sAng, cz = sd * sz;
+    for (let k = -1; k <= 1; k++) {
+      const oz = k * slopeLen * 0.30;
+      const yy = midY - oz * Math.sin(rx), zz = cz + oz * Math.cos(rx);
+      put(grp, P(w + 0.035, 0.05, 0.13, tread, 'pillar'), x, yy, zz, rx, 0, 0);
+    }
+  }
+}
+
 function _vBuildM1A2(c) {
   const { grp, turret, muzzle, team, ac, P, vCyl, vSphere, put, lamp, cyl, antenna, wheels, glass, dark } = c;
   const body = 0x76775a, bodyL = 0x868769, dk = 0x4c4f3f, track = 0x25292b, metal = 0x3d4144;
@@ -217,15 +256,14 @@ function _vBuildM1A2(c) {
   put(grp, P(2.5, 0.14, 1.25, dk), 0, 1.49, 1.48);
   for (const dz of [1.22, 1.6, 1.94]) put(grp, P(1.45, 0.05, 0.25, metal), 0, 1.57, dz);
   for (const sx of [-1, 1]) {
-    put(grp, P(0.42, 0.3, 5.02, track, 'pillar'), sx * 1.62, 0.46, 0);
-    put(grp, P(0.44, 0.18, 5.05, track, 'pillar'), sx * 1.62, 0.94, 0);
+    // 履带重做：连续履带环 + 齿块；随后是 7 路轮 + 主动轮 = 8 旋转件/侧
+    _vTankTrack(c, sx, { x: 1.62, w: 0.62, len: 5.05, yBot: 0.11, yTop: 0.84, track, tread: 0x3b4247 });
     put(grp, P(0.5, 0.12, 4.65, dk, 'roof'), sx * 1.62, 1.06, 0);
     put(grp, P(0.16, 0.5, 4.1, body), sx * 1.48, 0.86, 0.02);
     put(grp, P(0.17, 0.18, 2.4, ac, 'stripe'), sx * 1.49, 1.02, -0.35);
     put(grp, P(0.24, 0.2, 0.55, body), sx * 1.45, 1.12, -2.28);
-    // 7 路轮 + 主动轮 = 8 旋转件/侧
-    for (let i = 0; i < 7; i++) _vWheel(grp, put, vCyl, wheels, sx * 1.83, 0.42, -1.86 + i * 0.62, 0.37, 0.24, 0x1b1f21, 0x62696c);
-    _vWheel(grp, put, vCyl, wheels, sx * 1.83, 0.5, 2.33, 0.30, 0.24, 0x1b1f21, 0x62696c);
+    for (let i = 0; i < 7; i++) _vWheel(grp, put, vCyl, wheels, sx * 1.94, 0.36, -1.86 + i * 0.62, 0.64, 0.24, 0x1b1f21, 0x62696c);
+    _vWheel(grp, put, vCyl, wheels, sx * 1.94, 0.46, 2.33, 0.56, 0.24, 0x1b1f21, 0x62696c);
     // 尾部排气 / 尾灯 / 工具箱
     put(grp, P(0.55, 0.35, 0.25, track), sx * 1.0, 0.98, 2.3);
     lamp(grp, sx * 1.15, 1.15, 2.36, 0xff5544, 0.16, 0.1, 0.05);
@@ -282,16 +320,15 @@ function _vBuildT90(c) {
   put(grp, P(2.5, 0.14, 1.12, dk), 0, 1.4, 1.55);
   for (let i = 0; i < 2; i++) put(grp, P(1.8, 0.05, 0.3, metal), 0, 1.49, 1.35 + i * 0.45);
   for (const sx of [-1, 1]) {
-    put(grp, P(0.42, 0.3, 4.95, track, 'pillar'), sx * 1.6, 0.44, 0);
-    put(grp, P(0.44, 0.17, 4.98, track, 'pillar'), sx * 1.6, 0.92, 0);
+    // 履带重做：连续履带环 + 齿块；随后是 6 路轮 + 主动轮 + 诱导轮 = 8 旋转件/侧
+    _vTankTrack(c, sx, { x: 1.6, w: 0.6, len: 4.98, yBot: 0.11, yTop: 0.82, track, tread: 0x3a4146 });
     put(grp, P(0.5, 0.12, 4.55, dk, 'roof'), sx * 1.6, 1.03, 0);
     put(grp, P(0.15, 0.48, 3.9, body), sx * 1.47, 0.83, 0.02);
     for (let k = 0; k < 6; k++) put(grp, P(0.17, 0.42, 0.52, era), sx * 1.49, 0.93, -1.65 + k * 0.66);
     put(grp, P(0.17, 0.15, 2.2, ac, 'stripe'), sx * 1.5, 1.1, -0.1);
-    // 6 路轮 + 主动轮 + 诱导轮 = 8 旋转件/侧
-    for (let i = 0; i < 6; i++) _vWheel(grp, put, vCyl, wheels, sx * 1.82, 0.4, -1.72 + i * 0.69, 0.35, 0.23, 0x1a1e20, 0x5d6468);
-    _vWheel(grp, put, vCyl, wheels, sx * 1.82, 0.48, 2.25, 0.28, 0.23, 0x1a1e20, 0x5d6468);
-    _vWheel(grp, put, vCyl, wheels, sx * 1.82, 0.48, -2.25, 0.28, 0.23, 0x1a1e20, 0x5d6468);
+    for (let i = 0; i < 6; i++) _vWheel(grp, put, vCyl, wheels, sx * 1.92, 0.35, -1.72 + i * 0.69, 0.66, 0.23, 0x1a1e20, 0x5d6468);
+    _vWheel(grp, put, vCyl, wheels, sx * 1.92, 0.46, 2.25, 0.56, 0.23, 0x1a1e20, 0x5d6468);
+    _vWheel(grp, put, vCyl, wheels, sx * 1.92, 0.46, -2.25, 0.56, 0.23, 0x1a1e20, 0x5d6468);
     // 外挂油桶（水平圆柱）
     cyl(grp, 0.3, 1.55, body, sx * 0.86, 1.34, 2.42, Math.PI / 2);
     cyl(grp, 0.32, 0.08, dk, sx * 0.86, 1.34, 1.65, Math.PI / 2);
@@ -358,7 +395,8 @@ function _vBuildLav25(c) {
     put(grp, P(0.18, 0.14, 2.3, ac, 'stripe'), sx * 1.26, 1.22, -0.15);
     put(grp, P(0.34, 0.1, 1.06, body), sx * 1.3, 1.08, -1.78);
     put(grp, P(0.34, 0.1, 1.06, body), sx * 1.3, 1.08, 1.76);
-    for (let z of [-1.78, -0.6, 0.58, 1.76]) _vWheel(grp, put, vCyl, wheels, sx * 1.31, 0.56, z, 0.5, 0.34, tire, 0x5d6568);
+    // 第 166 批：APC 轮胎放大（直径 0.5→1.0m，胎宽 0.34→0.42）
+    for (let z of [-1.78, -0.6, 0.58, 1.76]) _vWheel(grp, put, vCyl, wheels, sx * 1.33, 0.52, z, 1.0, 0.42, tire, 0x5d6568);
     lamp(grp, sx * 1.02, 1.4, -2.68, 0xffe8b0, 0.24, 0.14, 0.08);
   }
   // 车顶舱盖 / 观瞄 / 天线 / 排气管
@@ -405,7 +443,7 @@ function _vBuildBtr90(c) {
     put(grp, P(0.16, 0.4, 0.8, dk), sx * 1.34, 1.32, 0.75);
     put(grp, P(0.34, 0.1, 1.04, body), sx * 1.3, 1.08, -1.78);
     put(grp, P(0.34, 0.1, 1.04, body), sx * 1.3, 1.08, 1.76);
-    for (let z of [-1.78, -0.6, 0.58, 1.76]) _vWheel(grp, put, vCyl, wheels, sx * 1.32, 0.57, z, 0.52, 0.34, tire, 0x5a6266);
+    for (let z of [-1.78, -0.6, 0.58, 1.76]) _vWheel(grp, put, vCyl, wheels, sx * 1.34, 0.53, z, 1.04, 0.44, tire, 0x5a6266);
     lamp(grp, sx * 1.0, 1.38, -2.78, 0xffe8b0, 0.22, 0.13, 0.08);
     // 车首波纹防浪板
     put(grp, P(0.85, 0.07, 0.06, metal), sx * 0.55, 1.62, -2.48, -0.5, 0, 0);

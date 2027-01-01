@@ -2,6 +2,10 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.72 / 第 166 批（圆润脸型 + 写实护目镜 + 坦克履带 + APC 大轮胎 + 大厅纵深）— 2027-01-01
+- 文件：`src/g2_world.js`（`CH_HEAD`、head 使用、`gog()` 写实护目镜、鼻梁双耳保留）、`src/g4_vehicles.js`（`_vTankTrack`、M1A2/T90 路轮、LAV-25/BTR-90 轮胎放大）、`src/g4_game.js`（大厅靶墙/顶棚/地板/靶道拉远）、`package.json` 94.72.0、`tests/regression/t207_batch166.mjs` 8/0，同步 t158/t203 断言。
+- 发布：release 7725811887098760457，产物 3,432,397 字节。
+
 ## 0. v94.71 / 第 165 批（护目镜按参考图改回暗青蓝镜片）— 2027-01-01
 - 文件：`src/g2_world.js`（`opMat` visor 固定暗青蓝、删除 `OP_VISOR_PALETTE`、`buildOperator` 补鼻梁+双耳）、`package.json` 94.71.0、`tests/regression/t206_batch164.mjs` 重写。
 - 发布：release 7725802381757615064，产物 3,428,316 字节。

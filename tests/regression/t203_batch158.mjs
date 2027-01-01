@@ -22,7 +22,7 @@ chk('源码：第 161 批 Ravenfield 式切角高模 —— CH_BOX 多段切角�
   /function _chamferMakeBox\(/.test(HTML) && /function _chamferMakeCyl\(/.test(HTML)
   && /const CH_BOX = _chamferMakeBox\(/.test(HTML) && /function pixelBoxHi\(/.test(HTML) && /function pixelCylHi\(/.test(HTML)
   && /const g = chamferBoxGeoFor\(w, h, d, n => Math\.max\(1, Math\.min\(10, Math\.round\(n \/ 0\.19\)\)\)\);/.test(HTML)
-  && /const head = new THREE\.Mesh\(CH_BOX, anime \? faceMats : skinM\);/.test(HTML)
+  && /const head = new THREE\.Mesh\(anime \? CH_BOX : CH_HEAD, anime \? faceMats : skinM\);/.test(HTML)
   && /const P = \(w, h, d, c, k\) => \{ const m = pixelBoxHi\(w, h, d, c, k \|\| 'panel', VS\);/.test(HTML)
   && /const vCyl = \(c, k\) => pixelCylHi\(c, k \|\| 'pillar', VS\);/.test(HTML)
   && /geometry: 'ravenfield-chamfer-hi'/.test(HTML)
