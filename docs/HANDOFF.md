@@ -2,6 +2,12 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.74 / 第 168 批（全角色统一圆润切角头型 CH_HEAD）— 2027-01-01
+- 文件：`src/g2_world.js`（`buildOperator` 头盒与 `buildOperatorRig` 远距 LOD 头盒均改用 `CH_HEAD`，头型元数据覆盖全角色）、`package.json` 94.74.0、新增 `tests/regression/t209_batch168.mjs` 6/0，同步 `t203_batch158.mjs` 源码正则与文案。
+- 改动：① 主模型 `const head = new THREE.Mesh(CH_HEAD, anime ? faceMats : skinM);`，二次元角色不再使用尖角 `CH_BOX` 头盒，改与战术角色相同的圆润切角 `CH_HEAD`（bevel 0.24 / faceSeg·edgeSeg 3 / bevelSeg·cornerSeg 4，1860 顶点），保留 6 面材质组（+X/-X/+Y/-Y/+Z/-Z）与 UV，正脸 64² 贴图、闭眼眨眼 `blink.head`、眉毛腮红、发束 `hairG` 全部不变；尺寸仍 0.30×0.30×0.29 贴合原发型，headG 1.22 头身比不变；② 远距 LOD `buildOperatorRig` 新增 `rhead()`，二次元（皮肤色）与战术（头盔色）低模头盒统一 `CH_HEAD`，近远镜头头型一致；③ 全部角色写入 `userData.headStyle='round-chamfer'`、`userData.headGeo='CH_HEAD'`，非二次元护目镜元数据保持，二次元 `goggles=null`；④ 战术角色原本已用 `CH_HEAD`，9 类头饰（helmet/cap/boonie/beret/headset/hood/skull/gasmask/visor）单材质头盒在 `mergeStaticMeshes` 后仍为含 CH_HEAD 的合批圆润网格，远距 rig 同几何。
+- 验证：新增 t209 6/0（全部 112 名二次元 + 9 类头饰逐一校验 CH_HEAD / 6 材质组 / 眨眼 / rig 同步；截图 `tests/screenshots/t209_round_heads_pc.png` 7 人圆润头型展厅）；t203 双端回归并重拍展厅截图。
+- 发布：release 7725822724187131070，产物 3443201 字节。
+
 ## 0. v94.73 / 第 167 批（溪谷山镇草坪质感升级 + 适量植被）— 2027-01-01
 - 文件：`src/g2_world.js`（`layRiverbend` 地形着色与草坪材质、新增草丛/河岸芦苇/野花/低矮灌木 3 个合批网格）、`package.json` 94.73.0、`tests/regression/t208_batch167.mjs` 6/0，同步 `t204_batch159.mjs` 地形贴图断言（35/0）。
 - 改动：① 地形顶点色改为多尺度平滑噪声 `vnoise` 驱动：平地草 5 档自然色块（阳光浅绿 / 茂密深绿 / 枯黄草斑 / 嫩草亮点），坡地与山顶裸岩平滑过渡，消除三角面棋盘格；② 新增 512² 程序化无缝草坪细节贴图 `riverbendGrassDetail`（柔和大尺度草斑 + 4200 条细草叶短纹 + 草尖亮点，`RepeatWrapping` 12×12 约 7.7m 一循环，SRGB + anisotropy 4），与顶点色相乘并作为 `bumpMap`（bumpScale 0.035），`terrainMat` roughness 0.9；③ 植被（纯视觉无碰撞、`noMerge` 合批 3 网格，不改变地形高度/碰撞/导航连通性）：草丛 620 丛（3~5 片草叶，5 色草叶 + 3 色叶尖渐变，2772 三角面）+ 河岸芦苇 86 处（3 片高叶，位于距河 5.7~6.95m 岸线）+ 野花 92 簇（2~4 朵细茎 + 彩色花瓣 6 色）+ 低矮灌木 34 丛（双瓣低面数二十面体，落地依 `terrainH`，避开河道/据点/碰撞体）。

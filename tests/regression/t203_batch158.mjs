@@ -18,11 +18,11 @@ const J = s => JSON.parse(s);
 let pass = 0, fail = 0; const fails = [];
 const chk = (n, ok, info) => { console.log((ok ? '  PASS ' : '  FAIL ') + n + (ok ? '' : ' :: ' + JSON.stringify(info === undefined ? null : info).slice(0, 1800))); if (ok) pass++; else { fail++; fails.push(n); } };
 
-chk('源码：第 161 批 Ravenfield 式切角高模 —— CH_BOX 多段切角几何 / skinGeo 切角枪械 / 人物头盒 CH_BOX / 载具 pixelBoxHi+pixelCylHi，无旧低模标记',
+chk('源码：第 161 批 Ravenfield 式切角高模 —— CH_BOX 多段切角几何 / skinGeo 切角枪械 / 人物头盒统一 CH_HEAD / 载具 pixelBoxHi+pixelCylHi，无旧低模标记',
   /function _chamferMakeBox\(/.test(HTML) && /function _chamferMakeCyl\(/.test(HTML)
   && /const CH_BOX = _chamferMakeBox\(/.test(HTML) && /function pixelBoxHi\(/.test(HTML) && /function pixelCylHi\(/.test(HTML)
   && /const g = chamferBoxGeoFor\(w, h, d, n => Math\.max\(1, Math\.min\(10, Math\.round\(n \/ 0\.19\)\)\)\);/.test(HTML)
-  && /const head = new THREE\.Mesh\(anime \? CH_BOX : CH_HEAD, anime \? faceMats : skinM\);/.test(HTML)
+  && /const head = new THREE\.Mesh\(CH_HEAD, anime \? faceMats : skinM\);/.test(HTML)
   && /const P = \(w, h, d, c, k\) => \{ const m = pixelBoxHi\(w, h, d, c, k \|\| 'panel', VS\);/.test(HTML)
   && /const vCyl = \(c, k\) => pixelCylHi\(c, k \|\| 'pillar', VS\);/.test(HTML)
   && /geometry: 'ravenfield-chamfer-hi'/.test(HTML)
@@ -109,9 +109,9 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
       d.chamfer && d.chamfer.tris >= 280 && d.chamfer.verts >= 800 && d.chamfer.bevel >= 0.09 && d.chamfer.seg && d.chamfer.seg[2] >= 3, d.chamfer);
     chk(tag + ' 全部干员 outfit 切角高模构建零异常：visualStyle/chamferHi 全覆盖、ysm 样式、头身比 1.22、rig 切角、材质带贴图、每套切角网格≥20 且顶点≥1万（' + d.opAll.n + '/' + d.opAll.total + '）',
       d.opAll.n === d.opAll.total && d.opAll.err === 0 && d.opAll.low === 0 && d.opAll.vs === d.opAll.n && d.opAll.style === d.opAll.n && d.opAll.headScale === d.opAll.n && d.opAll.rig === d.opAll.n && d.opAll.tex === d.opAll.n && d.opAll.chOk === d.opAll.n, d.opAll);
-    chk(tag + ' 战术干员切角高模：style=ysm / visualStyle=ravenfield-chamfer / headScale=1.22 / CH_BOX 头盒 / gear 保留',
+    chk(tag + ' 战术干员切角高模：style=ysm / visualStyle=ravenfield-chamfer / headScale=1.22 / CH_HEAD 圆润切角头 / gear 保留',
       d.op.low === false && d.op.vs === 'ravenfield-chamfer' && d.op.legacy === 'ysm' && d.op.headScale === 1.22 && d.op.gear && d.op.gear.vest != null && d.op.headCh && d.op.headVerts >= 800, d.op);
-    chk(tag + ' 二次元切角高模：64² 大眼脸贴图 + 闭眼眨眼 + 发束摆动 + CH_BOX 六材质组头盒保留',
+    chk(tag + ' 二次元切角高模：64² 大眼脸贴图 + 闭眼眨眼 + 发束摆动 + CH_HEAD 六材质组圆润头盒保留',
       d.anime.low === false && d.anime.vs === 'ravenfield-chamfer' && d.anime.anime === true && d.anime.blink && d.anime.hair && d.anime.style === 'ysm' && d.anime.faceMap === true && d.anime.faceFlat === false && d.anime.closedMap === true && d.anime.headMats === 6 && d.anime.headCh && d.anime.headGroups >= 6, d.anime);
     chk(tag + ' 全部非近战武器 289 把切角高模 TaCZ style + 全部 39 把近战切角高模，零 lowpoly、构建零异常',
       d.gunAll.nNon === 289 && d.gunAll.nMelee === 39 && d.gunAll.gTacz === 289 && d.gunAll.gCh === 289 && d.gunAll.mCh === 39 && d.gunAll.gLow === 0 && d.gunAll.mLow === 0 && d.gunAll.gErr === 0, d.gunAll);

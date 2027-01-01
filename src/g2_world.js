@@ -144,7 +144,7 @@ function _chamferMakeCyl(seg, b, capSeg, uvRep) {
 }
 const CH_BOX_REPS = [[1,1],[1,1],[1,1],[1,1],[1,1],[1,1]];
 const CH_BOX = _chamferMakeBox(CH_BOX_REPS);
-// 第 166 批：战术角色专用圆润头型 —— 更大倒角（0.24）+ 更细分段，脸颊/下颌/额头明显圆润，二次元头盒仍用 CH_BOX 保 6 面贴图
+// 第 166 批：圆润切角头型 CH_HEAD —— 更大倒角（0.24）+ 更细分段，脸颊/下颌/额头明显圆润；第 168 批起全部角色（战术 / 二次元 / 远距 LOD rig）统一使用 CH_HEAD，6 面材质组与 UV 保留
 const CH_HEAD = _chamferMakeBox(CH_BOX_REPS, { bevel: 0.24, faceSeg: 3, edgeSeg: 3, bevelSeg: 4, cornerSeg: 4 }); CH_HEAD.__shared = true;
 const CH_CYL = _chamferMakeCyl(18, 0.13, 3, 1);
 const CH_CYL_PIX = _chamferMakeCyl(18, 0.13, 3, 1);
@@ -4351,9 +4351,10 @@ function buildOperatorRig(of, gender, gear) {
   else if (ps === 1) { box(root, 0.36 * s, 0.4, 0.16, mPack, 0, 1.35, 0.25); box(root, 0.3 * s, 0.07, 0.05, mPackDk, 0, 1.47, 0.34); }
   else if (ps === 2) { box(root, 0.42 * s, 0.5, 0.2, mPack, 0, 1.37, 0.265); box(root, 0.44 * s, 0.08, 0.22, mPackDk, 0, 1.63, 0.265); }
   else { box(root, 0.3 * s, 0.32, 0.14, mPack, 0, 1.36, 0.24); box(root, 0.024, 0.28, 0.024, mPackDk, -0.12 * s, 1.68, 0.26); }
-  // 头：二次元用发色盒+两侧长发，战术用头盔色盒
+  // 头：第 168 批全部角色（含二次元与远距 LOD rig）统一使用圆润切角头型 CH_HEAD
+  const rhead = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(CH_HEAD, mat); m.scale.set(w, h, d); m.position.set(x || 0, y || 0, z || 0); m.userData.roundHead = true; root.add(m); return m; };
   if (of.anime) {
-    box(root, 0.3, 0.3, 0.29, rigMat(of.skin), 0, 1.7, 0);
+    rhead(0.3, 0.3, 0.29, rigMat(of.skin), 0, 1.7, 0);
     box(root, 0.335, 0.14, 0.33, mHair, 0, 1.85, 0);
     box(root, 0.36, 0.34, 0.1, mHair, 0, 1.62, 0.14);
     if (of.hairStyle === 'twin' || of.hairStyle === 'drill') { box(root, 0.1, 0.34, 0.11, mHair, -0.235, 1.56, 0.1); box(root, 0.1, 0.34, 0.11, mHair, 0.235, 1.56, 0.1); }
@@ -4361,7 +4362,7 @@ function buildOperatorRig(of, gender, gear) {
     if (of.hairStyle === 'hime' || of.hairStyle === 'long') { box(root, 0.3, 0.42, 0.1, mHair, 0, 1.48, 0.145); }
     if (of.hairStyle === 'ahoge') { box(root, 0.05, 0.16, 0.05, mHair, 0, 2.02, 0.02); }
   } else {
-    box(root, 0.3, 0.3, 0.29, mHelm, 0, 1.7, 0);
+    rhead(0.3, 0.3, 0.29, mHelm, 0, 1.7, 0);
     box(root, 0.09, 0.08, 0.04, mDark, 0, 1.71, -0.155);
   }
   // 双腿（髋部枢轴 y=0.9 → 大腿 + 膝关节 + 小腿，支持屈膝 / 下蹲 / 奔跑）
@@ -4543,7 +4544,9 @@ function buildOperator(opt) {
   headG.rotation.y = Math.PI;   // 第 14 批修正：枪口 / 前进方向为 -Z，头部细节建在 +Z，整体旋转 180° 让正脸、刘海、护目镜朝前
   let wrapGog = false;
   const faceMats = anime ? [skinM, skinM, hairM, skinM, faceM, hairM] : null;
-  const head = new THREE.Mesh(anime ? CH_BOX : CH_HEAD, anime ? faceMats : skinM);
+  // 第 168 批：所有角色（含二次元）统一使用圆润切角头型 CH_HEAD；二次元仍保留 6 面材质组与 UV 贴图/眨眼
+  const head = new THREE.Mesh(CH_HEAD, anime ? faceMats : skinM);
+  head.userData.roundHead = true;
   head.scale.set(anime ? 0.3 : 0.315, anime ? 0.3 : 0.315, anime ? 0.29 : 0.305); headG.add(head);
   if (anime) {
     box(headG, 0.33, 0.12, 0.33, hairM, 0, 0.14, 0);                   // 头顶（第 106 批：略缩，避免与 bob/ahoge/wolf 发型外罩共面）
@@ -4743,10 +4746,13 @@ function buildOperator(opt) {
       }
     }
   }
-  // 第 166 批：头部/护目镜元数据（圆润头型 + 写实包覆框式护目镜）
+  // 第 166 批：头部/护目镜元数据（圆润头型 + 写实包覆框式护目镜）；第 168 批：全部角色统一圆润切角头型
+  group.userData.headStyle = 'round-chamfer';
+  group.userData.headGeo = 'CH_HEAD';
   if (!anime) {
-    group.userData.headStyle = 'round-chamfer';
     group.userData.goggles = { style: wrapGog ? 'tactical-wrap-frame' : ((of.hat || 'helmet') === 'gasmask' ? 'gasmask' : 'special'), wrapWings: wrapGog ? 2 : 0, frame: wrapGog, strap: wrapGog };
+  } else {
+    group.userData.goggles = null;
   }
   // 第 165 批：参考图头部细节 —— 战术角色补鼻梁 + 双耳，鼻子凸出于暗青蓝护目镜前形成图中的缺口轮廓
   if (!anime) {
