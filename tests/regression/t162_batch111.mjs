@@ -170,11 +170,13 @@ try {
     p.streak=7; G.Game.checkPlayerStreaks(p); out.ready7=p.streaksReady.slice();
     // F1 第一次 → 无人侦察机
     g.time+=1; K('keydown','F1'); out.f1a={uav:p.uavT, counter:p.counterUavT, ready:p.streaksReady.slice(), toast:(document.getElementById('toast')||{}).textContent||''};
-    // 反侦察：先给两个敌人开启 scanT，再按 F1（第二次）→ 反侦察激活、敌方无人机被清空且无法再扫描
+    // 第 155 批：连杀技能每类单选（默认 3 杀只选无人侦察机），单独注入反侦察机就绪来验证 F1 分派
     b.alive=true; b.team=1; b.scanT=7; b.scanCd=0;
+    p.streaksReady = ['counteruav'];
     g.time+=5.1; K('keydown','F1'); out.f1b={uav:p.uavT, counter:p.counterUavT, botScan:b.scanT, ready:p.streaksReady.slice()};
     const _R=Math.random; Math.random=()=>0; b.scanCd=0; b.scanT=0; b.pos.set(p.pos.x+12,0,p.pos.z); b.updateBotSkills(0.5,true,p); Math.random=_R;
     out.f1b.scanBlocked=b.scanT===0 && b.scanCd===0;
+    p.streaksReady = ['sentry', 'heli'];   // 第 155 批：补回 5/7 杀默认已就绪技能，继续验证 F2/F3
     // F2 → 哨戒机枪
     g.time+=5.1; const t0=(g.turrets||[]).length; K('keydown','F2'); out.f2={n:(g.turrets||[]).length, added:(g.turrets||[]).length-t0, ready:p.streaksReady.slice()};
     // F3 → 空中直升机支援
@@ -205,8 +207,8 @@ try {
     && rt.streaks[4].id === 'emp' && rt.streaks[4].k === 9 && rt.streaks[5].id === 'drones' && rt.streaks[5].k === 11 && rt.streaks[6].id === 'mortar' && rt.streaks[6].k === 13
     && rt.streaks[7].id === 'arty' && rt.streaks[7].k === 15 && rt.streaks[8].id === 'airstrike' && rt.streaks[8].k === 17
     && rt.streaks[9].id === 'flamer' && rt.streaks[9].k === 5 && rt.streaks[9].key === 'F2' && rt.streaks[10].id === 'laser' && rt.streaks[10].k === 7 && rt.streaks[10].key === 'F3', rt.streaks);
-  chk('连杀解锁（默认全选）：3 杀无人侦察机+反侦察机，5 杀哨戒机枪+重型喷火器，7 杀直升机+天基激光炮', rt.ready3.join(',') === 'uav,counteruav' && rt.ready5.join(',') === 'uav,counteruav,sentry,flamer' && rt.ready7.join(',') === 'uav,counteruav,sentry,flamer,heli,laser', { r3: rt.ready3, r5: rt.ready5, r7: rt.ready7 });
-  chk('F1 释放无人侦察机（uavT=15s，消耗对应技能，不消耗反侦察机）', rt.f1a.uav > 14.5 && rt.f1a.counter === 0 && !rt.f1a.ready.includes('uav') && rt.f1a.ready.includes('counteruav'), rt.f1a);
+  chk('连杀解锁（第 155 批每类默认选 1 种）：3 杀无人侦察机，5 杀哨戒机枪，7 杀直升机', rt.ready3.join(',') === 'uav' && rt.ready5.join(',') === 'uav,sentry' && rt.ready7.join(',') === 'uav,sentry,heli', { r3: rt.ready3, r5: rt.ready5, r7: rt.ready7 });
+  chk('F1 释放无人侦察机（uavT=15s，消耗对应技能，不连带其他类）', rt.f1a.uav > 14.5 && rt.f1a.counter === 0 && !rt.f1a.ready.includes('uav') && rt.f1a.ready.includes('sentry') && rt.f1a.ready.includes('heli') && !rt.f1a.ready.includes('counteruav'), rt.f1a);
   chk('F1 再次释放反侦察机（counterUavT=15s，清空敌方无人机 scanT，并阻止敌方再启动无人机侦察）', rt.f1b.counter > 14.5 && rt.f1b.botScan === 0 && rt.f1b.scanBlocked === true && !rt.f1b.ready.includes('counteruav'), rt.f1b);
   chk('F2 释放哨戒机枪（部署 1 座自动机枪）', rt.f2.added === 1 && rt.f2.n >= 1 && !rt.f2.ready.includes('sentry'), rt.f2);
   chk('F3 释放空中直升机支援（召唤 1 架直升机）', rt.f3.added === 1 && rt.f3.n >= 1 && !rt.f3.ready.includes('heli'), rt.f3);

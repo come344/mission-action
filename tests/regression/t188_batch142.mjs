@@ -21,8 +21,8 @@ chk('源码：第 142 批连杀表 11 条（新增强型喷火器 5 杀 F2 / 天
   /kind === 'flamer' \|\| kind === 'flamerNozzle' \|\| kind === 'flamerBase'/.test(HTML) && /kind === 'flamerTank'/.test(HTML) &&
   /spawnFlamer\(owner\)/.test(HTML) && /updateFlamers\(dt\)/.test(HTML) && /callLaser\(owner\)/.test(HTML) && /updateLasers\(dt\)/.test(HTML) &&
   /this\.flamers = \[\]; this\.lasers = \[\];/.test(HTML) && /this\.updateFlamers\(dt\);/.test(HTML) && /this\.updateLasers\(dt\);/.test(HTML));
-chk('源码：连杀技能选择接入存档规范化 + 解锁过滤 + 枪械改装末尾分类「🛠 连杀技能」',
-  /out\.streaks = Array\.isArray\(src\.streaks\) \? _validSk\.filter/.test(HTML) && /G\.equippedStreaks = function/.test(HTML) &&
+chk('源码：连杀技能选择接入存档规范化（第 155 批改为每类单选 G.sanitizeStreaks）+ 解锁过滤 + 枪械改装末尾分类「🛠 连杀技能」',
+  /out\.streaks = G\.sanitizeStreaks\(/.test(HTML) && /G\.STREAK_CATS = STREAK_CATS/.test(HTML) && /G\.equippedStreaks = function/.test(HTML) &&
   /G\.streakSelected = function/.test(HTML) && /if \(_selSk && _selSk\.indexOf\(sk\.id\) < 0\) continue;/.test(HTML) &&
   /data-act="gsSlot" data-val="streaks"/.test(HTML) && /data-act="gsStreakToggle"/.test(HTML) && /act === 'gsStreakToggle'/.test(HTML) && /act === 'gsStreakAll'/.test(HTML) &&
   /GS_SLOTS[\s\S]*?gsSkinTab[\s\S]*?gsStreakTab/.test(HTML));
@@ -48,50 +48,66 @@ async function run(tag, cfg) {
       tabs[tabs.length - 1].click();
       out.active = U.gsSlot; out.activeTabOn = mb().querySelector('.gsSlotTab.on')?.dataset.val;
       out.cards = cards().map(x => ({ id: x.dataset.val, on: x.classList.contains('on'), txt: x.innerText.replace(/\\s+/g, ' ').trim().slice(0, 70) }));
-      out.onN = out.cards.filter(c => c.on).length; out.total = G.STREAKS.length;
+      out.onN = out.cards.filter(c => c.on).length; out.total = G.STREAKS.length; out.catN = G.STREAK_CATS.length;
+      out.catSizes = G.STREAK_CATS.map(c => c.kills + ':' + c.ids.length);
       out.flamerTxt = (out.cards.find(c => c.id === 'flamer') || {}).txt || ''; out.laserTxt = (out.cards.find(c => c.id === 'laser') || {}).txt || '';
-      // 停用重型喷火器
+      // 第 155 批：同类单选 —— 点 5 连杀重型喷火器，应自动替换同类的哨戒机枪，总数仍 8 类
       mb().querySelector('[data-act="gsStreakToggle"][data-val="flamer"]').click();
-      out.afterOff = S.loadout.streaks.slice(); out.afterOffLen = out.afterOff.length; out.afterOffHas = out.afterOff.includes('flamer');
-      out.cardOffState = cards().find(c => c.dataset.val === 'flamer').classList.contains('on');
-      // 存档已写入（localStorage）
-      try { const raw = JSON.parse(localStorage.getItem('cod_op_save_v1') || '{}'); const lo = (raw.loadouts || [])[raw.loadoutIdx || 0] || {}; out.savedHasFlamer = Array.isArray(lo.streaks) && lo.streaks.includes('flamer'); out.savedLen = (lo.streaks || []).length; } catch (e) { out.savedErr = String(e); }
-      // 全部启用
+      out.afterFlamer = S.loadout.streaks.slice();
+      out.flamerOn = cards().find(c => c.dataset.val === 'flamer').classList.contains('on');
+      out.sentryOnAfterFlamer = cards().find(c => c.dataset.val === 'sentry').classList.contains('on');
+      // 再点同类的哨戒机枪，应替换回哨戒机枪
+      mb().querySelector('[data-act="gsStreakToggle"][data-val="sentry"]').click();
+      out.afterSentry = S.loadout.streaks.slice(); out.sentryOn = cards().find(c => c.dataset.val === 'sentry').classList.contains('on'); out.flamerOnAfterSentry = cards().find(c => c.dataset.val === 'flamer').classList.contains('on');
+      // 点已选中的哨戒机枪不会取消（每类必须保留 1 种）
+      mb().querySelector('[data-act="gsStreakToggle"][data-val="sentry"]').click();
+      out.afterSame = S.loadout.streaks.slice(); out.sameOnN = cards().filter(c => c.classList.contains('on')).length;
+      // 7 连杀：点天基激光炮，自动替换空中直升机
+      mb().querySelector('[data-act="gsStreakToggle"][data-val="laser"]').click();
+      out.afterLaser = S.loadout.streaks.slice(); out.laserOn = cards().find(c => c.dataset.val === 'laser').classList.contains('on'); out.heliOnAfterLaser = cards().find(c => c.dataset.val === 'heli').classList.contains('on');
+      // 存档已写入（localStorage），每类恰好 1 个且总数为 8
+      try { const raw = JSON.parse(localStorage.getItem('cod_op_save_v1') || '{}'); const lo = (raw.loadouts || [])[raw.loadoutIdx || 0] || {}; out.savedHasLaser = Array.isArray(lo.streaks) && lo.streaks.includes('laser'); out.savedHasHeli = Array.isArray(lo.streaks) && lo.streaks.includes('heli'); out.savedLen = (lo.streaks || []).length; } catch (e) { out.savedErr = String(e); }
+      // 恢复默认
       mb().querySelector('[data-act="gsStreakAll"]').click();
-      out.allLen = S.loadout.streaks.length; out.allOn = cards().filter(c => c.classList.contains('on')).length;
-      // 逐个点掉全部 11 个 → 空选择允许
-      for (const id of G.STREAKS.map(s => s.id)) { const el = mb().querySelector('[data-act="gsStreakToggle"][data-val="' + id + '"].on'); if (el) el.click(); }
-      out.noneLen = S.loadout.streaks.length; out.noneOn = cards().filter(c => c.classList.contains('on')).length;
-      // 全部启用恢复，并在近战武器（knife）下仍保留连杀技能分类
-      mb().querySelector('[data-act="gsStreakAll"]').click();
-      out.restoredLen = S.loadout.streaks.length;
+      out.allLen = S.loadout.streaks.slice(); out.allOnN = cards().filter(c => c.classList.contains('on')).length;
+      // 旧存档污染（同类多个 + 空数组）运行时自动归并/回退默认，每类始终恰好 1 种
+      out.saniDup = G.sanitizeStreaks(['uav', 'counteruav', 'sentry', 'flamer', 'heli', 'laser', 'emp']);
+      out.saniMixed = G.sanitizeStreaks(['counteruav', 'flamer', 'laser']);
+      out.saniEmpty = G.sanitizeStreaks([]);
+      out.saniUniqKills = out.saniDup.every((id, i, arr) => arr.findIndex(x => G.STREAKS.find(s => s.id === x).kills === G.STREAKS.find(s => s.id === id).kills) === i);
+      // 近战武器（knife）下仍保留连杀技能分类
       U.gsSlot = 'streaks'; U.openGunsmith('knife');
       out.meleeKeep = U.gsSlot === 'streaks'; out.meleeCards = cards().length;
-      // 配装组之间独立：切换到第 2 组，停用天基激光炮不影响第 1 组
+      // 配装组之间独立：切换到第 2 组，选择天基激光炮不影响第 1 组
       U.closeModal();
       const origIdx = S.loadoutIdx || 0;
       S.loadoutIdx = 1; S.loadout = S.loadouts[1];
       out.g2DefaultLen = (S.loadout.streaks || []).length;
       U.gsSlot = 'streaks'; U.openGunsmith('m4a1');
       mb().querySelector('[data-act="gsStreakToggle"][data-val="laser"]').click();
-      out.g2After = S.loadout.streaks.slice(); out.g2HasLaser = out.g2After.includes('laser');
-      out.g1StillHasLaser = (S.loadouts[origIdx].streaks || []).includes('laser'); out.g1Len = (S.loadouts[origIdx].streaks || []).length;
-      // 恢复第 1 组 + 全选并关闭
-      S.loadoutIdx = origIdx; S.loadout = S.loadouts[origIdx]; S.loadout.streaks = G.STREAKS.map(s => s.id); G.persist();
+      out.g2After = S.loadout.streaks.slice(); out.g2HasLaser = out.g2After.includes('laser'); out.g2HasHeli = out.g2After.includes('heli');
+      out.g1StillHasHeli = (S.loadouts[origIdx].streaks || []).includes('heli'); out.g1Len = (S.loadouts[origIdx].streaks || []).length;
+      // 恢复第 1 组默认并关闭
+      S.loadoutIdx = origIdx; S.loadout = S.loadouts[origIdx]; S.loadout.streaks = G.defaultStreaks(); G.persist();
       U.closeModal();
       try { U.gsSlot = 'optic'; U.openGunsmith('m4a1'); out.modalOpened = document.getElementById('modal').classList.contains('on'); U.closeModal(); } catch (e) { out.modalErr = String(e); }
       return JSON.parse(JSON.stringify(out));
     })()`);
     chk(tag + ' 改装界面分类最后一个是「🛠 连杀技能」（位于 6 配件 + 蓝绿红技能 + 枪械皮肤之后）',
       UI.tabN === 11 && UI.lastTab === 'streaks' && /连杀技能/.test(UI.lastText) && UI.idxStreak === UI.tabN - 1 && UI.idxSkin === UI.tabN - 2 && UI.active === 'streaks' && UI.activeTabOn === 'streaks', UI);
-    chk(tag + ' 点进「连杀技能」列出全部 11 种（含 🔥 重型喷火器 5 连杀 F2 / 🎯 天基激光炮 7 连杀 F3），默认全部选中 ✓',
-      UI.total === 11 && UI.cards.length === 11 && UI.onN === 11 && /重型喷火器/.test(UI.flamerTxt) && /5 连杀/.test(UI.flamerTxt) && /F2/.test(UI.flamerTxt) && /天基激光炮/.test(UI.laserTxt) && /7 连杀/.test(UI.laserTxt) && /F3/.test(UI.laserTxt), UI);
-    chk(tag + ' 点击卡片可停用 / 重新启用并立即写入存档（localStorage 同步）',
-      UI.afterOffLen === 10 && UI.afterOffHas === false && UI.cardOffState === false && UI.savedHasFlamer === false && UI.savedLen === 10 && UI.allLen === 11 && UI.allOn === 11, UI);
-    chk(tag + ' 允许全部停用（0 种）与「✓ 全部启用」一键恢复；近战武器界面保留连杀技能分类',
-      UI.noneLen === 0 && UI.noneOn === 0 && UI.restoredLen === 11 && UI.meleeKeep === true && UI.meleeCards === 11, UI);
-    chk(tag + ' 连杀选择按配装组独立保存（第 2 组停用天基激光炮不影响第 1 组）',
-      UI.g2DefaultLen === 11 && UI.g2After.length === 10 && UI.g2HasLaser === false && UI.g1StillHasLaser === true && UI.g1Len === 11, UI);
+    chk(tag + ' 点进「连杀技能」列出全部 11 种、按连杀数分 8 类（含 🔥 重型喷火器 5 连杀 F2 / 🎯 天基激光炮 7 连杀 F3），默认每类 1 种共 8 个 ✓',
+      UI.total === 11 && UI.cards.length === 11 && UI.catN === 8 && UI.onN === 8 && UI.catSizes.join(',') === '3:2,5:2,7:2,9:1,11:1,13:1,15:1,17:1' && /重型喷火器/.test(UI.flamerTxt) && /5 连杀/.test(UI.flamerTxt) && /F2/.test(UI.flamerTxt) && /天基激光炮/.test(UI.laserTxt) && /7 连杀/.test(UI.laserTxt) && /F3/.test(UI.laserTxt), UI);
+    chk(tag + ' 同类互斥单选：点重型喷火器自动替换哨戒机枪，点回哨戒替换喷火器；点已选中卡片不取消（每类始终保留 1 种）',
+      UI.afterFlamer.length === 8 && UI.afterFlamer.includes('flamer') && !UI.afterFlamer.includes('sentry') && UI.flamerOn === true && UI.sentryOnAfterFlamer === false &&
+      UI.afterSentry.includes('sentry') && !UI.afterSentry.includes('flamer') && UI.sentryOn === true && UI.flamerOnAfterSentry === false &&
+      UI.afterSame.length === 8 && UI.afterSame.includes('sentry') && UI.sameOnN === 8, UI);
+    chk(tag + ' 7 连杀单选：点天基激光炮自动替换空中直升机并立即写入存档（localStorage 同步）',
+      UI.afterLaser.length === 8 && UI.afterLaser.includes('laser') && !UI.afterLaser.includes('heli') && UI.laserOn === true && UI.heliOnAfterLaser === false && UI.savedHasLaser === true && UI.savedHasHeli === false && UI.savedLen === 8, UI);
+    chk(tag + ' 「↺ 恢复默认」回到每类默认 1 种共 8 个；旧存档同类多个/空数组自动归并，每类恰好 1 种',
+      UI.allLen.length === 8 && UI.allLen[0] === 'uav' && UI.allLen[1] === 'sentry' && UI.allLen[2] === 'heli' && UI.allOnN === 8 &&
+      UI.saniDup.length === 8 && UI.saniUniqKills === true && UI.saniMixed.join(',') === 'counteruav,flamer,laser,emp,drones,mortar,arty,airstrike' && UI.saniEmpty.length === 8, UI);
+    chk(tag + ' 近战武器界面保留连杀技能分类（11 张卡片）；连杀选择按配装组独立保存（第 2 组选天基激光炮不影响第 1 组）',
+      UI.meleeKeep === true && UI.meleeCards === 11 && UI.g2DefaultLen === 8 && UI.g2After.length === 8 && UI.g2HasLaser === true && UI.g2HasHeli === false && UI.g1StillHasHeli === true && UI.g1Len === 8, UI);
     await b.shot(DIR + 't188_streak_gunsmith_' + (cfg.m ? 'mb' : 'pc') + '.png');
 
     // ---------- B. 战斗内：解锁过滤 + 重型喷火器 + 天基激光炮 + F2/F3 释放 ----------
@@ -104,16 +120,16 @@ async function run(tag, cfg) {
       const oldS = window.sfx, oldV = G.voiceSay; const rec = []; window.sfx = (n) => rec.push(n); G.voiceSay = () => {};
       const allIds = G.STREAKS.map(s => s.id);
       out.ids = allIds.slice();
-      // 1) 默认全选：3/5/7 杀分别解锁 uav+counteruav / sentry+flamer / heli+laser
+      // 1) 第 155 批：即使存档里同类塞了多个（全 11 个），每类也只解锁第 1 种 → 3/5/7 杀仅 uav/sentry/heli
       S.loadout.streaks = allIds.slice();
       p.streaksReady = []; for (const ks of [3, 5, 7]) { p.streak = ks; g.checkPlayerStreaks(p); } out.readyAll = p.streaksReady.slice();
-      // 2) 停用 flamer / laser：达标不再解锁它们
-      S.loadout.streaks = allIds.filter(id => id !== 'flamer' && id !== 'laser');
-      p.streaksReady = []; for (const ks of [3, 5, 7]) { p.streak = ks; g.checkPlayerStreaks(p); } out.readyNoNew = p.streaksReady.slice();
-      // 3) 全部停用：一个都不解锁
+      // 2) 选同类另一项：3/5/7 杀分别选 counteruav / flamer / laser → 只解锁这 3 个
+      S.loadout.streaks = G.sanitizeStreaks(['counteruav', 'flamer', 'laser']);
+      p.streaksReady = []; for (const ks of [3, 5, 7]) { p.streak = ks; g.checkPlayerStreaks(p); } out.readyAlt = p.streaksReady.slice();
+      // 3) 空数组按新规则自动回退默认（每类 1 种）→ 3/5/7 杀解锁默认的 uav/sentry/heli
       S.loadout.streaks = [];
-      p.streaksReady = []; for (const ks of [3, 5, 7]) { p.streak = ks; g.checkPlayerStreaks(p); } out.readyNone = p.streaksReady.length;
-      S.loadout.streaks = allIds.slice();
+      p.streaksReady = []; for (const ks of [3, 5, 7]) { p.streak = ks; g.checkPlayerStreaks(p); } out.readyEmptyDefault = p.streaksReady.slice();
+      S.loadout.streaks = G.defaultStreaks();
       // 4) 五连杀 重型喷火器：F2 释放 → 生成喷火器 + 专属音效 + 持续灼烧 + 高清贴图 + 到时回收
       p.alive = true; p.hp = 100; p.medT = 0; p.playerLocked = false; g.skillLockUntil = 0; g.globalSkillUntil = 0;
       foe.alive = true; foe.hp = foe.maxHp; foe.spawnProtect = 0; foe.pos.set(p.pos.x + 8, 0, p.pos.z); foe.vx = 0; foe.vz = 0;
@@ -163,8 +179,8 @@ async function run(tag, cfg) {
     })()`);
     chk(tag + ' 连杀技能表 11 条，新增 flamer(5杀/F2) 与 laser(7杀/F3) 在表内',
       R.ids.length === 11 && R.ids.includes('flamer') && R.ids.includes('laser') && R.ids.indexOf('flamer') === 9 && R.ids.indexOf('laser') === 10, R.ids);
-    chk(tag + ' 解锁过滤：默认全选时 3/5/7 杀解锁 uav+counteruav / sentry+flamer / heli+laser；停用新技能后不再解锁；全部停用则一个都不解锁',
-      R.readyAll.join(',') === 'uav,counteruav,sentry,flamer,heli,laser' && R.readyNoNew.join(',') === 'uav,counteruav,sentry,heli' && R.readyNone === 0, { all: R.readyAll, noNew: R.readyNoNew, none: R.readyNone });
+    chk(tag + ' 解锁过滤（每类单选）：同类多个只取第 1 种 → uav/sentry/heli；改选 counteruav/flamer/laser → 解锁这 3 个；空数组回退默认 → uav/sentry/heli',
+      R.readyAll.join(',') === 'uav,sentry,heli' && R.readyAlt.join(',') === 'counteruav,flamer,laser' && R.readyEmptyDefault.join(',') === 'uav,sentry,heli', { all: R.readyAll, alt: R.readyAlt, empty: R.readyEmptyDefault });
     chk(tag + ' 五连杀·重型喷火器（F2）：部署 1 座喷火器、消耗库存、5 秒冷却、专属音效 flamer、高清贴图材质 + 火舌锥体',
       R.flamer.n === 1 && R.flamer.ready.length === 0 && R.flamer.sfx.includes('flamer') && Math.abs(R.flamer.lock - 5) < 0.1 && R.flamer.hd >= 4 && R.flamer.hasFlame === true, R.flamer);
     chk(tag + ' 重型喷火器自动转向敌人持续灼烧（0.8 秒内造成伤害 + 火舌可见），到时自动回收',

@@ -2,6 +2,17 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.61 / 第 155 批（连杀技能每类单选 + 感染模式平衡）— 2027-01-01
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.61 / 第 155 批 / package 94.61.0**（基于 v94.60 `b0897fe`） |
+| 连杀技能每类单选（`g1_data.js` / `g5_ui.js`） | 新增 `G.STREAK_CATS` 8 类（按 `kills` 分组：3 杀 uav/counteruav、5 杀 sentry/flamer、7 杀 heli/laser、9 杀 emp、11 杀 drones、13 杀 mortar、15 杀 arty、17 杀 airstrike）；`G.defaultStreaks()` 默认每类第 1 种共 8 个；`G.sanitizeStreaks(list)` 无论输入如何每类恰好返回 1 个（优先保留输入中已选项，否则默认）；`G.equippedStreaks` 运行时始终归并；`normalizeLoadouts` 的 `out.streaks` 改走 `G.sanitizeStreaks`。改装界面按 8 类分区渲染 11 张卡片，`gsStreakToggle` 按 `kills` 剔除同类旧选项再写入（点已选中不取消），`gsStreakAll` 改为恢复默认 8 类；计数显示 `8/8`、`满 8 类`，各说明文案同步。 |
+| 感染模式平衡（`g4_game.js`） | 初始 2 名 `_infect` 创建：`_infectSpeed=1.7`、`dmgScale=1.35`、`mods=Object.assign(G.baseMods(),{bulletArmor:0.35,meleeArmor:0.7})`、`maxHp=hp=450`、匕首、清空技能/连杀；出生改为围绕 `inf.defX/defZ` 的环（`ang=(fi/inN)*2π+0.6+rnd(-0.15,0.15)`，`rr=13+fi*2.2+rnd(-0.8,0.8)`，`map.nav.nearestOpen(x,z,4)` + `G.collideStep(...,0.46,...)` 修正，`respawnAt` 朝向防守点，`spawnProtect=1.6`）；人类 AI 队友 `spawnProtect=2.5→0.4`；`updateInfect` 转化后的感染者仍 130 血 / 1.26 倍速 / `G.baseMods()` 不变；感染模式 HUD/胜负规则不变。 |
+| 测试 | 新增 `tests/regression/t200_batch155.mjs` 双端 **20/0**（源码、分类元数据/分组 UI/互斥替换/点已选不取消/恢复默认/旧存档归并/配装组独立、战斗内按类解锁、感染初始属性与 8~23m 环形出生、人类 AI 保护 0.4s、仓库 d1 + 城市 d2 无玩家操作模拟感染者能获胜与扩散，截图 `t200_streak_single_*`/`t200_infect_balance_*`）；更新 `t188_batch142.mjs` **32/0**、`t162_batch111.mjs` **29/0**；回归 `t199_batch154.mjs` 25/0、`t179_batch133.mjs` 31/0、`t186_batch140.mjs` 13/0。12 组地图/难度独立模拟 9 感染胜 / 3 人类胜。 |
+| 构建 / 发布 | 产物 **3,285,977 字节**，sha256 `fee765421fcb446b1772d404e4597ae3141c2b23d06abcc19221ce54a1a8b3b3`；release `7725637141090651103` 已 finished；线上 https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn。 |
+| 交接注意 | 连杀选择语义已从「多选/可全停用」改为「按 `kills` 分类每类恰好 1 种」，后续新增连杀技能只要设置不同 `kills` 会自动成为新类别、若与现有同 `kills` 则自动进同类互斥；`STREAK_CATS` 在 `STREAKS` 之后立即生成，不能在中途改 `kills`；旧多选测试断言已改为单选，`t188`/`t162` 已同步；`G.sanitizeStreaks` 对 `[]` 会回退默认 8 种，如未来允许「空选择」需要另行调整 UI 与测试。感染平衡改动只在 `startBattle` 初始感染者与出生/人类 AI 保护，人机转化路径与 `t199` 的 1.8s/130 血断言未变。 |
+
 ## 0. v94.60 / 第 154 批（PVE 合作守卫战 + 感染模式）— 2027-01-01
 
 | 项目 | 值 |

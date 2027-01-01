@@ -1843,6 +1843,26 @@ const STREAKS = [
   { id: 'laser',      name: '天基激光炮',      icon: '🎯', kills: 7,  key: 'F3', desc: '呼叫轨道激光炮，对最多 3 名敌人所在位置降下光柱造成范围爆炸伤害' }
 ];
 G.STREAKS = STREAKS;
+/* 第 155 批：连杀技能分类 —— 按解锁连杀数分类，每一类同时只能选择 1 种（同类多个技能为互斥选项） */
+const STREAK_CATS = (() => {
+  const cats = [], byKills = {};
+  for (const sk of STREAKS) {
+    if (!byKills[sk.kills]) { byKills[sk.kills] = { kills: sk.kills, key: sk.key, ids: [] }; cats.push(byKills[sk.kills]); }
+    byKills[sk.kills].ids.push(sk.id);
+  }
+  return cats.sort((a, b) => a.kills - b.kills);
+})();
+G.STREAK_CATS = STREAK_CATS;
+G.defaultStreaks = function () { return STREAK_CATS.map(c => c.ids[0]); };
+G.sanitizeStreaks = function (list) {
+  // 每类恰好保留 1 种：优先保留玩家已选的，未选则回退该类默认（STREAKS 中首个）技能
+  const arr = Array.isArray(list) ? list : [];
+  return STREAK_CATS.map(c => c.ids.find(id => arr.indexOf(id) >= 0) || c.ids[0]);
+};
+G.streakCategoryOf = function (id) {
+  const sk = STREAKS.find(x => x.id === id);
+  return sk ? (STREAK_CATS.find(c => c.kills === sk.kills) || null) : null;
+};
 /* 第 121 批：人机连杀奖励随机池（人机达成连杀后从该池随机抽取） */
 G.BOT_STREAK_POOL = ['sentry', 'heli', 'drones', 'emp', 'mortar', 'arty', 'airstrike'];
 /* 爆破 / 军备 / 狙击 三类竞技模式禁用全部主动技能（连杀奖励 / 脉冲扫描 / 投掷物） */
@@ -3994,9 +4014,8 @@ function normalizeLoadouts(s) {
         out.optic = (!src.optic || src.optic === 'auto' || OPTICS[src.optic]) ? (src.optic || 'auto') : fb.optic;
         out.card = CARDS.some(c => c.id === src.card) ? src.card : fb.card;
         ['perk1', 'perk2', 'perk3', 'perk4'].forEach(k => { out[k] = PERKS.some(p => p.id === src[k]) ? src[k] : fb[k]; });
-        // 第 142 批：连杀技能启用选择（按配装组保存；旧存档缺省 = 全部启用，显式空数组 = 全部停用）
-        const _validSk = STREAKS.map(x => x.id);
-        out.streaks = Array.isArray(src.streaks) ? _validSk.filter(id => src.streaks.indexOf(id) >= 0) : _validSk.slice();
+        // 第 155 批：连杀技能按类别保存，每类只能选 1 种（旧存档同类的多个技能自动归并为默认一种）
+        out.streaks = G.sanitizeStreaks(Array.isArray(src.streaks) ? src.streaks : null);
         out.name = typeof src.name === 'string' && src.name.trim() ? src.name.slice(0, 8) : fb.name;
         return out;
       };
@@ -4026,12 +4045,11 @@ function normalizeLoadouts(s) {
   return s;
 }
 G.normalizeLoadouts = normalizeLoadouts;
-/* 第 142 批：玩家当前配装组已启用的连杀技能列表（缺省 = 全部启用） */
+/* 第 155 批：玩家当前配装组已选连杀技能列表（每类恰好 1 种，共 8 类 / 8 种） */
 G.equippedStreaks = function (s) {
   const S = s || (typeof G !== 'undefined' ? G.S : null);
   const lo = S && S.loadout;
-  if (lo && Array.isArray(lo.streaks)) return lo.streaks;
-  return STREAKS.map(x => x.id);
+  return G.sanitizeStreaks(lo && Array.isArray(lo.streaks) ? lo.streaks : null);
 };
 G.streakSelected = function (id, s) { return G.equippedStreaks(s).indexOf(id) >= 0; };
 

@@ -2135,7 +2135,8 @@ const Game = G.Game = {
     } else if (mode === 'infect') {
       // 第 154 批：感染模式 —— 玩家 + 7 名人类队友持枪防守，2 名感染者持近战武器扩散
       roster.allies.forEach((prof) => { const b = mk(prof, 0, DIFFS[clamp(diffIdx, 0, 3)]); b.isHuman = true; });
-      roster.foes.forEach((prof) => { const b = mk(prof, 1, diff); b._infect = true; b._infectSpeed = 1.26; b.setWeapon('knife', [], 'iron'); b.maxHp = 130; b.hp = 130; b.perks = []; b.botSkills = null; b.nadeSkill = false; b.tacSkill = false; b.botStreaks.length = 0; });
+      // 第 155 批：感染平衡 —— 初始感染者强化为 450 血 / 1.7 倍移速 / 近战增伤 + 子弹减伤 65%（感染体质），避免开局被 8 把枪瞬间集火秒杀
+      roster.foes.forEach((prof) => { const b = mk(prof, 1, diff); b._infect = true; b._infectSpeed = 1.7; b.dmgScale = 1.35; b.mods = Object.assign(G.baseMods(), { bulletArmor: 0.35, meleeArmor: 0.7 }); b.setWeapon('knife', [], 'iron'); b.maxHp = 450; b.hp = 450; b.perks = []; b.botSkills = null; b.nadeSkill = false; b.tacSkill = false; b.botStreaks.length = 0; });
     }
     else if (this.ffa) {
       // 个人战：散布在各出生点
@@ -2182,16 +2183,20 @@ const Game = G.Game = {
         if (a.isPlayer || a.team !== 0) continue;
         const ang = (hi++) * 1.35 + rnd(0, 0.5), rr = rnd(2.4, 4.4);
         a.respawnAt(inf.defX + Math.cos(ang) * rr, inf.defZ + Math.sin(ang) * rr, rnd(TAU));
-        a.spawnProtect = 2.5;
+        a.spawnProtect = 0.4;   // 第 155 批：人类 AI 开局保护缩短，感染者冲脸即可近战感染
       }
-      const pool = (map.spawns.a || []).concat(map.spawns.b || []);
-      const far = (pool.length ? pool : [{ x: inf.defX + 20, z: inf.defZ + 20 }]).map(sp => ({ sp, d: dist2(sp.x, sp.z, inf.defX, inf.defZ) + rnd(0, 12) })).sort((x, y) => y.d - x.d);
+      // 第 155 批：感染者不再从地图最远端长途跋涉（会被 8 把枪集火），改为在防守点外 13~18m 环形包抄点出生
+      const inft = this.actors.filter(a => a.team === 1), inN = Math.max(1, inft.length);
       let fi = 0;
-      for (const a of this.actors) {
-        if (a.team !== 1) continue;
-        const sp = far[Math.min(fi++, far.length - 1)].sp;
-        a.respawnAt(sp.x + rnd(-1, 1), sp.z + rnd(-1, 1), dirToYaw(inf.defX - sp.x, inf.defZ - sp.z));
-        a.spawnProtect = 1.2;
+      for (const a of inft) {
+        const ang = (fi / inN) * Math.PI * 2 + 0.6 + rnd(-0.15, 0.15);
+        const rr = 13 + fi * 2.2 + rnd(-0.8, 0.8);
+        let sx = inf.defX + Math.cos(ang) * rr, sz = inf.defZ + Math.sin(ang) * rr;
+        if (map.nav && map.nav.nearestOpen) { const op = map.nav.nearestOpen(sx, sz, 4); if (op) { sx = op.x; sz = op.z; } }
+        const rp = G.collideStep ? G.collideStep(map, sx, sz, 0.46, sx, sz) : { x: sx, z: sz };
+        a.respawnAt(rp.x, rp.z, dirToYaw(inf.defX - rp.x, inf.defZ - rp.z));
+        a.spawnProtect = 1.6;
+        fi++;
       }
       G.UI.banner('感染模式', '开局 2 名感染者持近战感染人类 · 人类持枪守住阵地 · 全灭感染者或人类全员感染即分胜负');
     } else if (this.ffa) {
@@ -4311,7 +4316,7 @@ const Game = G.Game = {
         return;
       }
     } else {
-      if (!p.streaksReady.length) { if (!silent) G.UI.toast('暂无可用连杀奖励（3 杀解锁无人侦察机/反侦察机 F1；5 杀哨戒机枪/重型喷火器 F2；7 杀直升机/天基激光炮 F3；9 杀起解锁电磁脉冲/蜂群无人机/迫击炮/炮火/空袭；可在枪械改装「🛠 连杀技能」中启用或停用）'); return; }
+      if (!p.streaksReady.length) { if (!silent) G.UI.toast('暂无可用连杀奖励（3 杀解锁无人侦察机/反侦察机 F1；5 杀哨戒机枪/重型喷火器 F2；7 杀直升机/天基激光炮 F3；9 杀起解锁电磁脉冲/蜂群无人机/迫击炮/炮火/空袭；可在枪械改装「🛠 连杀技能」中为每类选择 1 种）'); return; }
       id = p.streaksReady[0];
     }
     if (!p.streaksReady.includes(id)) return;

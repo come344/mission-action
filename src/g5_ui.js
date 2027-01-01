@@ -1469,20 +1469,20 @@ const UI = G.UI = {
     else if (act === 'boardTab') { this.boardTab = parseInt(val, 10) || 0; this.keepScroll(() => this.openBoards(this.boardTab)); }
     else if (act === 'gsSlot') { this.gsSlot = val || 'optic'; this.keepScroll(() => this.openGunsmith(this.gsWid)); }
     else if (act === 'gsStreakToggle') {
-      // 第 142 批：枪械改装「🛠 连杀技能」分类 —— 启用 / 停用连杀技能（按配装组保存）
-      if (!S.loadout || !STREAKS.some(sk => sk.id === val)) return;
+      // 第 155 批：枪械改装「🛠 连杀技能」分类 —— 按连杀数分类，每类只能选 1 种（点同类其他卡片自动替换）
+      const sk = STREAKS.find(q => q.id === val); if (!S.loadout || !sk) return;
       const cur = G.equippedStreaks(S).slice();
-      const i = cur.indexOf(val);
-      if (i >= 0) cur.splice(i, 1); else cur.push(val);
-      S.loadout.streaks = STREAKS.map(sk => sk.id).filter(id => cur.indexOf(id) >= 0);
+      const next = cur.filter(id => { const o = STREAKS.find(q => q.id === id); return !o || o.kills !== sk.kills; });
+      next.push(val);
+      S.loadout.streaks = G.sanitizeStreaks(next);
       G.persist(); sfx('ui');
       this.keepScroll(() => this.openGunsmith(this.gsWid));
     }
     else if (act === 'gsStreakAll') {
       if (!S.loadout) return;
-      S.loadout.streaks = STREAKS.map(sk => sk.id);
+      S.loadout.streaks = G.defaultStreaks();
       G.persist(); sfx('ui');
-      this.toast('✓ 已启用全部 ' + STREAKS.length + ' 种连杀技能');
+      this.toast('✓ 已为每类连杀技能恢复默认选择（共 ' + S.loadout.streaks.length + ' 类，每类 1 种）');
       this.keepScroll(() => this.openGunsmith(this.gsWid));
     }
     else if (act === 'gsMore') { this.gsLimit = (this.gsLimit || 90) + 120; this.keepScroll(() => this.openGunsmith(this.gsWid)); }
@@ -2194,32 +2194,37 @@ const UI = G.UI = {
     const eq = (S.skins && S.skins[wid]) || null;
     const eqSk = (eq && G.GUN_SKIN_MAP[eq]) ? G.GUN_SKIN_MAP[eq] : null;
     const skinStateTxt = eqSk ? (eqSk.name + '（' + eqSk.tag + ' · ' + eqSk.rarity + (eqSk.anime ? ' · ✦ 二次元' : '') + (eqSk.dyn ? ' · ⚡ 动态' : '') + '）') : '原厂涂装（未装备）';
-    const _selStreaks = G.equippedStreaks ? G.equippedStreaks(S) : STREAKS.map(sk => sk.id);
+    const _selStreaks = G.equippedStreaks ? G.equippedStreaks(S) : G.defaultStreaks();
     const _selStreakN = _selStreaks.length;
+    const _streakCatN = (G.STREAK_CATS || []).length;
     const slotTabs = `<div class="catTabs gsSlotTabs">${slots.map(sl => {
       const sel = sl.id === 'optic' ? cfg.optic : cfg[sl.id];
       return `<button class="catTab gsSlotTab${curSlot && curSlot.id === sl.id ? ' on' : ''}" data-act="gsSlot" data-val="${sl.id}" title="${sl.icon} ${sl.name} · 当前：${escapeHtml(slotName(sl.id, sel))}">${sl.icon} ${sl.name}<i>${escapeHtml(slotName(sl.id, sel))}</i></button>`;
     }).join('')}${skillGroups.map(sg => {
       const sel = cfg[sg.id] || '';
       return `<button class="catTab gsSlotTab gsSkillTab ${sg.cls}${this.gsSlot === sg.id ? ' on' : ''}" data-act="gsSlot" data-val="${sg.id}" title="${sg.icon} ${sg.name} · 当前：${escapeHtml(slotName(sg.id, sel))}">${sg.icon} ${sg.name}<i>${escapeHtml(slotName(sg.id, sel))}</i></button>`;
-    }).join('')}<button class="catTab gsSlotTab gsSkinTab${isSkinTab ? ' on' : ''}" data-act="gsSlot" data-val="skins" title="🎨 枪械皮肤 · 当前：${escapeHtml(eqSk ? eqSk.name : '原厂')}">🎨 枪械皮肤<i>${escapeHtml(eqSk ? eqSk.name : '原厂')}</i></button><button class="catTab gsSlotTab gsStreakTab${isStreakTab ? ' on' : ''}" data-act="gsSlot" data-val="streaks" title="🛠 连杀技能 · 当前：已启用 ${_selStreakN} / ${STREAKS.length}">🛠 连杀技能<i>${_selStreakN}/${STREAKS.length}</i></button></div>`;
+    }).join('')}<button class="catTab gsSlotTab gsSkinTab${isSkinTab ? ' on' : ''}" data-act="gsSlot" data-val="skins" title="🎨 枪械皮肤 · 当前：${escapeHtml(eqSk ? eqSk.name : '原厂')}">🎨 枪械皮肤<i>${escapeHtml(eqSk ? eqSk.name : '原厂')}</i></button><button class="catTab gsSlotTab gsStreakTab${isStreakTab ? ' on' : ''}" data-act="gsSlot" data-val="streaks" title="🛠 连杀技能 · 当前：每类已选 1 种，共 ${_selStreakN} / ${_streakCatN} 类">🛠 连杀技能<i>${_selStreakN}/${_streakCatN}</i></button></div>`;
     const summary = atts.length ? atts.map(id => (G.GS_ATTS[id] || {}).short).filter(Boolean).join(' · ') : '原厂无配件';
     const skillSummary = skillGroups.map(g => { const nm = slotName(g.id, cfg[g.id]); return nm === '未装备' ? null : nm; }).filter(Boolean).join(' · ');
     let leftHtml = '';
     if (isStreakTab) {
-      // 第 142 批：最后一个分类「🛠 连杀技能」—— 玩家自行启用 / 停用每种连杀技能（按配装组保存）
+      // 第 155 批：最后一个分类「🛠 连杀技能」—— 按连杀数分类，每一类只能选 1 种（按配装组保存）
       const selIds = G.equippedStreaks(S);
-      const streakList = `<div class="gsGuns gsOptList" data-gsslot="streaks">${STREAKS.map(sk => {
-        const on = selIds.indexOf(sk.id) >= 0;
-        return `<button class="catTab gsOptBtn gsStreakOpt${on ? ' on' : ''}" data-act="gsStreakToggle" data-val="${sk.id}" title="${escapeHtml(sk.name)} · ${sk.kills} 连杀解锁 · 按 ${sk.key} 使用"><b>${sk.icon} ${escapeHtml(sk.name)}${on ? ' ✓' : ''}</b><i>${sk.kills} 连杀 · ${sk.key} 键 · ${escapeHtml(sk.desc || '')}</i></button>`;
-      }).join('')}</div>`;
+      const streakList = (G.STREAK_CATS || []).map(cat => {
+        const cards = cat.ids.map(id => {
+          const sk = STREAKS.find(x => x.id === id); if (!sk) return '';
+          const on = selIds.indexOf(sk.id) >= 0;
+          return `<button class="catTab gsOptBtn gsStreakOpt${on ? ' on' : ''}" data-act="gsStreakToggle" data-val="${sk.id}" data-kills="${sk.kills}" title="${escapeHtml(sk.name)} · ${sk.kills} 连杀解锁 · 按 ${sk.key} 使用 · 同类只能选 1 种"><b>${sk.icon} ${escapeHtml(sk.name)}${on ? ' ✓' : ''}</b><i>${sk.kills} 连杀 · ${sk.key} 键 · ${escapeHtml(sk.desc || '')}</i></button>`;
+        }).join('');
+        return `<div class="secTitle gsSecTitle" style="margin-top:6px">${cat.kills} 连杀类 · 只能选 1 种（按 ${cat.key}）<span class="gsHint">点卡片切换本类选择</span></div><div class="gsGuns gsOptList" data-gsslot="streaks" data-kills="${cat.kills}">${cards}</div>`;
+      }).join('');
       leftHtml = `
-          <div class="gsColT">🛠 连杀技能 <i>当前配装组：${escapeHtml((S.loadout && S.loadout.name) || '当前')} · 已启用 ${selIds.length} / ${STREAKS.length} 种 · 点下面技能卡片自行启用 / 停用</i></div>
+          <div class="gsColT">🛠 连杀技能 <i>当前配装组：${escapeHtml((S.loadout && S.loadout.name) || '当前')} · 已选 ${selIds.length} / ${_streakCatN} 类（每类只能选 1 种） · 点下面卡片切换</i></div>
           ${slotTabs}
-          <div class="gsSkinOps"><span>已启用 <b>${selIds.length} / ${STREAKS.length}</b> · 5 连杀：哨戒机枪 / 重型喷火器 · 7 连杀：空中直升机 / 天基激光炮</span><button class="btn ghost" data-act="gsStreakAll">✓ 全部启用</button></div>
-          <div class="secTitle gsSecTitle" style="margin-top:6px">🛠 连杀技能 · 已启用 ${selIds.length} 种<span class="gsHint">点下面卡片启用 / 停用</span></div>
+          <div class="gsSkinOps"><span>每类连杀技能只能选 <b>1 种</b> · 已选 <b>${selIds.length} / ${_streakCatN} 类</b> · 3 连杀二选一 / 5 连杀二选一 / 7 连杀二选一</span><button class="btn ghost" data-act="gsStreakAll">↺ 恢复默认</button></div>
+          <div class="secTitle gsSecTitle" style="margin-top:6px">🛠 连杀技能 · 已选 ${selIds.length} 类<span class="gsHint">同类卡片互斥，点选即替换</span></div>
           ${streakList}
-          <div class="miniNote" style="margin-top:6px">只有启用的连杀技能会在达到对应连杀数后就绪并显示提示；停用后不再就绪。选择按配装组（突击组 / 爆破组 / 狙击组 / 火力组）分别保存，切换配装组后生效；对局内按 F1 / F2 / F3（触屏点按钮）释放。人机连杀不受影响，仍从随机池抽取。</div>`;
+          <div class="miniNote" style="margin-top:6px">每一类连杀技能（3 / 5 / 7 / 9 / 11 / 13 / 15 / 17 连杀）同时只能选 1 种：3 连杀在无人侦察机 / 反侦察机中二选一，5 连杀在哨戒机枪 / 重型喷火器二选一，7 连杀在空中直升机 / 天基激光炮二选一；点同类另一张卡片会自动替换并写入存档，选择按配装组（突击组 / 爆破组 / 狙击组 / 火力组）分别保存，切换配装组后生效；对局内达到对应连杀数就绪后按 F1 / F2 / F3（触屏点按钮）释放。人机连杀不受影响，仍从随机池抽取。</div>`;
     } else if (isSkinTab) {
       const tags = G.SKIN_TAGS || ['全部'];
       const tag = (this.skinTag && tags.indexOf(this.skinTag) >= 0) ? this.skinTag : '全部';
@@ -2269,13 +2274,13 @@ const UI = G.UI = {
     }
     const _selStreakNames = STREAKS.filter(sk => _selStreaks.indexOf(sk.id) >= 0).map(sk => sk.name).join(' / ');
     const rightHeadSpan = isStreakTab
-      ? `<span>已启用连杀技能：${escapeHtml(_selStreakNames || '无（全部停用）')} · 按配装组保存 · 进入战斗达到连杀数自动就绪</span>`
+      ? `<span>已选连杀技能（每类 1 种）：${escapeHtml(_selStreakNames || '无')} · 按配装组保存 · 进入战斗达到连杀数自动就绪</span>`
       : (isSkinTab
         ? `<span>当前皮肤：${escapeHtml(skinStateTxt)} · 左栏点选皮肤卡片立即生效（右侧 360° 预览仅展示枪械模型与配件）</span>`
         : `<span>当前方案：${escapeHtml(summary)} · 瞄具：${escapeHtml(OPTICS[cfg.optic] ? OPTICS[cfg.optic].name : '机瞄')} · 技能：${escapeHtml(skillSummary || '未装备')}</span>`);
     const headOps = (isSkinTab || isStreakTab) ? '' : `<div class="gsHeadOps"><button class="btn ghost" data-act="gsRandom">🎲 随机改装</button><button class="btn ghost" data-act="gsReset">↺ 恢复原厂</button></div>`;
     const rightTip = isStreakTab
-      ? `🛠 <b>连杀技能</b>：左栏「🛠 连杀技能」分类可以自行启用 / 停用每种连杀技能（5 连杀新增「🔥 重型喷火器」、7 连杀新增「🎯 天基激光炮」）；点击卡片立即切换并写入存档，启用的技能达到对应连杀数后自动就绪，停用后不再就绪也不提示；按配装组分别保存。`
+      ? `🛠 <b>连杀技能</b>：左栏「🛠 连杀技能」按连杀数分为 8 类，每一类只能选 1 种（3 连杀：无人侦察机 / 反侦察机；5 连杀：哨戒机枪 / 重型喷火器；7 连杀：空中直升机 / 天基激光炮；9 连杀起各 1 种）；点同类另一张卡片立即替换并写入存档，达到对应连杀数后自动就绪；按配装组分别保存。`
       : (isSkinTab
         ? `🎨 <b>枪械皮肤</b>：在左侧筛选标签并点选皮肤卡片即可立即装备 / 更换，配置写入存档，进入战斗后第一人称、第三人称持枪与掉落武器同步生效；未解锁皮肤可通过军衔晋升 / 军需箱 / 抽奖 / 赛季通行证获得。`
         : (isSkillTab
