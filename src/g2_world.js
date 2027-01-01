@@ -4087,6 +4087,7 @@ function opMat(kind, a, b, seed, emissive) {
   OP_MAT_CACHE.set(key, m); return m;
 }
 G.opPixelTex = opPixelTex;
+G.OP_VISOR_PALETTE = [0x63e2ff, 0xff3b3b, 0xff8a1f, 0x8cff3b, 0xb06bff, 0xffd23f, 0xff4fd8, 0x3f7bff, 0x1fffc4, 0xe8f4ff];
 
 
 /* ---- 第 24 批：远距离 LOD 低模「可动手脚架」—— 不是单网格冻住的立正模型，而是带髋/肩枢轴的 Q 版方块小人（躯干/头/双腿/双臂/简化枪，约 8 个网格），
@@ -4273,7 +4274,11 @@ function buildOperator(opt) {
   const hairM = opMat('uni', of.hair != null ? of.hair : of.helm, of.accent, 18);
   const faceM = opMat('face', of.skin, of.eye != null ? of.eye : 0x3fb8ff, 19);
   const closedFaceM = anime ? opMat('face_closed', of.skin, of.eye != null ? of.eye : 0x3fb8ff, 19) : null;   // 第 148 批：露脸角色闭眼材质（共享缓存）
-  const visorM = opMat('visor', 0x101820, 0x63e2ff, 20, 0x0a3546);
+  // 第 164 批：护目镜不再全员统一青色，按角色随机霓虹色（机器人按 id 稳定随机，玩家/预览每次随机），保留自发光
+  const _vp = G.OP_VISOR_PALETTE;
+  const _vSeed = (opt.seed != null && opt.seed !== 0) ? ((opt.seed * 2654435761) >>> 0) : (Math.random() * 0xffffffff) >>> 0;
+  const _vCol = _vp[_vSeed % _vp.length];
+  const visorM = opMat('visor', 0x101820, _vCol, 20, 0x0a3546);
   const parts = { legs: [], arms: [], elbows: [], knees: [], hands: [], palms: [], head: null, gunHand: null };
   const _shoePick = anime ? animeShoePick(of, opt.seed != null ? opt.seed : 0) : null;
   const box = (parent, w, h, d, mat, x, y, z, rx, ry, rz) => {
