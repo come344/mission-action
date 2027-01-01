@@ -1,4 +1,5 @@
-// 第 174 批（v94.80）：取消军需箱开箱时间限制 —— 免费军需箱不再每日 0 点刷新、无倒计时/等待，可随时无限领取并连续开箱；界面移除刷新倒计时与已领取禁用态
+// 第 174 批（v94.80）原为「不限时免费军需箱」；第 184 批（v94.90）已按用户要求删除免费军需，本文件同步改为删除回归：
+// 源码/运行时均无 dailyFreeCrateInfo / claimDailyFreeCrate / 领取入口，旧档 freeCrateDate 清理，常规库存军需箱与 CP 开启保留可用
 import { launch } from '../lib/cdp.mjs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import fs from 'node:fs';
@@ -10,18 +11,16 @@ const DIR = path.join(ROOT, 'tests', 'screenshots') + path.sep;
 const url = pathToFileURL(FILE).href;
 const HTML = fs.readFileSync(FILE, 'utf8');
 const J = s => JSON.parse(s);
-const OPEN_BLOCK = HTML.slice(HTML.indexOf('openCrate() {', HTML.indexOf('doOpenCrate(useCp) {') - 12000), HTML.indexOf('doOpenCrate(useCp) {'));
 let pass = 0, fail = 0; const fails = [];
 const chk = (n, ok, info) => { console.log((ok ? '  PASS ' : '  FAIL ') + n + (ok ? '' : ' :: ' + JSON.stringify(info === undefined ? null : info).slice(0, 1600))); if (ok) pass++; else { fail++; fails.push(n); } };
 
-chk('源码：每日免费军需箱接口取消时间门槛（claimed=false、msLeft=0、unlimited=true；claim 不再校验每日日期并清零旧 freeCrateDate）',
-  /G\.dailyFreeCrateInfo = function \(now\) \{[\s\S]{0,600}?return \{ claimed: false, msLeft: 0, date: today, unlimited: true \};/.test(HTML)
-  && /G\.claimDailyFreeCrate = function \(now\) \{[\s\S]{0,400}?S\.boxes = \(S\.boxes \|\| 0\) \+ 1;[\s\S]{0,200}?S\.freeCrateDate = '';[\s\S]{0,200}?return \{ ok: true, boxes: S\.boxes, unlimited: true \};/.test(HTML)
-  && !/今日免费军需箱已领取，明天 0 点刷新/.test(HTML));
-chk('源码/界面：军需箱弹窗不再出现「距刷新 X 小时 X 分」倒计时与已领取禁用按钮，改为「免费军需箱 · 不限时 · 取消每日刷新等待」常亮领取按钮；大厅标题改为随时领取（不限时）',
-  !/距刷新/.test(HTML) && OPEN_BLOCK.length > 200 && !/_fh\b/.test(OPEN_BLOCK) && !/_fm\b/.test(OPEN_BLOCK) && !/距刷新/.test(OPEN_BLOCK)
-  && /<span>🎁 免费军需箱<\/span><span>不限时 · 取消每日刷新等待，可随时领取<\/span><button class="drawBtn" style="min-width:auto;padding:7px 14px" data-act="claimDailyCrate">领取免费箱 ×1<\/button>/.test(HTML)
-  && /免费军需箱可随时领取（不限时）/.test(HTML) && /免费箱不限时可领/.test(HTML));
+chk('源码：免费军需接口与入口已彻底删除（无 dailyFreeCrateInfo / claimDailyFreeCrate / claimDailyCrate / 免费军需箱 / 领取免费箱）',
+  !/G\.dailyFreeCrateInfo/.test(HTML) && !/G\.claimDailyFreeCrate/.test(HTML) && !/claimDailyCrate/.test(HTML) && !/doClaimDailyCrate/.test(HTML)
+  && !/免费军需/.test(HTML) && !/领取免费箱/.test(HTML) && !/免费箱不限时/.test(HTML) && !/暂无免费箱/.test(HTML) && !/freeCrateDate: ''/.test(HTML));
+chk('源码：旧档 freeCrateDate 清理逻辑保留；军需箱弹窗保留「开启军需箱 / 暂无库存 / CP 开启」且无免费领取条',
+  /delete s\.freeCrateDate/.test(HTML) && /'freeCrateDate' in s/.test(HTML)
+  && /我的军需箱/.test(HTML) && /开启军需箱/.test(HTML) && /暂无库存/.test(HTML)
+  && !/data-act="claimDailyCrate"/.test(HTML) && /军需箱开启/.test(HTML));
 
 async function run(tag, cfg) {
   const b = await launch({ width: cfg.w, height: cfg.h, mobile: cfg.m });
@@ -32,59 +31,78 @@ async function run(tag, cfg) {
     chk(tag + ' 启动无脚本错误', b.errors.length === 0, b.errors.slice(0, 3));
     const d = J(await ev(`JSON.stringify((()=>{
       const S = G.S, out = {};
-      S.boxes = 0; S.freeCrateDate = '2026-12-30'; S.crateLog = []; S.crateLast = null; S.cp = 0;
-      const base = new Date(2026, 11, 30, 10, 0, 0).getTime();
-      out.info = G.dailyFreeCrateInfo(base);
-      out.info2 = G.dailyFreeCrateInfo(base + 86400000 * 3);
-      // 同一时刻 / 同日连续领取 10 次全部成功（无冷却、无每日限制）
-      let okN = 0, failMsg = '';
-      for (let i = 0; i < 10; i++) { const r = G.claimDailyFreeCrate(base + i * 1000); if (r && r.ok) okN++; else failMsg = r && r.msg; }
-      out.claim10 = { okN, failMsg, boxes: S.boxes, dateAfter: S.freeCrateDate };
-      // 连续立即开箱 10 次（同一时刻、无等待）：每次均成功且 free=true，箱数 10→0
-      let openN = 0, allFree = true, rarities = {};
-      for (let i = 0; i < 10; i++) { const r = G.openCrate(false, base); if (r && r.ok) { openN++; if (!r.free) allFree = false; rarities[r.rec.rarity] = (rarities[r.rec.rarity] || 0) + 1; } }
-      out.open10 = { openN, allFree, boxes: S.boxes, logLen: (S.crateLog || []).length, rarities };
-      out.noBox = G.openCrate(false, base + 5);
-      // CP 开启同样无时间限制（连续两次不同时刻）
-      S.cp = 200; const c1 = G.openCrate(true, base + 9), c2 = G.openCrate(true, base + 10);
-      out.cpOpen = { c1: !!(c1 && c1.ok && c1.free === false), c2: !!(c2 && c2.ok && c2.free === false), cpLeft: S.cp };
-      // 恢复供 UI 测试
-      S.boxes = 0; S.cp = 0; S.freeCrateDate = ''; G.persist();
+      out.api = { info: typeof G.dailyFreeCrateInfo, claim: typeof G.claimDailyFreeCrate };
+      const old = { v: 3, name: '旧档', freeCrateDate: '2026-12-30', boxes: 1 };
+      const mg = G.migrateSave(old);
+      out.migrated = !('freeCrateDate' in mg) && mg.name === '旧档' && mg.boxes === 1;
+      out.saveField = 'freeCrateDate' in S;
+      // 复位库存/CP 供 UI 验证
+      S.boxes = 0; S.cp = 0; S.crateLog = []; S.crateLast = null; G.persist();
       return out;
     })())`));
-    chk(tag + ' 免费箱信息：任何日期 claimed 恒为 false、msLeft=0（无倒计时）、unlimited=true',
-      d.info && d.info.claimed === false && d.info.msLeft === 0 && d.info.unlimited === true && d.info2 && d.info2.claimed === false && d.info2.msLeft === 0 && d.info2.unlimited === true, d.info);
-    chk(tag + ' 连续领取 10 次全部成功、军需箱累计 +10，旧 freeCrateDate 字段清零（不受每日 0 点时间限制）',
-      d.claim10.okN === 10 && d.claim10.boxes === 10 && d.claim10.dateAfter === '', d.claim10);
-    chk(tag + ' 同一时刻连续开箱 10 次全部成功且均为免费箱（无开箱等待/冷却），箱数 10→0，开箱记录 10 条；无箱时仍正确提示',
-      d.open10.openN === 10 && d.open10.allFree === true && d.open10.boxes === 0 && d.open10.logLen === 10 && d.noBox && d.noBox.ok === false, d.open10);
-    chk(tag + ' CP 开启无时间限制：连续两次均成功且走 CP 扣费路径（free=false），开箱奖励正常结算', d.cpOpen.c1 && d.cpOpen.c2, d.cpOpen);
+    chk(tag + ' 免费军需接口已不存在：dailyFreeCrateInfo / claimDailyFreeCrate 均为 undefined',
+      d.api.info === 'undefined' && d.api.claim === 'undefined', d.api);
+    chk(tag + ' 旧档 freeCrateDate 字段迁移清理且不破坏原有存档内容；当前存档无该字段',
+      d.migrated === true && d.saveField === false, d);
+
+    const hall = J(await ev(`JSON.stringify((()=>{
+      const S = G.S, out = {};
+      const bc = document.getElementById('btnCrate'), bt = document.getElementById('btnCrateTop'), cb = document.getElementById('crateBadge');
+      S.boxes = 0; G.UI.refreshMenu();
+      out.zero = { noBox: bc.classList.contains('noBox'), hasBox: bc.classList.contains('hasBox'), title: bc.title, topNoBox: bt.classList.contains('noBox'), badge: cb.textContent };
+      S.boxes = 2; G.UI.refreshMenu();
+      out.two = { noBox: bc.classList.contains('noBox'), hasBox: bc.classList.contains('hasBox'), title: bc.title, badge: cb.textContent };
+      return out;
+    })())`));
+    chk(tag + ' 大厅入口：0 箱时置灰并提示暂无军需箱（非免费领取提示）',
+      hall.zero.noBox === true && hall.zero.hasBox === false && hall.zero.topNoBox === true && hall.zero.badge === '×0'
+      && /暂无军需箱/.test(hall.zero.title) && !/免费/.test(hall.zero.title), hall.zero);
+    chk(tag + ' 大厅入口：2 箱时高亮、徽标 ×2、标题明确为「有 2 个军需箱可开启」',
+      hall.two.noBox === false && hall.two.hasBox === true && hall.two.badge === '×2' && hall.two.title === '有 2 个军需箱可开启', hall.two);
+
     const ui = J(await ev(`JSON.stringify((()=>{
-      const S = G.S; S.boxes = 0; S.cp = 0; S.freeCrateDate = '2026-12-30'; G.UI.refreshMenu();
-      const out = {};
-      const cbtn = document.getElementById('btnCrate'); out.badgeTitle = cbtn ? cbtn.title : '';
-      out.noBoxCls = cbtn ? !cbtn.classList.contains('noBox') : false;
+      const S = G.S, out = {};
+      S.boxes = 0; S.cp = 0; S.crateLog = []; S.crateLast = null; G.UI.refreshMenu();
       G.UI.openCrate();
-      const txt = document.body.innerText;
-      out.hasFree = txt.indexOf('免费军需箱') >= 0; out.hasUnlimited = txt.indexOf('不限时') >= 0 && txt.indexOf('取消每日刷新等待') >= 0;
-      out.noCountdown = txt.indexOf('距刷新') < 0 && txt.indexOf('小时') < 0 && txt.indexOf('已领取') < 0 && txt.indexOf('明天 0 点') < 0;
-      const jb = () => document.querySelector('[data-act="claimDailyCrate"]');
-      const b0 = jb(); out.btn0 = !!b0 && !b0.disabled;
-      if (b0) b0.click(); out.box1 = S.boxes; const b1 = jb(); out.btn1 = !!b1 && !b1.disabled;
-      if (b1) b1.click(); out.box2 = S.boxes; const b2 = jb(); out.btn2 = !!b2 && !b2.disabled;
-      if (b2) b2.click(); out.box3 = S.boxes;
-      // 立即开启免费箱
-      G.UI.doOpenCrate(false); out.boxAfterOpen = S.boxes; out.last = S.crateLast ? S.crateLast.rarityName : '';
-      const txt2 = document.body.innerText; out.modalStillNoCountdown = txt2.indexOf('距刷新') < 0 && txt2.indexOf('已领取') < 0;
+      const txt0 = document.body.innerText;
+      out.empty = {
+        claimBtn: !!document.querySelector('[data-act="claimDailyCrate"]'),
+        freeText: txt0.indexOf('免费军需箱') >= 0 || txt0.indexOf('领取免费箱') >= 0 || txt0.indexOf('不限时') >= 0 || txt0.indexOf('取消每日刷新') >= 0,
+        openDisabled: !!(document.querySelector('[data-act="openCrateFree"]') || {}).disabled,
+        openText: (document.querySelector('[data-act="openCrateFree"]') || {}).textContent || '',
+        cpDisabled: !!(document.querySelector('[data-act="openCrateCp"]') || {}).disabled
+      };
+      G.UI.closeModal();
+      // 2 个库存箱 + 100 CP：库存开箱与 CP 开启均保留；固定随机数 0.5 保证开出普通箱（不额外返箱），便于精确断言
+      const origRandom = Math.random; Math.random = () => 0.5;
+      S.boxes = 2; S.cp = 100; G.UI.refreshMenu(); G.UI.openCrate();
+      const btn = () => document.querySelector('[data-act="openCrateFree"]');
+      const cpBtn = () => document.querySelector('[data-act="openCrateCp"]');
+      out.before = { text: btn().textContent, disabled: btn().disabled, cpDisabled: cpBtn().disabled };
+      btn().click();
+      out.after1 = { boxes: S.boxes, log: (S.crateLog || []).length, lastFree: S.crateLast ? S.crateLast.free : null, head: (document.querySelector('.crHead span') || {}).textContent || '' };
+      G.UI.closeModal(); G.UI.openCrate();
+      out.after1Btn = { text: btn().textContent, disabled: btn().disabled, modalTxtNoFree: document.body.innerText.indexOf('免费军需箱') < 0 && document.body.innerText.indexOf('军需箱开启') >= 0 };
+      btn().click();
+      out.after2 = { boxes: S.boxes, log: (S.crateLog || []).length, disabled: btn().disabled, text: btn().textContent };
+      G.UI.closeModal(); G.UI.openCrate();
+      out.cpBtnBefore = !cpBtn().disabled;
+      cpBtn().click();
+      out.cpOpen = { cp: S.cp, boxes: S.boxes, lastFree: S.crateLast ? S.crateLast.free : null, head: (document.querySelector('.crHead span') || {}).textContent || '', log: (S.crateLog || []).length };
+      Math.random = origRandom;
       return out;
     })())`));
-    chk(tag + ' 大厅入口：军需箱按钮不再置灰，标题提示「随时领取（不限时）/免费箱不限时可领」',
-      /不限时|随时领取/.test(ui.badgeTitle) && ui.noBoxCls, ui);
-    chk(tag + ' 弹窗：显示「免费军需箱 / 不限时 / 取消每日刷新等待」，无距刷新倒计时、无小时分、无已领取禁用文案',
-      ui.hasFree && ui.hasUnlimited && ui.noCountdown && ui.modalStillNoCountdown, ui);
-    chk(tag + ' 免费领取按钮常亮可连续点击：0→1→2→3 箱且每次仍可领；随后立即开箱 3→2 成功',
-      ui.btn0 && ui.box1 === 1 && ui.btn1 && ui.box2 === 2 && ui.btn2 && ui.box3 === 3 && ui.boxAfterOpen === 2 && !!ui.last, ui);
-    await b.shot(DIR + 't215_crate_modal_' + (cfg.m ? 'mb' : 'pc') + '.png');
+    chk(tag + ' 军需箱弹窗（0 箱 0 CP）：无领取免费入口、无免费文案，库存开启禁用显示「暂无库存」，CP 开启禁用',
+      ui.empty.claimBtn === false && ui.empty.freeText === false && ui.empty.openDisabled === true && /暂无库存/.test(ui.empty.openText) && ui.empty.cpDisabled === true, ui.empty);
+    chk(tag + ' 库存军需箱：2 箱可开启、按钮显示「剩 2 个」，开启后 2→1、记录 +1 且标题为「军需箱开启」',
+      /剩 2 个/.test(ui.before.text) && ui.before.disabled === false && ui.before.cpDisabled === false
+      && ui.after1.boxes === 1 && ui.after1.log === 1 && ui.after1.lastFree === true && /军需箱开启/.test(ui.after1.head) && !/免费军需箱/.test(ui.after1.head), ui);
+    chk(tag + ' 库存军需箱：1→0 后按钮禁用显示「暂无库存」；CP 100 开启按钮可用并走 CP 开启路径（free=false、记录 +1、无额外返箱）',
+      ui.after1Btn.disabled === false && /剩 1 个/.test(ui.after1Btn.text) && ui.after1Btn.modalTxtNoFree === true
+      && ui.after2.boxes === 0 && ui.after2.log === 2 && ui.after2.disabled === true && /暂无库存/.test(ui.after2.text)
+      && ui.cpBtnBefore === true && ui.cpOpen.lastFree === false && /CP 开启/.test(ui.cpOpen.head) && ui.cpOpen.log === 3
+      && ui.cpOpen.boxes === 0 && typeof ui.cpOpen.cp === 'number', ui);
+    await b.shot(DIR + 't215_crate_removed_' + (cfg.m ? 'mb' : 'pc') + '.png');
     chk(tag + ' 全程无脚本错误', b.errors.length === 0, b.errors.slice(0, 3));
   } finally { await b.close(); }
 }

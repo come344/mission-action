@@ -176,7 +176,7 @@
     // 第 93 批：已取消隐藏发现奖励，合并时清理旧存档遗留字段，避免双端继续携带
     delete out.hiddenFound; delete out.hiddenLog;
     // 第 114 批：随机强化养成已删除，云存档合并丢弃旧 meta / credits 字段
-    delete out.meta; delete out.credits;
+    delete out.meta; delete out.credits; delete out.freeCrateDate;
     if (a.bpWeapons || b.bpWeapons) { out.bpWeapons = Object.assign({}, a.bpWeapons || {}); Object.keys(b.bpWeapons || {}).forEach(k => { if (b.bpWeapons[k]) out.bpWeapons[k] = true; }); }
     // 第 98 批：黑市 — 已购历史/已拥有并集，当前周取较新周的商品与已购记录
     if (a.bmWeapons || b.bmWeapons) { out.bmWeapons = Object.assign({}, a.bmWeapons || {}); Object.keys(b.bmWeapons || {}).forEach(k => { if (b.bmWeapons[k]) out.bmWeapons[k] = true; }); }

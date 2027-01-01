@@ -3,6 +3,15 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.90 — 第 184 批（2027-01-02，删除免费军需箱、修复 t163 旧源码断言）
+
+- **用户需求**：删除免费军需，不要了；同时处理 t163 中一条与本批无关的旧源码断言失败。
+- **删除免费军需（`src/g1_data.js` / `src/g5_ui.js` / `src/g6_account.js`）**：删除 `G.dailyFreeCrateInfo` / `G.claimDailyFreeCrate` 接口、`defaultSave().freeCrateDate` 字段及 `doClaimDailyCrate()`；`openCrate()` 移除「🎁 免费军需箱 / 不限时 · 取消每日刷新等待 / 领取免费箱 ×1」领取条与 `data-act="claimDailyCrate"` 按钮，`doAction` 移除 `claimDailyCrate` 分发；`refreshMenu` 删除 `_freeReady` 与免费领取提示，改为 `_hasAny = _boxN > 0`，标题「有 N 个军需箱可开启」/「暂无军需箱（完成对局结算获得，或用 CP 开启）」；开箱结果头部 `last.free ? '军需箱开启' : 'CP 开启'`，库存开启按钮「📦 开启军需箱（剩 N 个）/（暂无库存）」。`migrateSave`、`loadSave` 与云存档 `mergeSaves` 均清理旧档 `freeCrateDate` 字段。常规军需箱系统保留：结算 / 周常 / 通行证产出库存军需箱，库存可直接开启，也可用 100 CP 开启。
+- **t163 旧断言修复（`tests/regression/t163_batch112.mjs`）**：第 112 批源码断言写死 `/e\.code === 'Digit5' \|\| e\.code === 'Numpad5'/`，现行键位处理已改为局部变量 `kc`；正则改为兼容 `(?:e\.code|kc) === 'Digit5' || (?:e\.code|kc) === 'Numpad5'`，未删除该断言，t163 由 23/1 → **24/0**。
+- **测试同步**：`t173_batch125.mjs` 保留周常挑战 / 战绩面板覆盖，将免费军需箱断言改为「入口已删除」（25/0）；`t215_batch174.mjs` 由原不限时免费领取测试重写为删除回归（20/0，含旧档清理、大厅 0/2 箱态、0 箱禁用、库存 2→1→0 开启、CP 100 开启路径）；新增 `tests/regression/t225_batch184.mjs` **21/0**（源码零接口/零领取入口残留、defaultSave/migrateSave/mergeSaves 清理旧字段、大厅入口 0/3 箱态文案、弹窗无免费条、库存与 CP 开启保留、PC+手机截图 `t225_crate_modal_pc.png`、`t225_crate_modal_mb.png`）。
+- **回归**：t163 24/0、t225 21/0、t215 20/0、t173 25/0、t137 49/0、t140 21/0、t149 43/0、t150 29/0、t224 24/0；t155 25/1（既有历史无关项：51 张地图 PIX_STYLE_MAP 覆盖断言，v94.86 已记录）。
+- **发布**：产物 `3477442` 字节，sha256 `353f458493af7c44ab3ddbc0850aaf94431b2f9adae3cc45036dde4462e2ddcb`，release `7725939321543118048` finished。
+
 ## v94.89 — 第 183 批（2027-01-02，装甲模式改为 12 人 6v6 两阵营）
 
 - **用户需求**：装甲模式改为 12 人，每一方人数都是 6 人。

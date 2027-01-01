@@ -2,6 +2,14 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.90 / 第 184 批（删除免费军需箱、修复 t163 旧源码断言）— 2027-01-02
+- 文件：`src/g1_data.js`（删除 `G.dailyFreeCrateInfo` / `G.claimDailyFreeCrate` 与 `defaultSave().freeCrateDate`；`migrateSave` / `loadSave` 清理旧档 `freeCrateDate`）、`src/g5_ui.js`（`refreshMenu` 删除 `_freeReady` 与免费箱提示，改 `_hasAny = _boxN > 0`、标题「有 N 个军需箱可开启」/「暂无军需箱（完成对局结算获得，或用 CP 开启）」；`openCrate()` 删除 `freeBar` 与 `claimDailyCrate` 按钮，结果头部改「军需箱开启 / CP 开启」，库存按钮「开启军需箱（剩 N 个）/（暂无库存）」；删除 `doClaimDailyCrate` 与 action 分发）、`src/g6_account.js`（`mergeSaves` 丢弃旧档 `freeCrateDate`）、`package.json` 94.90.0、更新 `tests/regression/t163_batch112.mjs`（旧 `e.code` 正则兼容现行 `kc`）、`t173_batch125.mjs`、`t215_batch174.mjs`（改为删除回归），新增 `tests/regression/t225_batch184.mjs` 21/0。
+- 需求：删除免费军需，不要了；处理 t163 中一条与本批无关的旧源码断言失败。
+- 实现结果：每日/不限时免费军需箱入口、接口、按钮、文案全部移除；旧档 `freeCrateDate` 在迁移与云端合并时清理；常规军需箱保留（对局结算 / 周常 / 通行证产出库存箱，库存可开，也可 100 CP 开启）；结算必得军需箱不计入免费军需。
+- 验证：t163 24/0；t225 21/0；t215 20/0；t173 25/0；t137 49/0；t140 21/0；t149 43/0；t150 29/0；t224 24/0；t155 25/1（既有历史无关项：51 图 PIX_STYLE_MAP 断言）。
+- 截图：`tests/screenshots/t225_crate_modal_pc.png`、`t225_crate_modal_mb.png`（军需箱弹窗无免费领取条）、`t215_crate_removed_pc.png`、`t215_crate_removed_mb.png`。
+- 发布：release 7725939321543118048 finished，产物 3477442 字节，sha256 `353f458493af7c44ab3ddbc0850aaf94431b2f9adae3cc45036dde4462e2ddcb`。
+
 ## 0. v94.89 / 第 183 批（装甲模式 12 人 6v6 两阵营）— 2027-01-02
 - 文件：`src/g1_data.js`（`MODES.armor.desc` 12 人 6v6 两阵营；12 张装甲图 desc `三阵营`→`两阵营`、`南侧沙暴营地`→`南侧前哨营地（中立资源区）`）、`src/g4_game.js`（`foeCount` 装甲 6；`rollRoster` 删除装甲沙暴 third；`startBattle` 装甲仅用 A/B 出生点、`warSpawns[2]=[]`；`enemySpawnHomes` 装甲不再把 C 当敌方基地；`checkMatchEnd`/`getHudScore`/`replayScoreSnapshot`/`scoreText` 装甲两方计分；HUD 目标 12 人 6v6 目标 60 杀；装甲 LOD 仍按大兵团 25m）、`src/g4_vehicles.js`（`padTeam` 装甲两方化：西蓝/东红，南部前哨停机坪按 x 左右分给蓝/红，无 team2 车）、`src/g5_ui.js`（部署页 6 / 6（赤焰 6）、模式芯片 12 人 6v6、匹配文案 12 人 6v6、`#warBar.armor2` 隐藏 `.w2`、双侧 `6v6 · 存活 N/6`、回放图例仅大战场显示沙暴、结算 label 双方比分）、`src/01_head.html`（`#warBar.armor2 .w2{display:none}`）、`package.json` 94.89.0、新增 `tests/regression/t224_batch183.mjs` 24/0、更新 `t133/t125/t192/t193/t108`。
 - 需求：装甲模式改为 12 人，每一方人数都是 6 人。

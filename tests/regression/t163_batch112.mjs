@@ -16,7 +16,7 @@ const chk = (n, ok, info) => { console.log((ok ? '  PASS ' : '  FAIL ') + n + (o
 chk('源码：载具 10 秒后每秒回血 5% + 连杀启动顶部提示 + 火箭筒 5 号键 + 结算不再发强化晶体',
   /this\.time - \(v\.lastHitT == null \? -99 : v\.lastHitT\) >= 10/.test(HTML) && /v\.maxHp \* 0\.05 \* dt/.test(HTML)
   && /banner\('无人机已启动'/.test(HTML) && /banner\('反无人机已启动'/.test(HTML) && /banner\('哨戒机枪已启动'/.test(HTML) && /banner\('武装直升机支援已启动'/.test(HTML)
-  && /e\.code === 'Digit5' \|\| e\.code === 'Numpad5'/.test(HTML) && /const creditsGain = 0;/.test(HTML));
+  && /(?:e\.code|kc) === 'Digit5' \|\| (?:e\.code|kc) === 'Numpad5'/.test(HTML) && /const creditsGain = 0;/.test(HTML));
 chk('源码：四配装组武器分类表 + 无「全部」分类', /cats: \['突击步枪', '射手步枪', '手枪', '近战'\]/.test(HTML) && /cats: \['冲锋枪', '霰弹枪', '火箭筒', '手枪', '近战'\]/.test(HTML)
   && /cats: \['狙击枪', '射手步枪', '手枪', '近战'\]/.test(HTML) && /cats: \['轻机枪', '手枪', '近战'\]/.test(HTML) && !/data-val="all"/.test(HTML));
 

@@ -3839,8 +3839,8 @@ function defaultSave() {
     bm: { week: '', prevWeek: '', offers: [], bought: [], owned: [], weapons: {}, log: [], refreshedAt: 0 }, bmWeapons: {},
     achNew: [], achQueue: [], achSeen: {},
     daily: { date: '', items: [] },
-    /* 第 125 批：每周挑战（按自然周刷新，奖励 CP / 军需箱 / 双倍卡）+ 每日免费军需箱领取日期 */
-    weekly: { week: '', counters: {}, items: [] }, freeCrateDate: '',
+    /* 第 125 批：每周挑战（按自然周刷新，奖励 CP / 军需箱 / 双倍卡）；第 184 批删除旧每日免费领取日期字段 */
+    weekly: { week: '', counters: {}, items: [] },
     ach: {},
     stats: {
       weaponKills: {}, modePlays: {}, domCaptures: 0, bombPlants: 0, bombDefuses: 0,
@@ -4107,8 +4107,8 @@ function migrateSave(s) {
     if (typeof fn === 'function') { try { fn(s); } catch (e) { } }
     v++; s.v = v;
   }
-  // 即使版本号已是最新，也清理旧版隐藏奖励遗留字段（第 93 批取消该奖励）
-  delete s.hiddenFound; delete s.hiddenLog;
+  // 即使版本号已是最新，也清理旧版隐藏奖励遗留字段（第 93 批取消该奖励）与原每日免费领取日期（第 184 批删除该入口）
+  delete s.hiddenFound; delete s.hiddenLog; delete s.freeCrateDate;
   return s;
 }
 G.migrateSave = migrateSave; G.SAVE_MIGRATIONS = SAVE_MIGRATIONS;
@@ -4188,6 +4188,7 @@ function loadSave() {
   // 第 14 批：旧存档迁移 —— CP 初始补足 1000 / 赛季与周榜初始化 / 跨赛季按最高段位软重置
   if (typeof s.cp !== 'number' || !isFinite(s.cp)) s.cp = 1000;
   if ('credits' in s) delete s.credits;   // 第 112 批：删除强化晶体道具（旧档清理）
+  if ('freeCrateDate' in s) delete s.freeCrateDate;   // 第 184 批：删除每日免费领取入口（旧档清理）
   // 第 114 批：删除随机强化养成 —— 旧档等级按每级 80 CP 一次性折算后删除，并清洗日志中的旧强化文案
   if (s.meta && typeof s.meta === 'object') {
     let _mlv = 0; for (const _k in s.meta) _mlv += Math.max(0, Math.floor(Number(s.meta[_k]) || 0));
@@ -4643,7 +4644,7 @@ function doDraw(now) {
 }
 G.doDraw = doDraw;
 
-/* ---- 军需箱：每场模式结算必得；没有免费箱时可用 100 CP 开启 ---- */
+/* ---- 军需箱：每场模式结算必得；库存军需箱可直接开启，没有库存时可用 100 CP 开启（第 184 批删除每日免费领取入口） ---- */
 const CRATE_RARITY = {
   common: { name: '普通军需箱', color: '#9fb2c4', cp: [30, 60], tokenP: 0.25, tokenMax: 1, xpP: 0.5, xp: [100, 240] },
   rare: { name: '精良军需箱', color: '#5fd6ff', cp: [60, 110], tokenP: 0.45, tokenMax: 1, xpP: 0.6, xp: [200, 420] },
@@ -4686,22 +4687,6 @@ function openCrate(useCp, now) {
   return { ok: true, rec, free, cp: S.cp, boxes: S.boxes };
 }
 G.openCrate = openCrate;
-
-/* ---- 第 174 批：取消军需箱开箱时间限制 —— 免费军需箱不再每日 0 点刷新、无倒计时/冷却，可随时无限领取（领取后 +1 个军需箱进背包） ---- */
-G.dailyFreeCrateInfo = function (now) {
-  now = (now === undefined) ? Date.now() : now;
-  const d = new Date(now);
-  const today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  // 兼容旧接口字段：claimed 恒为 false、msLeft 恒为 0（不再有等待时间），unlimited=true 标记不限时
-  return { claimed: false, msLeft: 0, date: today, unlimited: true };
-};
-G.claimDailyFreeCrate = function (now) {
-  const S = G.S;
-  S.boxes = (S.boxes || 0) + 1;
-  S.freeCrateDate = '';   // 不再记录每日领取日期，旧存档字段清零
-  persist();
-  return { ok: true, boxes: S.boxes, unlimited: true };
-};
 
 /* ---- 大厅卡片式周榜：每周轮换 100 名人机 + 玩家本人（按本周击杀排序） ---- */
 let _weeklyBoardCache = null;
