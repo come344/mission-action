@@ -1,6 +1,6 @@
 {
   "name": "mission-action",
-  "version": "94.67.0",
+  "version": "94.68.0",
   "private": true,
   "description": "《使命行动》单文件 Three.js 横屏射击游戏 —— 源码、回归测试与 AI 交接仓库",
   "type": "module",

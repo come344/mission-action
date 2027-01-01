@@ -165,6 +165,695 @@ function addVehicleDetails(grp, turret, def, wheels, P, put, lamp, pixelCyl, pix
   }
 }
 
+/* ============================================================
+ * 第 162 批：两派现实型号载具（切角高模 + 像素贴图桶）
+ *   蓝方(team 0/2)：M1A2 Abrams / LAV-25 / LAV-AD / M151 MUTT / AH-64 Apache / F/A-18 Hornet
+ *   红方(team 1)：  T-90 / BTR-90 / 2K22 Tunguska / GAZ-69 / AH-64 Apache / F/A-18 Hornet
+ * ============================================================ */
+G.VEHICLE_FACTIONS = {
+  0: { id: 'us', label: '蓝方 · 美军', models: { tank: 'M1A2 Abrams', apc: 'LAV-25', spaa: 'LAV-AD', jeep: 'M151 MUTT', heli: 'AH-64 Apache', jet: 'F/A-18 Hornet', ifv: 'CV-90', mlrs: 'M270' } },
+  1: { id: 'ru', label: '红方 · 俄军', models: { tank: 'T-90', apc: 'BTR-90', spaa: '2K22 Tunguska', jeep: 'GAZ-69', heli: 'AH-64 Apache', jet: 'F/A-18 Hornet', ifv: 'CV-90', mlrs: 'M270' } },
+  2: { id: 'us', label: '黄方 · 美军', models: { tank: 'M1A2 Abrams', apc: 'LAV-25', spaa: 'LAV-AD', jeep: 'M151 MUTT', heli: 'AH-64 Apache', jet: 'F/A-18 Hornet', ifv: 'CV-90', mlrs: 'M270' } }
+};
+G.vehicleFactionModel = function (def, team) {
+  const fac = G.VEHICLE_FACTIONS[team === 1 ? 1 : 0] || G.VEHICLE_FACTIONS[0];
+  const id = def && def.id || '';
+  return { faction: fac.id, label: fac.label, model: (fac.models && fac.models[id]) || (def && def.name) || id, team: team === 1 ? 1 : 0 };
+};
+G.vehicleDisplayName = function (def, team) {
+  const id = def && def.id || '';
+  if (id === 'heli' || id === 'jet') return G.vehicleFactionModel(def, team).model;
+  const m = G.vehicleFactionModel(def, team).model;
+  return m || (def && def.name) || id;
+};
+G.vehicleLabel = function (v) {
+  if (!v || !v.def) return '';
+  const t = (v.ownerTeam != null && v.ownerTeam >= 0) ? v.ownerTeam : (v.team >= 0 ? v.team : 0);
+  return G.vehicleDisplayName(v.def, t);
+};
+
+function _vWheel(grp, put, vCyl, wheels, x, y, z, r, w, tireC, hubC, hubOnly) {
+  const g = new THREE.Group(); put(grp, g, x, y, z);
+  if (!hubOnly) {
+    const tire = vCyl(tireC || 0x181c1f, 'pillar'); tire.scale.set(r, w, r); tire.rotation.z = Math.PI / 2; g.add(tire);
+    const rim = vCyl(hubC || 0x5f676d, 'pillar'); rim.scale.set(r * 0.56, w * 1.04, r * 0.56); rim.rotation.z = Math.PI / 2; g.add(rim);
+    const cap = vCyl(0x2a2f33, 'pillar'); cap.scale.set(r * 0.22, w * 1.08, r * 0.22); cap.rotation.z = Math.PI / 2; g.add(cap);
+  } else {
+    const hub = vCyl(hubC || 0x6f777d, 'pillar'); hub.scale.set(r * 0.42, w * 1.10, r * 0.42); hub.rotation.z = Math.PI / 2; g.add(hub);
+    const cap = vCyl(0x2a2f33, 'pillar'); cap.scale.set(r * 0.18, w * 1.14, r * 0.18); cap.rotation.z = Math.PI / 2; g.add(cap);
+  }
+  if (wheels) wheels.push(g);
+  return g;
+}
+
+function _vBuildM1A2(c) {
+  const { grp, turret, muzzle, team, ac, P, vCyl, vSphere, put, lamp, cyl, antenna, wheels, glass, dark } = c;
+  const body = 0x76775a, bodyL = 0x868769, dk = 0x4c4f3f, track = 0x25292b, metal = 0x3d4144;
+  // 车体：低矮宽体 + 楔形首上装甲 + 炮塔尾舱
+  put(grp, P(2.3, 0.55, 4.8, dk), 0, 0.72, 0);
+  put(grp, P(2.9, 0.6, 4.3, body, 'roof'), 0, 1.13, 0.05);
+  put(grp, P(2.74, 0.16, 1.45, bodyL, 'roof'), 0, 1.17, -2.02, -0.26, 0, 0);
+  put(grp, P(2.42, 0.32, 0.28, dk), 0, 0.86, -2.38);
+  put(grp, P(2.5, 0.14, 1.25, dk), 0, 1.49, 1.48);
+  for (const dz of [1.22, 1.6, 1.94]) put(grp, P(1.45, 0.05, 0.25, metal), 0, 1.57, dz);
+  for (const sx of [-1, 1]) {
+    put(grp, P(0.42, 0.3, 5.02, track, 'pillar'), sx * 1.62, 0.46, 0);
+    put(grp, P(0.44, 0.18, 5.05, track, 'pillar'), sx * 1.62, 0.94, 0);
+    put(grp, P(0.5, 0.12, 4.65, dk, 'roof'), sx * 1.62, 1.06, 0);
+    put(grp, P(0.16, 0.5, 4.1, body), sx * 1.48, 0.86, 0.02);
+    put(grp, P(0.17, 0.18, 2.4, ac, 'stripe'), sx * 1.49, 1.02, -0.35);
+    put(grp, P(0.24, 0.2, 0.55, body), sx * 1.45, 1.12, -2.28);
+    // 7 路轮 + 主动轮 = 8 旋转件/侧
+    for (let i = 0; i < 7; i++) _vWheel(grp, put, vCyl, wheels, sx * 1.83, 0.42, -1.86 + i * 0.62, 0.37, 0.24, 0x1b1f21, 0x62696c);
+    _vWheel(grp, put, vCyl, wheels, sx * 1.83, 0.5, 2.33, 0.30, 0.24, 0x1b1f21, 0x62696c);
+    // 尾部排气 / 尾灯 / 工具箱
+    put(grp, P(0.55, 0.35, 0.25, track), sx * 1.0, 0.98, 2.3);
+    lamp(grp, sx * 1.15, 1.15, 2.36, 0xff5544, 0.16, 0.1, 0.05);
+  }
+  put(grp, P(0.85, 0.3, 0.9, dk, 'roof'), 0, 1.36, 1.02);   // 驾驶员舱盖
+  lamp(grp, -1.15, 1.34, -2.62, 0xffe8b0, 0.26, 0.16, 0.08);
+  lamp(grp, 1.15, 1.34, -2.62, 0xffe8b0, 0.26, 0.16, 0.08);
+  put(grp, P(2.05, 0.13, 0.45, dk), 0, 1.44, -2.28);
+  antenna(0.85, 1.62, 1.25, 1.35); antenna(-0.85, 1.62, 1.25, 1.25);
+  // 炮塔
+  turret.position.set(0, 1.55, -0.12);
+  put(turret, P(2.35, 0.5, 2.6, body, 'roof'), 0, 0.25, 0);
+  for (const sx of [-1, 1]) put(turret, P(0.95, 0.46, 1.45, bodyL, 'roof'), sx * 0.72, 0.29, -0.98, 0, sx * 0.24, 0);
+  put(turret, P(1.9, 0.28, 1.75, bodyL, 'roof'), 0, 0.6, 0.16);
+  put(turret, P(1.8, 0.44, 0.95, body), 0, 0.34, 1.55);
+  put(turret, P(1.92, 0.08, 0.82, dk), 0, 0.58, 1.98);
+  for (const sx of [-1, 1]) put(turret, P(0.06, 0.32, 0.9, dk), sx * 0.92, 0.42, 1.95);
+  put(turret, P(0.6, 0.06, 1.25, ac, 'stripe'), 0, 0.755, 0.65);
+  // 120mm 滑膛炮 + 热护套 + 抽气装置 + 炮盾
+  put(turret, P(0.62, 0.42, 0.72, dk), 0, 0.37, -1.25);
+  cyl(turret, 0.115, 3.35, metal, 0, 0.37, -2.92, Math.PI / 2);
+  cyl(turret, 0.155, 0.85, dk, 0, 0.37, -2.55, Math.PI / 2);
+  for (let i = 0; i < 3; i++) cyl(turret, 0.135, 0.12, bodyL, 0, 0.37, -1.85 - i * 0.35, Math.PI / 2);
+  cyl(turret, 0.135, 0.3, metal, 0, 0.37, -4.48, Math.PI / 2);
+  put(turret, P(0.3, 0.09, 0.42, dark), 0, 0.37, -4.56);
+  muzzle.position.set(0, 0.37, -4.78);
+  // 车长塔 + M2 机枪
+  cyl(turret, 0.33, 0.2, bodyL, -0.55, 0.84, 0.3);
+  put(turret, P(0.5, 0.08, 0.52, dk), -0.55, 0.97, 0.3);
+  put(turret, P(0.13, 0.13, 0.72, dark), -0.55, 1.12, 0.0);
+  put(turret, P(0.055, 0.055, 0.95, metal), -0.55, 1.14, -0.78);
+  put(turret, P(0.22, 0.26, 0.3, dk), -0.36, 1.02, -0.02);
+  cyl(turret, 0.07, 0.36, dark, -0.55, 1.02, 0.22);
+  // 装填手舱盖 / CITV / 横风传感器
+  put(turret, P(0.52, 0.1, 0.52, bodyL), 0.55, 0.78, 0.28);
+  put(turret, P(0.28, 0.24, 0.32, metal), -0.78, 0.86, -0.5);
+  put(turret, P(0.18, 0.16, 0.08, glass), -0.78, 0.88, -0.68);
+  put(turret, P(0.12, 0.3, 0.12, dk), 0.8, 0.86, 0.75);
+  // 6 联烟雾发射器
+  for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) put(turret, P(0.12, 0.12, 0.3, dk), sx * (1.04 + k * 0.015), 0.48 + (k % 2) * 0.1, -0.38 - k * 0.14, -0.3, sx * 0.3, 0);
+  antenna(0.6, 0.75, 1.75, 1.15);
+}
+
+function _vBuildT90(c) {
+  const { grp, turret, muzzle, team, ac, P, vCyl, vSphere, put, lamp, cyl, antenna, wheels, glass, dark } = c;
+  const body = 0x4e5a44, bodyL = 0x5d6a50, dk = 0x333d30, era = 0x5a644c, track = 0x23272a, metal = 0x3c4144;
+  // 车体：紧凑低矮 + 大倾角首上 + 爆炸反应装甲 + 车尾外挂油桶
+  put(grp, P(2.25, 0.55, 4.65, dk), 0, 0.68, 0);
+  put(grp, P(2.82, 0.56, 4.02, body, 'roof'), 0, 1.07, 0.1);
+  put(grp, P(2.68, 0.17, 1.45, bodyL, 'roof'), 0, 1.08, -1.94, -0.46, 0, 0);
+  put(grp, P(2.34, 0.3, 0.26, dk), 0, 0.8, -2.3);
+  // 首上接触-5 反应装甲块
+  for (let i = 0; i < 4; i++) for (let r = 0; r < 2; r++) put(grp, P(0.5, 0.09, 0.34, era), (i - 1.5) * 0.6, 1.29 - r * 0.17, -1.68 - r * 0.33, -0.44, 0, 0);
+  put(grp, P(2.5, 0.14, 1.12, dk), 0, 1.4, 1.55);
+  for (let i = 0; i < 2; i++) put(grp, P(1.8, 0.05, 0.3, metal), 0, 1.49, 1.35 + i * 0.45);
+  for (const sx of [-1, 1]) {
+    put(grp, P(0.42, 0.3, 4.95, track, 'pillar'), sx * 1.6, 0.44, 0);
+    put(grp, P(0.44, 0.17, 4.98, track, 'pillar'), sx * 1.6, 0.92, 0);
+    put(grp, P(0.5, 0.12, 4.55, dk, 'roof'), sx * 1.6, 1.03, 0);
+    put(grp, P(0.15, 0.48, 3.9, body), sx * 1.47, 0.83, 0.02);
+    for (let k = 0; k < 6; k++) put(grp, P(0.17, 0.42, 0.52, era), sx * 1.49, 0.93, -1.65 + k * 0.66);
+    put(grp, P(0.17, 0.15, 2.2, ac, 'stripe'), sx * 1.5, 1.1, -0.1);
+    // 6 路轮 + 主动轮 + 诱导轮 = 8 旋转件/侧
+    for (let i = 0; i < 6; i++) _vWheel(grp, put, vCyl, wheels, sx * 1.82, 0.4, -1.72 + i * 0.69, 0.35, 0.23, 0x1a1e20, 0x5d6468);
+    _vWheel(grp, put, vCyl, wheels, sx * 1.82, 0.48, 2.25, 0.28, 0.23, 0x1a1e20, 0x5d6468);
+    _vWheel(grp, put, vCyl, wheels, sx * 1.82, 0.48, -2.25, 0.28, 0.23, 0x1a1e20, 0x5d6468);
+    // 外挂油桶（水平圆柱）
+    cyl(grp, 0.3, 1.55, body, sx * 0.86, 1.34, 2.42, Math.PI / 2);
+    cyl(grp, 0.32, 0.08, dk, sx * 0.86, 1.34, 1.65, Math.PI / 2);
+    cyl(grp, 0.32, 0.08, dk, sx * 0.86, 1.34, 3.19, Math.PI / 2);
+    // 尾灯 / 挡泥板
+    lamp(grp, sx * 1.15, 1.14, 2.2, 0xff5544, 0.15, 0.1, 0.05);
+    put(grp, P(0.25, 0.22, 0.55, body), sx * 1.42, 1.08, -2.2);
+  }
+  put(grp, P(0.8, 0.32, 0.9, dk, 'roof'), 0, 1.3, 1.05);
+  lamp(grp, -1.1, 1.24, -2.46, 0xffe8b0, 0.26, 0.16, 0.08);
+  lamp(grp, 1.1, 1.24, -2.46, 0xffe8b0, 0.26, 0.16, 0.08);
+  put(grp, P(1.85, 0.12, 0.42, dk), 0, 1.66, 1.25);
+  antenna(0.8, 1.46, 1.3, 1.25);
+  // 炮塔：紧凑半球形焊接炮塔 + 楔形附加装甲 + 窗帘-1 干扰箱 + 125mm 炮
+  turret.position.set(0, 1.46, -0.12);
+  put(turret, P(2.12, 0.5, 2.18, body, 'roof'), 0, 0.24, 0.02);
+  for (const sx of [-1, 1]) put(turret, P(0.86, 0.44, 1.18, era, 'roof'), sx * 0.62, 0.3, -0.96, 0, sx * 0.26, 0);
+  put(turret, P(1.68, 0.26, 1.52, bodyL, 'roof'), 0, 0.58, 0.12);
+  put(turret, P(1.68, 0.44, 0.76, body), 0, 0.33, 1.32);
+  put(turret, P(1.74, 0.09, 0.68, dk), 0, 0.58, 1.72);
+  put(turret, P(0.54, 0.055, 1.12, ac, 'stripe'), 0, 0.725, 0.55);
+  // 125mm 2A46 滑膛炮 + 热护套 + 炮口制退器
+  put(turret, P(0.56, 0.4, 0.62, dk), 0, 0.35, -1.14);
+  cyl(turret, 0.105, 3.45, metal, 0, 0.35, -2.88, Math.PI / 2);
+  cyl(turret, 0.145, 1.45, bodyL, 0, 0.35, -2.42, Math.PI / 2);
+  for (let i = 0; i < 3; i++) cyl(turret, 0.132, 0.1, dk, 0, 0.35, -1.92 - i * 0.42, Math.PI / 2);
+  put(turret, P(0.27, 0.23, 0.46, metal), 0, 0.35, -4.55);
+  put(turret, P(0.29, 0.1, 0.12, dark), 0, 0.35, -4.62);
+  muzzle.position.set(0, 0.35, -4.82);
+  // 窗帘-1 光电干扰箱（红方特色，两个带橙红镜片）
+  for (const sx of [-1, 1]) {
+    put(turret, P(0.32, 0.26, 0.36, dk), sx * 0.76, 0.52, -1.22);
+    lamp(turret, sx * 0.76, 0.52, -1.41, 0xff6a3a, 0.18, 0.15, 0.03);
+    put(turret, P(0.36, 0.08, 0.4, metal), sx * 0.76, 0.66, -1.22);
+  }
+  // 车长塔 + NSVT 重机枪 / 装填手机枪 / 观瞄
+  cyl(turret, 0.3, 0.2, bodyL, -0.46, 0.8, 0.26);
+  put(turret, P(0.46, 0.08, 0.48, dk), -0.46, 0.93, 0.26);
+  put(turret, P(0.12, 0.12, 0.62, dark), -0.46, 1.06, 0.02);
+  put(turret, P(0.05, 0.05, 0.85, metal), -0.46, 1.07, -0.7);
+  put(turret, P(0.36, 0.085, 0.36, bodyL), 0.48, 0.73, 0.3);
+  put(turret, P(0.24, 0.2, 0.26, metal), -0.62, 0.76, -0.42);
+  put(turret, P(0.15, 0.12, 0.06, glass), -0.62, 0.78, -0.57);
+  // 炮塔烟雾弹
+  for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) put(turret, P(0.12, 0.12, 0.28, dk), sx * (0.95 + k * 0.015), 0.46 + (k % 2) * 0.09, -0.32 - k * 0.13, -0.3, sx * 0.3, 0);
+  antenna(0.5, 0.72, 1.5, 1.1);
+}
+
+function _vBuildLav25(c) {
+  const { grp, turret, muzzle, team, ac, P, vCyl, vSphere, put, lamp, cyl, antenna, wheels, glass, dark } = c;
+  const body = 0x66735e, bodyL = 0x78856e, dk = 0x414b3d, metal = 0x424b4f, tire = 0x1b1f21;
+  // 8×8 船形车体
+  put(grp, P(1.95, 0.55, 4.85, dk), 0, 0.82, 0);
+  put(grp, P(2.32, 0.7, 4.25, body, 'roof'), 0, 1.32, 0.1);
+  put(grp, P(2.28, 0.2, 1.3, bodyL, 'roof'), 0, 1.02, -2.3, -0.52, 0, 0);
+  put(grp, P(1.95, 0.34, 0.7, dk), 0, 0.9, -2.35);
+  put(grp, P(2.05, 0.07, 0.62, dk), 0, 1.4, -2.86, -0.28, 0, 0);
+  put(grp, P(2.15, 0.1, 0.42, ac, 'stripe'), 0, 1.28, -2.7, -0.3, 0, 0);
+  put(grp, P(1.65, 0.72, 0.1, bodyL), 0, 1.18, 2.24);
+  for (const sx of [-1, 1]) {
+    put(grp, P(0.16, 0.52, 4.02, bodyL), sx * 1.27, 1.06, 0.05);
+    put(grp, P(0.2, 0.46, 0.78, dk), sx * 1.33, 1.25, -1.78);
+    put(grp, P(0.2, 0.46, 0.78, dk), sx * 1.33, 1.25, 1.76);
+    put(grp, P(0.18, 0.14, 2.3, ac, 'stripe'), sx * 1.26, 1.22, -0.15);
+    put(grp, P(0.34, 0.1, 1.06, body), sx * 1.3, 1.08, -1.78);
+    put(grp, P(0.34, 0.1, 1.06, body), sx * 1.3, 1.08, 1.76);
+    for (let z of [-1.78, -0.6, 0.58, 1.76]) _vWheel(grp, put, vCyl, wheels, sx * 1.31, 0.56, z, 0.5, 0.34, tire, 0x5d6568);
+    lamp(grp, sx * 1.02, 1.4, -2.68, 0xffe8b0, 0.24, 0.14, 0.08);
+  }
+  // 车顶舱盖 / 观瞄 / 天线 / 排气管
+  put(grp, P(0.76, 0.09, 0.8, bodyL), -0.46, 1.7, 1.0);
+  put(grp, P(0.76, 0.09, 0.8, bodyL), 0.46, 1.7, 1.0);
+  put(grp, P(0.4, 0.18, 0.3, metal), 0.88, 1.68, 0.35);
+  put(grp, P(0.28, 0.16, 0.06, glass), 0.88, 1.7, 0.19);
+  put(grp, P(0.55, 0.25, 0.4, dk), 0.86, 1.42, 1.95);
+  antenna(0.82, 1.72, 1.45, 1.3); antenna(-0.82, 1.72, 1.45, 1.2);
+  // 25mm 炮塔
+  turret.position.set(0, 1.82, -0.32);
+  put(turret, P(1.45, 0.5, 1.55, body, 'roof'), 0, 0.26, 0);
+  put(turret, P(1.05, 0.25, 1.0, bodyL, 'roof'), 0, 0.59, 0.12);
+  put(turret, P(0.95, 0.055, 0.55, ac, 'stripe'), 0, 0.725, 0.32);
+  put(turret, P(0.4, 0.32, 0.5, dk), 0, 0.35, -0.85);
+  cyl(turret, 0.065, 2.45, metal, 0, 0.35, -2.05, Math.PI / 2);
+  put(turret, P(0.16, 0.16, 0.36, dk), 0, 0.35, -3.22);
+  cyl(turret, 0.095, 0.55, dk, 0, 0.35, -1.55, Math.PI / 2);
+  put(turret, P(0.085, 0.085, 0.75, dark), 0.28, 0.45, -1.42);
+  muzzle.position.set(0, 0.35, -3.42);
+  put(turret, P(0.26, 0.22, 0.28, metal), -0.36, 0.78, -0.42);
+  put(turret, P(0.18, 0.15, 0.06, glass), -0.36, 0.8, -0.58);
+  for (const sx of [-1, 1]) {
+    put(turret, P(0.42, 0.08, 0.42, dk), sx * 0.62, 0.62, 0.4);
+    for (let k = 0; k < 3; k++) put(turret, P(0.12, 0.12, 0.28, dk), sx * (0.98 + k * 0.01), 0.45 + (k % 2) * 0.08, -0.3 - k * 0.12, -0.3, sx * 0.35, 0);
+  }
+  put(turret, P(0.16, 0.34, 0.16, dk), 0.5, 0.82, 0.55);
+}
+
+function _vBuildBtr90(c) {
+  const { grp, turret, muzzle, team, ac, P, vCyl, vSphere, put, lamp, cyl, antenna, wheels, glass, dark } = c;
+  const body = 0x46543f, bodyL = 0x56654e, dk = 0x313b2e, era = 0x526048, metal = 0x3d4448, tire = 0x1a1e20;
+  // 8×8 尖锐船首 + 侧反应装甲
+  put(grp, P(1.95, 0.58, 4.8, dk), 0, 0.84, 0);
+  put(grp, P(2.3, 0.66, 3.85, body, 'roof'), 0, 1.34, 0.2);
+  put(grp, P(2.26, 0.22, 1.5, bodyL, 'roof'), 0, 1.06, -2.12, -0.5, 0, 0);
+  put(grp, P(1.95, 0.2, 1.05, bodyL, 'roof'), 0, 1.32, -2.45, -0.58, 0, 0);
+  put(grp, P(1.85, 0.34, 0.75, dk), 0, 0.86, -2.28);
+  put(grp, P(2.15, 0.55, 0.68, body), 0, 1.28, 2.2);
+  put(grp, P(1.4, 0.06, 0.32, dk), 0, 1.32, 2.55);
+  for (const sx of [-1, 1]) {
+    for (let k = 0; k < 5; k++) put(grp, P(0.15, 0.42, 0.62, era), sx * 1.29, 1.08, -1.55 + k * 0.75);
+    put(grp, P(0.18, 0.12, 2.5, ac, 'stripe'), sx * 1.28, 1.26, -0.7);
+    put(grp, P(0.16, 0.4, 0.8, dk), sx * 1.34, 1.32, 0.75);
+    put(grp, P(0.34, 0.1, 1.04, body), sx * 1.3, 1.08, -1.78);
+    put(grp, P(0.34, 0.1, 1.04, body), sx * 1.3, 1.08, 1.76);
+    for (let z of [-1.78, -0.6, 0.58, 1.76]) _vWheel(grp, put, vCyl, wheels, sx * 1.32, 0.57, z, 0.52, 0.34, tire, 0x5a6266);
+    lamp(grp, sx * 1.0, 1.38, -2.78, 0xffe8b0, 0.22, 0.13, 0.08);
+    // 车首波纹防浪板
+    put(grp, P(0.85, 0.07, 0.06, metal), sx * 0.55, 1.62, -2.48, -0.5, 0, 0);
+  }
+  for (const dz of [0.5, 1.1]) put(grp, P(0.68, 0.09, 0.72, bodyL), 0, 1.69, dz);
+  put(grp, P(0.34, 0.16, 0.26, glass), -0.9, 1.62, -2.25, -0.35, 0, 0);
+  antenna(0.85, 1.7, 1.55, 1.25);
+  // 30mm 炮塔 + 侧置反坦克导弹箱
+  turret.position.set(0, 1.82, -0.15);
+  put(turret, P(1.55, 0.52, 1.76, body, 'roof'), 0, 0.27, 0);
+  put(turret, P(1.15, 0.26, 1.15, bodyL, 'roof'), 0, 0.63, 0.12);
+  put(turret, P(0.95, 0.06, 0.62, ac, 'stripe'), 0, 0.785, 0.35);
+  put(turret, P(0.38, 0.32, 0.5, dk), 0, 0.37, -0.9);
+  cyl(turret, 0.072, 2.75, metal, 0, 0.37, -2.22, Math.PI / 2);
+  cyl(turret, 0.11, 0.62, dk, 0, 0.37, -1.55, Math.PI / 2);
+  put(turret, P(0.18, 0.18, 0.42, dk), 0, 0.37, -3.48);
+  put(turret, P(0.3, 0.09, 0.55, ac, 'stripe'), 0, 0.46, -1.7);
+  muzzle.position.set(0, 0.37, -3.72);
+  // 右舷双联反坦克导弹发射箱
+  put(turret, P(0.38, 0.32, 1.2, metal), 0.82, 0.46, -0.42);
+  for (let k = 0; k < 2; k++) { cyl(turret, 0.085, 0.12, dark, 0.73 + k * 0.18, 0.46, -1.04, Math.PI / 2); put(turret, P(0.13, 0.13, 0.2, dk), 0.73 + k * 0.18, 0.46, -1.15); }
+  put(turret, P(0.26, 0.22, 0.28, metal), -0.36, 0.8, -0.45);
+  put(turret, P(0.18, 0.15, 0.06, glass), -0.36, 0.82, -0.61);
+  for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) put(turret, P(0.12, 0.12, 0.28, dk), sx * (0.99 + k * 0.012), 0.46 + (k % 2) * 0.085, -0.28 - k * 0.12, -0.3, sx * 0.35, 0);
+  put(turret, P(0.28, 0.06, 0.28, dk), 0.38, 0.8, 0.35);
+  put(turret, P(0.16, 0.3, 0.16, dk), -0.48, 0.82, 0.55);
+}
+
+function _vBuildLavAD(c) {
+  const { grp, turret, muzzle, team, ac, P, vCyl, vSphere, put, lamp, cyl, antenna, wheels, glass, dark } = c;
+  const body = 0x6d7962, bodyL = 0x7d8a70, dk = 0x444f3f, metal = 0x41494d, dark2 = 0x282d30, tire = 0x1b1f21;
+  // 8×8 底盘（LAV-AD）
+  put(grp, P(1.95, 0.55, 4.85, dk), 0, 0.82, 0);
+  put(grp, P(2.32, 0.68, 4.2, body, 'roof'), 0, 1.32, 0.1);
+  put(grp, P(2.26, 0.2, 1.3, bodyL, 'roof'), 0, 1.04, -2.26, -0.48, 0, 0);
+  put(grp, P(1.95, 0.32, 0.7, dk), 0, 0.9, -2.32);
+  put(grp, P(2.1, 0.08, 0.48, ac, 'stripe'), 0, 1.3, -2.72, -0.32, 0, 0);
+  put(grp, P(1.6, 0.68, 0.1, bodyL), 0, 1.16, 2.22);
+  const wpos = [-1.78, -0.6, 0.58, 1.76];
+  for (const sx of [-1, 1]) {
+    put(grp, P(0.16, 0.5, 4.0, bodyL), sx * 1.27, 1.06, 0.05);
+    put(grp, P(0.18, 0.14, 2.2, ac, 'stripe'), sx * 1.26, 1.22, -0.15);
+    for (let k = 0; k < 4; k++) {
+      _vWheel(grp, put, vCyl, wheels, sx * 1.31, 0.56, wpos[k], 0.5, 0.34, tire, 0x5d6568);
+      if (k === 0) _vWheel(grp, put, vCyl, wheels, sx * 1.31, 0.56, wpos[k], 0.5, 0.34, tire, 0x5d6568, true);   // 补齐轮毂旋转件至 10
+      put(grp, P(0.34, 0.1, 1.04, body), sx * 1.3, 1.08, wpos[k]);
+    }
+    lamp(grp, sx * 1.02, 1.38, -2.62, 0xffe8b0, 0.22, 0.13, 0.08);
+    // 四联毒刺发射箱（左右各一）
+    put(grp, P(0.48, 0.52, 1.25, dk), sx * 1.02, 1.62, 0.35);
+    for (const py of [-0.1, 0.1]) for (const px of [-0.1, 0.1]) {
+      put(grp, P(0.15, 0.15, 1.1, dark2), sx * 1.02 + px, 1.62 + py, 0.32);
+      lamp(grp, sx * 1.02 + px, 1.62 + py, -0.265, 0x9fd8ff, 0.1, 0.1, 0.02);
+    }
+    put(grp, P(0.12, 0.34, 0.24, dk), sx * 0.82, 1.38, 0.35);
+  }
+  put(grp, P(0.76, 0.09, 0.78, bodyL), -0.44, 1.68, 1.0);
+  put(grp, P(0.76, 0.09, 0.78, bodyL), 0.44, 1.68, 1.0);
+  antenna(0.86, 1.7, 1.5, 1.25);
+  // 炮塔：25mm 加特林机炮 + 两侧四联毒刺（炮塔版）+ 搜索雷达
+  turret.position.set(0, 1.82, -0.28);
+  put(turret, P(1.62, 0.48, 1.72, body, 'roof'), 0, 0.25, 0);
+  put(turret, P(1.15, 0.28, 1.1, bodyL, 'roof'), 0, 0.59, 0.12);
+  put(turret, P(0.95, 0.06, 0.58, ac, 'stripe'), 0, 0.745, 0.32);
+  // 25mm 六管加特林
+  put(turret, P(0.66, 0.42, 0.62, dk), 0, 0.5, -0.74);
+  cyl(turret, 0.24, 0.72, dark2, 0, 0.5, -1.17, Math.PI / 2);
+  for (let k = 0; k < 6; k++) {
+    const a = k * Math.PI / 3;
+    cyl(turret, 0.038, 2.25, metal, Math.cos(a) * 0.105, 0.5 + Math.sin(a) * 0.105, -2.16, Math.PI / 2);
+  }
+  cyl(turret, 0.155, 0.16, dk, 0, 0.5, -3.2, Math.PI / 2);
+  muzzle.position.set(0, 0.5, -3.38);
+  // 左右各一具四联毒刺发射箱（炮塔两侧，短箱外挂）
+  for (const sx of [-1, 1]) {
+    put(turret, P(0.42, 0.46, 1.05, dk), sx * 1.02, 0.52, -0.05);
+    for (let k = 0; k < 4; k++) {
+      const ox = (k % 2 ? 0.095 : -0.095), oy = (k < 2 ? 0.105 : -0.105);
+      put(turret, P(0.14, 0.14, 0.9, dark2), sx * 1.02 + ox, 0.52 + oy, -0.03);
+      lamp(turret, sx * 1.02 + ox, 0.52 + oy, -0.53, 0x9fd8d8, 0.09, 0.09, 0.02);
+    }
+    put(turret, P(0.14, 0.36, 0.22, dk), sx * 0.8, 0.32, -0.05);
+  }
+  put(turret, P(0.28, 0.24, 0.3, metal), -0.38, 0.86, -0.42);
+  put(turret, P(0.2, 0.16, 0.06, glass), -0.38, 0.88, -0.59);
+  // 搜索雷达（引用 rotor 慢速旋转）
+  c.setRotor(new THREE.Group());
+  const radar = c.getRotor(); radar.position.set(0, 2.95, 0.45); grp.add(radar);
+  put(radar, P(0.18, 0.34, 0.18, dk), 0, 0.17, 0);
+  put(radar, P(1.72, 0.45, 0.11, metal, 'roof'), 0, 0.48, 0);
+  put(radar, P(1.6, 0.08, 0.14, ac, 'stripe'), 0, 0.75, 0);
+  put(radar, P(0.5, 0.3, 0.2, dk), 0, 0.48, 0.14);
+}
+
+function _vBuildTunguska(c) {
+  const { grp, turret, muzzle, team, ac, P, vCyl, vSphere, put, lamp, cyl, antenna, wheels, glass, dark } = c;
+  const body = 0x4b5943, bodyL = 0x5a6950, dk = 0x333d30, metal = 0x3d4448, dark2 = 0x262b2e, track = 0x24282a;
+  // 履带底盘：5 路轮/侧 = 10 旋转件
+  put(grp, P(2.3, 0.58, 4.8, dk), 0, 0.74, 0);
+  put(grp, P(2.8, 0.66, 4.45, body, 'roof'), 0, 1.3, 0.05);
+  put(grp, P(2.72, 0.17, 1.35, bodyL, 'roof'), 0, 1.24, -1.96, -0.3, 0, 0);
+  put(grp, P(2.5, 0.14, 1.1, dk), 0, 1.62, 1.55);
+  for (let i = 0; i < 3; i++) put(grp, P(1.8, 0.05, 0.24, metal), 0, 1.71, 1.3 + i * 0.3);
+  for (const sx of [-1, 1]) {
+    put(grp, P(0.44, 0.32, 5.05, track, 'pillar'), sx * 1.6, 0.48, 0);
+    put(grp, P(0.44, 0.18, 5.08, track, 'pillar'), sx * 1.6, 0.95, 0);
+    put(grp, P(0.52, 0.12, 4.7, dk, 'roof'), sx * 1.6, 1.06, 0);
+    put(grp, P(0.16, 0.5, 4.2, bodyL), sx * 1.48, 0.86, 0.02);
+    put(grp, P(0.17, 0.15, 2.2, ac, 'stripe'), sx * 1.49, 1.04, -0.3);
+    for (let i = 0; i < 5; i++) _vWheel(grp, put, vCyl, wheels, sx * 1.83, 0.43, -1.7 + i * 0.85, 0.39, 0.24, 0x1b1f21, 0x5f666a);
+    // 前主动轮 / 后诱导轮（静态视觉件）
+    cyl(grp, 0.28, 0.26, 0x2d3236, sx * 1.8, 0.52, -2.22, 0, 0, Math.PI / 2);
+    cyl(grp, 0.28, 0.26, 0x2d3236, sx * 1.8, 0.52, 2.22, 0, 0, Math.PI / 2);
+    lamp(grp, sx * 1.08, 1.36, -2.58, 0xffe8b0, 0.22, 0.13, 0.08);
+    put(grp, P(0.25, 0.2, 0.5, body), sx * 1.42, 1.35, -2.2);
+  }
+  put(grp, P(0.76, 0.09, 0.8, bodyL), 0, 1.68, 0.95);
+  antenna(0.86, 1.62, 1.4, 1.3);
+  // 炮塔：双联 30mm 高炮 + 两侧各 4 联防空导弹 + 搜索雷达/跟踪雷达
+  turret.position.set(0, 1.68, -0.2);
+  put(turret, P(2.12, 0.6, 2.28, body, 'roof'), 0, 0.3, 0);
+  put(turret, P(1.8, 0.34, 1.8, bodyL, 'roof'), 0, 0.74, 0.14);
+  put(turret, P(1.35, 0.06, 0.9, ac, 'stripe'), 0, 0.925, 0.5);
+  // 双联 2A38 30mm 机炮
+  for (const sx of [-1, 1]) {
+    put(turret, P(0.38, 0.34, 0.66, dk), sx * 0.2, 0.5, -0.95);
+    cyl(turret, 0.06, 3.05, metal, sx * 0.2, 0.5, -2.62, Math.PI / 2);
+    cyl(turret, 0.105, 0.8, dk, sx * 0.2, 0.5, -1.85, Math.PI / 2);
+    put(turret, P(0.17, 0.17, 0.34, dk), sx * 0.2, 0.5, -4.16);
+  }
+  muzzle.position.set(0, 0.5, -4.42);
+  // 两侧各一具 4 联防空导弹箱
+  for (const sx of [-1, 1]) {
+    put(turret, P(0.56, 0.58, 1.65, dk), sx * 1.17, 0.55, 0.05);
+    put(turret, P(0.62, 0.14, 1.55, ac, 'stripe'), sx * 1.17, 0.88, 0.05);
+    for (let r = 0; r < 2; r++) for (let k = 0; k < 2; k++) {
+      const ox = sx * 1.17 + (k - 0.5) * 0.26, oy = 0.43 + r * 0.26;
+      cyl(turret, 0.085, 1.45, dark2, ox, oy, -0.42, Math.PI / 2);
+      put(turret, P(0.13, 0.13, 0.16, dark), ox, oy, -1.15);
+      lamp(turret, ox, oy, -1.24, 0xff6a3a, 0.09, 0.09, 0.02);
+    }
+    put(turret, P(0.16, 0.3, 0.36, dk), sx * 0.86, 0.4, 0.1);
+  }
+  // 跟踪制导雷达（炮塔前上方）
+  put(turret, P(0.34, 0.35, 0.3, metal), 0.38, 1.04, -0.9);
+  put(turret, P(0.62, 0.45, 0.12, metal), 0.38, 1.34, -0.98, -0.2, 0, 0);
+  put(turret, P(0.1, 0.1, 0.05, glass), 0.38, 1.36, -1.06);
+  // 搜索雷达（rotor 组，慢速旋转）
+  c.setRotor(new THREE.Group());
+  const radar = c.getRotor(); radar.position.set(0, 2.86, 0.72); grp.add(radar);
+  put(radar, P(0.26, 0.56, 0.26, dk), 0, 0.28, 0);
+  put(radar, P(2.15, 0.12, 0.78, metal, 'roof'), 0, 0.62, 0);
+  put(radar, P(2.05, 0.07, 0.18, ac, 'stripe'), 0, 0.62, -0.3);
+  put(radar, P(0.7, 0.18, 0.22, dk), 0, 0.42, 0.15);
+}
+
+function _vBuildM151(c) {
+  const { grp, turret, muzzle, team, ac, P, vCyl, vSphere, put, lamp, cyl, antenna, wheels, glass, dark } = c;
+  const body = 0x6b7150, bodyL = 0x7b815d, dk = 0x444a37, metal = 0x3f4447, dark2 = 0x252a2c, tire = 0x1a1e20;
+  // 底盘 / 引擎盖 / 平直格栅 / 圆灯
+  put(grp, P(1.34, 0.22, 3.2, dark2), 0, 0.55, 0);
+  put(grp, P(1.45, 0.42, 1.25, body, 'roof'), 0, 0.94, -1.05);
+  put(grp, P(1.12, 0.06, 0.95, bodyL), 0, 1.17, -1.05);
+  for (const sx of [-1, 1]) put(grp, P(0.06, 0.18, 1.15, bodyL), sx * 0.47, 1.08, -1.05);
+  put(grp, P(1.1, 0.3, 0.08, dark2), 0, 0.92, -1.69);
+  for (let i = 0; i < 5; i++) put(grp, P(0.07, 0.26, 0.03, metal), (i - 2) * 0.18, 0.92, -1.74);
+  put(grp, P(1.55, 0.13, 0.14, metal), 0, 0.62, -1.78);
+  for (const sx of [-1, 1]) {
+    put(grp, P(0.24, 0.1, 1.28, body), sx * 0.7, 0.82, -1.05);
+    _vWheel(grp, put, vCyl, wheels, sx * 0.84, 0.42, -1.15, 0.42, 0.26, tire, 0x666d70);
+    _vWheel(grp, put, vCyl, wheels, sx * 0.84, 0.42, -1.15, 0.42, 0.26, tire, 0x70777a, true);
+    _vWheel(grp, put, vCyl, wheels, sx * 0.84, 0.42, 1.15, 0.42, 0.26, tire, 0x666d70);
+    _vWheel(grp, put, vCyl, wheels, sx * 0.84, 0.42, 1.15, 0.42, 0.26, tire, 0x70777a, true);
+    cyl(grp, 0.13, 0.07, 0xfff2c4, sx * 0.56, 0.95, -1.63, Math.PI / 2);
+    cyl(grp, 0.08, 0.08, 0x2a3034, sx * 0.56, 0.95, -1.60, Math.PI / 2);
+    put(grp, P(0.18, 0.06, 0.5, ac, 'stripe'), sx * 0.73, 0.93, -1.05);
+    lamp(grp, sx * 0.62, 0.82, 1.62, 0xff5544, 0.13, 0.08, 0.04);
+  }
+  // 敞篷座舱 / 座椅 / 方向盘
+  put(grp, P(1.45, 0.42, 1.45, body, 'roof'), 0, 0.8, -0.02);
+  put(grp, P(1.32, 0.12, 0.5, dark2), 0, 1.04, 0.4);
+  for (const sx of [-1, 1]) {
+    put(grp, P(0.46, 0.14, 0.44, dk), sx * 0.34, 1.02, 0.12);
+    put(grp, P(0.46, 0.42, 0.14, dk), sx * 0.34, 1.25, 0.32, -0.15, 0, 0);
+  }
+  cyl(grp, 0.18, 0.05, dark2, -0.34, 1.22, -0.32, 0.45);
+  // 可折叠前风挡框架 + 玻璃
+  for (const sx of [-1, 1]) put(grp, P(0.06, 0.52, 0.06, dark2), sx * 0.64, 1.38, -0.36, -0.15, 0, 0);
+  put(grp, P(1.32, 0.06, 0.06, dark2), 0, 1.65, -0.40, -0.15, 0, 0);
+  put(grp, P(1.18, 0.42, 0.04, glass), 0, 1.4, -0.39, -0.15, 0, 0);
+  // 后货斗 / 侧栏 / 帆布卷 / 备胎
+  put(grp, P(1.45, 0.35, 1.15, body, 'roof'), 0, 0.8, 1.18);
+  for (const sx of [-1, 1]) put(grp, P(0.07, 0.25, 1.15, bodyL), sx * 0.71, 1.05, 1.18);
+  put(grp, P(1.35, 0.12, 0.42, 0x6f6c4c), 0, 1.22, 1.5);
+  put(grp, P(0.28, 0.35, 0.42, dk), 0.45, 1.08, 1.0);
+  put(grp, P(0.18, 0.36, 0.12, 0x3e4a35), -0.44, 1.12, 1.62);
+  cyl(grp, 0.35, 0.22, tire, -0.5, 1.15, 1.82, Math.PI / 2);
+  cyl(grp, 0.19, 0.24, 0x6b7274, -0.5, 1.15, 1.82, Math.PI / 2);
+  antenna(0.64, 1.2, 1.0, 1.35);
+  // 环形枪架 + M2 12.7mm 重机枪
+  turret.position.set(0, 1.65, 0.42);
+  cyl(turret, 0.07, 0.82, dark2, 0, 0.38, 0);
+  put(turret, P(0.78, 0.5, 0.06, bodyL), 0, 0.82, -0.18);
+  put(turret, P(0.17, 0.17, 0.98, dark2), 0, 0.88, -0.38);
+  put(turret, P(0.07, 0.07, 1.25, metal), 0, 0.9, -1.38);
+  cyl(turret, 0.11, 0.45, metal, 0, 0.9, -0.9, Math.PI / 2);
+  put(turret, P(0.12, 0.12, 0.28, dark2), 0, 0.9, -1.95);
+  put(turret, P(0.24, 0.24, 0.42, 0x4b523c), 0.24, 0.78, -0.38);
+  put(turret, P(0.16, 0.1, 0.16, metal), 0, 0.74, 0.02);
+  muzzle.position.set(0, 0.9, -2.12);
+}
+
+function _vBuildGaz69(c) {
+  const { grp, turret, muzzle, team, ac, P, vCyl, vSphere, put, lamp, cyl, antenna, wheels, glass, dark } = c;
+  const body = 0x58674a, bodyL = 0x68785a, dk = 0x3b4734, metal = 0x3f4548, dark2 = 0x252a2c, tire = 0x1a1e20, wood = 0x7c6b48;
+  // 底盘 / 圆润引擎盖 / 横条格栅
+  put(grp, P(1.34, 0.22, 3.2, dark2), 0, 0.56, 0);
+  put(grp, P(1.3, 0.36, 1.28, body, 'roof'), 0, 0.96, -1.0);
+  put(grp, P(1.04, 0.18, 1.12, bodyL, 'roof'), 0, 1.22, -1.0);
+  for (const sx of [-1, 1]) put(grp, P(0.12, 0.16, 1.15, bodyL), sx * 0.6, 1.08, -1.0, 0, 0, sx * -0.5);
+  put(grp, P(0.95, 0.42, 0.08, dark2), 0, 0.98, -1.63);
+  for (let i = 0; i < 4; i++) put(grp, P(0.86, 0.055, 0.04, metal), 0, 0.84 + i * 0.1, -1.68);
+  put(grp, P(1.5, 0.13, 0.14, metal), 0, 0.64, -1.76);
+  for (const sx of [-1, 1]) {
+    put(grp, P(0.24, 0.1, 1.28, body), sx * 0.7, 0.84, -1.0);
+    _vWheel(grp, put, vCyl, wheels, sx * 0.85, 0.43, -1.2, 0.43, 0.25, tire, 0x666d70);
+    _vWheel(grp, put, vCyl, wheels, sx * 0.85, 0.43, -1.2, 0.43, 0.25, tire, 0x70777a, true);
+    _vWheel(grp, put, vCyl, wheels, sx * 0.85, 0.43, 1.2, 0.43, 0.25, tire, 0x666d70);
+    _vWheel(grp, put, vCyl, wheels, sx * 0.85, 0.43, 1.2, 0.43, 0.25, tire, 0x70777a, true);
+    // 圆形大灯（方块圆筒 + 灯罩）
+    cyl(grp, 0.15, 0.08, 0xfff2c4, sx * 0.58, 1.06, -1.61, Math.PI / 2);
+    cyl(grp, 0.19, 0.05, bodyL, sx * 0.58, 1.06, -1.57, Math.PI / 2);
+    put(grp, P(0.18, 0.06, 0.55, ac, 'stripe'), sx * 0.72, 0.95, -0.85);
+    lamp(grp, sx * 0.62, 0.85, 1.9, 0xff5544, 0.12, 0.08, 0.04);
+  }
+  // 驾驶室 / 帆布顶 / 木制货斗
+  put(grp, P(1.36, 0.46, 1.35, body, 'roof'), 0, 0.83, 0.02);
+  for (const sx of [-1, 1]) {
+    put(grp, P(0.46, 0.14, 0.42, dk), sx * 0.34, 1.05, 0.08);
+    put(grp, P(0.46, 0.42, 0.13, dk), sx * 0.34, 1.27, 0.28, -0.15, 0, 0);
+  }
+  cyl(grp, 0.17, 0.05, dark2, -0.34, 1.22, -0.32, 0.45);
+  for (const sx of [-1, 1]) put(grp, P(0.055, 0.62, 0.055, dark2), sx * 0.63, 1.45, -0.32, -0.14, 0, 0);
+  put(grp, P(1.3, 0.06, 0.06, dark2), 0, 1.73, -0.36, -0.14, 0, 0);
+  put(grp, P(1.15, 0.42, 0.04, glass), 0, 1.47, -0.35, -0.14, 0, 0);
+  // 帆布车顶 + 支架
+  put(grp, P(1.34, 0.08, 1.12, 0x6d6844, 'roof'), 0, 1.72, 0.25);
+  for (const sx of [-1, 1]) { put(grp, P(0.04, 0.52, 0.04, dark2), sx * 0.62, 1.43, 0.75); put(grp, P(0.04, 0.52, 0.04, dark2), sx * 0.62, 1.43, -0.15); }
+  // 木制货斗 + 备胎 + 油桶
+  put(grp, P(1.4, 0.1, 1.45, wood, 'roof'), 0, 1.0, 1.28);
+  for (const sx of [-1, 1]) put(grp, P(0.07, 0.4, 1.45, wood), sx * 0.69, 1.22, 1.28);
+  put(grp, P(1.36, 0.4, 0.07, wood), 0, 1.22, 1.99);
+  put(grp, P(1.32, 0.16, 0.08, body), 0, 0.9, 1.98);
+  put(grp, P(0.22, 0.4, 0.16, 0x3e4a35), -0.52, 1.25, 1.72);
+  put(grp, P(0.22, 0.4, 0.16, 0x3e4a35), -0.25, 1.25, 1.72);
+  cyl(grp, 0.34, 0.2, tire, 0.66, 1.32, 0.83, 0, 0, Math.PI / 2);
+  cyl(grp, 0.18, 0.22, 0x6b7274, 0.66, 1.32, 0.83, 0, 0, Math.PI / 2);
+  antenna(0.62, 1.35, 0.9, 1.25);
+  // 货斗 DShK 12.7mm 高射机枪
+  turret.position.set(0, 1.62, 1.18);
+  cyl(turret, 0.07, 0.82, dark2, 0, 0.4, 0);
+  put(turret, P(0.66, 0.5, 0.06, bodyL), 0, 0.82, -0.16);
+  put(turret, P(0.16, 0.16, 0.98, dark2), 0, 0.86, -0.38);
+  put(turret, P(0.065, 0.065, 1.32, metal), 0, 0.9, -1.4);
+  // DShK 散热片 + 枪口制退器
+  for (let i = 0; i < 5; i++) cyl(turret, 0.09, 0.06, metal, 0, 0.9, -0.88 - i * 0.1, Math.PI / 2);
+  put(turret, P(0.15, 0.15, 0.24, dark2), 0, 0.9, -2.02);
+  cyl(turret, 0.21, 0.2, dark2, -0.26, 0.84, -0.3, 0, 0, Math.PI / 2);
+  put(turret, P(0.46, 0.08, 0.16, metal), 0, 0.75, 0.1);
+  muzzle.position.set(0, 0.9, -2.18);
+}
+
+function _vBuildApache(c) {
+  const { grp, turret, muzzle, team, ac, P, vCyl, vSphere, put, lamp, cyl, antenna, wheels, glass, dark } = c;
+  const body = 0x4f5a44, bodyL = 0x5f6b52, bodyD = 0x394232, dark2 = 0x23272a, metal = 0x4a5157, glassC = 0x152530;
+  // 串列座舱机身 + 机鼻 TADS/PNVS 传感器
+  put(grp, P(1.35, 1.05, 2.75, body, 'roof'), 0, 1.26, 0.12);
+  put(grp, P(0.95, 0.76, 1.32, body), 0, 1.14, -1.62);
+  put(grp, P(0.58, 0.46, 0.56, bodyD), 0, 1.08, -2.28);
+  put(grp, P(0.42, 0.32, 0.3, dark2), 0, 1.02, -2.52);
+  cyl(grp, 0.13, 0.12, glassC, 0.32, 1.02, -2.5, Math.PI / 2);
+  cyl(grp, 0.13, 0.12, glassC, -0.32, 1.02, -2.5, Math.PI / 2);
+  cyl(grp, 0.1, 0.14, glassC, 0, 1.24, -2.52, Math.PI / 2);
+  // 串列泡形座舱盖（前后两座）
+  put(grp, P(0.66, 0.42, 0.86, glassC), 0, 1.62, -1.52, -0.2, 0, 0);
+  put(grp, P(0.74, 0.46, 0.96, glassC), 0, 1.78, -0.74, -0.12, 0, 0);
+  put(grp, P(0.78, 0.1, 1.84, bodyD, 'roof'), 0, 1.76, -1.14);
+  for (const z of [-1.98, -1.38, -0.82]) put(grp, P(0.72, 0.08, 0.12, bodyD), 0, 1.76, z, -0.15, 0, 0);
+  for (const sx of [-1, 1]) put(grp, P(0.08, 0.5, 1.9, bodyD), sx * 0.38, 1.58, -1.15);
+  // 机鼻 30mm M230 链炮（turret 随瞄准）
+  turret.position.set(0, 0.74, -1.86);
+  cyl(turret, 0.25, 0.2, dark2, 0, 0.02, 0);
+  put(turret, P(0.34, 0.28, 0.86, dark2), 0, 0.02, -0.36);
+  cyl(turret, 0.085, 1.2, metal, 0, 0.02, -1.05, Math.PI / 2);
+  put(turret, P(0.16, 0.16, 0.26, dark2), 0, 0.02, -1.58);
+  put(turret, P(0.22, 0.2, 0.3, 0x4b523c), 0.22, -0.06, -0.2);
+  muzzle.position.set(0, 0.02, -1.76);
+  // 两侧发动机舱 + 进气口 + 排气
+  for (const sx of [-1, 1]) {
+    put(grp, P(0.54, 0.5, 1.6, bodyL, 'roof'), sx * 0.94, 1.54, 0.24);
+    put(grp, P(0.42, 0.32, 0.3, dark2), sx * 0.94, 1.58, -0.62);
+    put(grp, P(0.3, 0.22, 0.42, metal), sx * 0.94, 1.66, 1.05, -0.25, 0, 0);
+    put(grp, P(0.2, 0.16, 0.12, dark2), sx * 0.94, 1.64, 1.28, -0.25, 0, 0);
+    // 短翼 + 挂架 + 地狱火四联发射架 + 19 联火箭巢
+    put(grp, P(1.38, 0.1, 0.98, body, 'roof'), sx * 1.36, 1.3, 0.02);
+    put(grp, P(0.12, 0.26, 0.74, dark2), sx * 1.42, 1.13, 0.02);
+    // 内侧：地狱火四联
+    put(grp, P(0.34, 0.36, 1.1, dark2), sx * 1.32, 0.86, -0.02);
+    for (let r = 0; r < 2; r++) for (let k = 0; k < 2; k++) {
+      put(grp, P(0.13, 0.13, 0.86, metal), sx * 1.32 + (k - 0.5) * 0.15, 0.86 + (r - 0.5) * 0.16, -0.12);
+      lamp(grp, sx * 1.32 + (k - 0.5) * 0.15, 0.86 + (r - 0.5) * 0.16, -0.56, 0x9ad4ff, 0.09, 0.09, 0.03);
+    }
+    // 外侧：火箭巢
+    cyl(grp, 0.25, 1.45, bodyD, sx * 1.94, 0.92, 0.2, Math.PI / 2);
+    cyl(grp, 0.21, 0.08, dark2, sx * 1.94, 0.92, -0.54, Math.PI / 2);
+    cyl(grp, 0.26, 0.14, ac, sx * 1.94, 0.92, 0.78, Math.PI / 2);
+    put(grp, P(0.12, 0.2, 0.55, dark2), sx * 1.9, 1.14, 0.12);
+    // 短翼队徽色条
+    put(grp, P(0.5, 0.06, 0.94, ac, 'stripe'), sx * 1.28, 1.36, 0.02);
+    // 主起落架静态轮
+    put(grp, P(0.08, 0.56, 0.08, metal), sx * 0.82, 0.62, -0.72, 0, 0, sx * 0.18);
+    _vWheel(grp, put, vCyl, null, sx * 0.88, 0.28, -0.74, 0.28, 0.17, 0x181c1f, 0x5d6468);
+  }
+  // 尾梁 / 垂尾 / 平尾 / 尾桨
+  put(grp, P(0.74, 0.68, 2.2, body, 'roof'), 0, 1.38, 2.3);
+  put(grp, P(0.52, 0.52, 1.25, bodyL), 0, 1.5, 3.72);
+  put(grp, P(0.18, 1.45, 1.0, bodyD, 'roof'), 0, 2.2, 4.3, -0.2, 0, 0);
+  put(grp, P(0.22, 0.35, 0.65, ac, 'stripe'), 0, 2.55, 4.42, -0.2, 0, 0);
+  put(grp, P(1.65, 0.08, 0.54, bodyD), 0, 1.6, 3.95);
+  put(grp, P(0.75, 0.45, 0.5, bodyD), 0, 1.5, 4.35);
+  // 尾轮
+  put(grp, P(0.07, 0.34, 0.07, metal), 0, 0.36, 3.82);
+  _vWheel(grp, put, vCyl, null, 0, 0.2, 3.84, 0.2, 0.12, 0x181c1f, 0x5d6468);
+  // 尾桨（rotor2，绕 X 轴）
+  c.setRotor2(new THREE.Group());
+  const tr = c.getRotor2(); tr.position.set(0.34, 2.02, 4.48); grp.add(tr);
+  cyl(tr, 0.1, 0.18, dark2, 0, 0, 0, 0, 0, Math.PI / 2);
+  put(tr, P(0.06, 1.22, 0.14, dark2), 0, 0, 0);
+  put(tr, P(0.06, 0.14, 1.22, dark2), 0, 0, 0);
+  // 主旋翼（rotor，绕 Y 轴）：4 片独立桨叶 + 桅杆 + 长弓雷达罩
+  c.setRotor(new THREE.Group());
+  const rot = c.getRotor(); rot.position.set(0, 2.34, -0.06); grp.add(rot);
+  cyl(rot, 0.2, 0.28, dark2, 0, 0.08, 0);
+  cyl(rot, 0.3, 0.12, metal, 0, 0.24, 0);
+  for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 2;
+    const bl = P(0.25, 0.055, 2.95, dark2, 'roof');
+    bl.rotation.y = a; bl.position.set(-Math.sin(a) * 1.52, 0.24, -Math.cos(a) * 1.52); rot.add(bl);
+    const tip = P(0.26, 0.06, 0.22, ac, 'stripe');
+    tip.rotation.y = a; tip.position.set(-Math.sin(a) * 2.95, 0.24, -Math.cos(a) * 2.95); rot.add(tip);
+    put(rot, P(0.16, 0.08, 0.34, metal), -Math.sin(a) * 0.42, 0.26, -Math.cos(a) * 0.42, 0, a, 0);
+  }
+  // 长弓毫米波雷达罩（桅顶，位于桨叶上方）
+  cyl(grp, 0.2, 0.18, bodyD, 0, 2.58, -0.06);
+  cyl(grp, 0.32, 0.16, 0x4a5244, 0, 2.76, -0.06);
+  cyl(grp, 0.12, 0.2, metal, 0, 2.9, -0.06);
+  // 机头灯 / 航行灯 / 天线
+  lamp(grp, 0, 0.95, -2.66, 0xc8e8ff, 0.16, 0.1, 0.06);
+  lamp(grp, -2.0, 1.03, 0.2, 0xff4455, 0.12, 0.1, 0.1);
+  lamp(grp, 2.0, 1.03, 0.2, 0x44ff88, 0.12, 0.1, 0.1);
+  lamp(grp, 0, 2.42, 4.78, 0xfff0c0, 0.1, 0.1, 0.06);
+  antenna(0.3, 1.9, 2.4, 1.0); antenna(-0.3, 1.9, 2.4, 1.0);
+}
+
+function _vBuildHornet(c) {
+  const { grp, turret, muzzle, team, ac, P, vCyl, vSphere, put, lamp, cyl, antenna, wheels, glass, dark } = c;
+  const body = 0x7b8993, bodyL = 0x93a0a8, bodyD = 0x515e68, dark2 = 0x252b2f, metal = 0x4a5258, glassC = 0x162b39, white = 0xdde2e4;
+  // 机头雷达罩 + 前机身 + 中机身 + 后机身
+  put(grp, P(0.18, 0.18, 0.42, bodyD), 0, 1.24, -3.58);
+  put(grp, P(0.42, 0.32, 0.8, bodyD, 'roof'), 0, 1.24, -3.05);
+  put(grp, P(0.66, 0.52, 1.05, body, 'roof'), 0, 1.26, -2.35);
+  put(grp, P(1.06, 0.78, 2.5, body, 'roof'), 0, 1.24, -0.62);
+  put(grp, P(1.26, 0.68, 1.55, body, 'roof'), 0, 1.24, 1.35);
+  put(grp, P(0.86, 0.46, 0.62, bodyD), 0, 1.22, 2.2);
+  // 单座泡形座舱 + 座舱框 + 弹射座椅头靠
+  put(grp, P(0.62, 0.42, 1.0, glassC), 0, 1.72, -1.72, -0.16, 0, 0);
+  put(grp, P(0.72, 0.36, 0.9, glassC), 0, 1.73, -0.92, -0.06, 0, 0);
+  for (const z of [-2.12, -1.52, -1.0, -0.5]) put(grp, P(0.7, 0.09, 0.1, bodyD), 0, 1.73, z, -0.12, 0, 0);
+  put(grp, P(0.3, 0.16, 0.34, dark2), 0, 1.66, -1.12);
+  // 边条翼 LEX + 主翼（后掠）+ 外翼 + 翼尖
+  for (const sx of [-1, 1]) {
+    put(grp, P(0.46, 0.08, 1.62, bodyL, 'roof'), sx * 0.62, 1.22, -1.18, 0, sx * -0.22, 0);
+    put(grp, P(1.72, 0.12, 1.68, bodyL, 'roof'), sx * 1.56, 1.2, 0.34, 0, sx * -0.27, 0);
+    put(grp, P(1.32, 0.1, 1.12, bodyL, 'roof'), sx * 2.5, 1.19, 0.86, 0, sx * -0.42, 0);
+    put(grp, P(0.18, 0.2, 1.0, bodyD), sx * 3.03, 1.19, 1.14, 0, sx * -0.42, 0);
+    put(grp, P(0.34, 0.13, 0.9, ac, 'stripe'), sx * 2.74, 1.245, 0.83, 0, sx * -0.42, 0);
+    // 翼刀 / 襟翼
+    put(grp, P(0.045, 0.15, 1.25, dark2), sx * 1.3, 1.32, 0.22, 0, sx * -0.27, 0);
+    put(grp, P(0.9, 0.07, 0.28, bodyD), sx * 1.2, 1.16, 1.14, 0, sx * -0.27, 0);
+    // 双垂尾（外倾）+ 队徽色条 + 平尾
+    put(grp, P(0.16, 0.95, 1.12, body, 'roof'), sx * 0.62, 1.94, 1.6, -0.3, 0, sx * 0.22);
+    put(grp, P(0.18, 0.2, 0.8, ac, 'stripe'), sx * 0.66, 2.22, 1.7, -0.3, 0, sx * 0.22);
+    put(grp, P(0.12, 0.2, 0.5, dark2), sx * 0.60, 1.6, 1.45, -0.3, 0, sx * 0.22);
+    put(grp, P(1.2, 0.08, 0.56, bodyL), sx * 0.58, 1.18, 2.62, 0, sx * -0.24, 0);
+    // 双进气道
+    put(grp, P(0.5, 0.42, 0.96, dark2), sx * 0.62, 1.06, -0.98);
+    put(grp, P(0.56, 0.13, 0.18, bodyL), sx * 0.62, 1.25, -1.44);
+    put(grp, P(0.54, 0.1, 0.95, bodyD), sx * 0.62, 0.86, -0.98);
+    // 双发动机喷口 + 加力尾焰
+    cyl(grp, 0.3, 0.95, 0x373e44, sx * 0.4, 1.22, 2.58, Math.PI / 2);
+    cyl(grp, 0.34, 0.26, metal, sx * 0.4, 1.22, 3.08, Math.PI / 2);
+    cyl(grp, 0.24, 0.12, dark2, sx * 0.4, 1.22, 3.22, Math.PI / 2);
+    const fl = new THREE.Mesh(G.CH_SPH, new THREE.MeshBasicMaterial({ color: 0x6fc8ff, transparent: true, opacity: 0.85 }));
+    fl.scale.set(0.26, 0.26, 0.72); put(grp, fl, sx * 0.4, 1.22, 3.44);
+    // 挂架 / AIM-9 / 火箭巢
+    put(grp, P(0.1, 0.24, 0.62, dark2), sx * 1.6, 1.1, 0.2);
+    cyl(grp, 0.08, 1.5, white, sx * 2.72, 1.02, 0.55, Math.PI / 2);   // 翼尖/外侧 AIM-9
+    put(grp, P(0.24, 0.24, 0.16, dark2), sx * 2.72, 1.02, -0.26);
+    for (const fy of [-1, 1]) put(grp, P(0.03, 0.22, 0.26, white), sx * 2.72, 1.02 + fy * 0.12, 0.2);
+    put(grp, P(0.12, 0.22, 0.56, dark2), sx * 1.98, 1.06, 0.25);
+    cyl(grp, 0.22, 1.25, dark2, sx * 2.02, 0.92, 0.35, Math.PI / 2);   // 火箭巢
+    cyl(grp, 0.18, 0.06, ac, sx * 2.02, 0.92, -0.25, Math.PI / 2);
+    // 主起落架
+    put(grp, P(0.08, 0.62, 0.08, metal), sx * 0.66, 0.66, 0.15, 0, 0, sx * 0.12);
+    _vWheel(grp, put, vCyl, null, sx * 0.7, 0.32, 0.15, 0.28, 0.17, 0x181c1f, 0x5d6468);
+    put(grp, P(0.4, 0.08, 0.5, bodyL), sx * 0.52, 0.7, 0.5);
+    // 航行灯
+    lamp(grp, sx * 3.05, 1.3, 1.14, sx < 0 ? 0xff4455 : 0x44ff88, 0.1, 0.08, 0.1);
+    // 尾钩
+    put(grp, P(0.06, 0.08, 0.72, dark2), sx * 0.3, 0.88, 2.25, 0.35, 0, 0);
+  }
+  // 机腹中线副油箱 + 机腹 20mm M61 转管炮
+  cyl(grp, 0.29, 2.15, 0x8e99a1, 0, 0.94, 0.18, Math.PI / 2);
+  cyl(grp, 0.2, 0.3, 0x8e99a1, 0, 0.94, -0.95, Math.PI / 2);
+  cyl(grp, 0.2, 0.3, 0x8e99a1, 0, 0.94, 1.3, Math.PI / 2);
+  put(grp, P(0.08, 0.24, 0.65, dark2), 0, 1.04, 0.1);
+  // 前起落架
+  put(grp, P(0.08, 0.55, 0.08, metal), 0, 0.68, -1.95, 0.12, 0, 0);
+  _vWheel(grp, put, vCyl, null, 0, 0.31, -1.98, 0.24, 0.15, 0x181c1f, 0x5d6468);
+  put(grp, P(0.42, 0.07, 0.5, bodyL), 0, 0.92, -1.92);
+  // 机头空速管 / 受油探杆
+  cyl(grp, 0.03, 0.55, metal, 0, 1.24, -3.86, Math.PI / 2);
+  put(grp, P(0.05, 0.05, 0.62, metal), 0.32, 1.32, -2.95, 0, 0.18, 0);
+  // 机腹 20mm M61 Vulcan（turret 随瞄准转动）
+  turret.position.set(0, 0.94, -1.38);
+  put(turret, P(0.42, 0.28, 0.9, dark2), 0, 0, -0.2);
+  cyl(turret, 0.14, 0.4, metal, 0, -0.02, -0.78, Math.PI / 2);
+  for (let k = 0; k < 3; k++) {
+    const a = k * Math.PI * 2 / 3;
+    put(turret, P(0.07, 0.07, 1.2, 0x1b2023), Math.cos(a) * 0.095, -0.02 + Math.sin(a) * 0.095, -1.22);
+  }
+  put(turret, P(0.3, 0.12, 0.2, ac, 'stripe'), 0, 0.15, 0.02);
+  muzzle.position.set(0, -0.02, -1.88);
+  turret.rotation.x = 0;
+  antenna(0, 1.78, -0.5, 0.9); antenna(0.42, 1.5, 0.9, 0.7);
+}
+
+
 Object.assign(Game, {
   /* ---------------- 载具外观：像素方块模型（车头 / 炮口朝 -Z） ---------------- */
   buildVehicleMesh(def, team) {
@@ -185,7 +874,20 @@ Object.assign(Game, {
     const cyl = (par, r, h, c, x, y, z, rx, ry, rz, k) => { const m = vCyl(c, k || 'pillar'); m.scale.set(r, h, r); return put(par, m, x, y, z, rx, ry, rz); };
     const antenna = (x, y, z, h) => cyl(grp, 0.018, h, dark, x, y + h / 2, z, 0, 0, 0.10);
     let wheels = [], rotor = null, rotor2 = null;
-    if (def.id === 'jet') {
+    // 第 162 批：两派现实型号载具（坦克 M1A2/T-90、APC LAV-25/BTR-90、防空 LAV-AD/通古斯卡、吉普 M151/GAZ-69、武直阿帕奇、战机 F/A-18）
+    const _newVeh = ['tank', 'apc', 'spaa', 'jeep', 'heli', 'jet'];
+    if (_newVeh.indexOf(def.id) >= 0) {
+      let _rot = null, _rot2 = null;
+      const ctx = { grp, turret, muzzle, team, ac, P, vCyl, vSphere, put, lamp, cyl, antenna, wheels, glass, dark,
+        setRotor(g) { _rot = g; }, getRotor() { return _rot; }, setRotor2(g) { _rot2 = g; }, getRotor2() { return _rot2; } };
+      if (def.id === 'tank') { if (team === 1) _vBuildT90(ctx); else _vBuildM1A2(ctx); }
+      else if (def.id === 'apc') { if (team === 1) _vBuildBtr90(ctx); else _vBuildLav25(ctx); }
+      else if (def.id === 'spaa') { if (team === 1) _vBuildTunguska(ctx); else _vBuildLavAD(ctx); }
+      else if (def.id === 'jeep') { if (team === 1) _vBuildGaz69(ctx); else _vBuildM151(ctx); }
+      else if (def.id === 'heli') { _vBuildApache(ctx); }
+      else if (def.id === 'jet') { _vBuildHornet(ctx); }
+      rotor = _rot; rotor2 = _rot2;
+    } else if (def.id === 'jet') {
       // 第 98 批：F/A-18 舰载战机 —— 流线机身 + 后掠主翼 + 双垂尾 + 座舱 + 双发喷口 + 导弹挂架 + 起落架
       const bodyC = 0x6f7d88, bodyD = 0x4c5861, wingC = 0x8a97a1, stripe = ac;
       put(grp, P(1.15, 0.82, 5.4, bodyC), 0, 1.22, 0.1);
@@ -411,7 +1113,7 @@ Object.assign(Game, {
       turret.rotation.x = -0.16;
     }
     // 第 80 批：载具精细化细节（轮毂随轮转、炮塔件随炮塔转；静态件随后一起合批）
-    addVehicleDetails(grp, turret, def, wheels, P, put, lamp, vCyl, vSphere);
+    if (def.id === 'ifv' || def.id === 'mlrs') addVehicleDetails(grp, turret, def, wheels, P, put, lamp, vCyl, vSphere);
     // 第 19 批：载具网格合批 —— 车体/炮塔/旋翼分别按材质合并，保留炮塔、旋翼、车轮独立转动
     try {
       mergeStaticMeshes(grp, { skipGroups: [turret, rotor, rotor2].concat(wheels).filter(Boolean) });
@@ -427,6 +1129,8 @@ Object.assign(Game, {
       grp.userData.hi = grp.children.filter(c => c !== lodm);
     } catch (e) { /* 忽略 */ }
     grp.userData.visualStyle = 'ravenfield-chamfer'; grp.userData.chamferHi = true;
+    const _vm = G.vehicleFactionModel(def, team);
+    grp.userData.realModel = _vm.model; grp.userData.vehicleModel = _vm.model; grp.userData.faction = _vm.faction; grp.userData.modelTeam = _vm.team;
     return { group: grp, turret, muzzle, rotor, rotor2, wheels };
   },
 
@@ -566,7 +1270,7 @@ Object.assign(Game, {
         if (this.viewRoot) this.viewRoot.visible = !G.S.settings.thirdPerson;
         this.camSnap = true;
         actor.fireHeld = false; actor.adsHeld = false;
-        G.UI.toast('🚶 已离开「' + v.def.name + '」');
+        G.UI.toast('🚶 已离开「' + G.vehicleLabel(v) + '」');
       }
     } else if (actor.isPlayer) {
       // 第 20 批：载具被摧毁强制弹出时，把载具内较大的俯仰角收回水平附近，避免落地后仍朝天看
@@ -611,7 +1315,7 @@ Object.assign(Game, {
 
   destroyVehicle(v, attacker) {
     if (!v.alive) return;
-    const def = v.def, x = v.pos.x, y = v.pos.y, z = v.pos.z;
+    const def = v.def, x = v.pos.x, y = v.pos.y, z = v.pos.z, _vlabel = G.vehicleLabel(v);
     v.alive = false; v.hp = 0; v.respawnT = v._guardBoss ? 1e9 : (G.VEH_RESPAWN_T || 5);
     v.group.visible = false;
     if (v.ring) { v.ring.material.opacity = 0.16; }
@@ -637,10 +1341,10 @@ Object.assign(Game, {
     }
     if (attacker && attacker.isPlayer) {
       this.pmScore(120);
-      G.UI.medal('💥 击毁 ' + def.name + ' +120', 'gold');
+      G.UI.medal('💥 击毁 ' + _vlabel + ' +120', 'gold');
       G.S.stats.vehKills = (G.S.stats.vehKills || 0) + 1;
     }
-    if (this.mode === 'armor' && pd < 70) G.UI.toast('💥 ' + def.name + ' 被摧毁！5 秒后原地刷新');
+    if (this.mode === 'armor' && pd < 70) G.UI.toast('💥 ' + _vlabel + ' 被摧毁！5 秒后原地刷新');
   },
 
   pmScore(v) { if (this.player) { this.pMatch.score += v; } },
@@ -659,7 +1363,7 @@ Object.assign(Game, {
     const p = this.player;
     if (p && dist2(p.pos.x, p.pos.z, v.pos.x, v.pos.z) < 75 * 75) {
       sfx('vehSpawn', { veh: v.def.id });
-      if (p.pos.x !== undefined) G.UI.toast('🔄 ' + v.def.name + ' 已刷新（停机坪原地重生 · 5 秒）');
+      if (p.pos.x !== undefined) G.UI.toast('🔄 ' + G.vehicleLabel(v) + ' 已刷新（停机坪原地重生 · 5 秒）');
     }
   },
 
@@ -1121,7 +1825,7 @@ Object.assign(Game, {
     if (!w) return null;
     let target = v.lockTarget || null, kind = v.lockType || '', name = v.lockName || '';
     if (target) {
-      if (kind === 'veh') { if (!target.alive) target = null; else name = '敌方 ' + target.def.name; }
+      if (kind === 'veh') { if (!target.alive) target = null; else name = '敌方 ' + G.vehicleDisplayName(target.def, target.ownerTeam >= 0 ? target.ownerTeam : target.team); }
       else if (!target.alive || target.vehicle) target = null;
       else name = name || target.name || '敌方目标';
     }
@@ -1143,7 +1847,7 @@ Object.assign(Game, {
       let cx, cy, cz, name;
       if (kind === 'veh') {
         if (!ref.alive) return null;
-        const c = ref.hitC(); cx = c.x; cy = c.y; cz = c.z; name = '敌方 ' + ref.def.name;
+        const c = ref.hitC(); cx = c.x; cy = c.y; cz = c.z; name = '敌方 ' + G.vehicleDisplayName(ref.def, ref.ownerTeam >= 0 ? ref.ownerTeam : ref.team);
       } else {
         if (!ref.alive || ref.vehicle) return null;
         cx = ref.pos.x; cy = ref.pos.y + 1.15; cz = ref.pos.z; name = ref.name || '敌方目标';

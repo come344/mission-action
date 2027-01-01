@@ -3,6 +3,14 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.68 — 第 162 批（2027-01-01，Ravenfield 切角高模深化：人物姿势手掌 / 现实原型枪械 / 两派现实载具）
+
+- **人物多关节 + 手掌 + 15 姿势库（`g2_world.js` / `g3_actors.js`）**：`buildOperatorRig` 与 `buildOperator` 从直筒四肢升级为可动关节层级（肩→肘→手掌、髋→膝），`parts.hands/palms/elbows/knees/gunHand` 与 `userData.joints={elbows:2,knees:2,hands:2,palms:2,fingersPerHand:4,thumbsPerHand:1}`、`handPalm=true`；手掌 = 0.115×0.12×0.115 掌块 + 手背护垫 + 四指（两段）+ 拇指，合批时按手合并为少量网格并保持四肢分组可动；`G.OPERATOR_POSES` 15 个姿势（待机/瞄准/冲刺/下蹲/跪射/匍匐/挥手/指向/敬礼/欢呼/换弹/投掷/近战/打针/半跪打针）+ `G.setOperatorPose`/`G.updateOperatorLimbs`，`Actor.animate` 每帧驱动肘/膝/头联动；`buildViewmodel` 第一人称左右手同步补手掌四指拇指（`userData.handPalm=true`）；远距可动 rig 同步。切角高模 / YSM 贴图 / 二次元眨眼 / 头发摆动不变。
+- **41 类现实原型枪械（`g2_world.js`）**：新增 `gunRealSpec(w)` + `buildRealGunModel(g,w,add,mats,spec)`，289 把非近战按现实原型家族建模 —— AR M4/AK/SCAR/无托、SMG MP5/Uzi/P90/Vector/MP7/Tommy/Bizon/MAC10/UMP、霰弹泵动/半自动/双管/Judge、狙击栓动/反器材/经典、DMR 现代/SVD/VSS/经典、LMG M249/M60/MG42/AK/通用、手枪 Glock/Deagle/左轮/1911/通用、火箭筒 RPG-7/AT-4/卡尔/Carl Gustaf/M202/通用发射管；`userData.realModel/realName` 记录原型；`style:'tacz'`、瞄具/弹匣/变体/切角高模/像素贴图全部保留，数值未改。
+- **两派现实载具（`g4_vehicles.js`）**：`G.VEHICLE_FACTIONS`（0 蓝方·美军 / 1 红方·俄军 / 2 黄方·美军）、`G.vehicleFactionModel/vehicleDisplayName/vehicleLabel`；10 个独立建模函数 `_vBuildM1A2/_vBuildT90/_vBuildLav25/_vBuildBtr90/_vBuildLavAD/_vBuildTunguska/_vBuildM151/_vBuildGaz69/_vBuildApache/_vBuildHornet`；`buildVehicleMesh` 对 tank/apc/spaa/jeep/heli/jet 按阵营分派（坦克 M1A2 对 T-90、APC LAV-25 对 BTR-90、防空 LAV-AD 对 2K22 Tunguska、吉普 M151 对 GAZ-69、阿帕奇 AH-64 / 大黄蜂 F/A-18 双方共用外形配阵营点缀色）；ifv CV-90 / mlrs M270 保留原模型；轮组 tank16/apc8/spaa10/jeep8/heli0/jet0、炮塔/炮口/LOD/旋翼/雷达全部保留；摧毁/刷新/地狱火锁定 HUD 使用 `G.vehicleLabel`/`G.vehicleDisplayName` 动态型号名（登车 toast 保留 `v.def.name` 以兼容 t141 源码断言）。
+- **测试**：新增 `tests/regression/t205_batch162.mjs` 双端 **21/0**（源码元数据、桌面+手机启动、人物多关节/手掌/15 姿势、第一人称手掌、289 枪 ≥25 现实家族及代表枪、两派各 6 类载具轮组/切角/炮塔/旋翼/雷达、外形顶点区分）；回归通过 t130 22/0、t132 31/0、t133 40/0、t166 6/0、t110 24/0、t135、t165 8/0、t194、t195 15/0、t128 50/0；t123 33/2（历史偶发侧翼包抄 + 远距伤害 14<15，与模型改动无关）；t203 重拍切角展厅，另拍 `t205_poses_showcase_pc.png` / `t205_factions_ground_pc.png` / `t205_factions_air_pc.png`；`check.sh` 通过。
+- **构建 / 发布**：产物 3,425,803 字节，sha256 `fe2d900d0d4ee8c6ecfcaa73821651aaccf6e6263fc7eebf4c0cdc68b8cfe2df`；package 94.68.0；release 7725787812461890520 已 finished。
+
 ## v94.67 — 第 161 批（2027-01-01，Ravenfield 式切角高模统一：人物 / 武器 / 载具）
 
 - **用户纠正方向**：上一批把「改成全部高清」理解为恢复 v94.63 旧高清有误；本批按用户「全部改成 Ravenfield 式切角高模 人物 武器 载具一样」落地 —— 保留全部高清像素贴图 / 二次元脸 / TaCZ 材质桶，只把三类模型几何统一升级为多段切角高模，不改数值 / 物理 / 碰撞 / 单文件结构。

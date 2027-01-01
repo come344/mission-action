@@ -2173,6 +2173,14 @@ class Actor {
         }
       }
     }
+    // 第 162 批：多关节人物联动 —— 肘 / 膝随行走、冲刺、滑铲、翻越、换弹、近战、投掷、打针自动弯曲
+    if (G.updateOperatorLimbs) G.updateOperatorLimbs(p, dt, {
+      speed: sp, sprintVis: spv, slide: sl,
+      vault: this.vaultT > 0 ? Math.sin(clamp(1 - this.vaultT / (this.vaultDur || 0.55), 0, 1) * Math.PI) : 0,
+      med: this.medT > 0 ? 1 : 0, reload: this.reloading ? 1 : 0,
+      melee: this.meleeAnimT > 0 ? 1 : 0, throw: this.throwAnimT > 0 ? 1 : 0,
+      pitch: this.pitch, animT: this.animT, oneHand: this._sprintStyle === 0
+    });
     // 第 19 批：距离 LOD（第 24 批：可动手脚低模；回滞 1.12× / 0.84× 防阈值附近闪切）
     if (this.lod && gm && gm.lodDist2 && gm.camera) {
       if (this.isPlayer) { if (this._lodFar) this.setLod(false); }

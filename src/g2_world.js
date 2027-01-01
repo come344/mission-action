@@ -4192,23 +4192,32 @@ function buildOperatorRig(of, gender, gear) {
     box(root, 0.3, 0.3, 0.29, mHelm, 0, 1.7, 0);
     box(root, 0.09, 0.08, 0.04, mDark, 0, 1.71, -0.155);
   }
-  // 双腿（髋部枢轴 y=0.9，与精细模型同位置 → 走路时整条腿前后摆动）
-  const legs = [];
+  // 双腿（髋部枢轴 y=0.9 → 大腿 + 膝关节 + 小腿，支持屈膝 / 下蹲 / 奔跑）
+  const legs = [], knees = [];
   for (let i = 0; i < 2; i++) {
     const sx = i ? 1 : -1; const lg = new THREE.Group(); lg.position.set(sx * 0.125 * s, 0.9, 0);
-    box(lg, 0.2 * s, 0.76, 0.23, mUni, 0, -0.38, 0);
-    if (of.anime) addAnimeShoe(lg, s, of, (gear && gear.seed) || 0, box, (c) => rigMat(mixColor(c, of.accent, 0.10)), true);   // 第 104 批：二次元低模同步鞋子
-    else box(lg, 0.21 * s, 0.16, 0.31, mBoot, 0, -0.86, -0.04);
-    root.add(lg); legs.push(lg);
+    box(lg, 0.2 * s, 0.42, 0.23, mUni, 0, -0.21, 0);          // 大腿
+    box(lg, 0.21 * s, 0.08, 0.24, mBoot, 0, -0.42, -0.015);   // 护膝
+    const kn = new THREE.Group(); kn.position.set(0, -0.42, 0); lg.add(kn);
+    box(kn, 0.18 * s, 0.4, 0.21, mUni, 0, -0.24, 0);          // 小腿
+    if (of.anime) { const shw = new THREE.Group(); shw.position.y = 0.42; kn.add(shw); addAnimeShoe(shw, s, of, (gear && gear.seed) || 0, box, (c) => rigMat(mixColor(c, of.accent, 0.10)), true); }
+    else box(kn, 0.2 * s, 0.16, 0.31, mBoot, 0, -0.44, -0.045);
+    root.add(lg); legs.push(lg); knees.push(kn);
   }
-  // 双臂（肩部枢轴 y=1.46）
-  const arms = [];
+  // 双臂（肩部枢轴 y=1.46 → 上臂 + 肘关节 + 前臂 + 手掌/四指/拇指）
+  const arms = [], elbows = [], hands = [];
   for (let i = 0; i < 2; i++) {
     const sx = i ? 1 : -1; const sh = new THREE.Group(); sh.position.set(sx * 0.31 * s, 1.46, 0);
-    // 第 24 批：远距低模减面 —— 每条手臂 2 个盒（上臂 + 前臂/手），降低 draw call
-    box(sh, 0.19 * s, 0.24, 0.24, mUni, 0, -0.02, 0);
-    box(sh, 0.165 * s, 0.44, 0.19, mUni, i ? 0.05 : 0.14, -0.3, i ? -0.12 : -0.2);
-    root.add(sh); arms.push(sh);
+    box(sh, 0.19 * s, 0.24, 0.24, mUni, 0, -0.02, 0);          // 上臂
+    const el = new THREE.Group(); el.position.set((i ? 0.02 : 0.12) * s, -0.24, i ? -0.05 : -0.10); sh.add(el);
+    box(el, 0.17 * s, 0.28, 0.19, mUni, (i ? -0.03 : 0.11) * s, -0.12, i ? -0.11 : -0.16);
+    const hx = (i ? -0.13 : 0.30) * s, hy = i ? -0.22 : -0.16, hz = i ? -0.28 : -0.38;
+    const hand = new THREE.Group(); hand.position.set(hx, hy, hz); el.add(hand);
+    box(hand, 0.12 * s, 0.13, 0.12, mUni, 0, 0, 0);           // 手掌
+    for (let f = 0; f < 4; f++) box(hand, 0.024 * s, 0.03, 0.075, mDark, (f - 1.5) * 0.028 * s, 0, -0.075);  // 四指
+    box(hand, 0.035 * s, 0.055, 0.05, mDark, (i ? 0.065 : -0.065) * s, -0.005, -0.01);
+    hand.userData.hand = { palm: true, fingers: 4, thumb: 1, side: i ? 'R' : 'L', rig: true };
+    root.add(sh); arms.push(sh); elbows.push(el); hands.push(hand);
   }
   // 简化枪械（与精细枪同锚点，随换弹/奔跑/滑铲同样摆动）
   const gun = new THREE.Group(); gun.position.set(0.17, 1.2, -0.24);
@@ -4219,7 +4228,7 @@ function buildOperatorRig(of, gender, gear) {
   root.add(gun);
   root.userData.shoes = of.anime ? animeShoePick(of, (gear && gear.seed) || 0) : null;
   root.userData.style = 'ysm'; root.userData.visualStyle = 'ravenfield-chamfer'; root.userData.chamferHi = true;
-  return { root, parts: { legs, arms, gun, head: null, gunHand: null }, gun };
+  return { root, parts: { legs, arms, elbows, knees, hands, gun, head: null, gunHand: hands[1] }, gun };
 }
 
 function buildOperator(opt) {
@@ -4242,7 +4251,7 @@ function buildOperator(opt) {
   const faceM = opMat('face', of.skin, of.eye != null ? of.eye : 0x3fb8ff, 19);
   const closedFaceM = anime ? opMat('face_closed', of.skin, of.eye != null ? of.eye : 0x3fb8ff, 19) : null;   // 第 148 批：露脸角色闭眼材质（共享缓存）
   const visorM = opMat('visor', 0x101820, 0x63e2ff, 20, 0x0a3546);
-  const parts = { legs: [], arms: [], head: null, gunHand: null };
+  const parts = { legs: [], arms: [], elbows: [], knees: [], hands: [], palms: [], head: null, gunHand: null };
   const _shoePick = anime ? animeShoePick(of, opt.seed != null ? opt.seed : 0) : null;
   const box = (parent, w, h, d, mat, x, y, z, rx, ry, rz) => {
     const m = new THREE.Mesh(CH_BOX, mat); m.scale.set(w, h, d); m.position.set(x || 0, y || 0, z || 0); if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz; parent.add(m); return m;
@@ -4255,17 +4264,18 @@ function buildOperator(opt) {
   box(group, 0.1, 0.15, 0.1, vestM, 0.255 * s, 0.94, -0.04);
   box(group, 0.07, 0.06, 0.11, accM, -0.25 * s, 0.98, -0.03);
 
-  // 双腿：大腿 / 护膝 / 小腿 / 像素战靴
+  // 第 162 批：双腿改为髋关节 + 膝关节两段可动结构（大腿 / 护膝 / 小腿 / 战靴），支持奔跑屈膝、下蹲、跪姿、匍匐等动作
   for (let i = 0; i < 2; i++) {
     const sx = i ? 1 : -1;
     const hip = new THREE.Group();
     hip.position.set(sx * 0.125 * s, 0.9, 0);
-    box(hip, 0.2 * s, 0.42, 0.23, uniM, 0, -0.21, 0);
-    box(hip, 0.215 * s, 0.085, 0.25, helmM, 0, -0.42, -0.01);
-    box(hip, 0.18 * s, 0.4, 0.21, uniM, 0, -0.66, 0);
-    if (anime) addAnimeShoe(hip, s, of, opt.seed != null ? opt.seed : 0, box, (c, k) => opMat('shoe' + k, c, of.accent, k), false);   // 第 104 批：仅二次元角色换随机鞋
-    else box(hip, 0.2 * s, 0.16, 0.32, bootM, 0, -0.86, -0.045);
-    group.add(hip); parts.legs.push(hip);
+    box(hip, 0.2 * s, 0.42, 0.23, uniM, 0, -0.21, 0);                    // 大腿
+    box(hip, 0.215 * s, 0.085, 0.25, helmM, 0, -0.42, -0.01);           // 护膝
+    const knee = new THREE.Group(); knee.position.set(0, -0.42, 0); hip.add(knee);
+    box(knee, 0.18 * s, 0.4, 0.21, uniM, 0, -0.24, 0);                  // 小腿（相对膝关节 y=-0.24 → 世界 y≈0.24）
+    if (anime) { const shw = new THREE.Group(); shw.position.y = 0.42; knee.add(shw); addAnimeShoe(shw, s, of, opt.seed != null ? opt.seed : 0, box, (c, k) => opMat('shoe' + k, c, of.accent, k), false); }
+    else box(knee, 0.2 * s, 0.16, 0.32, bootM, 0, -0.44, -0.045);       // 战靴（相对膝关节 -0.44 → 世界 -0.86）
+    group.add(hip); parts.legs.push(hip); parts.knees.push(knee);
   }
 
   // 躯干 + 战术背心 + 三联弹匣袋 + 肩章肩甲（第 87 批：模型正面为 -Z，前胸挂袋移到 -Z；背心下摆/领口下压不挡脸）
@@ -4571,25 +4581,34 @@ function buildOperator(opt) {
     m.quaternion.setFromUnitVectors(_fwd, _dv.set(dx / len, dy / len, dz / len));
     grp.add(m); return m;
   };
+  // 第 162 批：手臂改为肩关节 + 肘关节两段可动；手部由方块手套升级为「手掌 + 四指 + 拇指」手掌模型
   for (let i = 0; i < 2; i++) {
     const sh = new THREE.Group();
     sh.position.set((i ? 0.31 : -0.31) * s, 1.46, 0);
-    box(sh, 0.19 * s, 0.2, 0.24, uniM, 0, 0, 0);
-    if (i === 1) {
-      seg(sh, 0, 0, 0, 0.02, -0.24, -0.04, 0.17, 0.18, uniM);
-      box(sh, 0.175, 0.075, 0.185, accM, 0.02, -0.17, -0.03);   // 臂环
-      seg(sh, 0.02, -0.24, -0.04, -0.13, -0.36, -0.26, 0.155, 0.165, gloveM);
-      const glove = new THREE.Mesh(CH_BOX, gloveM);
-      glove.scale.set(0.15, 0.14, 0.18); glove.position.set(-0.13, -0.36, -0.26); sh.add(glove);
-      parts.gunHand = glove;
-    } else {
-      seg(sh, 0, 0, 0, 0.14, -0.24, -0.12, 0.17, 0.18, uniM);
-      box(sh, 0.175, 0.075, 0.185, accM, 0.08, -0.14, -0.07);
-      seg(sh, 0.14, -0.24, -0.12, 0.36, -0.28, -0.46, 0.155, 0.165, gloveM);
-      const glove = new THREE.Mesh(CH_BOX, gloveM);
-      glove.scale.set(0.15, 0.13, 0.2); glove.position.set(0.36, -0.28, -0.46); sh.add(glove);
+    box(sh, 0.19 * s, 0.2, 0.24, uniM, 0, 0, 0);                 // 肩甲 / 上臂根
+    const ex = (i ? 0.02 : 0.14), ey = -0.24, ez = (i ? -0.04 : -0.12);
+    const hx = (i ? -0.13 : 0.36), hy = (i ? -0.36 : -0.28), hz = (i ? -0.26 : -0.46);
+    seg(sh, 0, 0, 0, ex, ey, ez, 0.17, 0.18, uniM);              // 上臂
+    box(sh, 0.175, 0.075, 0.185, accM, ex * 0.75, ey * 0.72, ez * 0.72);   // 臂环
+    const elbow = new THREE.Group(); elbow.position.set(ex, ey, ez); sh.add(elbow);
+    const rx = hx - ex, ry = hy - ey, rz = hz - ez;
+    seg(elbow, 0, 0, 0, rx, ry, rz, 0.155, 0.165, gloveM);       // 前臂 / 战术袖套
+    const hand = new THREE.Group(); hand.position.set(rx, ry, rz); elbow.add(hand);
+    const hlen = Math.hypot(rx, ry, rz) || 1;
+    hand.quaternion.setFromUnitVectors(_fwd, _dv.set(rx / hlen, ry / hlen, rz / hlen));
+    // 手掌（掌心 + 手背护垫）+ 4 根手指 + 拇指（Ravenfield 切角高模方块件）
+    box(hand, 0.115, 0.12, 0.115, gloveM, 0, 0, 0);
+    box(hand, 0.095, 0.035, 0.075, accM, 0, 0.068, 0.005);       // 手背护垫
+    for (let f = 0; f < 4; f++) {
+      const fx = (f - 1.5) * 0.028;
+      box(hand, 0.022, 0.028, 0.075, gloveM, fx, 0.006, 0.09);
+      box(hand, 0.02, 0.026, 0.04, gloveM, fx, -0.004, 0.14);    // 指节微屈
     }
-    group.add(sh); parts.arms.push(sh);
+    box(hand, 0.035, 0.042, 0.062, gloveM, i ? -0.07 : 0.07, -0.012, 0.03);   // 拇指
+    hand.userData.hand = { palm: true, fingers: 4, thumb: 1, side: i ? 'R' : 'L', joints: 2 };
+    parts.hands.push(hand); parts.palms.push(hand);
+    if (i === 1) parts.gunHand = hand;
+    group.add(sh); parts.arms.push(sh); parts.elbows.push(elbow);
   }
   // 枪（贴在右胸前，枪托抵肩）
   const gun = buildGun(opt.weapon || 'm4a1', opt.skin, opt.optic, opt.atts);
@@ -4605,10 +4624,14 @@ function buildOperator(opt) {
   // 第 19 批：干员合批 —— 躯干 / 腿 / 头 / 手臂各自按材质合并（四肢、头部、枪械保持独立分组做动作），
   // 单个干员 draw call 从 ~80-100 降到 ~25-35
   try {
-    mergeStaticMeshes(group, { skipGroups: [parts.legs[0], parts.legs[1], parts.head, parts.arms[0], parts.arms[1], gun].filter(Boolean) });
-    for (const lg of parts.legs) mergeStaticMeshes(lg);
+    const skip = [].concat(parts.legs, parts.knees, parts.head, parts.arms, parts.elbows, parts.hands, [gun]).filter(Boolean);
+    mergeStaticMeshes(group, { skipGroups: skip });
+    for (let i = 0; i < parts.legs.length; i++) mergeStaticMeshes(parts.legs[i], { skipGroups: [parts.knees[i]].filter(Boolean) });
+    for (const kn of parts.knees) mergeStaticMeshes(kn);
+    for (let i = 0; i < parts.arms.length; i++) mergeStaticMeshes(parts.arms[i], { skipGroups: [parts.elbows[i]].filter(Boolean) });
+    for (let i = 0; i < parts.elbows.length; i++) mergeStaticMeshes(parts.elbows[i], { skipGroups: [parts.hands[i]].filter(Boolean) });
+    for (const hd of parts.hands) mergeStaticMeshes(hd);
     // 头部保留独立造型件不合批（发型/头饰/二次元脸细节多，近景更精细；头部本就只在近处细节模型里）
-    for (const sh of parts.arms) mergeStaticMeshes(sh);
   } catch (e) { /* 合批失败时保留原网格，不影响功能 */ }
   // 大厅展示模型（menuOnly）：不做动作，也不需要远距 LOD / 低模骨架 —— 跳过昂贵的整身烘焙（buildOperatorLOD 会逐张贴图取平均色），
   // 并把整身静态件按材质合批为少量网格，既省构建时间又降低大厅 draw call（第 49 批性能优化）
@@ -4638,6 +4661,7 @@ function buildOperator(opt) {
   group.userData.gender = gender;
   group.userData.outfit = of.name; group.userData.anime = anime; group.userData.style = 'ysm'; group.userData.poly = true; group.userData.visualStyle = 'ravenfield-chamfer'; group.userData.chamferHi = true;
   group.userData.gear = { vest: vestStyle, pack: packStyle };   // 第 82 批：战斗背心 / 战术背包款式（0-2 / 0-3）
+  group.userData.joints = { elbows: 2, knees: 2, hands: 2, palms: 2, fingersPerHand: 4, thumbsPerHand: 1 }; group.userData.handPalm = true;
   group.userData.shoes = _shoePick ? { idx: _shoePick.idx, style: _shoePick.style, name: _shoePick.name, count: 2 } : null;   // 第 104 批：二次元专属鞋
   if (anime && faceMats && closedFaceM) {
     // 第 148 批：二次元露脸角色眨眼状态（头盒第 5 面 faceM ↔ face_closed 材质切换，共用缓存不增 draw call）
@@ -4647,6 +4671,85 @@ function buildOperator(opt) {
   return group;
 }
 G.buildOperator = buildOperator;
+/* ============================================================
+ * 第 162 批：Ravenfield 切角高模人物 —— 多关节姿势库 + 手掌模型系统
+ *   · 每名干员/远距骨架均具备：肩、肘、髋、膝 4 对可动关节 + 双手「手掌 + 四指 + 拇指」
+ *   · G.OPERATOR_POSES 内置 15 种动作姿势：待机 / 瞄准 / 冲刺 / 下蹲 / 跪射 / 匍匐 / 挥手 /
+ *     指向 / 敬礼 / 欢呼 / 换弹 / 投掷 / 近战 / 打针 / 半跪射击，可供大厅展示、动作测试与扩展动作调用
+ *   · G.setOperatorPose(group, poseName, opt) 应用姿势；G.updateOperatorLimbs 在局内行走 / 冲刺 /
+ *     滑铲 / 翻越 / 换弹 / 近战 / 打针时驱动肘膝自动弯曲，人物动作更自然
+ * ============================================================ */
+G.OPERATOR_POSES = {
+  idle:   { label: '待机',   arms: [[0.05, 0, 0], [0.05, 0, 0]], elbows: [[0.12, 0, 0], [0.12, 0, 0]], legs: [[0, 0, 0], [0, 0, 0]], knees: [[-0.04, 0, 0], [-0.04, 0, 0]], head: [0, 0, 0] },
+  aim:    { label: '瞄准',   arms: [[1.25, 0.10, 0], [1.16, -0.04, 0]], elbows: [[0.52, 0, 0], [0.58, 0, 0]], legs: [[0.12, 0, 0], [-0.08, 0, 0]], knees: [[-0.10, 0, 0], [-0.14, 0, 0]], head: [-0.05, 0, 0] },
+  sprint: { label: '冲刺',   arms: [[0.55, 0, 0], [1.15, 0, -0.12]], elbows: [[1.15, 0, 0], [1.22, 0, 0]], legs: [[0.58, 0, 0], [-0.50, 0, 0]], knees: [[-0.58, 0, 0], [-0.88, 0, 0]], head: [-0.06, 0, 0], rootRX: -0.12 },
+  crouch: { label: '下蹲',   arms: [[1.05, 0.08, 0], [1.08, -0.05, 0]], elbows: [[0.62, 0, 0], [0.58, 0, 0]], legs: [[0.95, 0, 0], [-0.18, 0, 0]], knees: [[-1.42, 0, 0], [-1.05, 0, 0]], head: [0.04, 0, 0], rootY: -0.26 },
+  kneel:  { label: '跪射',   arms: [[1.20, 0.10, 0], [1.15, -0.04, 0]], elbows: [[0.55, 0, 0], [0.60, 0, 0]], legs: [[1.12, 0, 0], [-0.36, 0, 0]], knees: [[-0.48, 0, 0], [-1.88, 0, 0]], head: [-0.03, 0, 0], rootY: -0.36 },
+  prone:  { label: '匍匐',   arms: [[1.46, 0.12, 0], [1.34, -0.06, 0]], elbows: [[0.42, 0, 0], [0.38, 0, 0]], legs: [[0.08, 0, 0], [-0.08, 0, 0]], knees: [[-0.16, 0, 0], [-0.12, 0, 0]], head: [0.36, 0, 0], rootRX: -1.34, rootY: 0.26 },
+  wave:   { label: '挥手',   arms: [[0.05, 0, 0], [0.15, -0.15, 2.35]], elbows: [[0.12, 0, 0], [0.30, 0, 0.35]], legs: [[0, 0, 0], [0, 0, 0]], knees: [[-0.04, 0, 0], [-0.04, 0, 0]], head: [0, 0.15, 0] },
+  point:  { label: '指向',   arms: [[0.05, 0, 0], [1.48, -0.08, 0.04]], elbows: [[0.12, 0, 0], [0.08, 0, 0]], legs: [[0, 0, 0], [0, 0, 0]], knees: [[-0.04, 0, 0], [-0.04, 0, 0]], head: [0, -0.12, 0] },
+  salute: { label: '敬礼',   arms: [[0.05, 0, 0], [1.12, 0.28, 1.05]], elbows: [[0.12, 0, 0], [1.72, 0, 0.35]], legs: [[0, 0, 0], [0, 0, 0]], knees: [[-0.04, 0, 0], [-0.04, 0, 0]], head: [0, 0, 0] },
+  cheer:  { label: '欢呼',   arms: [[0.25, 0, -2.35], [0.25, 0, 2.35]], elbows: [[0.35, 0, -0.20], [0.35, 0, 0.20]], legs: [[0.12, 0, 0], [-0.12, 0, 0]], knees: [[-0.10, 0, 0], [-0.10, 0, 0]], head: [-0.12, 0, 0] },
+  reload: { label: '换弹',   arms: [[1.14, 0.22, 0], [1.08, -0.10, 0]], elbows: [[0.98, 0, 0], [1.05, 0, 0]], legs: [[0.10, 0, 0], [-0.06, 0, 0]], knees: [[-0.10, 0, 0], [-0.12, 0, 0]], head: [0.24, 0, 0] },
+  throw:  { label: '投掷',   arms: [[0.98, 0.24, 0], [-0.82, 0.06, 0.12]], elbows: [[0.62, 0, 0], [0.72, 0, 0]], legs: [[0.28, 0, 0], [-0.22, 0, 0]], knees: [[-0.22, 0, 0], [-0.32, 0, 0]], head: [0, 0.12, 0] },
+  melee:  { label: '近战',   arms: [[0.68, 0.12, 0], [1.28, 0.10, 0.10]], elbows: [[0.82, 0, 0], [0.38, 0, 0]], legs: [[0.38, 0, 0], [-0.26, 0, 0]], knees: [[-0.32, 0, 0], [-0.46, 0, 0]], head: [0.05, -0.10, 0] },
+  medic:  { label: '打针',   arms: [[0.90, 0.95, 0], [0.56, 0.0, 0.38]], elbows: [[0.52, 0, 0], [1.05, 0, 0]], legs: [[0.06, 0, 0], [-0.06, 0, 0]], knees: [[-0.06, 0, 0], [-0.08, 0, 0]], head: [0.18, -0.18, 0] },
+  medic_kneel: { label: '半跪打针', arms: [[0.90, 0.95, 0], [0.56, 0.0, 0.38]], elbows: [[0.52, 0, 0], [1.05, 0, 0]], legs: [[0.98, 0, 0], [-0.30, 0, 0]], knees: [[-1.28, 0, 0], [-1.72, 0, 0]], head: [0.18, -0.18, 0], rootY: -0.30 }
+};
+G.OPERATOR_POSE_NAMES = Object.keys(G.OPERATOR_POSES);
+G.setOperatorPose = function (group, pose, opt) {
+  if (!group || !group.userData || !group.userData.parts) return false;
+  const parts = group.userData.parts;
+  const name = (typeof pose === 'string' && G.OPERATOR_POSES[pose]) ? pose : 'idle';
+  const def = G.OPERATOR_POSES[name];
+  const setRot = (o, r) => { if (o && o.rotation && r) o.rotation.set(r[0] || 0, r[1] || 0, r[2] || 0); };
+  for (let i = 0; i < 2; i++) {
+    setRot(parts.arms && parts.arms[i], def.arms[i]); setRot(parts.elbows && parts.elbows[i], def.elbows[i]);
+    setRot(parts.legs && parts.legs[i], def.legs[i]); setRot(parts.knees && parts.knees[i], def.knees[i]);
+  }
+  setRot(parts.head, def.head);
+  const base = group.userData._poseBase || (group.userData._poseBase = { y: group.position.y, rx: group.rotation.x, ry: group.rotation.y, rz: group.rotation.z, sx: group.scale.x, sy: group.scale.y, sz: group.scale.z });
+  if (!opt || opt.root !== false) {
+    group.position.y = base.y + (def.rootY || 0);
+    group.rotation.x = base.rx + (def.rootRX || 0);
+    group.rotation.y = base.ry; group.rotation.z = base.rz;
+    group.scale.set(base.sx, base.sy * (def.scaleY || 1), base.sz);
+  }
+  group.userData.pose = name; group.userData.poseLabel = def.label;
+  return true;
+};
+/* 局内肘 / 膝 / 头部联动：Actor.animate 每帧调用；只写肘、膝、头旋转，不覆盖原有手臂 / 腿部动作 */
+G.updateOperatorLimbs = function (parts, dt, st) {
+  if (!parts) return;
+  const kn = parts.knees || [], el = parts.elbows || [], hd = parts.head;
+  const d = Math.max(0, dt || 0), k = Math.min(1, d * 11), sp = st && st.speed || 0, spv = st && st.sprintVis || 0;
+  const slide = st && st.slide || 0, vault = st && st.vault || 0, med = st && st.med || 0, reload = st && st.reload || 0, melee = st && st.melee || 0, thr = st && st.throw || 0;
+  const animT = st && st.animT || 0;
+  // 膝关节：大腿后摆 / 奔跑 / 滑铲 / 翻越时屈膝（负角 = 小腿向后收）
+  for (let i = 0; i < 2; i++) {
+    const hipR = (parts.legs && parts.legs[i]) ? parts.legs[i].rotation.x : 0;
+    let tgt = -0.06;
+    if (slide > 0.05) tgt = i === 0 ? -0.10 : -0.38 * slide;
+    else if (vault > 0) tgt = -0.25 - Math.max(0, hipR) * 0.55;
+    else if (spv > 0.05) tgt = -0.26 - Math.max(0, -hipR) * 0.92 - Math.max(0, hipR) * 0.36;
+    else if (sp > 0.35) tgt = -0.08 - Math.max(0, -hipR) * 0.88 - Math.max(0, hipR) * 0.26;
+    if (med > 0) tgt *= 0.8;
+    if (kn[i]) kn[i].rotation.x += (tgt - kn[i].rotation.x) * k;
+  }
+  // 肘关节：持枪 / 冲刺摆臂 / 换弹 / 近战 / 投掷 / 打针自动弯曲
+  let eL = 0.12 + Math.max(0, (parts.arms && parts.arms[0]) ? parts.arms[0].rotation.x : 0) * 0.18;
+  let eR = 0.12 + Math.max(0, (parts.arms && parts.arms[1]) ? parts.arms[1].rotation.x : 0) * 0.18;
+  if (med > 0) { eL = 0.52; eR = 0.92; }
+  else if (melee > 0) { eR = 0.42; eL = 0.72; }
+  else if (thr > 0) { eR = 0.62; eL = 0.42; }
+  else if (reload > 0) { eL = 0.96; eR = 1.02; }
+  else if (spv > 0.05) { const sw = Math.sin(animT || 0); eR = 1.06 + sw * 0.16; eL = (st && st.oneHand ? 0.48 : 1.02 - sw * 0.16); }
+  else if (sp > 0.35) { const sw = Math.sin((animT || 0) * 2); eR = 0.36 + sw * 0.15; eL = 0.36 - sw * 0.15; }
+  if (el[0]) el[0].rotation.x += (eL - el[0].rotation.x) * k;
+  if (el[1]) el[1].rotation.x += (eR - el[1].rotation.x) * k;
+  // 头部随俯仰轻微点头（不覆盖眨眼 / 头发）
+  if (hd && st && st.pitch != null) hd.rotation.x += ((st.pitch * 0.26) - hd.rotation.x) * Math.min(1, d * 7);
+};
 /* 第 148 批：角色眨眼（仅露脸二次元角色带 userData.blink；头盔/护目镜/面罩角色无此状态）
  * 每 2.4–6.6 秒随机眨一次（18% 概率 0.26 秒后补眨一次），每次闭眼 0.13 秒；
  * 只切头盒正脸材质索引 4，不新建几何 / 不增加 draw call；大厅展示与局内玩家/人机共用。 */
@@ -4972,6 +5075,805 @@ function applyWeaponVariant(g, w, add, mats, ctx) {
   add(g, A, pw, ph, pd, wide * 0.5 + 0.006, 0.005, len * 0.03);
 }
 
+/* ============================================================
+ * 第 162 批：现实原型枪械模型系统
+ *   · 按真实武器家族建立独立轮廓：AR / AK / SCAR / 无托 / MP5 / Uzi / P90 / Vector / MP7 /
+ *     霰弹枪（泵动/半自动/双管/左轮）/ 栓动狙击 / 重型反器材 / 经典木托狙击 / 精确射手（现代/SVD/VSS/木托）/
+ *     轻机枪（M249/M60/MG42/苏系弹链）/ 手枪（Glock/沙鹰/左轮/1911/通用）/ 火箭筒（RPG-7/AT-4/古斯塔夫/标枪毒刺/M202/通用）
+ *   · 每把枪输出 userData.realModel（家族代号）与 userData.realName（现实原型名），保留 TaCZ PBR 材质桶与全部配件
+ * ============================================================ */
+function gunRealSpec(w) {
+  const id = (w && w.id || '').toLowerCase();
+  const raw = ((w && (w._base || w.name)) || (w && w.id) || '') + '';
+  const key = (id + ' ' + raw).toLowerCase();
+  const cls = (w && w.cls) || '';
+  const label = raw.replace(/\s+[\u4e00-\u9fff].*$/, '').trim() || raw;
+  let kind = 'ar_m4';
+  if (cls === '火箭筒') {
+    if (/rpg-?7\b|rpg7/.test(key)) kind = 'rpg7';
+    else if (/at-?4\b/.test(key)) kind = 'at4';
+    else if (/carl|gustaf/.test(key)) kind = 'carl';
+    else if (/javelin|fgm|stinger|igla|kornet|milan|nlaw|9k38|9m133/.test(key)) kind = 'launcher_clu';
+    else if (/m202/.test(key)) kind = 'm202';
+    else kind = 'launcher_tube';
+  } else if (cls === '手枪') {
+    if (/glock|格洛克|g18/.test(key)) kind = 'pistol_glock';
+    else if (/deagle|desert eagle|沙漠之鹰/.test(key)) kind = 'pistol_deagle';
+    else if (/revolver|python|左轮/.test(key)) kind = 'pistol_revolver';
+    else if (/m1911|1911|colt/.test(key)) kind = 'pistol_1911';
+    else kind = 'pistol_generic';
+  } else if (cls === '狙击枪') {
+    if (/barrett|m82|m107|ntw/.test(key)) kind = 'sniper_heavy';
+    else if (/mosin|kar98|莫辛|98k/.test(key)) kind = 'sniper_classic';
+    else kind = 'sniper_bolt';
+  } else if (cls === '射手步枪') {
+    if (/svd|dragunov/.test(key)) kind = 'dmr_svd';
+    else if (/vss|vintorez/.test(key)) kind = 'dmr_vss';
+    else if (/sks|m1a|m14|qbu|88式/.test(key) && !/mk14/.test(key)) kind = 'dmr_classic';
+    else kind = 'dmr_modern';
+  } else if (cls === '轻机枪') {
+    if (/m249|mk48|minimi/.test(key)) kind = 'lmg_m249';
+    else if (/m60/.test(key)) kind = 'lmg_m60';
+    else if (/mg42/.test(key)) kind = 'lmg_mg42';
+    else if (/pkm|rpk|dp-?28|negev|qjy|bren|lsat|stoner|ultimax|hbar/.test(key)) kind = 'lmg_ak';
+    else kind = 'lmg_generic';
+  } else if (cls === '霰弹枪') {
+    if (/double|双管/.test(key)) kind = 'shotgun_double';
+    else if (/judge|判官/.test(key)) kind = 'shotgun_judge';
+    else if (/m870|m590|spas|ksg|ks-?23/.test(key)) kind = 'shotgun_pump';
+    else kind = 'shotgun_semi';
+  } else if (cls === '冲锋枪') {
+    if (/mp5/.test(key)) kind = 'smg_mp5';
+    else if (/uzi/.test(key)) kind = 'smg_uzi';
+    else if (/p90/.test(key)) kind = 'smg_p90';
+    else if (/vector|kriss/.test(key)) kind = 'smg_vector';
+    else if (/mp7|mp9/.test(key)) kind = 'smg_mp7';
+    else if (/tommy|thompson/.test(key)) kind = 'smg_tommy';
+    else if (/bizon|pp-19/.test(key)) kind = 'smg_bizon';
+    else if (/mac-?10|mac10/.test(key)) kind = 'smg_mac10';
+    else if (/ump/.test(key)) kind = 'smg_ump';
+    else kind = 'smg_generic';
+  } else if (cls === '突击步枪') {
+    if (/scar/.test(key)) kind = 'ar_scar';
+    else if (/ak-?47|ak47|akm|ak-?12|ak12|galil|an-?94|aek|beryl|\bak\b/.test(key)) kind = 'ar_ak';
+    else if (/aug|famas|tar-?21|tavor|f2000|vhs|mdr|l85|qbz|groza|asval/.test(key)) kind = 'ar_bullpup';
+    else kind = 'ar_m4';
+  }
+  return { kind, label: label || w.name || w.id, family: cls };
+}
+G.gunRealSpec = gunRealSpec;
+
+function buildRealGunModel(g, w, add, mats, spec) {
+  const bodyM = mats.bodyM, secM = mats.secM, metal = mats.metal, accM = mats.accM;
+  const B = (m, ww, hh, dd, x, y, z, rx, ry, rz) => add(g, m, ww, hh, dd, x, y, z, rx, ry, rz);
+  const mag = new THREE.Group(); g.add(mag);
+  const M = (m, ww, hh, dd, x, y, z, rx, ry, rz) => add(mag, m, ww, hh, dd, x, y, z, rx, ry, rz);
+  const rail = (y, zA, zB, step, mat) => { const n = Math.max(2, Math.round(Math.abs(zB - zA) / (step || 0.045))); for (let i = 0; i <= n; i++) B(mat || metal, 0.038, 0.008, 0.022, 0, y, zA + (zB - zA) * i / n); };
+  const vents = (x, y, zStart, n, gap, mat) => { for (let i = 0; i < n; i++) B(mat || accM, x, 0.012, 0.022, 0, y, zStart - i * gap); };
+  const eye = (z, y) => { for (const sx of [-1, 1]) B(accM, 0.012, 0.036, 0.016, sx * 0.014, y, z); };
+  const kind = spec.kind;
+  let len = 0.72, thick = 0.095, wide = 0.064, muzzleY = 0.02, muzzleZ = -0.64;
+
+  if (kind === 'ar_m4') {
+    len = 0.74; thick = 0.095; wide = 0.064; muzzleY = 0.02; muzzleZ = -0.67;
+    // AR-15 / M4 上下分体机匣 + 拉机柄 + 辅助推机柄 + 抛壳窗
+    B(bodyM, 0.066, 0.074, 0.30, 0, 0.026, -0.04);
+    B(secM, 0.060, 0.055, 0.24, 0, -0.034, -0.025);
+    B(metal, 0.014, 0.016, 0.09, 0.028, 0.045, -0.055, 0, 0, 0.2);
+    B(metal, 0.05, 0.032, 0.09, -0.004, -0.03, -0.02);
+    B(metal, 0.052, 0.012, 0.11, 0, -0.078, -0.045);
+    B(metal, 0.014, 0.034, 0.014, 0, -0.058, -0.072, 0.2);
+    B(secM, 0.04, 0.115, 0.058, 0, -0.108, 0.04, -0.30);
+    B(secM, 0.046, 0.035, 0.07, 0, -0.086, 0.028, -0.30);
+    // 四面皮卡汀尼护木 + 散热孔
+    B(secM, 0.060, 0.072, 0.28, 0, 0.018, -0.33);
+    B(metal, 0.064, 0.018, 0.22, 0, -0.022, -0.33);
+    rail(0.062, -0.21, -0.45, 0.04);
+    for (const dz of [-0.25, -0.31, -0.37, -0.43]) B(accM, 0.064, 0.016, 0.028, 0, 0.02, dz);
+    for (const sx of [-1, 1]) for (const dz of [-0.26, -0.34, -0.42]) B(metal, 0.008, 0.016, 0.03, sx * 0.033, 0.0, dz);
+    // 枪管 / 导气箍 / A2 前准星 / 鸟笼消焰器
+    B(metal, 0.025, 0.025, 0.25, 0, 0.02, -0.54);
+    B(metal, 0.026, 0.052, 0.03, 0, 0.055, -0.50);
+    B(metal, 0.018, 0.072, 0.022, 0, 0.076, -0.585);
+    B(metal, 0.042, 0.042, 0.075, 0, 0.02, -0.665);
+    for (let i = 0; i < 3; i++) B(accM, 0.046, 0.012, 0.012, 0, 0.02, -0.64 - i * 0.022);
+    // 缓冲管 + 伸缩枪托 + 托底板 + 贴腮板
+    B(metal, 0.034, 0.034, 0.22, 0, 0.026, 0.24);
+    B(secM, 0.056, 0.09, 0.16, 0, 0.004, 0.355);
+    B(bodyM, 0.06, 0.108, 0.024, 0, 0.002, 0.445);
+    B(secM, 0.048, 0.032, 0.10, 0, 0.058, 0.36);
+    B(accM, 0.02, 0.05, 0.03, 0, 0.006, 0.28);
+    // STANAG 30 发弹匣（双段微弯）
+    M(metal, 0.042, 0.12, 0.072, 0, -0.065, -0.085, 0.08, 0, 0);
+    M(metal, 0.04, 0.10, 0.068, 0, -0.165, -0.10, 0.18, 0, 0);
+    M(accM, 0.046, 0.016, 0.076, 0, -0.225, -0.108, 0.18, 0, 0);
+    M(metal, 0.044, 0.018, 0.078, 0, 0.004, -0.078, 0.08, 0, 0);
+    // 弹匣井 / 空仓挂机 / 散热护片
+    B(metal, 0.07, 0.022, 0.09, 0, -0.06, -0.085);
+  } else if (kind === 'ar_ak') {
+    len = 0.74; thick = 0.1; wide = 0.066; muzzleY = 0.016; muzzleZ = -0.72;
+    // AK 冲压机匣 + 机匣盖 + 抛壳窗 / 快慢机
+    B(bodyM, 0.068, 0.086, 0.36, 0, 0.002, -0.02);
+    B(metal, 0.062, 0.036, 0.27, 0, 0.064, -0.035, 0.04);
+    B(accM, 0.012, 0.05, 0.10, 0.038, 0.012, -0.06);
+    B(metal, 0.008, 0.09, 0.025, 0.04, 0.015, 0.08);
+    B(metal, 0.052, 0.014, 0.12, 0, -0.075, -0.04);
+    B(metal, 0.014, 0.04, 0.014, 0, -0.055, -0.07, 0.2);
+    B(bodyM, 0.042, 0.12, 0.06, 0, -0.105, 0.075, -0.32);
+    // 木托 + 木护木 + 导气管 + 枪管 + 准星 / 斜切制退器
+    B(secM, 0.058, 0.095, 0.28, 0, -0.005, 0.31, 0.03);
+    B(metal, 0.06, 0.108, 0.026, 0, -0.008, 0.455);
+    B(secM, 0.064, 0.07, 0.23, 0, 0.012, -0.31);
+    B(secM, 0.058, 0.03, 0.16, 0, 0.064, -0.30);
+    B(metal, 0.03, 0.03, 0.20, 0, 0.052, -0.36);
+    B(metal, 0.026, 0.026, 0.28, 0, 0.016, -0.57);
+    B(metal, 0.036, 0.036, 0.05, 0, 0.016, -0.70, 0, 0, 0);
+    B(accM, 0.044, 0.044, 0.04, 0, 0.016, -0.735, 0.18);
+    B(metal, 0.016, 0.07, 0.02, 0, 0.07, -0.62);
+    for (const sx of [-1, 1]) B(metal, 0.01, 0.045, 0.016, sx * 0.018, 0.088, -0.62);
+    B(metal, 0.045, 0.02, 0.12, 0, 0.062, -0.12);
+    B(metal, 0.012, 0.012, 0.30, 0, 0.045, -0.44);
+    // 7.62 弧形弹匣（三段香蕉弯）
+    M(metal, 0.04, 0.11, 0.075, 0, -0.055, -0.075, 0.08, 0, 0);
+    M(metal, 0.038, 0.10, 0.072, 0, -0.145, -0.105, 0.26, 0, 0);
+    M(metal, 0.036, 0.085, 0.070, 0, -0.225, -0.16, 0.45, 0, 0);
+    M(accM, 0.04, 0.018, 0.074, 0, -0.265, -0.195, 0.45, 0, 0);
+    for (let i = 0; i < 3; i++) M(accM, 0.044, 0.012, 0.02, 0, -0.06 - i * 0.07, -0.078 - i * 0.035);
+  } else if (kind === 'ar_scar') {
+    len = 0.76; thick = 0.105; wide = 0.07; muzzleY = 0.02; muzzleZ = -0.69;
+    // SCAR 一体化上机匣 + 折叠枪托 + U 形弹匣 + 侧导轨
+    B(bodyM, 0.07, 0.09, 0.44, 0, 0.022, -0.09);
+    B(secM, 0.062, 0.06, 0.20, 0, -0.04, -0.01);
+    B(secM, 0.06, 0.06, 0.24, 0, 0.01, -0.38);
+    B(metal, 0.064, 0.028, 0.22, 0, -0.03, -0.38);
+    rail(0.074, -0.12, -0.46, 0.042);
+    for (const sx of [-1, 1]) for (const dz of [-0.26, -0.36, -0.46]) B(accM, 0.01, 0.022, 0.035, sx * 0.034, 0.012, dz);
+    B(metal, 0.026, 0.026, 0.24, 0, 0.02, -0.57);
+    B(metal, 0.028, 0.05, 0.035, 0, 0.055, -0.53);
+    B(metal, 0.044, 0.044, 0.075, 0, 0.02, -0.69);
+    for (let i = 0; i < 2; i++) B(accM, 0.048, 0.012, 0.014, 0, 0.02, -0.665 - i * 0.025);
+    // 折叠托
+    B(metal, 0.04, 0.06, 0.10, 0, 0.026, 0.23);
+    B(secM, 0.058, 0.095, 0.18, 0, 0.01, 0.345);
+    B(bodyM, 0.064, 0.112, 0.028, 0, 0.006, 0.445);
+    B(secM, 0.05, 0.03, 0.11, 0, 0.066, 0.35);
+    B(accM, 0.022, 0.055, 0.035, 0, 0.004, 0.295);
+    B(secM, 0.042, 0.118, 0.06, 0, -0.11, 0.06, -0.30);
+    B(metal, 0.052, 0.014, 0.11, 0, -0.078, -0.03);
+    // SCAR 靴形弹匣
+    M(metal, 0.046, 0.13, 0.075, 0, -0.075, -0.13, 0.06);
+    M(metal, 0.043, 0.10, 0.072, 0, -0.175, -0.15, 0.15);
+    M(accM, 0.048, 0.024, 0.082, 0, -0.23, -0.175, 0.18);
+    B(metal, 0.05, 0.03, 0.05, 0.038, 0.035, -0.04);
+  } else if (kind === 'ar_bullpup') {
+    len = 0.64; thick = 0.1; wide = 0.068; muzzleY = 0.02; muzzleZ = -0.53;
+    // 无托布局：机匣/托腮一体后壳 + 后置弹匣 + 前置握把与扳机
+    B(bodyM, 0.072, 0.115, 0.42, 0, 0.005, 0.04);
+    B(secM, 0.065, 0.06, 0.28, 0, 0.075, 0.04);
+    B(secM, 0.058, 0.075, 0.18, 0, -0.01, -0.30);
+    B(metal, 0.062, 0.02, 0.16, 0, -0.045, -0.30);
+    rail(0.086, -0.12, -0.29, 0.042);
+    B(metal, 0.026, 0.026, 0.26, 0, 0.022, -0.46);
+    B(metal, 0.04, 0.04, 0.07, 0, 0.022, -0.58);
+    for (let i = 0; i < 2; i++) B(accM, 0.044, 0.012, 0.014, 0, 0.022, -0.555 - i * 0.024);
+    B(secM, 0.042, 0.11, 0.06, 0, -0.09, -0.13, 0.28);
+    B(metal, 0.05, 0.014, 0.13, 0, -0.068, -0.12);
+    B(metal, 0.014, 0.036, 0.014, 0, -0.05, -0.155, 0.25);
+    // 无托弹匣位于握把后方
+    M(metal, 0.044, 0.13, 0.072, 0, -0.095, 0.12, -0.10);
+    M(metal, 0.042, 0.09, 0.068, 0, -0.195, 0.135, 0.06);
+    M(accM, 0.047, 0.022, 0.078, 0, -0.245, 0.14);
+    // 托底板 / 抛壳口 / 提把 / 前握把
+    B(bodyM, 0.072, 0.12, 0.025, 0, 0.01, 0.26);
+    B(metal, 0.05, 0.045, 0.10, -0.038, 0.035, 0.02);
+    B(metal, 0.03, 0.05, 0.10, 0, 0.15, -0.12);
+    B(accM, 0.045, 0.03, 0.08, 0, 0.12, -0.27);
+    B(secM, 0.034, 0.075, 0.04, 0, -0.085, -0.30, 0.15);
+    // AUG/FAMAS/QBZ 特征：贴腮 / 两脚架 / 散热孔
+    B(secM, 0.05, 0.035, 0.16, 0, 0.105, 0.05);
+    for (let i = 0; i < 3; i++) B(accM, 0.065, 0.016, 0.024, 0, 0.02, -0.24 - i * 0.04);
+  } else if (kind === 'smg_mp5') {
+    len = 0.5; thick = 0.09; wide = 0.062; muzzleY = 0.018; muzzleZ = -0.42;
+    B(bodyM, 0.06, 0.082, 0.27, 0, 0.004, -0.02);
+    B(metal, 0.052, 0.048, 0.14, 0, 0.012, -0.23);
+    B(metal, 0.03, 0.03, 0.14, 0, 0.018, -0.36);
+    B(metal, 0.022, 0.022, 0.10, 0, 0.018, -0.45);
+    B(accM, 0.036, 0.034, 0.03, 0, 0.018, -0.415);
+    rail(0.05, -0.02, -0.25, 0.04);
+    // 环形护木 + 前握把
+    B(secM, 0.066, 0.068, 0.035, 0, 0.006, -0.29);
+    B(secM, 0.045, 0.085, 0.045, 0, -0.065, -0.25, 0.12);
+    // 固定枪托 + 托底板 + 贴腮
+    B(secM, 0.052, 0.085, 0.22, 0, -0.002, 0.29);
+    B(bodyM, 0.058, 0.105, 0.025, 0, -0.006, 0.415);
+    B(metal, 0.04, 0.03, 0.12, 0, 0.046, 0.27);
+    // MP5 弧形弹匣
+    M(metal, 0.04, 0.14, 0.06, 0, -0.075, -0.03, 0.05);
+    M(metal, 0.038, 0.09, 0.058, 0, -0.185, -0.045, 0.22);
+    M(accM, 0.043, 0.018, 0.064, 0, -0.24, -0.065, 0.24);
+    B(secM, 0.04, 0.118, 0.055, 0, -0.095, 0.07, -0.33);
+    B(metal, 0.05, 0.014, 0.10, 0, -0.068, -0.01);
+    B(metal, 0.014, 0.036, 0.014, 0, -0.05, -0.03, 0.2);
+    // 前照门环（方块环）
+    for (const sx of [-1, 1]) B(metal, 0.008, 0.05, 0.016, sx * 0.024, 0.075, -0.34);
+    B(metal, 0.06, 0.012, 0.018, 0, 0.105, -0.34);
+    // 弹匣井加强
+    B(metal, 0.068, 0.02, 0.085, 0, -0.045, -0.03);
+  } else if (kind === 'smg_uzi') {
+    len = 0.44; thick = 0.1; wide = 0.07; muzzleY = 0.02; muzzleZ = -0.34;
+    // Uzi 方盒机匣 + 握把内置弹匣 + 短枪管 + 折叠钢丝托
+    B(bodyM, 0.068, 0.095, 0.25, 0, 0.012, -0.02);
+    B(secM, 0.056, 0.055, 0.10, 0, -0.03, -0.02);
+    B(metal, 0.03, 0.03, 0.12, 0, 0.022, -0.22);
+    B(metal, 0.044, 0.044, 0.04, 0, 0.022, -0.32);
+    B(accM, 0.05, 0.05, 0.016, 0, 0.022, -0.285);
+    B(metal, 0.018, 0.028, 0.06, 0.035, 0.058, -0.02);   // 顶部拉机柄
+    B(metal, 0.04, 0.02, 0.11, 0, 0.062, -0.03);
+    B(metal, 0.052, 0.014, 0.10, 0, -0.072, -0.03);
+    B(metal, 0.014, 0.036, 0.014, 0, -0.052, -0.065, 0.2);
+    // 握把内置弹匣
+    B(secM, 0.046, 0.16, 0.062, 0, -0.10, 0.035, -0.10);
+    M(metal, 0.036, 0.15, 0.05, 0, -0.14, 0.035, -0.10);
+    M(accM, 0.042, 0.02, 0.058, 0, -0.215, 0.043, -0.10);
+    B(accM, 0.045, 0.02, 0.055, 0, -0.02, 0.035);
+    // 折叠钢丝枪托（两根金属杆 + 托板）
+    for (const sx of [-1, 1]) B(metal, 0.015, 0.015, 0.24, sx * 0.028, 0.03, 0.24);
+    B(bodyM, 0.06, 0.10, 0.026, 0, 0.025, 0.37);
+    B(secM, 0.04, 0.07, 0.10, 0, -0.08, 0.035, -0.10);
+    // 散热槽
+    for (let i = 0; i < 3; i++) B(accM, 0.072, 0.014, 0.02, 0, 0.04, -0.09 - i * 0.035);
+  } else if (kind === 'smg_p90') {
+    len = 0.46; thick = 0.105; wide = 0.076; muzzleY = 0.02; muzzleZ = -0.34;
+    // P90 无托拇指孔枪身 + 顶部弹匣 + 下抛壳
+    B(bodyM, 0.075, 0.11, 0.38, 0, 0.0, 0.0);
+    B(secM, 0.07, 0.095, 0.13, 0, -0.035, -0.09);
+    B(secM, 0.072, 0.075, 0.10, 0, 0.02, 0.13);
+    // 侧握把与扳机护圈（形成拇指孔）
+    for (const sx of [-1, 1]) {
+      B(secM, 0.018, 0.10, 0.075, sx * 0.045, -0.025, -0.01);
+      B(metal, 0.016, 0.016, 0.12, sx * 0.045, 0.08, -0.14);
+    }
+    B(metal, 0.06, 0.014, 0.06, 0, -0.078, -0.07);
+    B(metal, 0.012, 0.032, 0.012, 0, -0.055, -0.11, 0.2);
+    B(secM, 0.035, 0.09, 0.06, 0, -0.09, 0.095, -0.12);
+    // 顶部 50 发弹匣
+    M(metal, 0.055, 0.035, 0.23, 0, 0.09, -0.05);
+    M(accM, 0.058, 0.018, 0.06, 0, 0.088, 0.065);
+    M(metal, 0.045, 0.03, 0.04, 0, 0.088, -0.175);
+    // 短枪管 + 消焰器
+    B(metal, 0.028, 0.028, 0.10, 0, 0.02, -0.25);
+    B(metal, 0.042, 0.042, 0.055, 0, 0.02, -0.315);
+    B(accM, 0.048, 0.016, 0.02, 0, 0.02, -0.285);
+    // 顶导轨 / 瞄具 / 托底
+    rail(0.112, -0.12, 0.03, 0.04);
+    B(metal, 0.03, 0.04, 0.03, 0, 0.14, -0.15);
+    B(bodyM, 0.078, 0.115, 0.024, 0, 0.0, 0.19);
+    // 侧面弹匣窗
+    B(accM, 0.06, 0.012, 0.15, 0, 0.072, -0.04);
+  } else if (kind === 'smg_vector') {
+    len = 0.5; thick = 0.1; wide = 0.068; muzzleY = 0.02; muzzleZ = -0.42;
+    B(bodyM, 0.07, 0.105, 0.28, 0, 0.01, -0.03);
+    B(secM, 0.06, 0.07, 0.18, 0, 0.005, -0.24);
+    B(metal, 0.062, 0.02, 0.16, 0, -0.045, -0.24);
+    rail(0.07, -0.06, -0.32, 0.04);
+    B(metal, 0.026, 0.026, 0.20, 0, 0.02, -0.44);
+    B(metal, 0.044, 0.044, 0.075, 0, 0.02, -0.53);
+    B(accM, 0.05, 0.014, 0.02, 0, 0.02, -0.495);
+    B(secM, 0.042, 0.125, 0.058, 0, -0.105, 0.06, -0.28);
+    B(metal, 0.052, 0.014, 0.12, 0, -0.052, -0.04);
+    // 前部斜置弹匣（Vector 特征）
+    M(metal, 0.046, 0.16, 0.07, 0, -0.10, -0.17, -0.25);
+    M(accM, 0.05, 0.022, 0.076, 0, -0.18, -0.195, -0.25);
+    // 折叠/伸缩托
+    B(secM, 0.05, 0.09, 0.18, 0, 0.01, 0.28);
+    B(bodyM, 0.058, 0.11, 0.026, 0, 0.004, 0.385);
+    B(metal, 0.035, 0.035, 0.12, 0, 0.04, 0.20);
+    // 顶部导轨与散热口
+    for (let i = 0; i < 4; i++) B(accM, 0.066, 0.014, 0.03, 0, 0.035, -0.18 - i * 0.04);
+  } else if (kind === 'smg_mp7') {
+    len = 0.44; thick = 0.09; wide = 0.062; muzzleY = 0.02; muzzleZ = -0.36;
+    B(bodyM, 0.062, 0.09, 0.24, 0, 0.008, -0.03);
+    B(secM, 0.055, 0.05, 0.12, 0, -0.03, -0.09);
+    rail(0.058, -0.02, -0.24, 0.04);
+    B(metal, 0.028, 0.028, 0.14, 0, 0.022, -0.27);
+    B(metal, 0.04, 0.04, 0.06, 0, 0.022, -0.36);
+    B(accM, 0.044, 0.012, 0.016, 0, 0.022, -0.33);
+    B(secM, 0.04, 0.115, 0.055, 0, -0.085, 0.0, -0.22);
+    B(metal, 0.05, 0.014, 0.10, 0, -0.05, -0.02);
+    M(metal, 0.038, 0.15, 0.056, 0, -0.09, 0.0, -0.22);
+    M(accM, 0.043, 0.02, 0.062, 0, -0.165, 0.018, -0.22);
+    // 前握把 + 伸缩托
+    B(secM, 0.036, 0.085, 0.04, 0, -0.075, -0.20, 0.1);
+    B(metal, 0.03, 0.03, 0.12, 0, 0.03, 0.18);
+    B(secM, 0.052, 0.085, 0.12, 0, 0.025, 0.28);
+    B(bodyM, 0.058, 0.105, 0.025, 0, 0.02, 0.35);
+    for (let i = 0; i < 3; i++) B(accM, 0.066, 0.014, 0.02, 0, 0.04, -0.09 - i * 0.035);
+  } else if (kind === 'smg_tommy') {
+    len = 0.62; thick = 0.105; wide = 0.07; muzzleY = 0.03; muzzleZ = -0.48;
+    // 汤姆逊：木质枪托 + 前握把 + 弹鼓
+    B(bodyM, 0.064, 0.085, 0.26, 0, 0.02, -0.03);
+    B(metal, 0.05, 0.05, 0.25, 0, 0.045, -0.28);
+    for (let i = 0; i < 5; i++) B(accM, 0.054, 0.01, 0.02, 0, 0.073, -0.12 - i * 0.04);
+    B(metal, 0.022, 0.022, 0.15, 0, 0.04, -0.47);
+    B(metal, 0.036, 0.036, 0.05, 0, 0.04, -0.55);
+    B(secM, 0.058, 0.095, 0.26, 0, 0.0, 0.30);
+    B(bodyM, 0.062, 0.11, 0.028, 0, -0.005, 0.44);
+    B(secM, 0.04, 0.115, 0.055, 0, -0.095, 0.05, -0.3);
+    B(secM, 0.04, 0.095, 0.05, 0, -0.10, -0.23, 0.08);   // 前握把
+    B(metal, 0.052, 0.014, 0.11, 0, -0.052, -0.05);
+    // 弹鼓（圆柱形用方块拼叠）
+    M(metal, 0.09, 0.12, 0.08, 0, -0.10, -0.07);
+    for (const sx of [-1, 1]) { M(accM, 0.014, 0.13, 0.07, sx * 0.047, -0.10, -0.07); M(accM, 0.08, 0.014, 0.07, 0, -0.10 + sx * 0.055, -0.07); }
+    B(metal, 0.04, 0.035, 0.03, 0, 0.078, -0.42);
+  } else if (kind === 'smg_bizon') {
+    len = 0.5; thick = 0.095; wide = 0.064; muzzleY = 0.02; muzzleZ = -0.38;
+    B(bodyM, 0.062, 0.088, 0.26, 0, 0.008, -0.03);
+    B(secM, 0.058, 0.058, 0.14, 0, 0.0, -0.23);
+    B(metal, 0.026, 0.026, 0.12, 0, 0.02, -0.37);
+    B(metal, 0.04, 0.04, 0.05, 0, 0.02, -0.43);
+    rail(0.055, -0.05, -0.26, 0.04);
+    B(secM, 0.04, 0.11, 0.055, 0, -0.09, 0.04, -0.3);
+    B(metal, 0.05, 0.014, 0.10, 0, -0.052, -0.02);
+    // 圆柱螺旋弹筒（盒拼）
+    M(metal, 0.085, 0.085, 0.26, 0, -0.10, -0.20);
+    M(accM, 0.09, 0.018, 0.24, 0, -0.10, -0.20);
+    M(accM, 0.075, 0.075, 0.02, 0, -0.10, -0.335);
+    for (let i = 0; i < 3; i++) M(metal, 0.07, 0.012, 0.016, 0, -0.10, -0.13 - i * 0.06);
+    B(secM, 0.052, 0.085, 0.18, 0, 0.01, 0.28);
+    B(bodyM, 0.058, 0.11, 0.026, 0, 0.004, 0.385);
+  } else if (kind === 'smg_mac10') {
+    len = 0.4; thick = 0.105; wide = 0.07; muzzleY = 0.02; muzzleZ = -0.32;
+    B(bodyM, 0.066, 0.098, 0.24, 0, 0.01, -0.02);
+    B(metal, 0.03, 0.03, 0.10, 0, 0.02, -0.19);
+    B(metal, 0.042, 0.042, 0.04, 0, 0.02, -0.27);
+    B(accM, 0.046, 0.012, 0.018, 0, 0.02, -0.245);
+    B(secM, 0.04, 0.125, 0.055, 0, -0.10, 0.04, -0.05);
+    M(metal, 0.036, 0.18, 0.05, 0, -0.15, 0.045, -0.05);
+    M(accM, 0.042, 0.02, 0.056, 0, -0.245, 0.05, -0.05);
+    B(metal, 0.05, 0.014, 0.10, 0, -0.055, -0.02);
+    B(metal, 0.014, 0.036, 0.014, 0, -0.04, -0.055, 0.2);
+    // 折叠钢丝托
+    for (const sx of [-1, 1]) B(metal, 0.014, 0.014, 0.20, sx * 0.025, 0.03, 0.20);
+    B(bodyM, 0.055, 0.10, 0.024, 0, 0.02, 0.31);
+    B(accM, 0.02, 0.03, 0.08, 0, 0.065, -0.02);
+  } else if (kind === 'smg_ump') {
+    len = 0.54; thick = 0.095; wide = 0.064; muzzleY = 0.02; muzzleZ = -0.43;
+    B(bodyM, 0.062, 0.095, 0.28, 0, 0.01, -0.03);
+    B(secM, 0.058, 0.06, 0.16, 0, 0.0, -0.24);
+    B(metal, 0.062, 0.018, 0.15, 0, -0.038, -0.24);
+    rail(0.06, -0.06, -0.32, 0.04);
+    B(metal, 0.026, 0.026, 0.18, 0, 0.02, -0.40);
+    B(metal, 0.042, 0.042, 0.06, 0, 0.02, -0.47);
+    B(secM, 0.042, 0.115, 0.058, 0, -0.095, 0.06, -0.28);
+    B(metal, 0.052, 0.014, 0.11, 0, -0.05, -0.02);
+    // UMP 直弹匣
+    M(metal, 0.045, 0.18, 0.066, 0, -0.10, -0.075, 0.04);
+    M(accM, 0.05, 0.02, 0.072, 0, -0.195, -0.082, 0.04);
+    // 折叠托
+    B(metal, 0.035, 0.035, 0.14, 0, 0.03, 0.20);
+    B(secM, 0.056, 0.09, 0.16, 0, 0.012, 0.31);
+    B(bodyM, 0.06, 0.105, 0.026, 0, 0.008, 0.40);
+  } else if (kind === 'smg_generic') {
+    len = 0.48; thick = 0.09; wide = 0.062; muzzleY = 0.018; muzzleZ = -0.36;
+    B(bodyM, 0.062, 0.084, 0.27, 0, 0.004, -0.02);
+    B(secM, 0.058, 0.05, 0.14, 0, -0.04, -0.03);
+    B(metal, 0.03, 0.03, 0.12, 0, 0.02, -0.24);
+    B(metal, 0.04, 0.04, 0.06, 0, 0.02, -0.34);
+    B(accM, 0.046, 0.044, 0.016, 0, 0.02, -0.30);
+    rail(0.05, 0.02, -0.24, 0.04);
+    B(secM, 0.04, 0.115, 0.055, 0, -0.095, 0.06, -0.3);
+    B(metal, 0.05, 0.014, 0.10, 0, -0.055, -0.02);
+    M(metal, 0.04, 0.16, 0.06, 0, -0.085, -0.03, 0.06);
+    M(accM, 0.044, 0.018, 0.066, 0, -0.175, -0.04, 0.08);
+    // 折叠/伸缩托
+    for (const sx of [-1, 1]) B(metal, 0.015, 0.015, 0.18, sx * 0.025, 0.03, 0.21);
+    B(bodyM, 0.055, 0.095, 0.026, 0, 0.02, 0.32);
+    B(secM, 0.04, 0.075, 0.10, 0, 0.025, 0.24);
+    B(metal, 0.02, 0.022, 0.05, 0, 0.056, -0.30);
+  } else if (kind === 'shotgun_pump') {
+    len = 0.66; thick = 0.105; wide = 0.072; muzzleY = 0.026; muzzleZ = -0.62;
+    B(bodyM, 0.07, 0.088, 0.24, 0, 0.006, 0.0);
+    B(metal, 0.036, 0.036, 0.45, 0, 0.028, -0.36);
+    B(metal, 0.03, 0.03, 0.36, 0, -0.02, -0.33);
+    B(metal, 0.044, 0.044, 0.05, 0, 0.028, -0.60);
+    B(accM, 0.05, 0.056, 0.022, 0, 0.004, -0.53);
+    B(metal, 0.016, 0.016, 0.36, 0, 0.052, -0.34);
+    for (const dz of [-0.25, -0.35, -0.46]) B(accM, 0.018, 0.018, 0.028, 0, 0.052, dz);
+    // 泵动护木（mag 组随换弹后拉）
+    M(secM, 0.068, 0.062, 0.16, 0, -0.03, -0.27);
+    for (const dz of [-0.22, -0.27, -0.32]) M(accM, 0.072, 0.018, 0.022, 0, -0.03, dz);
+    M(metal, 0.07, 0.06, 0.022, 0, -0.03, -0.19);
+    // 枪托 / 托底 / 握把
+    B(secM, 0.06, 0.095, 0.24, 0, -0.006, 0.27);
+    B(bodyM, 0.064, 0.112, 0.03, 0, -0.014, 0.405);
+    B(secM, 0.052, 0.03, 0.10, 0, 0.052, 0.26);
+    B(bodyM, 0.044, 0.12, 0.06, 0, -0.095, 0.085, -0.34);
+    B(metal, 0.052, 0.012, 0.10, 0, -0.06, -0.01);
+    B(metal, 0.014, 0.036, 0.014, 0, -0.04, -0.045, 0.2);
+    // 侧弹壳挂架
+    for (let i = 0; i < 4; i++) { B(accM, 0.018, 0.055, 0.02, -0.044, 0.006, -0.05 - i * 0.035); B(metal, 0.02, 0.016, 0.022, -0.044, -0.028, -0.05 - i * 0.035); }
+  } else if (kind === 'shotgun_semi') {
+    len = 0.64; thick = 0.108; wide = 0.072; muzzleY = 0.026; muzzleZ = -0.58;
+    B(bodyM, 0.074, 0.105, 0.28, 0, 0.008, -0.02);
+    B(secM, 0.062, 0.055, 0.20, 0, 0.065, -0.05);
+    B(metal, 0.036, 0.036, 0.33, 0, 0.03, -0.40);
+    B(metal, 0.046, 0.046, 0.055, 0, 0.03, -0.56);
+    for (let i = 0; i < 3; i++) B(accM, 0.05, 0.014, 0.016, 0, 0.03, -0.53 - i * 0.02);
+    B(metal, 0.066, 0.022, 0.24, 0, -0.025, -0.34);
+    for (const dz of [-0.25, -0.32, -0.39, -0.46]) B(accM, 0.07, 0.018, 0.022, 0, 0.0, dz);
+    B(secM, 0.042, 0.115, 0.058, 0, -0.09, 0.065, -0.30);
+    B(metal, 0.052, 0.014, 0.11, 0, -0.058, -0.01);
+    B(secM, 0.06, 0.095, 0.22, 0, -0.004, 0.25);
+    B(bodyM, 0.064, 0.112, 0.028, 0, -0.01, 0.385);
+    // 弹鼓 / 弹匣 + 前握把
+    if (/aa12|usas|origin|striker|dao-?12/i.test((w && (w._base || w.name) || '') + '')) {
+      M(metal, 0.075, 0.14, 0.09, 0, -0.11, -0.12);
+      M(accM, 0.078, 0.022, 0.094, 0, -0.185, -0.12);
+      M(metal, 0.07, 0.02, 0.085, 0, -0.035, -0.12);
+    } else {
+      M(metal, 0.042, 0.17, 0.062, 0, -0.105, -0.08, 0.06);
+      M(accM, 0.046, 0.02, 0.068, 0, -0.195, -0.09, 0.06);
+    }
+    B(secM, 0.036, 0.085, 0.042, 0, -0.09, -0.29, 0.1);
+    B(metal, 0.03, 0.028, 0.03, 0, 0.09, -0.05);
+  } else if (kind === 'shotgun_double') {
+    len = 0.58; thick = 0.095; wide = 0.07; muzzleY = 0.028; muzzleZ = -0.56;
+    B(bodyM, 0.07, 0.08, 0.18, 0, 0.004, -0.03);
+    for (const sx of [-1, 1]) { B(metal, 0.03, 0.032, 0.44, sx * 0.018, 0.03, -0.34); B(metal, 0.034, 0.034, 0.028, sx * 0.018, 0.03, -0.565); }
+    B(accM, 0.075, 0.018, 0.03, 0, 0.03, -0.05);
+    B(metal, 0.012, 0.022, 0.10, 0, 0.058, -0.02, 0.25);
+    B(secM, 0.058, 0.095, 0.26, 0, -0.012, 0.25, 0.08);
+    B(bodyM, 0.064, 0.115, 0.03, 0, -0.035, 0.39);
+    B(accM, 0.05, 0.03, 0.08, 0, 0.045, 0.22);
+    B(metal, 0.052, 0.014, 0.10, 0, -0.062, -0.01);
+    B(secM, 0.04, 0.06, 0.10, 0, -0.055, -0.13, 0.15);
+    B(metal, 0.012, 0.03, 0.012, 0, -0.04, -0.075, 0.2);
+    M(metal, 0.05, 0.02, 0.03, 0, 0, 0);
+    // 双管箍 + 散热片
+    B(accM, 0.08, 0.022, 0.025, 0, 0.03, -0.32);
+    B(accM, 0.08, 0.022, 0.025, 0, 0.03, -0.47);
+  } else if (kind === 'shotgun_judge') {
+    len = 0.32; thick = 0.095; wide = 0.06; muzzleY = 0.028; muzzleZ = -0.28;
+    B(bodyM, 0.06, 0.075, 0.17, 0, 0.018, -0.01);
+    B(metal, 0.035, 0.035, 0.24, 0, 0.03, -0.18);
+    B(metal, 0.045, 0.045, 0.055, 0, 0.03, -0.30);
+    // 大型转轮
+    M(metal, 0.075, 0.085, 0.13, 0, -0.01, -0.03);
+    M(accM, 0.08, 0.016, 0.115, 0, 0.03, -0.03);
+    M(accM, 0.08, 0.016, 0.115, 0, -0.05, -0.03);
+    B(accM, 0.04, 0.022, 0.022, 0, 0.072, -0.04);
+    B(secM, 0.048, 0.11, 0.06, 0, -0.10, 0.04, -0.16);
+    B(accM, 0.052, 0.02, 0.066, 0, -0.155, 0.05, -0.16);
+    B(metal, 0.042, 0.012, 0.09, 0, -0.052, -0.04);
+    B(metal, 0.012, 0.032, 0.012, 0, -0.035, -0.075, 0.2);
+    B(metal, 0.04, 0.03, 0.02, 0, 0.055, 0.06, -0.4);
+  } else if (kind === 'sniper_bolt' || kind === 'sniper_classic') {
+    const classic = kind === 'sniper_classic';
+    len = classic ? 0.92 : 0.88; thick = 0.09; wide = 0.064; muzzleY = 0.018; muzzleZ = classic ? -0.96 : -0.92;
+    B(bodyM, 0.06, 0.085, 0.28, 0, 0.008, -0.02);
+    B(metal, 0.036, 0.036, 0.22, 0, 0.016, -0.25);
+    B(metal, 0.024, 0.024, 0.60, 0, 0.018, -0.58);
+    B(metal, 0.045, 0.045, 0.085, 0, 0.018, -0.86);
+    for (let i = 0; i < 3; i++) B(accM, 0.05, 0.016, 0.016, 0, 0.018, -0.83 - i * 0.028);
+    if (classic) {
+      // 莫辛/98k 木托通长 + 木护木 + 弧形拉机柄 + 机械照门
+      B(secM, 0.066, 0.10, 0.50, 0, 0.005, 0.25, 0.03);
+      B(secM, 0.062, 0.06, 0.42, 0, 0.012, -0.45);
+      B(secM, 0.066, 0.115, 0.03, 0, -0.015, 0.51);
+      B(metal, 0.014, 0.014, 0.12, 0.045, 0.032, 0.04);
+      B(metal, 0.03, 0.03, 0.03, 0.09, 0.02, 0.04);
+      B(metal, 0.02, 0.05, 0.02, 0, 0.07, -0.75);
+      B(metal, 0.05, 0.02, 0.04, 0, 0.068, 0.02);
+      B(metal, 0.03, 0.012, 0.18, 0, 0.055, -0.04);
+    } else {
+      // 现代栓动：战术枪托 + 可调贴腮 + 托底缓冲垫 + 两脚架 + 盒式弹匣
+      B(secM, 0.06, 0.095, 0.26, 0, -0.005, 0.27);
+      B(secM, 0.055, 0.06, 0.16, 0, 0.053, 0.27);
+      B(accM, 0.058, 0.03, 0.10, 0, 0.088, 0.30);
+      B(bodyM, 0.062, 0.115, 0.03, 0, 0.002, 0.41);
+      B(accM, 0.05, 0.06, 0.035, 0, -0.015, 0.43);
+      B(metal, 0.018, 0.018, 0.12, 0.05, 0.032, 0.045);
+      B(accM, 0.032, 0.032, 0.032, 0.10, 0.028, 0.045);
+      B(secM, 0.042, 0.115, 0.058, 0, -0.09, 0.075, -0.32);
+      B(metal, 0.052, 0.012, 0.10, 0, -0.064, -0.015);
+      B(metal, 0.014, 0.036, 0.014, 0, -0.045, -0.05, 0.2);
+      B(metal, 0.03, 0.016, 0.24, 0, 0.06, -0.05);
+      for (const sx of [-1, 1]) B(metal, 0.012, 0.014, 0.26, sx * 0.035, -0.035, -0.44, 0.45);
+      B(metal, 0.032, 0.032, 0.05, 0, 0.018, -0.56);
+      // 盒式弹匣
+      M(metal, 0.04, 0.10, 0.075, 0, -0.055, -0.03, 0.08);
+      M(accM, 0.044, 0.018, 0.08, 0, -0.112, -0.035, 0.08);
+    }
+    B(metal, 0.03, 0.03, 0.03, 0, 0.068, -0.36);
+  } else if (kind === 'sniper_heavy') {
+    len = 0.96; thick = 0.115; wide = 0.078; muzzleY = 0.022; muzzleZ = -1.02;
+    B(bodyM, 0.078, 0.105, 0.40, 0, 0.012, -0.02);
+    B(secM, 0.07, 0.06, 0.18, 0, -0.045, -0.02);
+    B(metal, 0.036, 0.036, 0.52, 0, 0.022, -0.61);
+    B(metal, 0.048, 0.048, 0.10, 0, 0.022, -0.90);
+    for (let i = 0; i < 4; i++) B(accM, 0.06, 0.014, 0.022, 0, 0.022, -0.86 - i * 0.028);
+    // 巴雷特特征：大号矩形机匣 + 提把 + 肩托 + 大型盒式弹匣 + 长导轨 + 两脚架
+    B(metal, 0.032, 0.07, 0.22, 0, 0.08, -0.05);
+    B(metal, 0.016, 0.045, 0.02, 0, 0.10, -0.14);
+    B(secM, 0.072, 0.105, 0.28, 0, 0.0, 0.31);
+    B(bodyM, 0.08, 0.125, 0.03, 0, -0.005, 0.465);
+    B(accM, 0.068, 0.055, 0.08, 0, -0.035, 0.48);
+    B(secM, 0.06, 0.05, 0.16, 0, 0.068, 0.28);
+    B(metal, 0.052, 0.014, 0.11, 0, -0.065, -0.02);
+    B(secM, 0.044, 0.118, 0.06, 0, -0.095, 0.075, -0.3);
+    B(metal, 0.03, 0.016, 0.28, 0, 0.072, -0.06);
+    M(metal, 0.056, 0.16, 0.10, 0, -0.085, -0.08, 0.03);
+    M(accM, 0.06, 0.022, 0.105, 0, -0.17, -0.08, 0.03);
+    for (const sx of [-1, 1]) B(metal, 0.014, 0.018, 0.32, sx * 0.045, -0.045, -0.52, 0.5);
+    B(metal, 0.06, 0.02, 0.025, 0, -0.02, -0.68);
+    B(accM, 0.05, 0.028, 0.025, 0, 0.0, -0.48);
+  } else if (kind === 'dmr_modern' || kind === 'dmr_classic' || kind === 'dmr_svd' || kind === 'dmr_vss') {
+    const wood = kind === 'dmr_classic' || kind === 'dmr_vss';
+    const svd = kind === 'dmr_svd';
+    len = kind === 'dmr_vss' ? 0.74 : 0.80; thick = 0.1; wide = 0.068; muzzleY = 0.02; muzzleZ = kind === 'dmr_vss' ? -0.52 : -0.80;
+    B(bodyM, 0.064, 0.09, 0.30, 0, 0.008, -0.02);
+    if (kind === 'dmr_vss') {
+      // VSS 整体消音枪管 + 木托骨架
+      B(metal, 0.058, 0.058, 0.36, 0, 0.02, -0.34);
+      for (let i = 0; i < 4; i++) B(accM, 0.062, 0.062, 0.018, 0, 0.02, -0.22 - i * 0.065);
+      B(metal, 0.03, 0.03, 0.06, 0, 0.02, -0.53);
+      B(secM, 0.062, 0.095, 0.28, 0, -0.008, 0.24);
+      B(secM, 0.055, 0.07, 0.22, 0, 0.02, -0.20);
+      B(secM, 0.056, 0.06, 0.16, 0, 0.01, -0.36);
+      B(metal, 0.02, 0.05, 0.02, 0, 0.075, -0.20);
+      B(metal, 0.018, 0.018, 0.14, 0.046, 0.032, 0.05);
+      B(metal, 0.032, 0.032, 0.03, 0.09, 0.025, 0.05);
+      B(bodyM, 0.06, 0.11, 0.026, 0, 0.002, 0.385);
+      B(metal, 0.03, 0.016, 0.18, 0, 0.06, -0.02);
+      M(metal, 0.042, 0.13, 0.07, 0, -0.07, -0.06, 0.06);
+      M(accM, 0.046, 0.018, 0.075, 0, -0.14, -0.07, 0.06);
+      for (const dz of [-0.16, -0.26, -0.36]) B(accM, 0.05, 0.012, 0.024, 0, 0.0, dz);
+    } else {
+      // 长枪管 + 消焰/制退器
+      B(secM, 0.06, 0.065, 0.26, 0, 0.012, -0.29);
+      B(metal, 0.03, 0.03, 0.26, 0, 0.02, -0.51);
+      B(metal, svd ? 0.04 : 0.042, svd ? 0.04 : 0.042, 0.08, svd ? 0.032 : 0.042, 0.02, -0.78);
+      B(accM, 0.045, 0.014, 0.02, 0, 0.02, -0.74);
+      for (let i = 0; i < 3; i++) B(accM, 0.062, 0.014, 0.028, 0, 0.052, -0.20 - i * 0.055);
+      B(metal, 0.03, 0.016, 0.20, 0, 0.064, -0.06);
+      // 枪托
+      if (wood) {
+        B(secM, 0.062, 0.10, 0.28, 0, -0.006, 0.28);
+        B(secM, 0.055, 0.065, 0.22, 0, 0.012, -0.28);
+        B(secM, 0.056, 0.065, 0.18, 0, 0.005, 0.15);
+        if (kind === 'dmr_classic') { B(metal, 0.03, 0.03, 0.18, 0, 0.05, -0.15); B(metal, 0.018, 0.05, 0.02, 0, 0.09, -0.30); }
+      } else {
+        B(secM, 0.058, 0.09, 0.24, 0, 0.01, 0.28);
+        B(bodyM, 0.062, 0.11, 0.028, 0, 0.006, 0.405);
+        B(secM, 0.05, 0.035, 0.14, 0, 0.068, 0.28);
+        B(accM, 0.022, 0.05, 0.03, 0, 0.012, 0.25);
+        B(metal, 0.016, 0.016, 0.10, 0.05, 0.032, 0.05);
+        B(accM, 0.026, 0.026, 0.026, 0.095, 0.026, 0.05);
+      }
+      B(metal, 0.05, 0.014, 0.11, 0, -0.06, -0.02);
+      B(secM, 0.042, 0.115, 0.058, 0, -0.095, 0.075, -0.32);
+      // 20 发盒式弹匣
+      M(metal, 0.044, 0.14, 0.075, 0, -0.075, -0.075, 0.07);
+      M(accM, 0.048, 0.018, 0.08, 0, -0.155, -0.082, 0.07);
+      if (svd) {
+        // SVD 标志性镂空木托 + 长消焰器
+        B(secM, 0.06, 0.055, 0.14, 0, 0.04, 0.28);
+        B(secM, 0.06, 0.04, 0.14, 0, -0.065, 0.28);
+        B(secM, 0.055, 0.10, 0.05, 0, -0.01, 0.37);
+        B(metal, 0.026, 0.026, 0.26, 0, 0.02, -0.58);
+        B(metal, 0.038, 0.038, 0.12, 0, 0.02, -0.85);
+        B(accM, 0.052, 0.022, 0.04, 0, 0.02, -0.80);
+      }
+    }
+  } else if (kind === 'lmg_m249' || kind === 'lmg_m60' || kind === 'lmg_mg42' || kind === 'lmg_ak' || kind === 'lmg_generic') {
+    const m60 = kind === 'lmg_m60', mg42 = kind === 'lmg_mg42', ak = kind === 'lmg_ak';
+    len = 0.78; thick = 0.12; wide = 0.078; muzzleY = 0.02; muzzleZ = -0.80;
+    // 通用重机匣 + 护木 + 长枪管 + 消焰器
+    B(bodyM, 0.08, 0.105, 0.34, 0, 0.012, -0.02);
+    B(metal, 0.07, 0.03, 0.22, 0, 0.075, -0.03);
+    B(accM, 0.078, 0.016, 0.06, 0, 0.088, 0.02);
+    if (mg42) {
+      B(metal, 0.068, 0.068, 0.28, 0, 0.02, -0.35);
+      for (let i = 0; i < 6; i++) B(accM, 0.074, 0.014, 0.022, 0, 0.02, -0.24 - i * 0.045);
+      B(metal, 0.034, 0.034, 0.24, 0, 0.02, -0.58);
+      B(metal, 0.046, 0.046, 0.08, 0, 0.02, -0.76);
+    } else if (ak) {
+      B(secM, 0.067, 0.07, 0.24, 0, 0.012, -0.32);
+      B(metal, 0.034, 0.034, 0.30, 0, 0.02, -0.58);
+      B(metal, 0.046, 0.046, 0.07, 0, 0.02, -0.78);
+      B(metal, 0.028, 0.028, 0.12, 0, 0.075, -0.42);
+    } else {
+      B(metal, 0.066, 0.06, 0.26, 0, 0.018, -0.34);
+      for (let i = 0; i < 4; i++) B(accM, 0.07, 0.016, 0.03, 0, 0.02, -0.24 - i * 0.055);
+      B(metal, 0.034, 0.034, 0.28, 0, 0.02, -0.60);
+      B(metal, 0.05, 0.05, 0.08, 0, 0.02, -0.79);
+      B(accM, 0.056, 0.014, 0.02, 0, 0.02, -0.75);
+    }
+    // 提把 + 两脚架 + 握把
+    B(metal, 0.026, 0.055, 0.16, 0, 0.115, -0.36);
+    for (const sx of [-1, 1]) { B(metal, 0.016, 0.016, 0.26, sx * 0.05, -0.03, -0.48, 0.4); B(accM, 0.04, 0.028, 0.03, sx * 0.05, -0.10, -0.58); }
+    B(secM, 0.045, 0.12, 0.06, 0, -0.10, 0.075, -0.28);
+    B(metal, 0.055, 0.014, 0.12, 0, -0.06, -0.01);
+    // 枪托
+    if (m60 || mg42) {
+      B(secM, 0.064, 0.10, 0.26, 0, 0.015, 0.32);
+      B(bodyM, 0.068, 0.118, 0.03, 0, 0.01, 0.46);
+      B(secM, 0.052, 0.035, 0.12, 0, 0.075, 0.30);
+    } else {
+      B(secM, 0.062, 0.095, 0.24, 0, 0.006, 0.30);
+      B(bodyM, 0.066, 0.115, 0.03, 0, 0.004, 0.43);
+      B(secM, 0.05, 0.035, 0.12, 0, 0.07, 0.30);
+    }
+    // 弹链箱 / 弹鼓（mag 组）
+    if (ak && /dp-?28|pkm|rpk/i.test(((w && (w._base || w.name)) || '') + '')) {
+      M(metal, 0.09, 0.10, 0.22, 0, -0.09, -0.06);
+      M(accM, 0.094, 0.018, 0.23, 0, -0.14, -0.06);
+      M(accM, 0.08, 0.08, 0.02, 0, -0.09, -0.18);
+    } else {
+      M(metal, 0.12, 0.13, 0.18, -0.06, -0.11, -0.05);
+      M(accM, 0.125, 0.022, 0.185, -0.06, -0.18, -0.05);
+      M(metal, 0.05, 0.025, 0.04, -0.02, -0.04, -0.05);
+      for (let i = 0; i < 4; i++) M(accM, 0.03, 0.022, 0.022, 0.03, -0.04 - i * 0.032, -0.05);
+    }
+    B(metal, 0.03, 0.065, 0.025, 0, 0.118, -0.05);
+  } else if (kind === 'pistol_glock' || kind === 'pistol_generic' || kind === 'pistol_1911' || kind === 'pistol_deagle' || kind === 'pistol_revolver') {
+    len = 0.28; thick = 0.095; wide = 0.056; muzzleY = 0.032; muzzleZ = -0.20;
+    if (kind === 'pistol_revolver') {
+      len = 0.3; muzzleZ = -0.24;
+      B(bodyM, 0.05, 0.07, 0.17, 0, 0.022, 0.0);
+      B(metal, 0.04, 0.042, 0.26, 0, 0.032, -0.10);
+      B(metal, 0.016, 0.022, 0.28, 0, 0.062, -0.10);
+      B(metal, 0.014, 0.018, 0.055, 0, 0.036, -0.235);
+      B(metal, 0.034, 0.038, 0.022, 0, 0.068, 0.055, 0.4);
+      B(secM, 0.048, 0.115, 0.06, 0, -0.065, 0.06, -0.22);
+      B(accM, 0.052, 0.02, 0.025, 0, -0.02, 0.10);
+      B(metal, 0.044, 0.012, 0.085, 0, -0.045, -0.035);
+      B(metal, 0.012, 0.032, 0.012, 0, -0.028, -0.07, 0.2);
+      // 转轮（mag 组）：六弹膛
+      M(metal, 0.062, 0.07, 0.085, 0, 0.006, -0.015);
+      for (let i = 0; i < 3; i++) { M(accM, 0.064, 0.014, 0.07, 0, 0.006 + (i - 1) * 0.022, -0.015); M(accM, 0.064, 0.07, 0.01, 0, 0.006, -0.015 + (i - 1) * 0.03); }
+    } else {
+      const de = kind === 'pistol_deagle', c1911 = kind === 'pistol_1911', glk = kind === 'pistol_glock';
+      // 套筒 / 套筒座 / 握把
+      const sw = de ? 0.062 : (c1911 ? 0.052 : 0.054), sl = de ? 0.27 : 0.22;
+      B(bodyM, sw, de ? 0.075 : 0.06, sl, 0, 0.032, -0.045);
+      B(secM, sw - 0.004, 0.045, sl - 0.06, 0, -0.02, 0.0);
+      B(metal, 0.026, 0.026, de ? 0.08 : 0.06, 0, 0.032, -0.165);
+      B(accM, 0.04, 0.032, 0.026, 0, 0.032, de ? -0.195 : -0.185);
+      B(metal, 0.042, 0.012, 0.09, 0, -0.058, -0.03);
+      B(metal, 0.012, 0.032, 0.014, 0, -0.042, -0.068);
+      B(accM, 0.038, 0.016, 0.018, 0, 0.067, 0.052);
+      B(accM, 0.012, 0.02, 0.018, 0, 0.065, -0.145);
+      B(secM, glk ? 0.05 : 0.052, 0.095, 0.06, 0, -0.085, 0.022, glk ? -0.14 : -0.18);
+      B(accM, 0.054, 0.018, 0.062, 0, -0.132, 0.03, glk ? -0.14 : -0.18);
+      // 套筒防滑纹 / 抛壳窗 / 外露击锤 / 战术导轨
+      for (let i = 0; i < 4; i++) B(accM, 0.056, 0.038, 0.012, 0, 0.032, 0.01 + i * 0.02);
+      B(metal, 0.052, 0.02, 0.045, 0, 0.043, -0.03);
+      if (!glk) B(metal, 0.016, 0.028, 0.02, 0, 0.055, 0.065, 0.5);
+      if (de) { B(metal, 0.05, 0.02, 0.14, 0, 0.075, -0.06); for (let i = 0; i < 3; i++) B(accM, 0.053, 0.01, 0.02, 0, 0.075, -0.02 - i * 0.045); }
+      if (c1911) { B(secM, 0.04, 0.07, 0.045, 0, -0.085, 0.022, -0.18); B(accM, 0.014, 0.024, 0.03, 0, 0.0, -0.01); }
+      if (glk) { B(accM, 0.044, 0.014, 0.02, 0, 0.066, 0.045); B(secM, 0.046, 0.02, 0.055, 0, -0.058, -0.11); }
+      // 弹匣（握把内）
+      M(metal, 0.034, 0.11, 0.046, 0, -0.06, 0.024, glk ? -0.14 : -0.18);
+      M(accM, 0.04, 0.02, 0.052, 0, -0.115, 0.032, glk ? -0.14 : -0.18);
+    }
+  } else if (kind === 'rpg7' || kind === 'at4' || kind === 'carl' || kind === 'launcher_clu' || kind === 'm202' || kind === 'launcher_tube') {
+    len = 0.86; thick = 0.15; wide = 0.08; muzzleY = 0.02; muzzleZ = -0.78;
+    if (kind === 'rpg7') {
+      // RPG-7：发射筒 + 前部喇叭口 + 木制隔热套 + 双握把 + 锥形战斗部 + 尾喷口
+      B(secM, 0.105, 0.105, 0.55, 0, 0.02, 0.02);
+      B(metal, 0.135, 0.135, 0.10, 0, 0.02, -0.28);
+      B(metal, 0.15, 0.15, 0.075, 0, 0.02, 0.32);
+      B(accM, 0.115, 0.115, 0.025, 0, 0.02, 0.365);
+      B(metal, 0.12, 0.12, 0.035, 0, 0.02, -0.34);
+      B(secM, 0.12, 0.12, 0.14, 0, 0.02, -0.04);
+      // 战斗部：粗弹体 + 锥形弹头（分段缩径）
+      B(metal, 0.095, 0.095, 0.14, 0, 0.02, -0.44);
+      B(bodyM, 0.13, 0.13, 0.14, 0, 0.02, -0.55);
+      B(bodyM, 0.105, 0.105, 0.10, 0, 0.02, -0.66);
+      B(bodyM, 0.075, 0.075, 0.07, 0, 0.02, -0.735);
+      B(accM, 0.045, 0.045, 0.045, 0, 0.02, -0.785);
+      for (let i = 0; i < 3; i++) B(accM, 0.136, 0.136, 0.015, 0, 0.02, -0.50 - i * 0.03);
+      // 瞄具 / 握把 / 扳机
+      B(metal, 0.03, 0.07, 0.03, 0, 0.105, -0.18);
+      B(metal, 0.045, 0.035, 0.05, 0, 0.115, -0.18);
+      B(secM, 0.046, 0.12, 0.06, 0, -0.08, 0.18, 0.25);
+      B(secM, 0.044, 0.10, 0.055, 0, -0.08, -0.14, 0.12);
+      B(metal, 0.05, 0.014, 0.10, 0, -0.055, -0.01);
+      B(metal, 0.016, 0.04, 0.016, 0, -0.035, -0.06, 0.2);
+      B(accM, 0.018, 0.05, 0.22, -0.06, 0.02, 0.04);
+      M(metal, 0.04, 0.045, 0.04, 0, 0, 0);
+    } else if (kind === 'at4') {
+      // AT-4 一次性发射筒：长玻璃钢筒 + 前后护盖 + 瞄准具 + 肩托握把
+      B(secM, 0.115, 0.115, 0.80, 0, 0.02, 0.0);
+      B(metal, 0.135, 0.135, 0.06, 0, 0.02, -0.37);
+      B(bodyM, 0.14, 0.14, 0.08, 0, 0.02, 0.37);
+      B(accM, 0.12, 0.12, 0.02, 0, 0.02, -0.41);
+      B(accM, 0.12, 0.12, 0.02, 0, 0.02, 0.415);
+      B(metal, 0.06, 0.085, 0.12, 0, 0.095, -0.04);
+      B(accM, 0.03, 0.03, 0.04, 0, 0.15, -0.04);
+      B(secM, 0.06, 0.09, 0.16, 0, -0.04, 0.16);
+      B(secM, 0.04, 0.12, 0.06, 0, -0.085, 0.05, 0.2);
+      B(metal, 0.05, 0.03, 0.07, 0, -0.02, -0.18);
+      B(accM, 0.025, 0.04, 0.06, 0.07, 0.02, 0.0);
+      B(accM, 0.124, 0.124, 0.025, 0, 0.02, 0.18);
+      M(metal, 0.05, 0.04, 0.05, 0, 0, 0);
+    } else if (kind === 'carl') {
+      // 卡尔·古斯塔夫：粗管 + 后部文丘里喷口 + 前部火箭弹 + 提把 / 两脚架
+      B(secM, 0.13, 0.13, 0.72, 0, 0.02, 0.0);
+      B(metal, 0.155, 0.155, 0.09, 0, 0.02, -0.32);
+      B(metal, 0.175, 0.175, 0.10, 0, 0.02, 0.36);
+      B(accM, 0.15, 0.15, 0.02, 0, 0.02, 0.415);
+      B(bodyM, 0.095, 0.095, 0.18, 0, 0.02, -0.49);
+      B(accM, 0.07, 0.07, 0.09, 0, 0.02, -0.60);
+      B(accM, 0.05, 0.05, 0.035, 0, 0.02, -0.655);
+      B(metal, 0.035, 0.07, 0.18, 0, 0.115, -0.02);
+      B(metal, 0.05, 0.04, 0.05, 0, 0.15, -0.06);
+      B(secM, 0.05, 0.12, 0.06, 0, -0.085, 0.16, 0.22);
+      B(secM, 0.044, 0.10, 0.055, 0, -0.08, -0.14, 0.12);
+      B(metal, 0.052, 0.014, 0.10, 0, -0.06, 0.02);
+      for (const sx of [-1, 1]) B(metal, 0.016, 0.016, 0.22, sx * 0.04, -0.06, -0.42, 0.4);
+      B(accM, 0.126, 0.126, 0.03, 0, 0.02, 0.18);
+      M(metal, 0.045, 0.045, 0.045, 0, 0, 0);
+    } else if (kind === 'm202') {
+      // M202 四联火箭发射器：四联方箱 + 四个发射管口 + 肩托 + 瞄具
+      B(secM, 0.19, 0.19, 0.62, 0, 0.02, 0.0);
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+        B(metal, 0.075, 0.075, 0.06, sx * 0.048, 0.02 + sy * 0.048, -0.33);
+        B(accM, 0.06, 0.06, 0.02, sx * 0.048, 0.02 + sy * 0.048, -0.365);
+        B(bodyM, 0.07, 0.07, 0.05, sx * 0.048, 0.02 + sy * 0.048, 0.32);
+      }
+      B(metal, 0.085, 0.07, 0.16, 0, 0.17, -0.08);
+      B(accM, 0.04, 0.04, 0.04, 0, 0.22, -0.12);
+      B(secM, 0.06, 0.12, 0.06, 0, -0.12, 0.18, 0.2);
+      B(secM, 0.05, 0.10, 0.055, 0, -0.12, -0.10, 0.1);
+      B(metal, 0.05, 0.03, 0.12, 0, -0.11, 0.02);
+      B(accM, 0.20, 0.02, 0.025, 0, 0.12, 0.15);
+      B(accM, 0.20, 0.02, 0.025, 0, -0.08, 0.15);
+      M(metal, 0.05, 0.05, 0.05, 0, 0, 0);
+    } else if (kind === 'launcher_clu') {
+      // 标枪 / 毒刺 / 伊格拉 / 短号：发射筒 + 大型观瞄发射单元（CLU）+ 镜头 + 电池/握把
+      B(secM, 0.105, 0.105, 0.76, 0.02, 0.02, 0.0);
+      B(metal, 0.135, 0.135, 0.05, 0.02, 0.02, -0.36);
+      B(accM, 0.13, 0.13, 0.02, 0.02, 0.02, -0.395);
+      B(bodyM, 0.14, 0.14, 0.07, 0.02, 0.02, 0.37);
+      B(accM, 0.08, 0.08, 0.04, 0.02, 0.02, 0.42);
+      // CLU 观瞄盒
+      B(bodyM, 0.11, 0.17, 0.20, 0.06, 0.19, -0.02);
+      B(metal, 0.09, 0.09, 0.04, 0.06, 0.20, -0.35);
+      B(accM, 0.04, 0.04, 0.02, 0.06, 0.20, -0.375);
+      B(metal, 0.085, 0.085, 0.04, 0.06, 0.14, 0.08);
+      B(accM, 0.032, 0.032, 0.02, 0.06, 0.26, 0.03);
+      // 握把 / 肩托 / 电池
+      B(secM, 0.05, 0.12, 0.06, 0.0, -0.07, 0.16, 0.2);
+      B(secM, 0.045, 0.095, 0.055, 0.0, -0.07, -0.12, 0.1);
+      B(metal, 0.05, 0.014, 0.11, 0.0, -0.045, 0.02);
+      B(secM, 0.06, 0.09, 0.12, 0.0, -0.06, 0.28);
+      B(accM, 0.048, 0.07, 0.04, 0.10, 0.10, 0.10);
+      M(metal, 0.05, 0.05, 0.05, 0, 0, 0);
+    } else {
+      // 通用一次性/中型火箭筒：RPG-26/29/30/75、SMAW、M72、NLAW 等
+      B(secM, 0.115, 0.115, 0.72, 0, 0.02, 0.0);
+      B(metal, 0.14, 0.14, 0.07, 0, 0.02, -0.32);
+      B(bodyM, 0.145, 0.145, 0.08, 0, 0.02, 0.34);
+      B(accM, 0.125, 0.125, 0.02, 0, 0.02, -0.365);
+      B(accM, 0.13, 0.13, 0.02, 0, 0.02, 0.385);
+      B(metal, 0.11, 0.11, 0.09, 0, 0.02, -0.43);
+      B(bodyM, 0.13, 0.13, 0.08, 0, 0.02, -0.52);
+      B(accM, 0.06, 0.06, 0.05, 0, 0.02, -0.59);
+      B(metal, 0.04, 0.075, 0.13, 0, 0.105, -0.08);
+      B(metal, 0.05, 0.04, 0.05, 0, 0.14, -0.10);
+      B(secM, 0.05, 0.12, 0.06, 0, -0.085, 0.16, 0.22);
+      B(secM, 0.044, 0.10, 0.055, 0, -0.08, -0.12, 0.12);
+      B(metal, 0.052, 0.014, 0.10, 0, -0.06, 0.02);
+      B(accM, 0.02, 0.05, 0.22, -0.065, 0.02, 0.04);
+      M(metal, 0.045, 0.045, 0.045, 0, 0, 0);
+    }
+  }
+
+  return { len, thick, wide, muzzleY, muzzleZ, mag };
+}
+
 function buildGun(wid, skinArg, opticId, attsArg) {
   const w = WMAP[wid] || WMAP.m4a1;
   // 瞄具：未指定时狙击枪默认高倍镜、其余默认机瞄
@@ -5054,178 +5956,11 @@ function buildGun(wid, skinArg, opticId, attsArg) {
     mergeGunParts(g);   // 第 19 批：枪身刚性部件按材质合批
     return g;
   }
-  let len = 0.62, thick = 0.095, wide = 0.062, muzzleY = 0.014, muzzleZ = -0.6;
-  const cls = w.cls;
-  if (cls === '火箭筒') { len = 0.86; thick = 0.15; wide = 0.08; muzzleY = 0.02; muzzleZ = -0.78; }
-  else if (cls === '狙击枪') { len = 0.88; thick = 0.085; wide = 0.06; muzzleY = 0.014; muzzleZ = -0.86; }
-  else if (cls === '射手步枪') { len = 0.74; thick = 0.088; wide = 0.06; muzzleY = 0.014; muzzleZ = -0.74; }
-  else if (cls === '霰弹枪') { len = 0.66; thick = 0.105; wide = 0.07; muzzleY = 0.022; muzzleZ = -0.6; }
-  else if (cls === '轻机枪') { len = 0.72; thick = 0.115; wide = 0.075; muzzleY = 0.014; muzzleZ = -0.7; }
-  else if (cls === '冲锋枪') { len = 0.46; thick = 0.09; wide = 0.06; muzzleY = 0.014; muzzleZ = -0.38; }
-  else if (cls === '手枪') { len = 0.28; thick = 0.09; wide = 0.055; muzzleY = 0.03; muzzleZ = -0.205; }
-  let mag = null;
-
-  if (cls === '突击步枪') {
-    add(g, bodyM, 0.064, 0.088, 0.34, 0, 0.006, -0.02);              // 上机匣
-    add(g, secM, 0.058, 0.05, 0.18, 0, -0.052, -0.03);               // 下机匣
-    add(g, metal, 0.05, 0.014, 0.13, 0, -0.084, -0.055);             // 扳机护圈
-    add(g, metal, 0.066, 0.014, 0.03, 0, 0.056, -0.02); add(g, metal, 0.066, 0.014, 0.03, 0, 0.056, 0.05);   // 顶部导轨
-    add(g, accM, 0.07, 0.016, 0.05, 0, 0.054, -0.11);
-    add(g, secM, 0.06, 0.074, 0.26, 0, 0.004, -0.33);                // 护木
-    add(g, metal, 0.064, 0.02, 0.2, 0, -0.038, -0.33);               // 护木下导轨
-    for (const dz of [-0.24, -0.33, -0.42]) add(g, accM, 0.062, 0.012, 0.034, 0, 0.046, dz);                 // 散热贴片
-    add(g, metal, 0.024, 0.024, 0.2, 0, 0.014, -0.5);                // 枪管
-    add(g, metal, 0.042, 0.042, 0.08, 0, 0.014, -0.585);             // 枪口制退器
-    add(g, accM, 0.05, 0.05, 0.016, 0, 0.014, -0.548);               // 枪口环
-    add(g, metal, 0.014, 0.05, 0.02, 0, 0.052, -0.47);               // 准星座
-    add(g, secM, 0.054, 0.08, 0.2, 0, -0.01, 0.24);                  // 枪托
-    add(g, bodyM, 0.06, 0.1, 0.035, 0, -0.02, 0.35);                 // 托底板
-    add(g, secM, 0.05, 0.03, 0.1, 0, 0.045, 0.24);                   // 贴腮板
-    add(g, bodyM, 0.042, 0.125, 0.06, 0, -0.1, 0.085, 0.3, 0, 0);    // 握把
-    mag = new THREE.Group(); mag.position.set(0, -0.095, -0.075); g.add(mag);
-    add(mag, metal, 0.04, 0.13, 0.07, 0, -0.05, -0.005, -0.16, 0, 0);
-    add(mag, metal, 0.038, 0.075, 0.064, 0, -0.145, -0.032, -0.34, 0, 0);
-    add(mag, accM, 0.044, 0.018, 0.074, 0, -0.012, 0.004, -0.16, 0, 0);
-    add(g, metal, 0.052, 0.03, 0.055, 0.004, 0.024, 0.045);          // 抛壳窗
-  } else if (cls === '冲锋枪') {
-    add(g, bodyM, 0.06, 0.086, 0.27, 0, 0.004, -0.01);
-    add(g, secM, 0.056, 0.048, 0.15, 0, -0.05, -0.02);
-    add(g, metal, 0.064, 0.014, 0.1, 0, 0.052, -0.07);               // 导轨
-    add(g, accM, 0.07, 0.016, 0.04, 0, 0.05, 0.02);
-    add(g, secM, 0.058, 0.058, 0.1, 0, 0.0, -0.21);                  // 前护木
-    add(g, accM, 0.02, 0.02, 0.2, 0, 0.044, -0.24);                  // 顶部导线条
-    add(g, metal, 0.04, 0.04, 0.07, 0, 0.014, -0.28);                // 枪管座
-    add(g, metal, 0.046, 0.046, 0.13, 0, 0.014, -0.32);              // 消音器
-    add(g, accM, 0.052, 0.052, 0.016, 0, 0.014, -0.385);
-    for (const sx of [-1, 1]) add(g, metal, 0.016, 0.016, 0.2, sx * 0.022, 0.022, 0.21);   // 折叠托杆
-    add(g, bodyM, 0.052, 0.092, 0.03, 0, 0.0, 0.315);                 // 托底板
-    add(g, bodyM, 0.04, 0.12, 0.055, 0, -0.095, 0.07, 0.3, 0, 0);
-    add(g, metal, 0.036, 0.012, 0.08, 0, -0.075, -0.02);
-    add(g, accM, 0.062, 0.02, 0.04, 0, 0.006, 0.06);
-    mag = new THREE.Group(); mag.position.set(0, -0.088, -0.03); g.add(mag);
-    add(mag, metal, 0.038, 0.2, 0.06, 0, -0.085, 0.0, 0.06, 0, 0);
-    add(mag, accM, 0.042, 0.02, 0.064, 0, -0.19, -0.004, 0.06, 0, 0);
-    add(mag, metal, 0.042, 0.02, 0.064, 0, 0.005, 0.0, 0.06, 0, 0);
-  } else if (cls === '霰弹枪') {
-    add(g, bodyM, 0.07, 0.09, 0.24, 0, 0.006, 0.0);
-    add(g, secM, 0.06, 0.04, 0.12, 0, 0.05, -0.07);                   // 机匣顶盖
-    add(g, metal, 0.034, 0.034, 0.44, 0, 0.024, -0.36);               // 枪管
-    add(g, metal, 0.03, 0.03, 0.36, 0, -0.02, -0.33);                 // 管状弹仓
-    add(g, accM, 0.05, 0.056, 0.024, 0, 0.004, -0.52);                // 枪管固定箍
-    add(g, secM, 0.016, 0.016, 0.4, 0, 0.046, -0.35);                 // 散热肋条
-    for (const dz of [-0.26, -0.38, -0.5]) add(g, accM, 0.018, 0.018, 0.03, 0, 0.047, dz);
-    add(g, metal, 0.04, 0.045, 0.03, 0, 0.024, -0.588);               // 枪口
-    // 泵动护木（换弹时会拉动）
-    mag = new THREE.Group(); g.add(mag);
-    add(mag, secM, 0.064, 0.056, 0.13, 0, -0.03, -0.25);
-    for (const dz of [-0.21, -0.25, -0.29]) add(mag, accM, 0.068, 0.018, 0.02, 0, -0.03, dz);
-    add(mag, metal, 0.066, 0.06, 0.02, 0, -0.03, -0.18);
-    // 左侧弹壳挂架（红壳 + 金色底火）
-    for (let i = 0; i < 3; i++) { add(g, accM, 0.018, 0.055, 0.02, -0.044, 0.006, -0.06 - i * 0.035); add(g, metal, 0.02, 0.016, 0.022, -0.044, -0.028, -0.06 - i * 0.035); }
-    add(g, secM, 0.056, 0.09, 0.24, 0, -0.005, 0.27);                 // 枪托
-    add(g, bodyM, 0.062, 0.11, 0.035, 0, -0.015, 0.39);               // 托底板
-    add(g, secM, 0.052, 0.028, 0.1, 0, 0.048, 0.25);
-    add(g, bodyM, 0.042, 0.12, 0.058, 0, -0.095, 0.085, 0.34, 0, 0);
-  } else if (cls === '狙击枪') {
-    add(g, bodyM, 0.058, 0.086, 0.27, 0, 0.006, -0.01);               // 机匣
-    add(g, secM, 0.056, 0.066, 0.22, 0, 0.004, -0.27);                // 护木
-    for (const dz of [-0.2, -0.27, -0.34]) add(g, accM, 0.058, 0.014, 0.03, 0, 0.04, dz);
-    add(g, metal, 0.024, 0.024, 0.6, 0, 0.014, -0.5);                 // 长枪管
-    add(g, metal, 0.044, 0.044, 0.085, 0, 0.014, -0.82);              // 枪口制退器
-    for (const dz of [-0.8, -0.83, -0.86]) add(g, accM, 0.048, 0.02, 0.016, 0, 0.014, dz);   // 制退孔
-    add(g, bodyM, 0.05, 0.05, 0.2, 0, 0.022, 0.23);                   // 贴腮托
-    add(g, secM, 0.05, 0.07, 0.2, 0, -0.03, 0.26);                    // 枪托
-    add(g, bodyM, 0.058, 0.108, 0.03, 0, -0.03, 0.375);               // 托底板
-    add(g, accM, 0.052, 0.018, 0.08, 0, 0.046, 0.26);                 // 贴腮垫
-    add(g, bodyM, 0.042, 0.12, 0.058, 0, -0.095, 0.085, 0.32, 0, 0);
-    add(g, metal, 0.016, 0.016, 0.11, 0.04, 0.032, 0.045, 0, 0, 0);   // 拉机柄
-    add(g, accM, 0.026, 0.026, 0.026, 0.08, 0.02, 0.045);             // 拉机柄球头
-    add(g, metal, 0.03, 0.016, 0.2, 0, 0.06, -0.06);                  // 镜座导轨
-    for (const sx of [-1, 1]) add(g, metal, 0.012, 0.012, 0.24, sx * 0.032, -0.03, -0.42, 0.5, 0, 0);   // 折叠脚架
-    add(g, metal, 0.034, 0.034, 0.06, 0, 0.014, -0.63);               // 枪管卡箍
-    mag = new THREE.Group(); mag.position.set(0, -0.075, -0.02); g.add(mag);
-    add(mag, metal, 0.036, 0.085, 0.075, 0, -0.035, 0.0, 0.08, 0, 0);
-    add(mag, accM, 0.04, 0.018, 0.08, 0, -0.08, 0.004, 0.08, 0, 0);
-  } else if (cls === '射手步枪') {
-    add(g, bodyM, 0.06, 0.086, 0.3, 0, 0.005, -0.01);
-    add(g, secM, 0.058, 0.07, 0.26, 0, 0.004, -0.31);
-    for (const dz of [-0.22, -0.31, -0.4]) add(g, accM, 0.06, 0.014, 0.035, 0, 0.042, dz);
-    add(g, metal, 0.028, 0.026, 0.02, 0, 0.044, -0.2);                // 护木前瞄基座
-    add(g, metal, 0.026, 0.026, 0.36, 0, 0.014, -0.56);
-    add(g, metal, 0.038, 0.038, 0.06, 0, 0.014, -0.7);
-    add(g, accM, 0.044, 0.044, 0.014, 0, 0.014, -0.67);
-    add(g, secM, 0.054, 0.08, 0.22, 0, -0.008, 0.26);
-    add(g, bodyM, 0.05, 0.035, 0.1, 0, 0.045, 0.24);
-    add(g, bodyM, 0.06, 0.105, 0.032, 0, -0.015, 0.38);
-    add(g, bodyM, 0.042, 0.12, 0.058, 0, -0.095, 0.09, 0.3, 0, 0);
-    add(g, metal, 0.016, 0.016, 0.09, 0.04, 0.028, 0.05);
-    add(g, accM, 0.024, 0.024, 0.024, 0.075, 0.018, 0.05);
-    add(g, metal, 0.03, 0.014, 0.14, 0, 0.058, -0.05);
-    mag = new THREE.Group(); mag.position.set(0, -0.088, -0.065); g.add(mag);
-    add(mag, metal, 0.038, 0.105, 0.07, 0, -0.045, 0.0, -0.1, 0, 0);
-    add(mag, accM, 0.042, 0.018, 0.074, 0, -0.09, -0.008, -0.1, 0, 0);
-  } else if (cls === '轻机枪') {
-    add(g, bodyM, 0.075, 0.1, 0.3, 0, 0.008, 0.0);
-    add(g, secM, 0.07, 0.03, 0.13, 0, 0.064, -0.05);                  // 受弹机盖
-    add(g, accM, 0.074, 0.016, 0.04, 0, 0.066, 0.03);
-    add(g, secM, 0.062, 0.062, 0.24, 0, 0.012, -0.36);                // 散热护木
-    for (const dz of [-0.28, -0.36, -0.44]) add(g, accM, 0.066, 0.024, 0.035, 0, 0.014, dz);
-    add(g, metal, 0.032, 0.032, 0.34, 0, 0.014, -0.52);               // 重枪管
-    add(g, metal, 0.05, 0.05, 0.09, 0, 0.014, -0.685);                // 消焰器
-    add(g, accM, 0.056, 0.056, 0.016, 0, 0.014, -0.645);
-    add(g, metal, 0.02, 0.02, 0.12, 0, 0.086, -0.34);                 // 提把
-    add(g, metal, 0.018, 0.05, 0.02, 0, 0.07, -0.29); add(g, metal, 0.018, 0.05, 0.02, 0, 0.07, -0.39);
-    add(g, secM, 0.06, 0.095, 0.26, 0, -0.005, 0.27);                 // 枪托
-    add(g, bodyM, 0.066, 0.115, 0.035, 0, -0.012, 0.41);
-    add(g, bodyM, 0.044, 0.125, 0.06, 0, -0.1, 0.09, 0.28, 0, 0);
-    for (const sx of [-1, 1]) add(g, metal, 0.014, 0.014, 0.24, sx * 0.036, -0.03, -0.42, 0.4, 0, 0);   // 脚架
-    add(g, metal, 0.09, 0.016, 0.03, 0, -0.06, -0.5);
-    mag = new THREE.Group(); g.add(mag);
-    add(mag, metal, 0.085, 0.115, 0.13, -0.015, -0.13, -0.03);        // 弹箱
-    add(mag, accM, 0.088, 0.02, 0.134, -0.015, -0.19, -0.03);
-    for (let i = 0; i < 4; i++) add(mag, accM, 0.03, 0.022, 0.022, 0.04, -0.06 + i * 0.032, -0.03);       // 弹链
-    add(mag, metal, 0.05, 0.02, 0.035, 0.045, -0.075, -0.03);
-  } else if (cls === '火箭筒') {
-    const ty = 0.02;
-    add(g, secM, 0.115, 0.115, 0.86, 0, ty, 0.0);                     // 发射管
-    add(g, metal, 0.15, 0.15, 0.075, 0, ty, -0.44);                   // 前口箍
-    add(g, metal, 0.14, 0.14, 0.06, 0, ty, 0.44);                     // 尾部喷口
-    add(g, accM, 0.095, 0.095, 0.02, 0, ty, 0.475);                   // 尾焰内衬
-    add(g, accM, 0.125, 0.125, 0.04, 0, ty, -0.2); add(g, accM, 0.125, 0.125, 0.04, 0, ty, 0.18);
-    add(g, metal, 0.09, 0.09, 0.14, 0, ty, -0.52);                    // 弹体
-    add(g, accM, 0.07, 0.07, 0.09, 0, ty, -0.62);                     // 弹头
-    add(g, accM, 0.04, 0.04, 0.06, 0, ty, -0.685);                    // 弹尖
-    add(g, bodyM, 0.034, 0.034, 0.3, 0, ty + 0.085, -0.1);            // 顶部瞄具导轨
-    add(g, secM, 0.055, 0.055, 0.16, 0, -0.062, 0.12);                // 肩托
-    add(g, bodyM, 0.042, 0.12, 0.056, 0, -0.08, 0.2, 0.22, 0, 0);     // 后握把
-    add(g, metal, 0.036, 0.09, 0.05, 0, -0.07, -0.12);                // 前握把
-    add(g, accM, 0.02, 0.05, 0.28, -0.062, ty, 0.0);                  // 侧面警示条
-    add(g, metal, 0.02, 0.02, 0.02, 0.098, ty + 0.06, -0.02);
-    mag = new THREE.Group(); mag.position.set(0, -0.045, 0.06); g.add(mag);
-    add(mag, metal, 0.05, 0.045, 0.05, 0, 0, 0);
-    add(mag, accM, 0.056, 0.016, 0.056, 0, 0.028, 0);
-  } else if (cls === '手枪') {
-    add(g, bodyM, 0.05, 0.058, 0.22, 0, 0.03, -0.045);                // 套筒
-    add(g, secM, 0.048, 0.045, 0.14, 0, -0.02, 0.0);                  // 套筒座
-    for (let i = 0; i < 4; i++) add(g, accM, 0.054, 0.044, 0.012, 0, 0.03, 0.015 + i * 0.02);   // 防滑纹
-    add(g, metal, 0.024, 0.024, 0.06, 0, 0.03, -0.165);               // 枪管
-    add(g, accM, 0.04, 0.03, 0.024, 0, 0.03, -0.185);                 // 枪口
-    add(g, metal, 0.042, 0.012, 0.085, 0, -0.058, -0.03);             // 扳机护圈
-    add(g, metal, 0.012, 0.03, 0.014, 0, -0.044, -0.068);
-    add(g, accM, 0.038, 0.016, 0.018, 0, 0.066, 0.055);               // 照门
-    add(g, accM, 0.012, 0.02, 0.018, 0, 0.064, -0.14);                // 准星
-    add(g, secM, 0.052, 0.09, 0.058, 0, -0.085, 0.02, -0.16, 0, 0);   // 握把
-    mag = new THREE.Group(); mag.position.set(0, -0.055, 0.015); g.add(mag);
-    add(mag, metal, 0.036, 0.1, 0.05, 0, -0.045, 0.0, -0.16, 0, 0);
-    add(mag, accM, 0.042, 0.02, 0.056, 0, -0.095, 0.006, -0.16, 0, 0);
-  } else {
-    add(g, bodyM, 0.064, 0.088, 0.34, 0, 0.006, -0.02);
-    add(g, secM, 0.06, 0.074, 0.26, 0, 0.004, -0.33);
-    add(g, metal, 0.024, 0.024, 0.2, 0, 0.014, -0.5);
-    add(g, secM, 0.054, 0.08, 0.2, 0, -0.01, 0.24);
-    mag = new THREE.Group(); mag.position.set(0, -0.095, -0.075); g.add(mag);
-    add(mag, metal, 0.04, 0.12, 0.07, 0, -0.05, 0);
-  }
+  const cls = (w && w.cls) || '';
+  const realSpec = gunRealSpec(w);
+  const realBuilt = buildRealGunModel(g, w, add, { bodyM, secM, metal, accM }, realSpec);
+  let len = realBuilt.len, thick = realBuilt.thick, wide = realBuilt.wide, muzzleY = realBuilt.muzzleY, muzzleZ = realBuilt.muzzleZ;
+  let mag = realBuilt.mag;
   if (!mag) { mag = new THREE.Group(); g.add(mag); }
   // ===== 第 56 批：枪械改装配件实体外观（消音器 / 枪管延长 / 弹夹容量 / 战术枪托贴片）=====
   if (!melee) {
@@ -5419,6 +6154,7 @@ function buildGun(wid, skinArg, opticId, attsArg) {
   g.userData.mag = mag;
   g.userData.skin = skin.id;
   g.userData.style = 'tacz'; g.userData.visualStyle = 'ravenfield-chamfer'; g.userData.chamferHi = true;   // 第 116 批：TaCZ 风格现代战术枪械
+  g.userData.realModel = realSpec.kind; g.userData.realName = realSpec.label;   // 第 162 批：现实原型枪械模型
   // 第 116 批：TaCZ 风格现代战术细节层（顶部导轨齿 / 机匣销钉 / 拉机柄 / 快慢机 / 枪托缓冲垫 / 侧导轨战术盒）
   if (cls === '手枪') {
     for (let i = 0; i < 5; i++) add(g, accM, 0.006, 0.012, 0.012, 0, 0.042, -len * 0.36 + i * 0.026);   // 套筒防滑纹
@@ -5464,15 +6200,33 @@ function buildViewmodel(wid, skinColor, opticId, attsArg) {
   _vmSleeveM.__shared = true; _vmGloveM.__shared = true;
   const sleeve = new THREE.Mesh(CH_BOX, _vmSleeveM);
   sleeve.scale.set(0.075, 0.075, 0.34); sleeve.position.set(0.02, -0.075, 0.18); sleeve.rotation.x = 0.25; root.add(sleeve);
+  // 第 162 批：第一人称右手同样带手掌 + 四指 + 拇指（与第三人称手掌模型一致）
+  const handR = new THREE.Group(); handR.position.set(0.005, -0.07, 0.02); root.add(handR);
   const glove = new THREE.Mesh(CH_BOX, _vmGloveM);
-  glove.scale.set(0.085, 0.1, 0.12); glove.position.set(0.005, -0.07, 0.02); root.add(glove);
-  // 第 55 批：保存右手袖口 / 手套基准，用于第一人称两套冲刺动作（单手举枪 / 双手拿枪）
-  root.userData.handR = sleeve; root.userData.gloveR = glove;
+  glove.scale.set(0.085, 0.1, 0.11); handR.add(glove);
+  for (let f = 0; f < 4; f++) {
+    const fg = new THREE.Mesh(CH_BOX, _vmGloveM); fg.scale.set(0.018, 0.026, 0.075);
+    fg.position.set((f - 1.5) * 0.021, -0.012, -0.082); fg.rotation.x = -0.35; handR.add(fg);
+  }
+  const thR = new THREE.Mesh(CH_BOX, _vmGloveM); thR.scale.set(0.026, 0.03, 0.06); thR.position.set(0.05, -0.012, -0.035); thR.rotation.z = 0.4; handR.add(thR);
+  handR.userData.hand = { palm: true, fingers: 4, thumb: 1, side: 'R' };
+  // 第 55 批：保存右手袖口 / 手掌基准，用于第一人称两套冲刺动作（单手举枪 / 双手拿枪）
+  root.userData.handR = sleeve; root.userData.gloveR = handR;
   root.userData.handRY = sleeve.position.y; root.userData.handRZ = sleeve.position.z; root.userData.handRX = sleeve.rotation.x;
-  root.userData.gloveRY = glove.position.y; root.userData.gloveRZ = glove.position.z;
+  root.userData.gloveRY = handR.position.y; root.userData.gloveRZ = handR.position.z;
+  // 第 162 批：左手托前护木 —— 手掌 + 四指 + 拇指整体编组，换弹时随 handL 一起移动
+  const handL = new THREE.Group(); handL.position.set(-0.12, -0.13, 0.1); root.add(handL);
   const sleeve2 = new THREE.Mesh(CH_BOX, _vmSleeveM);
-  sleeve2.scale.set(0.07, 0.07, 0.3); sleeve2.position.set(-0.12, -0.13, 0.1); sleeve2.rotation.set(0.4, 0.25, 0); root.add(sleeve2);
-  root.userData.handL = sleeve2; root.userData.handLY = sleeve2.position.y; root.userData.handLZ = sleeve2.position.z; root.userData.handLX = sleeve2.position.x;
+  sleeve2.scale.set(0.07, 0.07, 0.3); sleeve2.rotation.set(0.4, 0.25, 0); handL.add(sleeve2);
+  const palmL = new THREE.Mesh(CH_BOX, _vmGloveM); palmL.scale.set(0.085, 0.085, 0.095); palmL.position.set(0.0, 0.005, -0.14); handL.add(palmL);
+  for (let f = 0; f < 4; f++) {
+    const fg = new THREE.Mesh(CH_BOX, _vmGloveM); fg.scale.set(0.018, 0.026, 0.075);
+    fg.position.set((f - 1.5) * 0.021 - 0.005, 0.045, -0.195); fg.rotation.x = 0.55; handL.add(fg);
+  }
+  const thL = new THREE.Mesh(CH_BOX, _vmGloveM); thL.scale.set(0.026, 0.032, 0.06); thL.position.set(0.052, 0.02, -0.175); thL.rotation.z = -0.45; handL.add(thL);
+  handL.userData.hand = { palm: true, fingers: 4, thumb: 1, side: 'L' };
+  root.userData.handL = handL; root.userData.handLY = handL.position.y; root.userData.handLZ = handL.position.z; root.userData.handLX = handL.position.x;
+  root.userData.handPalm = true; root.userData.hands = { left: true, right: true, palms: 2, fingers: 8, thumbs: 2 };
   // 枪口火光
   const flash = new THREE.Mesh(_vmFlashGeo,
     new THREE.MeshBasicMaterial({ color: 0xffd08a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
