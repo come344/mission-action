@@ -2,6 +2,15 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.82 / 第 176 批（全地图地面闪烁审计与修复）— 2027-01-02
+- 文件：`src/g2_world.js`（`addDistrict` 新增 `buildAvoid` 禁建区、`_buildMapInner` 新增 `scaledBig`、`armorPadDeco`/`armorRoadNetwork` 相关分层、`layArmorairbase`/`layArmorvolcano`/`layFarmland`/`layResort`/`layHospital`/`layRiverbend`/`layIcecamp` 与 `layScaledB` 等）、`package.json` 94.82.0、新增 `tests/regression/t217_batch176.mjs` 10/0。
+- 需求：检查所有地图地面闪烁问题。
+- 根因与修复：① 通用街区 `addDistrict` 随机补建压到装饰平层 → `MapBuilder.buildAvoid` 矩形禁建区，`addDistrict` 增加 `okAvoid` 判定；农田 `[[14,28,2,18]]` 避玉米垄、医院 `[[-36.5,-21.5,24,38]]` 避停机坪。② `resort/stadium/stormbridge/icecamp` 的 big 版由 `layScaledB` 按 1.45 整体缩放，但 `addDistrict` 用 raw B 未缩放，落位到沙滩/雪面下 → `_buildMapInner` 对 4 张图 big 版禁用 `addDistrict`（`scaledBig`）。③ 装甲系列地面：`armorRoadNetwork` 主路顶 .05、标线顶 .11；`armorPadDeco` 圆台顶改为 .11、黄条顶 .17（与道路/标线/建筑地板 .24 各留 6-7cm）；`layArmorairbase` 跑道顶 .23、白线 .29（与停机坪 .11/.17 及道路 .05/.11 均错开 6cm）；`layArmorvolcano` 熔岩裂谷底 .30/熔岩 .36/亮芯 .42 各段改为首尾相接无重叠（北线改为 `[-45.125,-56,78.25,6.4]`/`[45.125,-56,78.25,6.4]`，熔岩主带/亮芯拆为 `-49/-9.5/9.5/49` 等段，南线基底 `[36,58,25,6.4]`/`[59.5,62,22,6.4]`/`[77,66,13,6.4]`，熔岩带 `[36,58,24,5.2]`/`[58,62,20,5.2]`/`[74,66,12,5.2]`，亮芯同宽 1.6/1.7）；最东喷气孔 `[82,0]`→`[84,10]` 移出主干道标线。④ 冰营：5 处 `addBuilding` 加 `baseY:0.06`（big 版地板顶 .207 高于缩放雪面 .087）、第 2 片浅冰 `[10,14,22,10]`→`[13,14,20,10]`、雪地摩托全件抬 .06（滑橇顶 .24 高于观测小屋地板 .18）；⑤ 溪谷山镇东岸村屋 `(27,-21.8)`→`(23.5,-21.8)` 使石基台面离东南山丘地形。
+- 兼容：`armorPadDeco` 圆台/黄条高度、`armorairbase` 跑道高度、`icecamp` 建筑 baseY 只影响装饰/贴地层，无碰撞高度变化（建筑碰撞仍由 `addBuilding`/`addRoom` 处理）；`resort:big` 的 `districtPlaced` 由 3 变 0，`resort` 基础版仍为 1；t191 的 stormbridge/icecamp `districtPlaced===0` 断言保持。
+- 截图：`tests/screenshots/t217_riverbend_eastbank_pc.png`（溪谷山镇东岸实机）。
+- 验证：t217 10/0（62 规格 / 13519 贴地三角面 0 冲突）；相关回归 t149(43/0)/t191(22/0)/t203(23/0)/t204(35/0)/t205(21/0)/t208(6/0)/t210(7/0)/t211(8/0)/t212(13/0)/t213(12/0)/t216(13/0) 全过（t203 并发超时后单跑通过）。
+- 发布：release 7725895191231957991，产物 3480843 字节。
+
 ## 0. v94.81 / 第 175 批（第一人称左手合理握枪姿势）— 2027-01-01
 - 文件：`src/g2_world.js`（`gunSupportGrip` 增加 `vgrip` 姿态、`buildGun` 记录握持区段包围盒 `gripBox`、`buildViewmodel` 左手 rig 重写）、`src/g4_game.js`（`syncViewmodel` 左手换弹下移后收/近战隐藏/冲刺联动）、`package.json` 94.81.0、新增 `tests/regression/t216_batch175.mjs` 13/0。
 - 需求：1P 左手设计合理握枪姿势，替换旧版与枪型无关、悬空画面底部中央的左手。
