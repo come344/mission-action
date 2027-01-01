@@ -3645,14 +3645,34 @@ function layRiverbend(B, S, R) {
     const pos = tg.attributes.position, colArr = new Float32Array(pos.count * 3);
     const cTmp = new THREE.Color();
     const hash2 = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
+    // 第 167 批：草坪质感升级 —— 多尺度平滑噪声驱动草地色块（而不是每面随机棋盘格），加入阳光浅绿/茂密深绿/枯黄草斑
+    const vnoise = (x, z, cell, seed) => {
+      const sx = x / cell + seed * 1.37, sz = z / cell + seed * 2.11, ix = Math.floor(sx), iz = Math.floor(sz), fx = sx - ix, fz = sz - iz;
+      const u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz);
+      const hv = (i, j) => hash2(i * 17.13 + seed * 3.7, j * 9.71 - seed * 1.9);
+      const a = hv(ix, iz), b = hv(ix + 1, iz), c = hv(ix, iz + 1), d = hv(ix + 1, iz + 1);
+      const top = a + (b - a) * u, bot = c + (d - c) * u; return top + (bot - top) * v;
+    };
     const colAt = (x, z, h) => {
       const cxr = riverbendRiverCx(z), d = Math.abs(x - cxr), rv = hash2(x, z);
       let c;
       if (d < 3.9) c = mixColor(0x67604c, 0x46554f, clamp((3.9 - d) / 3.9, 0, 1) * 0.85 + rv * 0.1);
-      else if (d < 6.4) c = mixColor(0xb2a27b, 0x8f8767, rv * 0.7);
-      else if (h > 2.4) c = mixColor(0x8d897a, 0x666557, rv * 0.75);
-      else if (h > 0.35) c = mixColor(0x6d8050, 0x586b42, rv * 0.75);
-      else c = rv > 0.82 ? mixColor(0x91875d, 0x7c7b55, rv * 0.45) : mixColor(0x71905a, 0x5e7a4b, rv * 0.75);
+      else if (d < 6.4) c = mixColor(0xb2a27b, 0x8f8767, rv * 0.5 + vnoise(x, z, 2.8, 2.1) * 0.28);
+      else if (h > 2.55) {
+        const rn = vnoise(x, z, 3.2, 4.4);
+        c = mixColor(mixColor(0x8d897a, 0x666557, rn), 0x747b62, clamp((h - 2.55) * 0.3, 0, 0.35));
+      } else if (h > 0.38) {
+        const n1 = vnoise(x, z, 9.5, 3.2), n2 = vnoise(x, z, 3.8, 7.1), sl = clamp((h - 0.38) / 2.1, 0, 1);
+        c = mixColor(mixColor(0x6e8b53, 0x597648, n1), mixColor(0x7e9b5c, 0x62814b, n2), 0.35 + 0.3 * n2);
+        if (n1 > 0.68) c = mixColor(c, 0x8d8b60, (n1 - 0.68) * 1.1);       // 坡地枯草斑
+        if (sl > 0.32) c = mixColor(c, 0x7b7f6c, (sl - 0.32) * 0.62);       // 靠近山顶过渡裸岩
+      } else {
+        const n1 = vnoise(x, z, 11.0, 1.3), n2 = vnoise(x, z, 4.6, 5.7), n3 = vnoise(x, z, 19.0, 9.4);
+        c = mixColor(mixColor(0x6f9254, 0x5c7e49, clamp(n1 * 0.72 + n2 * 0.34, 0, 1)), 0x80a460, clamp((n3 - 0.42) * 1.15, 0, 0.55)); // 阳光浅绿
+        if (n2 > 0.71) c = mixColor(c, 0x96915f, clamp((n2 - 0.71) * 2.1, 0, 0.55));   // 枯黄草斑（大块平滑过渡）
+        if (n1 < 0.34) c = mixColor(c, 0x4d7040, clamp((0.34 - n1) * 1.7, 0, 0.5));     // 茂密深绿草窝
+        if (rv > 0.90) c = mixColor(c, 0x79a05e, 0.22);                                 // 偶发嫩草亮点
+      }
       return c;
     };
     for (let i = 0; i < pos.count; i += 3) {
@@ -3662,14 +3682,43 @@ function layRiverbend(B, S, R) {
         pos.setY(vi, terrainH(vx, vz)); sx += vx; sz += vz;
       }
       const cx2 = sx / 3, cz2 = sz / 3, hh = terrainH(cx2, cz2);
-      const f = 0.92 + hash2(cx2 * 1.7 + 3.1, cz2 * 1.3 - 1.7) * 0.16;
+      const f = 0.935 + hash2(cx2 * 1.7 + 3.1, cz2 * 1.3 - 1.7) * 0.125 + (vnoise(cx2, cz2, 1.8, 6.2) - 0.5) * 0.05;
       cTmp.setHex(colAt(cx2, cz2, hh)).multiplyScalar(f);
       for (let k = 0; k < 3; k++) { const vi = i + k; colArr[vi * 3] = cTmp.r; colArr[vi * 3 + 1] = cTmp.g; colArr[vi * 3 + 2] = cTmp.b; }
     }
     tg.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
     tg.computeVertexNormals(); tg.computeBoundingSphere(); tg.computeBoundingBox();
   }
-  const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0.02, flatShading: true });
+  // 第 167 批：程序化草坪细节贴图（512² 无缝平铺 12×12：大尺度柔和明暗草斑 + 细密草叶短纹），与顶点色相乘并作轻微凹凸
+  const grassTex = (() => {
+    const TS = 512, cv = document.createElement('canvas'); cv.width = cv.height = TS; const g = cv.getContext('2d');
+    g.fillStyle = '#eef2e7'; g.fillRect(0, 0, TS, TS);
+    let sd = 1671; const gr = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+    const wrapDraw = (x, y, pad, fn) => { for (let dx = -TS; dx <= TS; dx += TS) for (let dy = -TS; dy <= TS; dy += TS) { const px = x + dx, py = y + dy; if (px + pad < 0 || px - pad > TS || py + pad < 0 || py - pad > TS) continue; fn(px, py); } };
+    // 大尺度草色斑块（多层，边缘柔和）
+    for (let i = 0; i < 90; i++) {
+      const x = gr() * TS, y = gr() * TS, r = 22 + gr() * 58, light = gr() > 0.48;
+      wrapDraw(x, y, r, (px, py) => {
+        const rad = g.createRadialGradient(px, py, 0, px, py, r);
+        rad.addColorStop(0, light ? 'rgba(255,255,228,0.11)' : 'rgba(64,100,50,0.10)'); rad.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = rad; g.fillRect(px - r, py - r, r * 2, r * 2);
+      });
+    }
+    // 细密草叶短纹（明暗两色，低对比度避免平铺重复感）
+    for (let i = 0; i < 4200; i++) {
+      const x = gr() * TS, y = gr() * TS, len = 4 + gr() * 10, ang = -1.2 + gr() * 2.4;
+      const st = gr() > 0.55 ? 'rgba(255,252,228,' + (0.06 + gr() * 0.09).toFixed(3) + ')' : 'rgba(56,90,44,' + (0.05 + gr() * 0.09).toFixed(3) + ')';
+      const lw = 0.8 + gr() * 1.2, ex = Math.cos(ang) * len, ey = Math.sin(ang) * len;
+      wrapDraw(x, y, len + 2, (px, py) => { g.strokeStyle = st; g.lineWidth = lw; g.beginPath(); g.moveTo(px, py); g.lineTo(px + ex, py + ey); g.stroke(); });
+    }
+    // 零星草尖亮点与泥土小点
+    for (let i = 0; i < 420; i++) {
+      const x = gr() * TS, y = gr() * TS, sz = 1 + gr() * 2.2, st = gr() > 0.55 ? 'rgba(255,250,224,0.16)' : 'rgba(58,92,46,0.15)';
+      wrapDraw(x, y, 3, (px, py) => { g.fillStyle = st; g.fillRect(px, py, sz, sz); });
+    }
+    const t = new THREE.CanvasTexture(cv); t.name = 'riverbendGrassDetail'; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(12, 12); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  })();
+  const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: grassTex, bumpMap: grassTex, bumpScale: 0.035, roughness: 0.9, metalness: 0.02, flatShading: true });
   const terrain = new THREE.Mesh(tg, terrainMat);
   terrain.name = 'terrain'; terrain.userData.noMerge = true;
   B.group.add(terrain);
@@ -3785,6 +3834,103 @@ function layRiverbend(B, S, R) {
     const by = Math.max(0, terrainH(q[0], q[1]) - 0.15), rr = 0.75 + (i % 3) * 0.24, hh = 0.9 + (i % 4) * 0.3;
     B.addCyl(q[0], q[1], rr, hh, i % 2 ? 0x858074 : 0x777468, { kind: 'solid', y: by - 0.2 });
   });
+  // ---- 5b. 第 167 批：草坪植被（草丛 / 河岸芦苇 / 野花 / 低矮灌木）—— 纯视觉无碰撞，3 个合批网格，移动端开销极小 ----
+  {
+    let vs = 167; const vr = () => { vs = (vs * 1664525 + 1013904223) >>> 0; return vs / 4294967296; };
+    const cTmp = new THREE.Color(), cHi = new THREE.Color(), c2 = new THREE.Color();
+    const buildColored = (pos, col, mat, name) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+      g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
+      g.computeVertexNormals(); g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, mat); m.name = name; m.userData.noMerge = true; B.group.add(m); return m;
+    };
+    const vegMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true });
+    const gPos = [], gCol = [];
+    const pushTri = (arrP, arrC, ax, ay, az, bx, by, bz, cx, cy, cz, col) => {
+      arrP.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+      arrC.push(col.r, col.g, col.b, col.r, col.g, col.b, col.r, col.g, col.b);
+    };
+    const addBlade = (x, y, z, ang, lean, h, w, col) => {
+      const lx = Math.cos(ang), lz = Math.sin(ang), px = -lz * w / 2, pz = lx * w / 2;
+      pushTri(gPos, gCol, x + px, y, z + pz, x - px, y, z - pz, x + lx * lean, y + h, z + lz * lean, col);
+    };
+    // 草丛（每丛 3~5 片草叶）+ 河岸芦苇
+    let tuftN = 0, reedN = 0;
+    const tuftCols = [0x557b45, 0x678b4e, 0x739a58, 0x4c7040, 0x5f884b];
+    const tipCols = [0x88aa62, 0x7b9f5a, 0x95b36b];
+    for (let k = 0; k < 1800 && tuftN < 620; k++) {
+      const x = (vr() - 0.5) * (S - 5), z = (vr() - 0.5) * (S - 5);
+      if (Math.abs(x - riverbendRiverCx(z)) < 6.75) continue;
+      const h = terrainH(x, z); if (h > 2.25) continue;
+      if (!B.rectFree(x, z, 0.5, 0.5, 0.8)) continue;
+      const n = 3 + Math.floor(vr() * 3);
+      for (let b = 0; b < n; b++) {
+        cTmp.setHex(tuftCols[Math.floor(vr() * tuftCols.length)]); cHi.setHex(tipCols[Math.floor(vr() * tipCols.length)]);
+        c2.copy(cTmp).lerp(cHi, 0.22 + vr() * 0.58);
+        addBlade(x + (vr() - 0.5) * 0.3, h - 0.02, z + (vr() - 0.5) * 0.3, vr() * 6.283, 0.08 + vr() * 0.2, 0.2 + vr() * 0.26, 0.05 + vr() * 0.045, c2);
+      }
+      tuftN++;
+    }
+    const reedCols = [0x718a4c, 0x849c58, 0x617b44];
+    for (let k = 0; k < 600 && reedN < 86; k++) {
+      const z = (vr() - 0.5) * (S - 8), cxr = riverbendRiverCx(z), side = vr() < 0.5 ? -1 : 1;
+      const x = cxr + side * (5.7 + vr() * 1.25);
+      if (Math.abs(x) > S / 2 - 3) continue;
+      const h = terrainH(x, z); if (h < -1.0 || h > 0.38) continue;
+      if (!B.rectFree(x, z, 0.4, 0.4, 0.8)) continue;
+      for (let b = 0; b < 3; b++) {
+        cTmp.setHex(reedCols[b]); cHi.setHex(0xa6b070); c2.copy(cTmp).lerp(cHi, vr() * 0.28);
+        addBlade(x + (vr() - 0.5) * 0.26, Math.max(h, waterY - 0.05), z + (vr() - 0.5) * 0.26, vr() * 6.283, 0.09 + vr() * 0.14, 0.55 + vr() * 0.48, 0.038 + vr() * 0.025, c2);
+      }
+      reedN++;
+    }
+    const tuftMesh = buildColored(gPos, gCol, vegMat, 'riverbendGrassTufts');
+    tuftMesh.userData.tufts = tuftN; tuftMesh.userData.reeds = reedN;
+    // 野花（细茎 + 顶部彩色花瓣点缀）
+    const fPos = [], fCol = []; let flowerN = 0;
+    const petalCols = [0xfff6e8, 0xffe066, 0xf2a6d8, 0xb9a6ff, 0x9fd8ff, 0xffffff];
+    for (let k = 0; k < 900 && flowerN < 92; k++) {
+      const x = (vr() - 0.5) * (S - 9), z = (vr() - 0.5) * (S - 9);
+      if (Math.abs(x - riverbendRiverCx(z)) < 7.4) continue;
+      const h = terrainH(x, z); if (h > 1.5) continue;
+      if (!B.rectFree(x, z, 0.45, 0.45, 0.8)) continue;
+      const n = 2 + Math.floor(vr() * 3);
+      for (let f = 0; f < n; f++) {
+        const fx = x + (vr() - 0.5) * 0.5, fz = z + (vr() - 0.5) * 0.5, fh = terrainH(fx, fz) - 0.02, hh = 0.18 + vr() * 0.22;
+        cTmp.setHex(0x4e7a42);
+        pushTri(fPos, fCol, fx - 0.012, fh, fz, fx + 0.012, fh, fz, fx + (vr() - 0.5) * 0.06, fh + hh, fz + (vr() - 0.5) * 0.06, cTmp);
+        const py = fh + hh, r = 0.042 + vr() * 0.026; cTmp.setHex(petalCols[Math.floor(vr() * petalCols.length)]);
+        pushTri(fPos, fCol, fx - r, py, fz, fx, py + 0.012, fz - r, fx + r, py, fz, cTmp);
+        pushTri(fPos, fCol, fx - r, py, fz, fx + r, py, fz, fx, py + 0.012, fz + r, cTmp);
+      }
+      flowerN++;
+    }
+    const flMesh = buildColored(fPos, fCol, vegMat, 'riverbendFlowers'); flMesh.userData.flowers = flowerN;
+    // 低矮灌木丛（低面数二十面体 2 瓣，依地形落地）
+    const bPos = [], bCol = []; let bushN = 0;
+    const icoG = new THREE.IcosahedronGeometry(1, 0); const icoA = icoG.index ? icoG.toNonIndexed().attributes.position : icoG.attributes.position;
+    const bushCols = [0x3f6b3a, 0x4a7943, 0x365f33, 0x557f46];
+    for (let k = 0; k < 600 && bushN < 34; k++) {
+      const x = (vr() - 0.5) * (S - 12), z = (vr() - 0.5) * (S - 12);
+      if (Math.abs(x - riverbendRiverCx(z)) < 8.0) continue;
+      const h = terrainH(x, z); if (h > 1.8) continue;
+      if (!B.rectFree(x, z, 1.5, 1.5, 1.2) || nearAvoid(x, z, 4)) continue;
+      const sc = 0.38 + vr() * 0.34;
+      for (let l = 0; l < 2; l++) {
+        const ox = l ? (vr() - 0.5) * 0.7 * sc : 0, oz = l ? (vr() - 0.5) * 0.7 * sc : 0, ss = sc * (l ? 0.72 : 1), sy = ss * (0.75 + vr() * 0.2);
+        const cx = x + ox, cz = z + oz, cy = terrainH(cx, cz) + sy * 0.72;
+        cTmp.setHex(bushCols[Math.floor(vr() * bushCols.length)]);
+        for (let i = 0; i < icoA.count; i += 3) {
+          cHi.copy(cTmp).multiplyScalar(0.82 + vr() * 0.32);
+          for (let j = 0; j < 3; j++) { bPos.push(icoA.getX(i + j) * ss + cx, icoA.getY(i + j) * sy + cy, icoA.getZ(i + j) * ss + cz); bCol.push(cHi.r, cHi.g, cHi.b); }
+        }
+      }
+      bushN++;
+    }
+    const bMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    const bMesh = buildColored(bPos, bCol, bMat, 'riverbendBushes'); bMesh.userData.bushes = bushN;
+  }
   // 桥头与村口的沙袋 / 木箱矮掩体（只放在平地上）
   [[-2.5, -7.9, 4.0, false], [22.0, -7.6, 3.8, false], [5.0, 1.8, 3.8, true], [18.6, -28.2, 3.6, false],
     [-18.5, -11.0, 3.6, true], [-16.5, 12.5, 3.8, false], [-6.5, 22.5, 3.6, true], [-5.2, -22.0, 3.4, false], [19.0, -17.8, 3.4, true]].forEach(b => {

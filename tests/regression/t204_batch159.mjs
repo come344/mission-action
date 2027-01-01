@@ -63,7 +63,7 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
           const pos = o.geometry.attributes.position; let ymin = 1e9, ymax = -1e9;
           for (let i = 1; i < pos.count; i += 3) { const y = pos.getY(i); if (y < ymin) ymin = y; if (y > ymax) ymax = y; }
           const mat = o.material;
-          ter = { verts: pos.count, ymin: +ymin.toFixed(2), ymax: +ymax.toFixed(2), flat: !!mat.flatShading, vcol: !!mat.vertexColors, map: !!mat.map, std: !!mat.isMeshStandardMaterial, noMerge: !!o.userData.noMerge };
+          ter = { verts: pos.count, ymin: +ymin.toFixed(2), ymax: +ymax.toFixed(2), flat: !!mat.flatShading, vcol: !!mat.vertexColors, map: !!mat.map, mapRep: mat.map && mat.map.repeat ? [+mat.map.repeat.x.toFixed(1), +mat.map.repeat.y.toFixed(1)] : null, bump: !!mat.bumpMap, std: !!mat.isMeshStandardMaterial, noMerge: !!o.userData.noMerge };
         }
         if (o.isMesh && o.name === 'riverWater') { water = { y: o.position.y, op: o.material.opacity, tr: !!o.material.transparent, dw: o.material.depthWrite, col: o.material.color.getHex(), noMerge: !!o.userData.noMerge }; }
         if (o.isMesh && o.material && o.material.isMeshBasicMaterial && o.material.transparent && o.material.opacity >= 0.2 && o.material.opacity <= 0.42 && o.position.y > -0.72 && o.position.y < -0.69) ripples++;
@@ -106,8 +106,8 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
     chk(tag + ' 起伏地形：四角山丘峰值 6.0 / 5.2 / 4.4 / 4.8m、河床中心 -1.75m、河岸缓坡、平地 0m；地形函数与地形信息挂载',
       d.map.terrainFn === 'function' && d.map.waterY === -0.72 && d.map.info && d.map.info.hills === 4 && d.map.info.waterY === -0.72 && d.h.p1 === 6 && d.h.p2 === 5.2 && d.h.p3 >= 4.3 && d.h.p4 >= 4.7
       && d.h.riverM4 === -1.75 && d.h.bank > -0.6 && d.h.bank < -0.1 && d.h.flat === 0 && d.h.underBridgeBed === -1.75, { map: d.map, h: d.h });
-    chk(tag + ' 低模地形网格 / 河流水面：地形平直着色顶点色 PBR 无贴图（≥1.2 万顶点、高度覆盖 -1.75~6.0），河面透明 y=-0.72 + 水纹片',
-      d.ter && d.ter.verts >= 12000 && d.ter.ymin <= -1.6 && d.ter.ymax >= 5.8 && d.ter.flat && d.ter.vcol && !d.ter.map && d.ter.std && d.ter.noMerge
+    chk(tag + ' 低模地形网格 / 河流水面：地形平直着色顶点色 PBR + 第 167 批草坪细节贴图（512² 无缝平铺 12×12（约 7.7m 一循环） + 凹凸，≥1.2 万顶点、高度覆盖 -1.75~6.0），河面透明 y=-0.72 + 水纹片',
+      d.ter && d.ter.verts >= 12000 && d.ter.ymin <= -1.6 && d.ter.ymax >= 5.8 && d.ter.flat && d.ter.vcol && d.ter.map && d.ter.mapRep && d.ter.mapRep[0] === 12 && d.ter.mapRep[1] === 12 && d.ter.bump && d.ter.std && d.ter.noMerge
       && d.water && d.water.y === -0.72 && d.water.tr && Math.abs(d.water.op - 0.78) < 0.01 && d.water.dw === false && d.water.noMerge && d.ripples >= 12, { ter: d.ter, water: d.water, ripples: d.ripples });
     chk(tag + ' 两座桥（石桥 y=0.35 跨河 21m、木桥 y=0.16 跨河 16m）+ 桥台 / 栏杆：桥面中心线 collideStep 全程无阻挡，桥下涉水不被挡',
       d.map.platforms === 2 && d.pl.length === 2 && d.pl[0].y === 0.16 && d.pl[0].maxx - d.pl[0].minx >= 15 && d.pl[1].y === 0.35 && d.pl[1].maxx - d.pl[1].minx >= 20 && d.walk.blocked === 0 && d.walk.blockedW === 0

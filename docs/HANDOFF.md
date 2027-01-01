@@ -2,6 +2,12 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.73 / 第 167 批（溪谷山镇草坪质感升级 + 适量植被）— 2027-01-01
+- 文件：`src/g2_world.js`（`layRiverbend` 地形着色与草坪材质、新增草丛/河岸芦苇/野花/低矮灌木 3 个合批网格）、`package.json` 94.73.0、`tests/regression/t208_batch167.mjs` 6/0，同步 `t204_batch159.mjs` 地形贴图断言（35/0）。
+- 改动：① 地形顶点色改为多尺度平滑噪声 `vnoise` 驱动：平地草 5 档自然色块（阳光浅绿 / 茂密深绿 / 枯黄草斑 / 嫩草亮点），坡地与山顶裸岩平滑过渡，消除三角面棋盘格；② 新增 512² 程序化无缝草坪细节贴图 `riverbendGrassDetail`（柔和大尺度草斑 + 4200 条细草叶短纹 + 草尖亮点，`RepeatWrapping` 12×12 约 7.7m 一循环，SRGB + anisotropy 4），与顶点色相乘并作为 `bumpMap`（bumpScale 0.035），`terrainMat` roughness 0.9；③ 植被（纯视觉无碰撞、`noMerge` 合批 3 网格，不改变地形高度/碰撞/导航连通性）：草丛 620 丛（3~5 片草叶，5 色草叶 + 3 色叶尖渐变，2772 三角面）+ 河岸芦苇 86 处（3 片高叶，位于距河 5.7~6.95m 岸线）+ 野花 92 簇（2~4 朵细茎 + 彩色花瓣 6 色）+ 低矮灌木 34 丛（双瓣低面数二十面体，落地依 `terrainH`，避开河道/据点/碰撞体）。
+- 截图：重拍 `tests/screenshots/t204_riverbend_overview_{pc,mb}.png`、`t204_riverbend_bridge_{pc,mb}.png`（PC 俯瞰草坪色块自然 + 草斑、野花/灌木点缀；桥头近景可见岸边芦苇、草丛细节）。
+- 发布：release 7725818967419981015，产物 3442604 字节。
+
 ## 0. v94.72 / 第 166 批（圆润脸型 + 写实护目镜 + 坦克履带 + APC 大轮胎 + 大厅纵深）— 2027-01-01
 - 文件：`src/g2_world.js`（`CH_HEAD`、head 使用、`gog()` 写实护目镜、鼻梁双耳保留）、`src/g4_vehicles.js`（`_vTankTrack`、M1A2/T90 路轮、LAV-25/BTR-90 轮胎放大）、`src/g4_game.js`（大厅靶墙/顶棚/地板/靶道拉远）、`package.json` 94.72.0、`tests/regression/t207_batch166.mjs` 8/0，同步 t158/t203 断言。
 - 发布：release 7725811887098760457，产物 3,432,397 字节。
