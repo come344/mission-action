@@ -62,6 +62,9 @@ function _chamferMakeBox(reps, opt) {
     for (let i = 0; i <= nF; i++) { P.push([]); N.push([]); U.push([]); for (let j = 0; j <= nF; j++) { const a = -q + 2 * q * i / nF, c = -q + 2 * q * j / nF; P[i].push(f.pos(a, c)); N[i].push(f.n); U[i].push(f.u(a, c)); } }
     for (let i = 0; i < nF; i++) for (let j = 0; j < nF; j++) quad(f.g, P[i][j], P[i+1][j], P[i+1][j+1], P[i][j+1], N[i][j], N[i+1][j], N[i+1][j+1], N[i][j+1], U[i][j], U[i+1][j], U[i+1][j+1], U[i][j+1]);
   }
+  // 第 173 批：二次元脸贴图不再外溢到切角面 —— 朝 +Z 的前半球倒角（前上/前下/前左/前右棱 + 前四角）统一归 +Z 材质组（组 4），
+  // 但 UV 钳制到脸贴图四条边（U/V 取 0 或 1 的边缘列/行），只采样额头/脸颊/下巴边缘肤色，不再用 0..1 整幅贴图重复画出多余眼睛；
+  // 主 +Z 平面仍保持完整 0..1 UV（正脸五官只出现一次），后/侧/顶/底倒角沿用原分组逻辑，战术单材质角色不受影响
   // 12 条棱倒角（四分之一圆弧，法线径向平滑）
   const repAlongX = rw, repAlongY = rh, repAlongZ = rd;
   for (const s1 of [-1, 1]) for (const s2 of [-1, 1]) {
@@ -70,16 +73,18 @@ function _chamferMakeBox(reps, opt) {
       const P = [], N = [], U = [];
       for (let i = 0; i <= nL; i++) { P.push([]); N.push([]); U.push([]); const t = -q + 2 * q * i / nL;
         for (let j = 0; j <= nB; j++) { const th = (Math.PI / 2) * j / nB, cs = Math.cos(th), sn = Math.sin(th);
-          P[i].push([t, s1 * (q + b * cs), s2 * (q + b * sn)]); N[i].push([0, s1 * cs, s2 * sn]); U[i].push([((t + q) / (2 * q)) * repAlongX, (j / nB) * rBevel]); } }
-      for (let i = 0; i < nL; i++) for (let j = 0; j < nB; j++) { const nm = [0, s1 * Math.cos((j + 0.5) * Math.PI / 2 / nB), s2 * Math.sin((j + 0.5) * Math.PI / 2 / nB)]; const g = domGroup(nm, s1 > 0 ? 2 : 3); quad(g, P[i][j], P[i+1][j], P[i+1][j+1], P[i][j+1], N[i][j], N[i+1][j], N[i+1][j+1], N[i][j+1], U[i][j], U[i+1][j], U[i+1][j+1], U[i][j+1]); }
+          P[i].push([t, s1 * (q + b * cs), s2 * (q + b * sn)]); N[i].push([0, s1 * cs, s2 * sn]);
+          U[i].push([((t + q) / (2 * q)) * repAlongX, s2 > 0 ? (s1 > 0 ? repAlongY : 0) : (j / nB) * rBevel]); } }
+      for (let i = 0; i < nL; i++) for (let j = 0; j < nB; j++) { const nm = [0, s1 * Math.cos((j + 0.5) * Math.PI / 2 / nB), s2 * Math.sin((j + 0.5) * Math.PI / 2 / nB)]; const g = s2 > 0 ? 4 : domGroup(nm, s1 > 0 ? 2 : 3); quad(g, P[i][j], P[i+1][j], P[i+1][j+1], P[i][j+1], N[i][j], N[i+1][j], N[i+1][j+1], N[i][j+1], U[i][j], U[i+1][j], U[i+1][j+1], U[i][j+1]); }
     }
     // 沿 Y 的棱：x=s1, z=s2
     {
       const P = [], N = [], U = [];
       for (let i = 0; i <= nL; i++) { P.push([]); N.push([]); U.push([]); const t = -q + 2 * q * i / nL;
         for (let j = 0; j <= nB; j++) { const th = (Math.PI / 2) * j / nB, cs = Math.cos(th), sn = Math.sin(th);
-          P[i].push([s1 * (q + b * cs), t, s2 * (q + b * sn)]); N[i].push([s1 * cs, 0, s2 * sn]); U[i].push([((t + q) / (2 * q)) * repAlongY, (j / nB) * rBevel]); } }
-      for (let i = 0; i < nL; i++) for (let j = 0; j < nB; j++) { const nm = [s1 * Math.cos((j + 0.5) * Math.PI / 2 / nB), 0, s2 * Math.sin((j + 0.5) * Math.PI / 2 / nB)]; const g = domGroup(nm, s1 > 0 ? 0 : 1); quad(g, P[i][j], P[i+1][j], P[i+1][j+1], P[i][j+1], N[i][j], N[i+1][j], N[i+1][j+1], N[i][j+1], U[i][j], U[i+1][j], U[i+1][j+1], U[i][j+1]); }
+          P[i].push([s1 * (q + b * cs), t, s2 * (q + b * sn)]); N[i].push([s1 * cs, 0, s2 * sn]);
+          U[i].push(s2 > 0 ? [s1 > 0 ? repAlongX : 0, ((t + q) / (2 * q)) * repAlongY] : [((t + q) / (2 * q)) * repAlongY, (j / nB) * rBevel]); } }
+      for (let i = 0; i < nL; i++) for (let j = 0; j < nB; j++) { const nm = [s1 * Math.cos((j + 0.5) * Math.PI / 2 / nB), 0, s2 * Math.sin((j + 0.5) * Math.PI / 2 / nB)]; const g = s2 > 0 ? 4 : domGroup(nm, s1 > 0 ? 0 : 1); quad(g, P[i][j], P[i+1][j], P[i+1][j+1], P[i][j+1], N[i][j], N[i+1][j], N[i+1][j+1], N[i][j+1], U[i][j], U[i+1][j], U[i+1][j+1], U[i][j+1]); }
     }
     // 沿 Z 的棱：x=s1, y=s2
     {
@@ -97,11 +102,12 @@ function _chamferMakeBox(reps, opt) {
     for (let i = 0; i <= nC; i++) { P.push([]); N.push([]); U.push([]); const uAng = (Math.PI / 2) * i / nC;
       for (let j = 0; j <= nC; j++) { const vAng = (Math.PI / 2) * j / nC;
         const dx = sx * Math.cos(uAng), dy = sy * Math.sin(uAng) * Math.cos(vAng), dz = sz * Math.sin(uAng) * Math.sin(vAng);
-        P[i].push([cx + b * dx, cy + b * dy, cz + b * dz]); N[i].push([dx, dy, dz]); U[i].push([(j / nC) * rBevel, (i / nC) * rBevel]); } }
+        P[i].push([cx + b * dx, cy + b * dy, cz + b * dz]); N[i].push([dx, dy, dz]);
+        U[i].push(sz > 0 ? [sx > 0 ? repAlongX : 0, sy > 0 ? repAlongY : 0] : [(j / nC) * rBevel, (i / nC) * rBevel]); } }
     for (let i = 0; i < nC; i++) for (let j = 0; j < nC; j++) {
       const um = (Math.PI / 2) * (i + 0.5) / nC, vm = (Math.PI / 2) * (j + 0.5) / nC;
       const nm = [sx * Math.cos(um), sy * Math.sin(um) * Math.cos(vm), sz * Math.sin(um) * Math.sin(vm)];
-      const g = domGroup(nm, 4);
+      const g = sz > 0 ? 4 : domGroup(nm, 4);
       quad(g, P[i][j], P[i+1][j], P[i+1][j+1], P[i][j+1], N[i][j], N[i+1][j], N[i+1][j+1], N[i][j+1], U[i][j], U[i+1][j], U[i+1][j+1], U[i][j+1]);
     }
   }

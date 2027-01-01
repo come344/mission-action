@@ -2,6 +2,15 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.79 / 第 173 批（去掉二次元脸上其他位置多余的眼睛）— 2027-01-01
+- 文件：`src/g2_world.js`（`_chamferMakeBox` 前半球棱倒角/角球面分组与 UV 钳边）、`package.json` 94.79.0、新增 `tests/regression/t214_batch173.mjs` 7/0。
+- 根因：`CH_HEAD`（`_chamferMakeBox(CH_BOX_REPS, { bevel:0.24, faceSeg:3, edgeSeg:3, bevelSeg:4, cornerSeg:4 })`）前半球倒角按 `domGroup` 落入 +Z 材质组 4（faceM），却使用整幅 0..1 贴图 UV（`(j/nB)*rBevel` / `(t+q)/(2q)` 混用），把眼睛重复压印在脸颊两侧、下巴与额头边缘；主 +Z 平面 UV 正常。
+- 修改（`_chamferMakeBox`，不影响 CH_HEAD 调用字面量）：① X 向棱（y=s1,z=s2）与 Y 向棱（x=s1,z=s2）在 `s2>0` 时统一 `g=4`，X 棱 UV `[(t+q)/(2q)*repAlongX, s1>0?repAlongY:0]`（V 恒 0/1），Y 棱 UV `[s1>0?repAlongX:0, (t+q)/(2q)*repAlongY]`（U 恒 0/1）；② 角球面 `sz>0` 统一 `g=4`，UV 固定 `[sx>0?repAlongX:0, sy>0?repAlongY:0]`；③ 后/侧/顶/底倒角保持原 `domGroup(nm, fallback)` 与 `(j/nB)*rBevel/(j/nC)*rBevel` UV；④ 主 +Z 平面、faceDefs 与 6 材质组合并逻辑不变；`opPixelTex('face'/'face_closed')` 未改。
+- 效果：前脸圆润倒角只采样脸贴图四条边缘的肤色行/列（与主平面边缘 UV 连续无缝），两只眼睛、弯眉、腮红、猫嘴只在正脸出现一次；`CH_HEAD` 仍共享（bevel 0.24 / 6 组 / 顶点数和 UV 属性不变），二次元 `new THREE.Mesh(CH_HEAD, faceMats)` 与眨眼 openM/closedM 绑定不变；战术/载具等单材质使用无可见影响。
+- 截图：`tests/screenshots/t214_anime_face_front_pc.png`（正脸特写：干净无多余眼睛）、`t214_anime_face_q34_pc.png`（3/4 侧脸：脸颊与下巴边缘无重复眼睛）。
+- 验证：t214 7/0；回归 t209/t207/t194/t197/t203 全部通过（t203 23/0）。
+- 发布：release 7725855933004320020，产物 3464572 字节。
+
 ## 0. v94.78 / 第 172 批（溪谷山镇地形高清材质）— 2027-01-01
 - 文件：`src/g2_world.js`（`layRiverbend` 地形 76/60/56 段、`colAt` 坡度裸岩/岩层/河床/河滩多级顶点色、`riverbendGrassDetail` 1024²/2048²/512² 高清贴图、`riverbendGrassNormal` Sobel 法线、`terrainMat.onBeforeCompile` 3.1×/7.3× 细节亮度调制、`G.disposeMapGroup` 回收 normalMap）、`package.json` 94.78.0、新增 `tests/regression/t213_batch172.mjs` 12/0。
 - 改动：① 贴图升级：`TS = lowQ?512 : (_PIX_TOUCH?1024 : (q==='high'?2048:1024))`，`k=TS/512`；120 大草斑 + 300 中椭圆斑 + `min(46000, 4200k²)` 弯曲草叶（二次曲线/直叶，5 色系）+ `min(60000, 5600k²)` 短绒纤维 + `min(16000, 1200k²)` 草尖/三叶草/野花/土粒；`wrapDraw` 无缝；`anisotropy 8/4`、LinearMipmapLinear、SRGB、`__owned`、`userData={hdTerrain,res,blades,normalMap}`。② 法线：`NS=min(TS,1024)` 下采样亮度 Sobel（strength 2.9）生成切线法线，`NoColorSpace`、repeat 12×12、`__owned`；材质 `normalMap/normalScale 1.05`，保留 `bumpMap: grassTex, bumpScale: 0.035`（精确字面量，t208 依赖）、`roughness:0.88`、`flatShading:true`、`vertexColors:true`、`dithering`。③ `onBeforeCompile` 在 `map_fragment` 后采样 `vMapUv*3.1+(0.23,0.41)` 和 `vMapUv*7.3+(0.61,0.07)` 做亮度 smoothstep 调制（0.84~1.16、0.93~1.07），`customProgramCacheKey='riverbendTerrainHD172'`；不改 `map.repeat 12×12`。④ 网格：`seg=low?56:(_PIX_TOUCH?60:76)`（18816/21600/34656 顶点，t204 要求 ≥12000）；`colAt(x,z,h)` 保持签名：坡度中心差分 `rockW` 混 `rockStrata`（含峰顶苔藓/亮岩、河床卵石藻斑、河滩细砂卵石、平地四级草色）。⑤ `disposeMapGroup` 增加 `m.normalMap && m.normalMap.__owned` 释放。地形高度/碰撞/桥/屋/出生点/连通性均未动。
