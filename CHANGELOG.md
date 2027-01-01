@@ -3,6 +3,13 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.88 — 第 182 批（2027-01-02，炮塔只左右旋转、炮管独立俯仰跟准星）
+
+- **用户需求**：所有坦克 APC 防空车的炮塔只能左右转动，炮管负责上下移动，炮管必须跟准星移动不能反方向移动。
+- **模型拆分（`src/g4_vehicles.js`）**：M1A2 / T-90（坦克）、LAV-25 / BTR-90（APC）、LAV-AD / 2K22 Tunguska（防空）、CV-90（步战）新增独立 `barrel` 炮管组（绕耳轴俯仰），主炮管/炮盾/热护套/炮口制退器/加特林炮管组从 `turret` 移入 `barrel`；`muzzle` 改挂到 `barrel` 随炮管一起上下转动；合批 `mergeStaticMeshes` 跳过 `barrel` 并单独合批，保留独立俯仰；`buildVehicleMesh` 返回 `parts.barrel`，`turret.rotation.order='YXZ'` 保证先偏航后俯仰。
+- **瞄准同步**：`updateVehicles` 对 `v.parts.barrel` 载具：`turret.rotation.y = ty`（只左右转）、`turret.rotation.x = 0`、`barrel.rotation.x = clamp(v.aimPitch, -0.42, 0.42)`；炮管朝 -Z 绕 +X 正转为抬头，`aimPitch>0` 向上瞄时炮管上抬、向下瞄时下压，muzzle 与弹道同步指向准星。火箭炮/吉普/武直/战机保持原炮塔俯仰逻辑并统一 `YXZ` 旋转顺序，偏航后俯仰不再错轴。
+- **验证**：新增 `tests/regression/t223_batch182.mjs` 6/0（源码 barrel/muzzle 结构；8 类 × 两派 16 组：tank/ifv/apc/spaa 炮塔 rotation.x 恒 0、barrel.rotation.x 正负单调且炮口世界方向/muzzle 高度随准星上下；mlrs/jeep/heli/jet 同向不反向；两派现实型号保留；装甲图实机复核）；同步 `t222_batch181` 为历史符号回归（3/0）并更新 t130/t132 炮塔断言（分别 22/0、31/0）；回归 t156 10/0、t205 21/0、t207 8/0、t212 13/0。
+
 ## v94.87 — 第 181 批（2027-01-02，修正全部带炮塔载具炮塔俯仰方向）
 
 - **用户需求**：全部由炮塔的载具向上瞄的时候向下歪，改一下。

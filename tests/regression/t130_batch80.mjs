@@ -67,9 +67,9 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
       const g=G.Game; const v=g.vehicles.find(x=>x.def.id==='tank');
       v.aimYaw=v.yaw+0.6; v.aimPitch=0.1;
       g.updateVehicles(0.05);
-      return { y:+v.parts.turret.rotation.y.toFixed(3), x:+v.parts.turret.rotation.x.toFixed(3) };
+      return { y:+v.parts.turret.rotation.y.toFixed(3), x:+v.parts.turret.rotation.x.toFixed(3), bx:+(v.parts.barrel?v.parts.barrel.rotation.x:0).toFixed(3) };
     })())`));
-    chk(tag + ' 炮塔可随瞄准角转动', Math.abs(tur.y) > 0.2 && Math.abs(tur.x) > 0.02, tur);
+    chk(tag + ' 炮塔可随瞄准角转动', Math.abs(tur.y) > 0.2 && Math.abs(tur.x) < 0.001 && Math.abs(tur.bx) > 0.02, tur);
 
     // 截图：第一人称站到坦克侧前方，无角色遮挡
     await ev(`(()=>{

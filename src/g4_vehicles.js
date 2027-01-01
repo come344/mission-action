@@ -395,14 +395,15 @@ function _vBuildM1A2(c) {
   put(turret, P(1.92, 0.08, 0.82, dk), 0, 0.58, 1.98);
   for (const sx of [-1, 1]) put(turret, P(0.06, 0.32, 0.9, dk), sx * 0.92, 0.42, 1.95);
   put(turret, P(0.6, 0.06, 1.25, ac, 'stripe'), 0, 0.755, 0.65);
-  // 120mm 滑膛炮 + 热护套 + 抽气装置 + 炮盾
-  put(turret, P(0.62, 0.42, 0.72, dk), 0, 0.37, -1.25);
-  cyl(turret, 0.115, 3.35, metal, 0, 0.37, -2.92, Math.PI / 2);
-  cyl(turret, 0.155, 0.85, dk, 0, 0.37, -2.55, Math.PI / 2);
-  for (let i = 0; i < 3; i++) cyl(turret, 0.135, 0.12, bodyL, 0, 0.37, -1.85 - i * 0.35, Math.PI / 2);
-  cyl(turret, 0.135, 0.3, metal, 0, 0.37, -4.48, Math.PI / 2);
-  put(turret, P(0.3, 0.09, 0.42, dark), 0, 0.37, -4.56);
-  muzzle.position.set(0, 0.37, -4.78);
+  // 第 182 批：炮塔只负责左右旋转，120mm 滑膛炮独立炮管组绕耳轴俯仰（+X 正转 = 抬头）
+  const barrel = new THREE.Group(); barrel.position.set(0, 0.37, -1.25); turret.add(barrel); barrel.add(muzzle); c.setBarrel(barrel);
+  put(barrel, P(0.62, 0.42, 0.72, dk), 0, 0, 0);
+  cyl(barrel, 0.115, 3.35, metal, 0, 0, -1.67, Math.PI / 2);
+  cyl(barrel, 0.155, 0.85, dk, 0, 0, -1.30, Math.PI / 2);
+  for (let i = 0; i < 3; i++) cyl(barrel, 0.135, 0.12, bodyL, 0, 0, -0.60 - i * 0.35, Math.PI / 2);
+  cyl(barrel, 0.135, 0.3, metal, 0, 0, -3.23, Math.PI / 2);
+  put(barrel, P(0.3, 0.09, 0.42, dark), 0, 0, -3.31);
+  muzzle.position.set(0, 0, -3.53);
   // 车长塔 + M2 机枪
   cyl(turret, 0.33, 0.2, bodyL, -0.55, 0.84, 0.3);
   put(turret, P(0.5, 0.08, 0.52, dk), -0.55, 0.97, 0.3);
@@ -463,14 +464,15 @@ function _vBuildT90(c) {
   put(turret, P(1.68, 0.44, 0.76, body), 0, 0.33, 1.32);
   put(turret, P(1.74, 0.09, 0.68, dk), 0, 0.58, 1.72);
   put(turret, P(0.54, 0.055, 1.12, ac, 'stripe'), 0, 0.725, 0.55);
-  // 125mm 2A46 滑膛炮 + 热护套 + 炮口制退器
-  put(turret, P(0.56, 0.4, 0.62, dk), 0, 0.35, -1.14);
-  cyl(turret, 0.105, 3.45, metal, 0, 0.35, -2.88, Math.PI / 2);
-  cyl(turret, 0.145, 1.45, bodyL, 0, 0.35, -2.42, Math.PI / 2);
-  for (let i = 0; i < 3; i++) cyl(turret, 0.132, 0.1, dk, 0, 0.35, -1.92 - i * 0.42, Math.PI / 2);
-  put(turret, P(0.27, 0.23, 0.46, metal), 0, 0.35, -4.55);
-  put(turret, P(0.29, 0.1, 0.12, dark), 0, 0.35, -4.62);
-  muzzle.position.set(0, 0.35, -4.82);
+  // 第 182 批：125mm 2A46 滑膛炮独立俯仰，炮塔仅左右旋转
+  const barrel = new THREE.Group(); barrel.position.set(0, 0.35, -1.14); turret.add(barrel); barrel.add(muzzle); c.setBarrel(barrel);
+  put(barrel, P(0.56, 0.4, 0.62, dk), 0, 0, 0);
+  cyl(barrel, 0.105, 3.45, metal, 0, 0, -1.74, Math.PI / 2);
+  cyl(barrel, 0.145, 1.45, bodyL, 0, 0, -1.28, Math.PI / 2);
+  for (let i = 0; i < 3; i++) cyl(barrel, 0.132, 0.1, dk, 0, 0, -0.78 - i * 0.42, Math.PI / 2);
+  put(barrel, P(0.27, 0.23, 0.46, metal), 0, 0, -3.41);
+  put(barrel, P(0.29, 0.1, 0.12, dark), 0, 0, -3.48);
+  muzzle.position.set(0, 0, -3.68);
   // 窗帘-1 光电干扰箱（红方特色，两个带橙红镜片）
   for (const sx of [-1, 1]) {
     put(turret, P(0.32, 0.26, 0.36, dk), sx * 0.76, 0.52, -1.22);
@@ -524,12 +526,14 @@ function _vBuildLav25(c) {
   put(turret, P(1.45, 0.5, 1.55, body, 'roof'), 0, 0.26, 0);
   put(turret, P(1.05, 0.25, 1.0, bodyL, 'roof'), 0, 0.59, 0.12);
   put(turret, P(0.95, 0.055, 0.55, ac, 'stripe'), 0, 0.725, 0.32);
-  put(turret, P(0.4, 0.32, 0.5, dk), 0, 0.35, -0.85);
-  cyl(turret, 0.065, 2.45, metal, 0, 0.35, -2.05, Math.PI / 2);
-  put(turret, P(0.16, 0.16, 0.36, dk), 0, 0.35, -3.22);
-  cyl(turret, 0.095, 0.55, dk, 0, 0.35, -1.55, Math.PI / 2);
-  put(turret, P(0.085, 0.085, 0.75, dark), 0.28, 0.45, -1.42);
-  muzzle.position.set(0, 0.35, -3.42);
+  // 第 182 批：25mm 炮管独立俯仰（炮塔仅左右旋转）
+  const barrel = new THREE.Group(); barrel.position.set(0, 0.35, -0.85); turret.add(barrel); barrel.add(muzzle); c.setBarrel(barrel);
+  put(barrel, P(0.4, 0.32, 0.5, dk), 0, 0, 0);
+  cyl(barrel, 0.065, 2.45, metal, 0, 0, -1.20, Math.PI / 2);
+  put(barrel, P(0.16, 0.16, 0.36, dk), 0, 0, -2.37);
+  cyl(barrel, 0.095, 0.55, dk, 0, 0, -0.70, Math.PI / 2);
+  put(barrel, P(0.085, 0.085, 0.75, dark), 0.28, 0.10, -0.57);
+  muzzle.position.set(0, 0, -2.57);
   put(turret, P(0.26, 0.22, 0.28, metal), -0.36, 0.78, -0.42);
   put(turret, P(0.18, 0.15, 0.06, glass), -0.36, 0.8, -0.58);
   for (const sx of [-1, 1]) {
@@ -569,12 +573,14 @@ function _vBuildBtr90(c) {
   put(turret, P(1.55, 0.52, 1.76, body, 'roof'), 0, 0.27, 0);
   put(turret, P(1.15, 0.26, 1.15, bodyL, 'roof'), 0, 0.63, 0.12);
   put(turret, P(0.95, 0.06, 0.62, ac, 'stripe'), 0, 0.785, 0.35);
-  put(turret, P(0.38, 0.32, 0.5, dk), 0, 0.37, -0.9);
-  cyl(turret, 0.072, 2.75, metal, 0, 0.37, -2.22, Math.PI / 2);
-  cyl(turret, 0.11, 0.62, dk, 0, 0.37, -1.55, Math.PI / 2);
-  put(turret, P(0.18, 0.18, 0.42, dk), 0, 0.37, -3.48);
-  put(turret, P(0.3, 0.09, 0.55, ac, 'stripe'), 0, 0.46, -1.7);
-  muzzle.position.set(0, 0.37, -3.72);
+  // 第 182 批：30mm 炮管独立俯仰（炮塔仅左右旋转）
+  const barrel = new THREE.Group(); barrel.position.set(0, 0.37, -0.9); turret.add(barrel); barrel.add(muzzle); c.setBarrel(barrel);
+  put(barrel, P(0.38, 0.32, 0.5, dk), 0, 0, 0);
+  cyl(barrel, 0.072, 2.75, metal, 0, 0, -1.32, Math.PI / 2);
+  cyl(barrel, 0.11, 0.62, dk, 0, 0, -0.65, Math.PI / 2);
+  put(barrel, P(0.18, 0.18, 0.42, dk), 0, 0, -2.58);
+  put(barrel, P(0.3, 0.09, 0.55, ac, 'stripe'), 0, 0.09, -0.80);
+  muzzle.position.set(0, 0, -2.82);
   // 右舷双联反坦克导弹发射箱
   put(turret, P(0.38, 0.32, 1.2, metal), 0.82, 0.46, -0.42);
   for (let k = 0; k < 2; k++) { cyl(turret, 0.085, 0.12, dark, 0.73 + k * 0.18, 0.46, -1.04, Math.PI / 2); put(turret, P(0.13, 0.13, 0.2, dk), 0.73 + k * 0.18, 0.46, -1.15); }
@@ -621,15 +627,16 @@ function _vBuildLavAD(c) {
   put(turret, P(1.62, 0.48, 1.72, body, 'roof'), 0, 0.25, 0);
   put(turret, P(1.15, 0.28, 1.1, bodyL, 'roof'), 0, 0.59, 0.12);
   put(turret, P(0.95, 0.06, 0.58, ac, 'stripe'), 0, 0.745, 0.32);
-  // 25mm 六管加特林
-  put(turret, P(0.66, 0.42, 0.62, dk), 0, 0.5, -0.74);
-  cyl(turret, 0.24, 0.72, dark2, 0, 0.5, -1.17, Math.PI / 2);
+  // 第 182 批：25mm 六管加特林炮管独立俯仰（炮塔仅左右旋转）
+  const barrel = new THREE.Group(); barrel.position.set(0, 0.5, -0.74); turret.add(barrel); barrel.add(muzzle); c.setBarrel(barrel);
+  put(barrel, P(0.66, 0.42, 0.62, dk), 0, 0, 0);
+  cyl(barrel, 0.24, 0.72, dark2, 0, 0, -0.43, Math.PI / 2);
   for (let k = 0; k < 6; k++) {
     const a = k * Math.PI / 3;
-    cyl(turret, 0.038, 2.25, metal, Math.cos(a) * 0.105, 0.5 + Math.sin(a) * 0.105, -2.16, Math.PI / 2);
+    cyl(barrel, 0.038, 2.25, metal, Math.cos(a) * 0.105, Math.sin(a) * 0.105, -1.42, Math.PI / 2);
   }
-  cyl(turret, 0.155, 0.16, dk, 0, 0.5, -3.2, Math.PI / 2);
-  muzzle.position.set(0, 0.5, -3.38);
+  cyl(barrel, 0.155, 0.16, dk, 0, 0, -2.46, Math.PI / 2);
+  muzzle.position.set(0, 0, -2.64);
   // 左右各一具四联毒刺发射箱（炮塔两侧，短箱外挂）
   for (const sx of [-1, 1]) {
     put(turret, P(0.42, 0.46, 1.05, dk), sx * 1.02, 0.52, -0.05);
@@ -691,14 +698,15 @@ function _vBuildTunguska(c) {
   put(turret, P(2.12, 0.6, 2.28, body, 'roof'), 0, 0.3, 0);
   put(turret, P(1.8, 0.34, 1.8, bodyL, 'roof'), 0, 0.74, 0.14);
   put(turret, P(1.35, 0.06, 0.9, ac, 'stripe'), 0, 0.925, 0.5);
-  // 双联 2A38 30mm 机炮
+  // 第 182 批：双联 2A38 30mm 机炮独立俯仰（炮塔仅左右旋转）
+  const barrel = new THREE.Group(); barrel.position.set(0, 0.5, -0.95); turret.add(barrel); barrel.add(muzzle); c.setBarrel(barrel);
   for (const sx of [-1, 1]) {
-    put(turret, P(0.38, 0.34, 0.66, dk), sx * 0.2, 0.5, -0.95);
-    cyl(turret, 0.06, 3.05, metal, sx * 0.2, 0.5, -2.62, Math.PI / 2);
-    cyl(turret, 0.105, 0.8, dk, sx * 0.2, 0.5, -1.85, Math.PI / 2);
-    put(turret, P(0.17, 0.17, 0.34, dk), sx * 0.2, 0.5, -4.16);
+    put(barrel, P(0.38, 0.34, 0.66, dk), sx * 0.2, 0, 0);
+    cyl(barrel, 0.06, 3.05, metal, sx * 0.2, 0, -1.67, Math.PI / 2);
+    cyl(barrel, 0.105, 0.8, dk, sx * 0.2, 0, -0.90, Math.PI / 2);
+    put(barrel, P(0.17, 0.17, 0.34, dk), sx * 0.2, 0, -3.21);
   }
-  muzzle.position.set(0, 0.5, -4.42);
+  muzzle.position.set(0, 0, -3.47);
   // 两侧各一具 4 联防空导弹箱
   for (const sx of [-1, 1]) {
     put(turret, P(0.56, 0.58, 1.65, dk), sx * 1.17, 0.55, 0.05);
@@ -1032,18 +1040,18 @@ Object.assign(Game, {
     const vSphere = c => pixelSphereHi(c, VS);
     const put = (par, m, x, y, z, rx, ry, rz) => { m.position.set(x, y, z); if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz; par.add(m); return m; };
     const lamp = (par, x, y, z, c, w, h, d) => { const m = new THREE.Mesh(G.CH_BOX, new THREE.MeshBasicMaterial({ color: c })); m.scale.set(w, h, d || w); m.position.set(x, y, z); par.add(m); return m; };
-    const turret = new THREE.Group(); grp.add(turret);
+    const turret = new THREE.Group(); turret.rotation.order = 'YXZ'; grp.add(turret);   // 先偏航后俯仰：炮管/枪架始终沿准星方向抬头/下压
     const muzzle = new THREE.Object3D(); turret.add(muzzle);
     const glass = 0x16202a, dark = 0x202428;
     const cyl = (par, r, h, c, x, y, z, rx, ry, rz, k) => { const m = vCyl(c, k || 'pillar'); m.scale.set(r, h, r); return put(par, m, x, y, z, rx, ry, rz); };
     const antenna = (x, y, z, h) => cyl(grp, 0.018, h, dark, x, y + h / 2, z, 0, 0, 0.10);
-    let wheels = [], rotor = null, rotor2 = null, tracks = [], spinners = [];
+    let wheels = [], rotor = null, rotor2 = null, tracks = [], spinners = [], barrel = null;
     // 第 162 批：两派现实型号载具（坦克 M1A2/T-90、APC LAV-25/BTR-90、防空 LAV-AD/通古斯卡、吉普 M151/GAZ-69、武直阿帕奇、战机 F/A-18）
     const _newVeh = ['tank', 'apc', 'spaa', 'jeep', 'heli', 'jet'];
     if (_newVeh.indexOf(def.id) >= 0) {
       let _rot = null, _rot2 = null;
       const ctx = { grp, turret, muzzle, team, ac, P, vCyl, vSphere, put, lamp, cyl, antenna, wheels, tracks, spinners, glass, dark,
-        setRotor(g) { _rot = g; }, getRotor() { return _rot; }, setRotor2(g) { _rot2 = g; }, getRotor2() { return _rot2; } };
+        setRotor(g) { _rot = g; }, getRotor() { return _rot; }, setRotor2(g) { _rot2 = g; }, getRotor2() { return _rot2; }, setBarrel(g) { barrel = g; } };
       if (def.id === 'tank') { if (team === 1) _vBuildT90(ctx); else _vBuildM1A2(ctx); }
       else if (def.id === 'apc') { if (team === 1) _vBuildBtr90(ctx); else _vBuildLav25(ctx); }
       else if (def.id === 'spaa') { if (team === 1) _vBuildTunguska(ctx); else _vBuildLavAD(ctx); }
@@ -1229,9 +1237,11 @@ Object.assign(Game, {
       put(turret, P(1.55, 0.55, 1.85, 0x6f6a52), 0, 0.14, 0.1);
       put(turret, P(0.95, 0.34, 1.2, 0x7d785e), 0, 0.52, 0.2);
       put(turret, P(0.3, 0.24, 0.6, ac, 'stripe'), 0.42, 0.74, 0.5);
-      put(turret, P(0.17, 0.17, 2.7, 0x3a3f42), 0, 0.36, -1.95);
-      put(turret, P(0.3, 0.3, 0.42, 0x2c3033), 0, 0.36, -3.25);
-      muzzle.position.set(0, 0.36, -3.5);
+      // 第 182 批：IFV 炮管独立俯仰（炮塔仅左右旋转）
+      barrel = new THREE.Group(); barrel.position.set(0, 0.36, -1.1); turret.add(barrel); barrel.add(muzzle);
+      put(barrel, P(0.17, 0.17, 2.7, 0x3a3f42), 0, 0, -0.85);
+      put(barrel, P(0.3, 0.3, 0.42, 0x2c3033), 0, 0, -2.15);
+      muzzle.position.set(0, 0, -2.4);
       turret.rotation.x = 0;
     } else if (def.id === 'jeep') {
       put(grp, P(2.0, 0.5, 3.6, 0x3a3f3d), 0, 0.62, 0);
@@ -1281,8 +1291,9 @@ Object.assign(Game, {
     // 第 19 批：载具网格合批 —— 车体/炮塔/旋翼分别按材质合并，保留炮塔、旋翼、车轮独立转动
     try {
       const _trkInst = tracks.map(t => t.inst);
-      mergeStaticMeshes(grp, { skipGroups: [turret, rotor, rotor2].concat(wheels, tracks.map(t => t.inst), spinners).filter(Boolean) });
-      mergeStaticMeshes(turret);
+      mergeStaticMeshes(grp, { skipGroups: [turret, barrel, rotor, rotor2].concat(wheels, tracks.map(t => t.inst), spinners).filter(Boolean) });
+      mergeStaticMeshes(turret, { skipGroups: barrel ? [barrel] : [] });
+      if (barrel) mergeStaticMeshes(barrel);
       if (rotor) mergeStaticMeshes(rotor);
       if (rotor2) mergeStaticMeshes(rotor2);
       for (const sp of spinners) mergeStaticMeshes(sp);
@@ -1297,7 +1308,7 @@ Object.assign(Game, {
     grp.userData.visualStyle = 'ravenfield-chamfer'; grp.userData.chamferHi = true;
     const _vm = G.vehicleFactionModel(def, team);
     grp.userData.realModel = _vm.model; grp.userData.vehicleModel = _vm.model; grp.userData.faction = _vm.faction; grp.userData.modelTeam = _vm.team;
-    return { group: grp, turret, muzzle, rotor, rotor2, wheels, tracks, spinners };
+    return { group: grp, turret, barrel, muzzle, rotor, rotor2, wheels, tracks, spinners };
   },
 
   initVehicles() {
@@ -2679,8 +2690,13 @@ Object.assign(Game, {
         G.animateVehicleRoll(v, dt);   // 第 171 批：车轮轮辐/胎纹、Tunguska 链轮与坦克履带齿块随有符号速度正反转
         if (v.parts.turret) {
           const ty = clamp(angDiff(v.yaw, v.aimYaw), -Math.PI, Math.PI);
-          // 炮管朝 -Z：绕 X 正转 = 炮口上抬，负转 = 下压；aimPitch>0 表示向上瞄准，直接取同号
-          if (def.id === 'heli') { v.parts.turret.rotation.y = clamp(ty, -1.15, 1.15); v.parts.turret.rotation.x = clamp(v.aimPitch, -0.45, 0.45); }
+          // 第 182 批：坦克/步战/APC/防空炮塔只负责左右旋转（rotation.x 恒 0），炮管独立绕耳轴俯仰跟随准星；
+          // 炮管朝 -Z，绕 +X 正转 = 炮口上抬，aimPitch>0 为上仰，直接取同号（不能反方向）
+          if (v.parts.barrel) {
+            v.parts.turret.rotation.y = ty;
+            v.parts.turret.rotation.x = 0;
+            v.parts.barrel.rotation.x = clamp(v.aimPitch, -0.42, 0.42);
+          } else if (def.id === 'heli') { v.parts.turret.rotation.y = clamp(ty, -1.15, 1.15); v.parts.turret.rotation.x = clamp(v.aimPitch, -0.45, 0.45); }
           else if (def.id === 'mlrs') { v.parts.turret.rotation.y = clamp(ty, -0.9, 0.9); v.parts.turret.rotation.x = 0.16 + clamp(v.aimPitch, -0.2, 0.38); }
           else { v.parts.turret.rotation.y = ty; v.parts.turret.rotation.x = clamp(v.aimPitch, -0.42, 0.42); }
         }

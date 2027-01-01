@@ -2,6 +2,13 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.88 / 第 182 批（炮塔只左右转、炮管独立俯仰跟准星）— 2027-01-02
+- 文件：`src/g4_vehicles.js`（M1A2/T-90/LAV-25/BTR-90/LAV-AD/Tunguska 建模拆 `barrel` 组并 `barrel.add(muzzle)`，CV-90 IFV 同步拆分；`mergeStaticMeshes` 跳过并单批 barrel；`buildVehicleMesh` 返回 `barrel`；`turret.rotation.order='YXZ'`；`updateVehicles` 对 barrel 载具 `turret.rotation.x=0`、`barrel.rotation.x=clamp(v.aimPitch,-0.42,0.42)`）、`package.json` 94.88.0、新增 `tests/regression/t223_batch182.mjs`、更新 `t222_batch181.mjs`/`t130_batch80.mjs`/`t132_batch81.mjs`。
+- 需求：所有坦克 APC 防空车的炮塔只能左右转动，炮管负责上下移动，炮管必须跟准星移动不能反方向移动。
+- 实现：① 炮塔只 yaw；炮管 barrel 子组绕耳轴 pitch，坦克/步战/APC/防空全部覆盖两派；② muzzle 挂 barrel，弹道与视觉炮口随俯仰；③ 旋转顺序 YXZ，避免偏航后俯仰绕错轴。MLRS/吉普/武直/战机不拆组但保持同向跟准星。
+- 验证：t223 6/0；t222 3/0；t130 22/0；t132 31/0；t156 10/0；t205 21/0；t207 8/0；t212 13/0。
+- 发布：release 7725923137175800801 finished，产物 3478217 字节。
+
 ## 0. v94.87 / 第 181 批（炮塔俯仰方向修正）— 2027-01-02
 - 文件：`src/g4_vehicles.js`（MLRS 建模初始 `turret.rotation.x = 0.16`；`updateVehicles` 炮塔俯仰同步：heli `clamp(v.aimPitch, -0.45, 0.45)`、mlrs `0.16 + clamp(v.aimPitch, -0.2, 0.38)`、其余 `clamp(v.aimPitch, -0.42, 0.42)`）、`package.json` 94.87.0、新增 `tests/regression/t222_batch181.mjs`。
 - 需求：全部由炮塔的载具向上瞄的时候向下歪，改一下。
