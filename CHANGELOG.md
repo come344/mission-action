@@ -3,6 +3,15 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.69 — 第 163 批（2027-01-01，按战地模拟器参考图统一纯色平直画风）
+
+- **用户参考**：用户再次附上第 159 批 Ravenfield 纯色低模截图（战术干员、AK/M4、坦克/吉普）并重复三项要求 —— 要的是参考图那种干净纯色平直着色，而不是第 162 批保留的 YSM/TaCZ 噪点像素贴图外观。
+- **人物纯色化（`g2_world.js` `opMat`）**：`face/face_closed` 之外的材质全部改纯色 `MeshLambertMaterial({ color, flatShading:true })` + 轻微同色自发光（0.10）；护目镜 `visor` 用高亮色 `b` 自发光 0.75；二次元正脸继续 `opPixelTex` 64²/32² 脸贴图 / 眨眼 / 闭眼；386 OUTFITS 的战术干员、二次元身体、手套、口袋、战靴、装备全部变纯色平涂，多关节 / 手掌四指拇指 / 15 姿势 / 第一人称手掌 / 切角高模不变。
+- **枪械纯色 PBR（`_rfGunPbr` / `skinMats`）**：去掉 `skinTexture` 噪点贴图，按 `lp` 风格从皮肤色混合出 body/sec/metal/acc/wood/rubber/dark/glow 纯色平直 PBR 桶（`flatShading:true`）；AK/SVD/VSS/RPG-7 的 `secM` 换木色桶；保留 `style:'tacz'`、瞄具/弹匣/变体/切角高模与 41 类现实原型几何。
+- **载具纯色 PBR（`_rfVehMat` / `pixelBoxHi/pixelCylHi/pixelSphereHi`）**：去掉 `vehicle` 噪点像素贴图，按 color + kind 缓存纯色平直 PBR（玻璃低粗糙、金属高金属度、默认哑光，stripe 自发光 0.28）；两派 10 种现实型号的炮塔/轮组/旋翼/雷达/LOD 与顶点数不变。
+- **测试同步**：t203/t205 把枪械/载具 `maps>=1` 改为纯色平涂 `maps===0`，其余切角/轮组/姿势/手掌/现实家族断言不变；t205 双端 **21/0**、t203 双端 **23/0**；回归通过 t166 6/0、t195 15/0、t194 15/0、t133 40/0、t165 8/0；重拍 `t203_chamfer_*` 与 `t205_poses_showcase_pc.png`、`t205_factions_*_pc.png` 为纯色版。
+- **构建 / 发布**：产物 3,427,570 字节，sha256 `d6b655bf1bce7eba148e0cce49ad6378e067312412801aeed1b23e6b4411a600`；package 94.69.0；release 7725792681947925435 已 finished。
+
 ## v94.68 — 第 162 批（2027-01-01，Ravenfield 切角高模深化：人物姿势手掌 / 现实原型枪械 / 两派现实载具）
 
 - **人物多关节 + 手掌 + 15 姿势库（`g2_world.js` / `g3_actors.js`）**：`buildOperatorRig` 与 `buildOperator` 从直筒四肢升级为可动关节层级（肩→肘→手掌、髋→膝），`parts.hands/palms/elbows/knees/gunHand` 与 `userData.joints={elbows:2,knees:2,hands:2,palms:2,fingersPerHand:4,thumbsPerHand:1}`、`handPalm=true`；手掌 = 0.115×0.12×0.115 掌块 + 手背护垫 + 四指（两段）+ 拇指，合批时按手合并为少量网格并保持四肢分组可动；`G.OPERATOR_POSES` 15 个姿势（待机/瞄准/冲刺/下蹲/跪射/匍匐/挥手/指向/敬礼/欢呼/换弹/投掷/近战/打针/半跪打针）+ `G.setOperatorPose`/`G.updateOperatorLimbs`，`Actor.animate` 每帧驱动肘/膝/头联动；`buildViewmodel` 第一人称左右手同步补手掌四指拇指（`userData.handPalm=true`）；远距可动 rig 同步。切角高模 / YSM 贴图 / 二次元眨眼 / 头发摆动不变。

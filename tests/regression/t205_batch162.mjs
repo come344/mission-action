@@ -120,8 +120,8 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
           if (g.userData && g.userData.realModel === k && g.userData.realName) buildRes.meta++; else buildRes.bad.push([w.id, k, g.userData && g.userData.realModel]);
           let ch = 0, chV = 0, maps = 0, meshes = 0;
           g.traverse(o => { if (!o.isMesh) return; meshes++; const gg = o.geometry; if (gg && gg.userData && gg.userData.chamferHi) { ch++; if (gg.attributes && gg.attributes.position) chV += gg.attributes.position.count; } const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const mm of ms) if (mm && mm.map) maps++; });
-          if (ch >= 5 && chV >= 8000 && maps >= 1) buildRes.ch++;
-          if (maps >= 1) buildRes.maps++;
+          if (ch >= 5 && chV >= 8000 && maps === 0) buildRes.ch++;
+          if (maps === 0) buildRes.maps++;
           if (!g.userData.mag || !g.userData.muzzle) buildRes.bad.push([w.id, 'nomagmuzzle']);
         } catch (e) { buildRes.err++; buildRes.bad.push([w.id, String(e && e.message || e)]); }
       }
@@ -180,7 +180,7 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
     const wantOK = Object.values(d.wantChk || {}).every(x => x && x.ok);
     chk(tag + ' 枪械现实原型分类：289 把非近战覆盖 ≥25 个现实家族，代表型号映射正确',
       d.wNonMelee === 289 && d.wKinds >= 25 && wantOK, { total: d.wTotal, nonMelee: d.wNonMelee, kinds: d.wKinds, want: d.wantChk, map: d.kindMap });
-    chk(tag + ' 枪械现实原型建模：每家族代表枪构建零异常、realModel/realName、切角高模、贴图、弹匣/枪口齐全',
+    chk(tag + ' 枪械现实原型建模：每家族代表枪构建零异常、realModel/realName、切角高模、纯色平涂、弹匣/枪口齐全',
       d.buildRes && d.buildRes.err === 0 && d.buildRes.meta === d.buildRes.tried && d.buildRes.ch === d.buildRes.tried && d.buildRes.maps === d.buildRes.tried && d.buildRes.tried >= 25 && (d.buildRes.bad || []).length === 0, d.buildRes);
     chk(tag + ' 载具蓝方(team0)：M1A2 / LAV-25 / LAV-AD / M151 / AH-64 / F/A-18 + 轮组 16/8/10/8/0/0 与切角/炮塔/旋翼/雷达',
       d.veh[0].err === 0 && d.veh[0].models.tank === 'M1A2 Abrams' && d.veh[0].models.apc === 'LAV-25' && d.veh[0].models.spaa === 'LAV-AD' && d.veh[0].models.jeep === 'M151 MUTT' && d.veh[0].models.heli === 'AH-64 Apache' && d.veh[0].models.jet === 'F/A-18 Hornet'

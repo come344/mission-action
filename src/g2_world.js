@@ -766,18 +766,31 @@ function pixelGeoHi(w, h, d) {
   const g = chamferBoxGeoFor(w, h, d, n => Math.max(1, Math.min(14, Math.round(n / PIX_TILE))));
   g.__shared = true; _CH_PIX_CACHE[k] = g; return g;
 }
+const _RF_VEH_MATS = {};
+function _rfVehMat(color, kind) {
+  color = (color >>> 0) & 0xffffff; kind = kind || 'panel';
+  const key = color + '|' + kind;
+  if (_RF_VEH_MATS[key]) return _RF_VEH_MATS[key];
+  const isGlass = (kind === 'glass'), isMetal = (kind === 'metal' || kind === 'steel' || kind === 'rail');
+  const m = new THREE.MeshStandardMaterial({
+    color: color,
+    roughness: isGlass ? 0.22 : (isMetal ? 0.34 : 0.76),
+    metalness: isGlass ? 0.35 : (isMetal ? 0.66 : 0.10),
+    flatShading: true
+  });
+  if (kind === 'stripe') { m.emissive = new THREE.Color(color); m.emissiveIntensity = 0.28; }
+  m.__shared = true; m.userData.lpRole = 'veh';
+  _RF_VEH_MATS[key] = m; return m;
+}
 function pixelBoxHi(w, h, d, color, kind, style) {
-  const q = pixelQuad(kind), set = pixelSet(color, style);
-  return new THREE.Mesh(pixelGeoHi(w, h, d), set.mats[q]);
+  return new THREE.Mesh(pixelGeoHi(w, h, d), _rfVehMat(color, kind));
 }
 function pixelCylHi(color, kind, style) {
-  const q = pixelQuad(kind), set = pixelSet(color, style);
-  return new THREE.Mesh(CH_CYL_PIX, set.mats[q]);
+  return new THREE.Mesh(CH_CYL_PIX, _rfVehMat(color, kind));
 }
 function pixelSphereHi(color, style) {
-  const set = pixelSet(color, style);
   if (!G._chSphPix) { const g = new THREE.SphereGeometry(0.5, 16, 12); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2, uv.getY(i)); g.__shared = true; g.userData = { chamferHi: true, hiSphere: true }; G._chSphPix = g; }
-  return new THREE.Mesh(G._chSphPix, set.mats[0]);
+  return new THREE.Mesh(G._chSphPix, _rfVehMat(color, 'panel'));
 }
 G.pixelSet = pixelSet; G.pixelBox = pixelBox; G.pixelBoxHi = pixelBoxHi; G.pixelCylHi = pixelCylHi; G.pixelSphereHi = pixelSphereHi; G.PIX_Q = PIX_Q;
 G.CH_BOX = CH_BOX; G.CH_CYL = CH_CYL; G.CH_SPH = _CH_SPH; G.chamferBoxGeoFor = chamferBoxGeoFor; G.CHAMFER = { box: CH_BOX, cyl: CH_CYL, tris: CH_BOX.userData.tris, bevel: CH_BOX.userData.bevel, seg: CH_BOX.userData.seg };
@@ -4055,11 +4068,21 @@ function opPixelTex(kind, a, b, seed) {
   return tex;
 }
 function opMat(kind, a, b, seed, emissive) {
-  const key = kind + '|' + a + '|' + b + '|' + (seed || 0) + '|' + (emissive != null ? 1 : 0) + '@' + opTexN();
+  const textured = (kind === 'face' || kind === 'face_closed');
+  const key = kind + '|' + a + '|' + b + '|' + (seed || 0) + '|' + (emissive != null ? 1 : 0) + '@' + (textured ? opTexN() : 'flat');
   let m = OP_MAT_CACHE.get(key); if (m) return m;
-  const opt = { map: opPixelTex(kind, a, b, seed) };
-  if (emissive != null) { opt.emissive = new THREE.Color(emissive); opt.emissiveIntensity = 0.55; }
-  m = new THREE.MeshLambertMaterial(opt);
+  if (textured) {
+    const opt = { map: opPixelTex(kind, a, b, seed) };
+    if (emissive != null) { opt.emissive = new THREE.Color(emissive); opt.emissiveIntensity = 0.55; }
+    m = new THREE.MeshLambertMaterial(opt);
+  } else {
+    // 第 163 批：战地模拟器（Ravenfield）式纯色平直着色 —— 战术服/背心/头盔/皮肤/靴子全部平涂纯色，不再叠像素噪点贴图
+    const col = kind === 'visor' ? b : a;
+    m = new THREE.MeshLambertMaterial({ color: col, flatShading: true });
+    if (kind === 'visor') { m.emissive = new THREE.Color(col); m.emissiveIntensity = 0.75; }
+    else if (emissive != null) { m.emissive = new THREE.Color(emissive); m.emissiveIntensity = 0.5; }
+    else { m.emissive = new THREE.Color(col).multiplyScalar(0.10); }
+  }
   m.__shared = true;   // 第 109 批：缓存材质在干员/枪模销毁时不得 dispose
   OP_MAT_CACHE.set(key, m); return m;
 }
@@ -4935,20 +4958,29 @@ function skinTexture(sk) {
   SKIN_TEX.set(sk.id, t); return t;
 }
 const SKIN_ANIMS = [];   // 第 25 批：动态皮肤材质表（同一皮肤共享材质，全场同步流光 / 呼吸 / 脉冲）
+function _rfGunPbr(color, roughness, metalness, role, emissiveI) {
+  const c = (color >>> 0) & 0xffffff;
+  const mat = new THREE.MeshStandardMaterial({ color: c, roughness: roughness, metalness: metalness, flatShading: true });
+  if (emissiveI) { mat.emissive = new THREE.Color(c); mat.emissiveIntensity = emissiveI; }
+  mat.__shared = true; mat.userData.lpRole = role || 'gun';
+  return mat;
+}
 function skinMats(sk) {
   let m = SKIN_MATS.get(sk.id); if (m) return m;
-  // 第 116 批：TaCZ 风格枪械 PBR 材质（哑光聚合物机匣 / 枪托、钢制枪管与导轨、阳极氧化点缀）
-  const bodyMat = new THREE.MeshStandardMaterial({ map: skinTexture(sk), roughness: 0.62, metalness: 0.18 });
-  if (sk.dyn) { bodyMat.emissive = new THREE.Color(sk.d); bodyMat.emissiveIntensity = 0.16; }   // 动态皮肤：枪身自发光呼吸 + 贴图流动
+  // 第 163 批：战地模拟器式纯色平直着色枪械（去掉噪点贴图，保留 PBR 金属/木/胶质感）
   m = {
-    body: bodyMat,
-    sec: new THREE.MeshStandardMaterial({ color: sk.b, roughness: 0.74, metalness: 0.12 }),
-    metal: new THREE.MeshStandardMaterial({ color: sk.c, roughness: 0.26, metalness: 0.84 }),
-    acc: new THREE.MeshStandardMaterial({ color: sk.d, emissive: sk.d, emissiveIntensity: sk.anime ? 0.5 : 0.24, roughness: 0.38, metalness: 0.55 }),
+    body: _rfGunPbr(mixColor(sk.a, 0x20272d, 0.18), 0.66, 0.26, 'body'),
+    sec: _rfGunPbr(mixColor(sk.b, 0x39424a, 0.22), 0.72, 0.16, 'sec'),
+    metal: _rfGunPbr(mixColor(sk.c, 0x8e99a3, 0.58), 0.28, 0.85, 'metal'),
+    acc: _rfGunPbr(mixColor(sk.d, 0x3a434b, 0.34), 0.46, 0.55, 'acc', sk.anime ? 0.45 : 0.18),
+    wood: _rfGunPbr(mixColor(0x7f4f2d, sk.b, 0.12), 0.64, 0.05, 'wood'),
+    rubber: _rfGunPbr(0x1b1f22, 0.72, 0.06, 'rubber'),
+    dark: _rfGunPbr(mixColor(sk.a, 0x0b0e11, 0.52), 0.68, 0.22, 'dark'),
     glow: new THREE.MeshBasicMaterial({ color: sk.d })
   };
+  m.body.__shared = true; m.sec.__shared = true; m.metal.__shared = true; m.acc.__shared = true; m.glow.__shared = true;
+  m.wood.__shared = true; m.rubber.__shared = true; m.dark.__shared = true;
   if (sk.dyn) SKIN_ANIMS.push({ sk, m });
-  m.body.__shared = true; m.sec.__shared = true; m.metal.__shared = true; m.acc.__shared = true; m.glow.__shared = true;   // 第 109 批：皮肤缓存共享材质
   SKIN_MATS.set(sk.id, m); return m;
 }
 const _dynTmpC = new THREE.Color();
@@ -5958,7 +5990,9 @@ function buildGun(wid, skinArg, opticId, attsArg) {
   }
   const cls = (w && w.cls) || '';
   const realSpec = gunRealSpec(w);
-  const realBuilt = buildRealGunModel(g, w, add, { bodyM, secM, metal, accM }, realSpec);
+  const woodSpec = (realSpec.kind === 'ar_ak' || realSpec.kind === 'dmr_svd' || realSpec.kind === 'dmr_vss' || realSpec.kind === 'rpg7');
+  const realSec = woodSpec && SM.wood ? SM.wood : secM;
+  const realBuilt = buildRealGunModel(g, w, add, { bodyM, secM: realSec, metal, accM }, realSpec);
   let len = realBuilt.len, thick = realBuilt.thick, wide = realBuilt.wide, muzzleY = realBuilt.muzzleY, muzzleZ = realBuilt.muzzleZ;
   let mag = realBuilt.mag;
   if (!mag) { mag = new THREE.Group(); g.add(mag); }

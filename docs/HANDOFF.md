@@ -2,6 +2,19 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.69 / 第 163 批（战地模拟器纯色平直画风统一）— 2027-01-01
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.69 / 第 163 批 / package 94.69.0**（基于 v94.68 `9613306`） |
+| 用户参考 | 用户复述三项需求并附第 159 批 Ravenfield 纯色低模截图作为参考：需要纯色平直着色的战地模拟器小人 / 枪 / 载具，而不是 v94.68 的 YSM/TaCZ 噪点贴图外观。 |
+| 人物纯色（`g2_world.js` `opMat`） | `opMat` 对 `kind !== 'face' && kind !== 'face_closed'` 返回纯色 `MeshLambertMaterial({color: col, flatShading:true})`：默认同色自发光 ×0.10，`visor` 用 `b` 高亮自发光 0.75，带 `emissive` 参数时用该色 0.5。仅二次元 `face/face_closed` 保留 `opPixelTex` 贴图 64²/32² 与 `LinearFilter`。面部/头盒/护目镜结构、386 OUTFITS、gear、blink、hairSway、多关节 + 手掌 + 15 姿势、viewmodel 手掌全部保留。 |
+| 枪械纯色（`_rfGunPbr` / `skinMats`） | 新增 `_rfGunPbr(color,roughness,metalness,role,emissiveI)`（缓存 shared PBR `flatShading:true`）；`skinMats` 不再调 `skinTexture`，8 桶：body=`mix(sk.a,0x20272d,.18)` r.66 m.26；sec=`mix(sk.b,0x39424a,.22)` r.72 m.16；metal=`mix(sk.c,0x8e99a3,.58)` r.28 m.85；acc=`mix(sk.d,0x3a434b,.34)` r.46 m.55；wood=`mix(0x7f4f2d,sk.b,.12)`；rubber 0x1b1f22；dark=`mix(sk.a,0x0b0e11,.52)`；glow Basic。`buildGun` 对 `ar_ak/dmr_svd/dmr_vss/rpg7` 把 `secM` 换 `SM.wood` 传给 `buildRealGunModel`。 |
+| 载具纯色（`_rfVehMat` / `pixelBoxHi/CylHi/SphereHi`） | `_RF_VEH_MATS` 按 `color|kind` 缓存：`glass` r.22 m.35，`metal/steel/rail` r.34 m.66，其余 r.76 m.10，全部 `flatShading:true`；`kind==='stripe'` 加同色 emissive 0.28；几何仍 `pixelGeoHi`/`CH_CYL_PIX`/`SphereGeometry`，两派 10 个 `_vBuild*` 与 ifv/mlrs 全部自动纯色化，轮组/炮塔/旋翼/雷达/LOD 不变。 |
+| 测试 | t203 断言枪械/载具 `maps===0`（纯色平涂）；t205 `buildRes` 计数也改 `maps===0`；t205 双端 **21/0**、t203 双端 **23/0**；回归通过 t166 6/0、t195 15/0、t194 15/0、t133 40/0、t165 8/0。截图：`t203_chamfer_*_{pc,mb}.png`（纯色版）、`t205_poses_showcase_pc.png`、`t205_factions_ground_pc.png`、`t205_factions_air_pc.png`。 |
+| 构建 / 发布 | 产物 **3,427,570 字节**，sha256 `d6b655bf1bce7eba148e0cce49ad6378e067312412801aeed1b23e6b4411a600`；release 7725792681947925435 已 finished；线上 https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn。 |
+| 交接注意 | ① 当前美术风格是「Ravenfield 纯色平直 + CH_BOX 切角高模」：不要恢复 YSM/TaCZ 噪点贴图（仅二次元正脸贴图保留）；② t203/t205 已改为 `maps===0`，若改贴图需同步测试；③ 车用纯色材质走 `pixelBoxHi/CylHi/SphereHi`，不要在 `g4_vehicles.js` 再引入 pixelSet 贴图；④ 其它硬约束（CH_BOX 312 面、386 OUTFITS、289+39 枪、轮组 16/12/8/12/8/10/0/0、heli rotor/rotor2、spaa rotor、t141 登车 toast `v.def.name` 源码正则）保持不变；⑤ 姿势展示要 `menuOnly:false`，`menuOnly:true` 会整身合批。 |
+
 ## 0. v94.68 / 第 162 批（Ravenfield 切角高模深化：人物姿势手掌 / 现实原型枪械 / 两派现实载具）— 2027-01-01
 
 | 项目 | 值 |

@@ -115,12 +115,12 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
       d.anime.low === false && d.anime.vs === 'ravenfield-chamfer' && d.anime.anime === true && d.anime.blink && d.anime.hair && d.anime.style === 'ysm' && d.anime.faceMap === true && d.anime.faceFlat === false && d.anime.closedMap === true && d.anime.headMats === 6 && d.anime.headCh && d.anime.headGroups >= 6, d.anime);
     chk(tag + ' 全部非近战武器 289 把切角高模 TaCZ style + 全部 39 把近战切角高模，零 lowpoly、构建零异常',
       d.gunAll.nNon === 289 && d.gunAll.nMelee === 39 && d.gunAll.gTacz === 289 && d.gunAll.gCh === 289 && d.gunAll.mCh === 39 && d.gunAll.gLow === 0 && d.gunAll.mLow === 0 && d.gunAll.gErr === 0, d.gunAll);
-    chk(tag + ' 代表枪械切角高模几何 + 高清材质桶 + 贴图 + 瞄具/弹匣/准星齐全',
-      ['m4a1','ak47','glock','mp5','awm','rpg7'].every(id => d.guns[id].low === false && d.guns[id].vs === 'ravenfield-chamfer' && d.guns[id].style === 'tacz' && d.guns[id].ch >= 5 && d.guns[id].chVerts >= 15000 && d.guns[id].maps >= 1 && d.guns[id].mag && d.guns[id].sight && d.guns[id].opt === 'reddot')
+    chk(tag + ' 代表枪械切角高模几何 + PBR 纯色材质桶 + 瞄具/弹匣/准星齐全',
+      ['m4a1','ak47','glock','mp5','awm','rpg7'].every(id => d.guns[id].low === false && d.guns[id].vs === 'ravenfield-chamfer' && d.guns[id].style === 'tacz' && d.guns[id].ch >= 5 && d.guns[id].chVerts >= 15000 && d.guns[id].maps === 0 && d.guns[id].mag && d.guns[id].sight && d.guns[id].opt === 'reddot')
       && d.guns.m4a1.std >= 6 && d.guns.m4a1.rough >= 6 && d.guns.m4a1.metal >= 2 && d.guns.m4a1.meshes >= 5
       && d.guns.ak47.std >= 6 && d.guns.glock.std >= 4 && d.guns.mp5.std >= 6 && d.guns.awm.std >= 6 && d.guns.rpg7.std >= 4, d.guns);
-    const vehOk = d.vehN === 8 && Object.values(d.veh).every(v => v.low === false && v.vs === 'ravenfield-chamfer' && v.wheels === v.expW && v.turret && v.muzzle && v.lod && v.meshes >= 12 && v.maps >= 1 && v.ch >= 15 && v.chVerts >= 30000);
-    chk(tag + ' 全部 8 种载具切角高模像素贴图：vehicle 贴图、轮组 16/12/8/12/8/10/0/0、炮塔/炮口/LOD、切角网格≥15 且顶点≥3万',
+    const vehOk = d.vehN === 8 && Object.values(d.veh).every(v => v.low === false && v.vs === 'ravenfield-chamfer' && v.wheels === v.expW && v.turret && v.muzzle && v.lod && v.meshes >= 12 && v.maps === 0 && v.ch >= 15 && v.chVerts >= 30000);
+    chk(tag + ' 全部 8 种载具切角高模纯色平涂：无贴图平直着色、轮组 16/12/8/12/8/10/0/0、炮塔/炮口/LOD、切角网格≥15 且顶点≥3万',
       vehOk, d.veh);
     chk(tag + ' 载具旋翼 / 雷达件保留（heli rotor + rotor2 尾桨；spaa rotor 雷达）', d.veh.heli.rotor && d.veh.heli.rotor2 && d.veh.spaa.rotor, { heli: d.veh.heli, spaa: d.veh.spaa });
 
