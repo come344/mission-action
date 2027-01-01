@@ -866,9 +866,9 @@ function mergeStaticMeshes(root, opt) {
       key += '|' + Math.floor(we[12] / opt.chunk) + '|' + Math.floor(we[14] / opt.chunk);
     }
     let b = buckets.get(key);
-    if (!b) { b = { mat, pos: [], nor: [], uv: [], n: 0, chamfer: false }; buckets.set(key, b); }
+    if (!b) { b = { mat, pos: [], nor: [], uv: [], col: [], useCol: !!mat.vertexColors, n: 0, chamfer: false }; buckets.set(key, b); }
     if (geo.userData && geo.userData.chamferHi) b.chamfer = true;
-    const pA = geo.attributes.position, nA = geo.attributes.normal, uA = geo.attributes.uv;
+    const pA = geo.attributes.position, nA = geo.attributes.normal, uA = geo.attributes.uv, cA = geo.attributes.color;
     const idx = geo.index ? geo.index.array : null;
     const triN = Math.floor((idx ? idx.length : pA.count) / 3);
     const pushV = (vi) => {
@@ -877,6 +877,10 @@ function mergeStaticMeshes(root, opt) {
       if (nA) { _MG_V.fromBufferAttribute(nA, vi).applyMatrix3(_MG_M3).normalize(); b.nor.push(_MG_V.x, _MG_V.y, _MG_V.z); }
       else b.nor.push(0, 1, 0);
       if (uA) b.uv.push(uA.getX(vi), uA.getY(vi)); else b.uv.push(0, 0);
+      if (b.useCol) {
+        // 第 170 批：合批保留顶点色（无贴图叶簇 / 顶点色静态件的叶面明暗斑驳不会因合批丢失）
+        if (cA) b.col.push(cA.getX(vi), cA.getY(vi), cA.getZ(vi)); else b.col.push(1, 1, 1);
+      }
       b.n++;
     };
     for (let t = 0; t < triN; t++) {
@@ -893,6 +897,7 @@ function mergeStaticMeshes(root, opt) {
     g2.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b.pos), 3));
     g2.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(b.nor), 3));
     g2.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(b.uv), 2));
+    if (b.useCol) g2.setAttribute('color', new THREE.BufferAttribute(new Float32Array(b.col), 3));
     g2.computeBoundingSphere(); g2.computeBoundingBox();
     const m = new THREE.Mesh(g2, b.mat);
     m.matrixAutoUpdate = false;
@@ -1575,15 +1580,75 @@ MapBuilder.prototype.addSandbag = function (x, z, len, h, vertical) {
   if (vertical) this.addBox(x, z, t, len, h, 0x8c7d5c, { kind: 'bag' });
   else this.addBox(x, z, len, t, h, 0x8c7d5c, { kind: 'bag' });
 };
+/* 第 170 批：树冠改用无贴图的多团块低模叶簇（顶点色明暗斑驳），彻底去掉旧 pixelCone 复用地面/木板贴图造成的砖块横条纹；
+ * 4 个共享树冠变体按树坐标哈希随机旋转/缩放/微倾，轮廓更凌乱自然；无纹理、仅 1 个树冠网格/棵（树干净减少） */
+const _FOLIAGE_GEOS = [];
+const _FOLIAGE_MATS = {};
+function _foliageGeoVariant(seed) {
+  const rng = mulberry32(seed | 0);
+  const src = new THREE.IcosahedronGeometry(1, 1);
+  const base = src.index ? src.toNonIndexed() : src;
+  const bp = base.attributes.position;
+  const blobs = [
+    { x: 0, y: 0.78, z: 0, sx: 1.02, sy: 0.86, sz: 1.0 },
+    { x: -0.55, y: 0.5, z: 0.18, sx: 0.72, sy: 0.62, sz: 0.70 },
+    { x: 0.52, y: 0.58, z: -0.22, sx: 0.78, sy: 0.64, sz: 0.72 },
+    { x: 0.04, y: 1.4, z: 0.08, sx: 0.72, sy: 0.62, sz: 0.70 },
+    { x: -0.24, y: 1.12, z: -0.42, sx: 0.58, sy: 0.52, sz: 0.60 },
+    { x: 0.22, y: 1.08, z: 0.46, sx: 0.5, sy: 0.46, sz: 0.54 }
+  ];
+  const pos = [], col = [];
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sv = new THREE.Vector3();
+  for (const bl of blobs) {
+    const jx = (rng() - 0.5) * 0.22, jy = (rng() - 0.5) * 0.18, jz = (rng() - 0.5) * 0.22;
+    const sf = 0.9 + rng() * 0.22;
+    q.setFromEuler(e.set((rng() - 0.5) * 0.9, rng() * Math.PI * 2, (rng() - 0.5) * 0.9));
+    m4.compose(new THREE.Vector3(bl.x + jx, bl.y + jy, bl.z + jz), q, sv.set(bl.sx * sf, bl.sy * sf, bl.sz * sf));
+    for (let i = 0; i < bp.count; i += 3) {
+      const b = 0.82 + rng() * 0.34;
+      const cr = Math.min(1.08, b * (0.9 + rng() * 0.12)), cg = Math.min(1.1, b * (0.93 + rng() * 0.1)), cb = Math.min(1.02, b * (0.82 + rng() * 0.15));
+      for (let k = 0; k < 3; k++) {
+        v.fromBufferAttribute(bp, i + k).applyMatrix4(m4);
+        pos.push(v.x, v.y, v.z);
+        col.push(cr, cg, cb);
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals(); g.computeBoundingSphere();
+  g.__shared = true; g.userData = { foliage: true };
+  if (src !== base) { try { src.dispose(); } catch (err) { } }
+  return g;
+}
+function _foliageVariant(i) {
+  if (!_FOLIAGE_GEOS.length) for (let k = 0; k < 4; k++) _FOLIAGE_GEOS.push(_foliageGeoVariant(0x170 * 131 + k * 997 + 17));
+  return _FOLIAGE_GEOS[((i % 4) + 4) % 4];
+}
+function _foliageMat(color) {
+  const c = (color >>> 0) & 0xffffff;
+  if (!_FOLIAGE_MATS[c]) {
+    const m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.96, metalness: 0.0, flatShading: true, vertexColors: true });
+    m.__shared = true; m.__poly = true; m.userData = { foliage: true };
+    _FOLIAGE_MATS[c] = m;
+  }
+  return _FOLIAGE_MATS[c];
+}
+G._foliageVariant = _foliageVariant; G._foliageMat = _foliageMat;
 MapBuilder.prototype.addTree = function (x, z, trunkH, r, leafColor, baseY) {
   // 第 159 批：支持 baseY（多地形地图的山坡树木落在真实地形高度上）
-  const by = baseY || 0;
-  this.addCyl(x, z, 0.28, trunkH || 3, 0x4a3a26, { kind: 'tree', y: by });
-  const f1 = pixelCone(leafColor || 0x33502c);
-  f1.scale.set(r * 2, r * 1.6, r * 2); f1.position.set(x, by + (trunkH || 3) + r * 0.5, z);
-  const f2 = pixelCone(leafColor || 0x3f6b3a);
-  f2.scale.set(r * 1.5, r * 1.3, r * 1.5); f2.position.set(x, by + (trunkH || 3) + r * 1.3, z);
-  this.group.add(f1); this.group.add(f2);
+  // 第 170 批：树冠 = 无贴图多团块低模叶簇（顶点色叶面斑驳 + 变体/旋转/缩放/微倾随机），无砖块条纹
+  const by = baseY || 0, th = trunkH || 3, rr = r || 1.2;
+  this.addCyl(x, z, 0.28, th, 0x4a3a26, { kind: 'tree', y: by });
+  const hv = Math.abs(Math.sin(x * 12.9898 + z * 78.233 + th * 3.17) * 43758.5453);
+  const h1 = hv - Math.floor(hv), h2 = Math.abs(Math.sin(x * 4.13 + z * 9.71 + 1.37) * 15731.743) % 1;
+  const canopy = new THREE.Mesh(_foliageVariant(Math.floor(h1 * 4)), _foliageMat(leafColor || 0x3f6b3a));
+  const sc = rr * (0.86 + h2 * 0.24);
+  canopy.scale.set(sc * (0.94 + h1 * 0.14), sc * (0.92 + h2 * 0.18), sc * (0.94 + (1 - h1) * 0.14));
+  canopy.rotation.set((h2 - 0.5) * 0.22, h1 * Math.PI * 2, (h1 - 0.5) * 0.22);
+  canopy.position.set(x, by + th - 0.06, z);
+  this.group.add(canopy);
 };
 MapBuilder.prototype.addPillar = function (x, z, r, h) {
   this.addCyl(x, z, r, h, 0x545a5f, { kind: 'pillar' });
@@ -3615,6 +3680,9 @@ G.layArmorport = layArmorport; G.layArmorsnow = layArmorsnow; G.layArmordunes = 
  *  - 桥面写入 platforms（G.groundY 可站立），桥下河道可涉水通行；房屋/山坡木屋用 addBuilding baseY 依地形落地
  * ============================================================ */
 const RIVERBEND_HILLS = [[-28, -36, 6.0, 13], [35, -36, 5.2, 11.5], [-37, 37, 4.4, 11], [37, 37, 4.8, 11]];
+/* 第 170 批：两座山顶木屋的平整台地 [x, z, 平整半径, 外圈过渡宽度, 台地高度]
+ * 把坡顶削成与木屋 baseY 同高的实体平台，地形高度 = 室内地面 = 墙底，墙体碰撞体从地面起生效，无法再贴坡穿墙 */
+const RIVERBEND_HILL_PADS = [[-28, -36, 3.35, 2.8, 6.0], [35, -36, 3.3, 2.8, 5.2]];
 function riverbendRiverCx(z) { return 13 + 3 * Math.sin((z - 5.5) * 0.06); }
 function riverbendHeight(x, z) {
   const cx = riverbendRiverCx(z), d = Math.abs(x - cx);
@@ -3628,13 +3696,20 @@ function riverbendHeight(x, z) {
     const H = RIVERBEND_HILLS[i], dd = Math.hypot(x - H[0], z - H[1]);
     if (dd < H[3]) { const t = 1 - dd / H[3], sm = t * t * (3 - 2 * t); h += H[2] * sm; }
   }
+  for (let i = 0; i < RIVERBEND_HILL_PADS.length; i++) {
+    const P = RIVERBEND_HILL_PADS[i], pd = Math.hypot(x - P[0], z - P[1]);
+    if (pd < P[2] + P[3]) {
+      const u = clamp((pd - P[2]) / P[3], 0, 1), w = 1 - u * u * (3 - 2 * u);
+      h = h * (1 - w) + P[4] * w;
+    }
+  }
   return Math.round(h * 1000) / 1000;
 }
 function layRiverbend(B, S, R) {
   const waterY = -0.72, terrainH = riverbendHeight;
   const stone = 0xb3ab97, stoneD = 0x8a8373, stoneL = 0xc3bda9, wood = 0x8a6a44, woodD = 0x5f4630, roofR = 0x8a4636, roofB = 0x515760;
   B.terrainY = terrainH; B.waterY = waterY;
-  B.terrainInfo = { riverCx: riverbendRiverCx, hills: RIVERBEND_HILLS, waterY: waterY };
+  B.terrainInfo = { riverCx: riverbendRiverCx, hills: RIVERBEND_HILLS, hillPads: RIVERBEND_HILL_PADS, waterY: waterY };
 
   // ---- 1. 低多边形地形网格（非索引三角面 → 每面纯色 + 平直法线；顶点高度取真实 terrainH）----
   const seg = 46;

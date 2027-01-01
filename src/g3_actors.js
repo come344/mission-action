@@ -112,9 +112,14 @@ function circleResolveOnce(map, r, nx, nz, y) {
   const cols = map.colliders;
   for (let k = 0; k < cols.length; k++) {
     const c = cols[k];
-    if (c.top < 0.45 || (c.miny || 0) >= 1.9) continue;   // 第 22 批：门楣 / 窗楣 / 屋顶 / 高架连廊属头顶体积，不挡地面移动（可从门洞 / 桥下穿行）
-    if (y != null && y > 1.2 && (c.top || 0) <= y + 0.35) continue;   // 第 121 批：站在航母甲板等高处平台（y=8.4）时不再被脚下高度以内的墙体碰撞体挡住
-    if (y != null && (c.miny || 0) > y + 1.15) continue;   // 第 159 批：高处桥栏 / 二层构件（底面高出角色 1.15m 以上）不阻挡桥下涉水或楼下通行的角色
+    if (c.top < 0.45) continue;
+    // 第 22 批：门楣 / 窗楣 / 屋顶 / 高架连廊属头顶体积，不挡地面移动（可从门洞 / 桥下穿行）
+    // 第 170 批：有角色高度 y 时，头顶判定改为相对 y（miny > y+1.15）—— 旧逻辑写死绝对高度 miny>=1.9 会把山坡木屋（baseY=5.2/6.0）的整面墙都当成头顶体跳过导致穿墙
+    if (y != null) {
+      if (y > 1.2 && (c.top || 0) <= y + 0.35) continue;   // 第 121 批：站在航母甲板等高处平台（y=8.4）时不再被脚下高度以内的墙体碰撞体挡住
+      if ((c.miny || 0) > y + 1.15) continue;   // 第 159 批：高处桥栏 / 二层构件（底面高出角色 1.15m 以上）不阻挡桥下涉水或楼下通行的角色
+    } else if ((c.miny || 0) >= 1.9) continue;
+
     // 第 21 批：圆柱类障碍按「圆 vs 圆」推出（此前按外接正方形，四角空气也会挡路）
     if (c.shape === 'cyl') {
       const dx = nx - c.x, dz = nz - c.z, rr = r + c.r, d2 = dx * dx + dz * dz;

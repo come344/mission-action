@@ -2,6 +2,13 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.76 / 第 170 批（溪谷山镇树木去条纹 + 山顶木屋实体化不可穿墙）— 2027-01-01
+- 文件：`src/g2_world.js`（`addTree` 无贴图叶簇 + `_foliageGeoVariant/_foliageVariant/_foliageMat`、`mergeStaticMeshes` 顶点色保留、`RIVERBEND_HILL_PADS` + `riverbendHeight` 台地、`terrainInfo.hillPads`）、`src/g3_actors.js`（`circleResolveOnce` 头顶判定改相对 `y`）、`package.json` 94.76.0、新增 `tests/regression/t211_batch170.mjs` 8/0。
+- 改动：① 树木：删除旧 `pixelCone` 贴图锥（复用图集 Q0 木板/地砖横条即用户所说砖块条纹），改 4 个共享树冠变体（每棵 6 个 `IcosahedronGeometry(1,1)` 团块共 480 三角面）+ 顶点色明暗斑驳 + 无贴图 `MeshStandardMaterial`（flatShading/vertexColors/roughness 0.96），按 x/z 哈希随机变体/旋转/缩放/微倾；`mergeStaticMeshes` 支持 `vertexColors` 保留 color 属性；树干碰撞 r0.28 与 54 棵绕河分布不变；② 山坡木屋：新增 `RIVERBEND_HILL_PADS=[[-28,-36,3.35,2.8,6.0],[35,-36,3.3,2.8,5.2]]`，`riverbendHeight` 在半径内削平坡顶（外圈 2.8m 平滑过渡），地形=地面=墙底；③ 穿墙根因：`circleResolveOnce` 旧逻辑 `(c.miny||0)>=1.9` 绝对高度直接跳过 baseY 5.2/6.0 的山坡木屋全部墙体，改为有 `y` 时用 `miny > y+1.15` 相对判定（无 `y` 保留旧规则）；门楣/屋顶仍忽略，两座木屋三面不可穿墙、南门可进。
+- 截图：`tests/screenshots/t211_hill_house_pc.png`、`t211_hill_house_side_pc.png`、`t211_riverbend_overview_pc.png`；t204 重拍 `t204_riverbend_{overview,bridge}_{pc,mb}.png`。
+- 回归：t211 8/0、t204 35/0、t208 6/0、t203/t205/t207/t152/t169/t172/t202/t210 全过（11/11）。
+- 发布：release 7725833346742225881，产物 3448883 字节。
+
 ## 0. v94.75 / 第 169 批（两派吉普轮胎放大 + Tunguska 履带重做）— 2027-01-01
 - 文件：`src/g4_vehicles.js`（`_vBuildM151` / `_vBuildGaz69` 轮胎与备胎放大落地、`_vBuildTunguska` 履带改 `_vTankTrack` 连续履带 + 8 齿链轮）、`package.json` 94.75.0、新增 `tests/regression/t210_batch169.mjs` 7/0。
 - 改动：① 蓝方 M151 吉普轮胎直径 0.42→0.62m、胎宽 0.26→0.36m，轮心 y 0.42→0.325 落地（触地间隙 0.015），横向 x ±0.84→±0.87，备胎直径 0.35→0.46m，轮组仍 8 旋转件；② 红方 GAZ-69 轮胎直径 0.43→0.64m、胎宽 0.25→0.36m，轮心 y 0.43→0.33 落地（触地间隙 0.01），横向 x ±0.85→±0.88，备胎 0.34→0.47m，轮组仍 8；③ 红方 2K22 Tunguska 履带防空车履带重做：移除旧上下两块履带盒（`P(0.44,0.32,5.05)` / `P(0.44,0.18,5.08)`），改用与主战坦克同款 `_vTankTrack(c, sx, { x:1.58, w:0.46, len:4.95, yBot:0.11, yTop:0.87, track:0x24282a, tread:0x3a4146 })` 连续履带环（内承重梁 + 上下履带带 + 前后斜包角 + 上下/斜段履带齿块）；5 路轮/侧外露放大 r0.39→0.46、x±1.83→±1.88、y0.43→0.36 落入履带内，前后主动轮/诱导轮改带 8 齿链轮（2 链轮 × 8 齿 + 轮毂/轴盖，z ±2.08 y 0.49 x ±1.87），罩板 y 1.06→1.07；轮组仍 10 旋转件；新增 `userData.track={style:'continuous-cleats', loop:true, cleats:true, width:0.46, spockets:2, sprocketTeeth:8, roadWheels:5}`；LAV-AD 蓝方轮式 8×8 不受影响；雷达 rotor 保留。
