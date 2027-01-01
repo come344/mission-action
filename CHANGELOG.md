@@ -15,7 +15,7 @@
 - **地形物理与遮挡接入（`g2_world.js` / `g3_actors.js` / `g4_game.js` / `g4_vehicles.js`）**：`B.terrainY` 写入 `map.terrainY` 与 `map.colliders.terrainY`，`map.terrainInfo/waterY` 同步；`G.groundY` 先取 `map.terrainY` 再叠加更高 `platforms`（桥面）；玩家与人机 onGround 时沿坡平滑上/下行（坡度跟随 9m/s、落差 >0.45m 才转坠落）；`respawnAt` 出生高度取地形值；地面载具 `driveVehicle` 的 y 与 `initVehicles` 停机坪高度跟随地形；`circleResolveOnce` 跳过底面高于角色 1.15m 以上的高处碰撞体（桥下涉水不被桥栏 / 桥面挡）；`addBuilding` / `addTree` / `addBox` 支持 `baseY`；`rayWorld` 对带 `terrainY` 的地图做 1m 粗采样 + 4 次二分地形求交（子弹 / 视线被山坡遮挡）。
 - **狗牌落点鲁棒性（`g4_game.js` `dropTag`，第 159 批回归修复）**：新增 `snapOpen(x,z,radii)`，吸附最近可走格时按 6/12/22 与 8/16/30 逐级扩大搜索并复核 `nav.open`，修掉随机出生点导致军牌迁出基地后落到不可通行格（t202 偶发 stormbridge）；同步 `t202` 源码断言与基地外候选点动态选取（不再依赖固定坐标/随机基地半径）。
 - **测试**：重写 `tests/regression/t203_batch158.mjs` 为全量低模双端 **23/0**（全员人物含二次元混合低模贴图 / 眨眼 / 头发，289 非近战 + 39 近战，8 载具轮组 / 炮塔 / 炮口 / LOD / 旋翼，双端 5 张展厅截图 `t203_lowpoly_{soldiers,guns,guns2,vehicles,vehicles2}_{pc,mb}.png`）；新增 `tests/regression/t204_batch159.mjs` 双端 **35/0**（地图池 51/39、元数据、地形高度 / 地形网格 / 河面水纹、两桥平台与通行、村屋与山顶木屋、连通性门禁、groundY / collideStep、rayWorld 地形遮挡、玩家山顶 / 桥面 / 河床 / 平地垂直物理、人机过石桥模拟，双端截图 `t204_riverbend_{bridge,overview}_{pc,mb}.png`）；回归结果：t107 31/0、t108 29/0、t137 49/0、t138 34/0、t139 43/0、t140 21/0、t145 28/0、t148 13/0、t149 43/0、t154 28/0、t155 26/0、t191 22/0、t192 28/0、t198 16/0、t199 25/0、t202 9/0、t203 23/0、t204 35/0 全部通过；`check.sh` 通过。
-- **构建 / 发布**：产物 3,363,328 字节，sha256 `f947b3b82844424da6b6e1ca826e0a90bc2cccb386a9298fb8ba60455c9633fd`；release `__REL__` 已 finished；package 94.65.0。
+- **构建 / 发布**：产物 3,363,328 字节，sha256 `f947b3b82844424da6b6e1ca826e0a90bc2cccb386a9298fb8ba60455c9633fd`；release `7725749868123360562` 已 finished；package 94.65.0。
 
 ## v94.64 — 第 158 批（2027-01-01，低模美术试点：战地模拟器 Ravenfield 风格，仅换外观不改数值）
 
