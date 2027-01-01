@@ -2,6 +2,12 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.75 / 第 169 批（两派吉普轮胎放大 + Tunguska 履带重做）— 2027-01-01
+- 文件：`src/g4_vehicles.js`（`_vBuildM151` / `_vBuildGaz69` 轮胎与备胎放大落地、`_vBuildTunguska` 履带改 `_vTankTrack` 连续履带 + 8 齿链轮）、`package.json` 94.75.0、新增 `tests/regression/t210_batch169.mjs` 7/0。
+- 改动：① 蓝方 M151 吉普轮胎直径 0.42→0.62m、胎宽 0.26→0.36m，轮心 y 0.42→0.325 落地（触地间隙 0.015），横向 x ±0.84→±0.87，备胎直径 0.35→0.46m，轮组仍 8 旋转件；② 红方 GAZ-69 轮胎直径 0.43→0.64m、胎宽 0.25→0.36m，轮心 y 0.43→0.33 落地（触地间隙 0.01），横向 x ±0.85→±0.88，备胎 0.34→0.47m，轮组仍 8；③ 红方 2K22 Tunguska 履带防空车履带重做：移除旧上下两块履带盒（`P(0.44,0.32,5.05)` / `P(0.44,0.18,5.08)`），改用与主战坦克同款 `_vTankTrack(c, sx, { x:1.58, w:0.46, len:4.95, yBot:0.11, yTop:0.87, track:0x24282a, tread:0x3a4146 })` 连续履带环（内承重梁 + 上下履带带 + 前后斜包角 + 上下/斜段履带齿块）；5 路轮/侧外露放大 r0.39→0.46、x±1.83→±1.88、y0.43→0.36 落入履带内，前后主动轮/诱导轮改带 8 齿链轮（2 链轮 × 8 齿 + 轮毂/轴盖，z ±2.08 y 0.49 x ±1.87），罩板 y 1.06→1.07；轮组仍 10 旋转件；新增 `userData.track={style:'continuous-cleats', loop:true, cleats:true, width:0.46, spockets:2, sprocketTeeth:8, roadWheels:5}`；LAV-AD 蓝方轮式 8×8 不受影响；雷达 rotor 保留。
+- 截图：`tests/screenshots/t210_vehicles_pc.png`（M151 + Tunguska + GAZ-69 合影）、`t210_tunguska_track_pc.png`（Tunguska 侧面履带特写，可见连续履带环/齿块/5 路轮/8 齿链轮）。
+- 发布：release 7725826389655670019，产物 3444211 字节。
+
 ## 0. v94.74 / 第 168 批（全角色统一圆润切角头型 CH_HEAD）— 2027-01-01
 - 文件：`src/g2_world.js`（`buildOperator` 头盒与 `buildOperatorRig` 远距 LOD 头盒均改用 `CH_HEAD`，头型元数据覆盖全角色）、`package.json` 94.74.0、新增 `tests/regression/t209_batch168.mjs` 6/0，同步 `t203_batch158.mjs` 源码正则与文案。
 - 改动：① 主模型 `const head = new THREE.Mesh(CH_HEAD, anime ? faceMats : skinM);`，二次元角色不再使用尖角 `CH_BOX` 头盒，改与战术角色相同的圆润切角 `CH_HEAD`（bevel 0.24 / faceSeg·edgeSeg 3 / bevelSeg·cornerSeg 4，1860 顶点），保留 6 面材质组（+X/-X/+Y/-Y/+Z/-Z）与 UV，正脸 64² 贴图、闭眼眨眼 `blink.head`、眉毛腮红、发束 `hairG` 全部不变；尺寸仍 0.30×0.30×0.29 贴合原发型，headG 1.22 头身比不变；② 远距 LOD `buildOperatorRig` 新增 `rhead()`，二次元（皮肤色）与战术（头盔色）低模头盒统一 `CH_HEAD`，近远镜头头型一致；③ 全部角色写入 `userData.headStyle='round-chamfer'`、`userData.headGeo='CH_HEAD'`，非二次元护目镜元数据保持，二次元 `goggles=null`；④ 战术角色原本已用 `CH_HEAD`，9 类头饰（helmet/cap/boonie/beret/headset/hood/skull/gasmask/visor）单材质头盒在 `mergeStaticMeshes` 后仍为含 CH_HEAD 的合批圆润网格，远距 rig 同几何。
