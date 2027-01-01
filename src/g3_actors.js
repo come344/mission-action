@@ -937,6 +937,7 @@ class Actor {
     this.vaultToX = info.tx; this.vaultToZ = info.tz;
     this.vaultPeak = info.peak || 1.0; this.vaultTop = info.top || 0.8;
     this.vaultDirX = info.dirX || 0; this.vaultDirZ = info.dirZ || 0;
+    this.vaultBaseY = this.pos.y || 0;   // 第 156 批：记录起翻高度，航母甲板等高处平台翻越后落回原高度（不再硬编码落回 0）
     this.vaultCd = Math.max(this.vaultCd || 0, 0.45 * ((this.mods && this.mods.vaultCd) || 1));
     this.slideT = 0; this._slideVis = 0; this.vy = 0; this.onGround = false;
     this.vel.x = 0; this.vel.z = 0; this.speedNow = 0; this.sprinting = false;
@@ -952,15 +953,56 @@ class Actor {
     this.vaultT = Math.max(0, this.vaultT - dt);
     const k = clamp(1 - this.vaultT / (this.vaultDur || 0.55), 0, 1);
     const e = k * k * (3 - 2 * k);
+    const baseY = this.vaultBaseY || 0;
     this.pos.x = this.vaultFromX + (this.vaultToX - this.vaultFromX) * e;
     this.pos.z = this.vaultFromZ + (this.vaultToZ - this.vaultFromZ) * e;
-    this.pos.y = Math.sin(Math.PI * k) * this.vaultPeak;
+    this.pos.y = baseY + Math.sin(Math.PI * k) * this.vaultPeak;   // 第 156 批：按起翻高度叠加弧线
     this._visX = this.pos.x; this._visZ = this.pos.z;
     this.vel.x = 0; this.vel.z = 0; this.speedNow = 0; this.sprinting = false;
     if (this.vaultT <= 0) {
-      this.pos.x = this.vaultToX; this.pos.z = this.vaultToZ; this.pos.y = 0;
+      this.pos.x = this.vaultToX; this.pos.z = this.vaultToZ;
+      let landY = baseY;
+      if (G.groundY && this.game && this.game.map) landY = G.groundY(this.game.map, this.pos.x, this.pos.z, baseY + 0.2);
+      this.pos.y = landY;
       this.vaultT = 0; this.vy = 0; this.onGround = true;
+      // 第 156 批：翻过低掩体后跳过落在掩体内部/身后的翻越航点，避免落到对面又掉头撞回去
+      if (this.isBot && this.path && this.pathIdx < this.path.length) {
+        const dx = this.vaultDirX, dz = this.vaultDirZ;
+        let guard = 0;
+        while (this.pathIdx < this.path.length && guard++ < 8) {
+          const w0 = this.path[this.pathIdx];
+          if (!w0 || !w0.vault) break;
+          if (((w0.x - this.pos.x) * dx + (w0.z - this.pos.z) * dz) <= 0.35) this.pathIdx++; else break;
+        }
+      }
     }
+  }
+  /* 第 156 批：人机通用上下梯（航母登舰梯 / 天桥 / 塔架等，由分层寻路 climb 航点驱动） */
+  tickBotClimb(dt) {
+    const cb = this._climbBot; if (!cb) return;
+    const g = this.game, ladders = (g && g.map && g.map.ladders) || [], l = ladders[cb.i];
+    if (!l) { this._climbBot = null; return; }
+    const y0 = l.y0 || 0, y1 = l.y1;
+    this.pos.x = l.x; this.pos.z = l.z; this.vy = 0; this.onGround = false;
+    this.vel.x = 0; this.vel.z = 0; this.speedNow = 0; this.sprinting = false;
+    if (cb.dir > 0) {
+      this.pos.y = Math.min(y1, (this.pos.y || 0) + 4.9 * dt);
+      if (this.pos.y >= y1 - 0.02) {
+        this.pos.set(l.topX, y1, l.topZ);
+        this.onGround = true; this._climbBot = null; this.vaultT = 0; this.slideT = 0;
+        if (this.vehGoal && this.vehGoal.veh) {
+          const gv = this.vehGoal.veh;
+          if ((gv.padY || 0) > 1) { this.vehGoal.x = gv.spawnX; this.vehGoal.z = gv.spawnZ; }
+        }
+      }
+    } else {
+      this.pos.y = Math.max(y0, (this.pos.y || 0) - 4.9 * dt);
+      if (this.pos.y <= y0 + 0.02) {
+        this.pos.set(l.x, y0, l.z);
+        this.onGround = true; this._climbBot = null; this.vaultT = 0; this.slideT = 0;
+      }
+    }
+    this.vy = 0;
   }
   respawnAt(x, z, yaw) {
     // 第 57 批：随机复活偏移 / 据点复活坐标统一过 0.46m 身体净空解算，避免出生瞬间卡在墙角或墙体里
@@ -970,6 +1012,7 @@ class Actor {
     this.yaw = yaw; this.pitch = 0;
     this.hp = this.maxHp; this.alive = true; this.deadT = 0;
     this.target = null; this.seesTarget = false; this.path = null; this.repathT = 0; this.thinkT = rnd(0.05, 0.25);
+    this._climbBot = null; this.vaultBaseY = 0; this._lowBlockT = 0; this._unstickN = 0; this._ladder = null;   // 第 156 批：复活清空攀爬 / 脱困状态
     this.reactT = 0; this.fireCd = 0; this.reloading = false; this.reloadT = 0; this.blindT = 0;
     if (this.isBot && this._pickedWeapon) this.restoreOwnWeapon();   // 第 43 批：人机阵亡重生后丢弃拾取武器，恢复自有武器
     this.mag = this.wdef.mag; this.res = this.wdef.res;
@@ -1351,6 +1394,18 @@ class Actor {
       this.animate(dt);
       return;
     }
+    // 第 156 批：人机沿梯子攀爬中（分层寻路 climb 航点）—— 锁定梯子位置，按 4.9m/s 上升/下降，到顶/到底切回寻路
+    if (this._climbBot && this._climbBot.kind === 'nav') {
+      this.tickBotClimb(dt);
+      if (!this.alive) return;
+      this.spawnProtect = Math.max(0, this.spawnProtect - dt);
+      if (this.blindT > 0) this.blindT = Math.max(0, this.blindT - dt);
+      if (this.flashT > 0) { this.flashT -= dt; if (this.flashT <= 0 && this.flash) this.flash.visible = false; }
+      this.fireCd -= dt;
+      this.vel.x = 0; this.vel.z = 0; this.speedNow = 0; this.sprinting = false;
+      this.animate(dt);
+      return;
+    }
     // 第 29 批：打针回血中 —— 站定完成注射，不移动、不攻击（保证动画完整）
     if (this.medT > 0) {
       this.tickMed(dt);
@@ -1567,6 +1622,9 @@ class Actor {
       const arrived = !this.path || this.pathIdx >= this.path.length;
       if (arrived) this.arriveT = (this.arriveT || 0) + dt; else this.arriveT = 0;
       const goal = g.aiGoal ? g.aiGoal(this) : null;
+      // 第 156 批：把目标高度带进寻路（敌人在航母甲板等高处时分层寻路才会选梯子上/下甲板）
+      if (goal && t && t.alive && typeof t.pos.y === 'number' && Math.hypot(t.pos.x - goal.x, t.pos.z - goal.z) < 5.0) goal.y = t.pos.y;
+      const _py = (goal && typeof goal.y === 'number') ? goal.y : (this.pos.y || 0);
       // 拟人路线：每 2~6 秒随机决定「直达 / 侧翼绕行 / 停下观察 / 全速赶路」，像真人一样不会每局都走同一条直线
       this._routeT = (this._routeT == null ? rnd(2.2, 5.0) : this._routeT) - dt;
       this._holdT = Math.max(0, (this._holdT || 0) - dt);
@@ -1582,7 +1640,7 @@ class Actor {
             const txr = goal.x + (-ddz / dl) * side * off, tzr = goal.z + (ddx / dl) * side * off;
             let cand = null;
             try { cand = g.jitterNear ? g.jitterNear(txr, tzr, 2.2, this) : { x: txr, z: tzr }; } catch (eR) { cand = null; }
-            if (cand) { this._route = { x: cand.x, z: cand.z }; this._humanPlan = 'flank'; }
+            if (cand) { this._route = { x: cand.x, z: cand.z, y: _py }; this._humanPlan = 'flank'; }
           }
         } else if (rp < 0.46 && !inCombat) {
           this._route = null; this._holdT = rnd(0.35, 0.9); this._humanPlan = 'observe';
@@ -1592,7 +1650,7 @@ class Actor {
           // 随机路点：在目标附近随机挑一个可达落点，避免所有 AI 走同一条路径
           let cand = null;
           try { cand = g.jitterNear ? g.jitterNear(goal.x, goal.z, 4.5 + Math.random() * 4.5, this) : null; } catch (eR2) { cand = null; }
-          if (cand) { this._route = { x: cand.x, z: cand.z }; this._humanPlan = 'reroute'; }
+          if (cand) { this._route = { x: cand.x, z: cand.z, y: _py }; this._humanPlan = 'reroute'; }
         } else { this._route = null; this._humanPlan = 'advance'; }
       }
       if (this._route && dist2(this.pos.x, this.pos.z, this._route.x, this._route.z) < 1.7) { this._route = null; this.goalT = 0; }
@@ -1607,8 +1665,8 @@ class Actor {
           const p = nav.findPath(this.pos, activeGoal);
           if (p && p.length) {
             this.path = p; this.pathIdx = 0;
-            // 路径首点若就在脚下，直接跳到下一个航点，避免起步原地打转
-            if (this.path.length > 1 && dist2(this.pos.x, this.pos.z, this.path[0].x, this.path[0].z) < 0.9) this.pathIdx = 1;
+            // 路径首点若就在脚下，直接跳到下一个航点，避免起步原地打转；但攀爬梯子的航点不能跳过（从梯顶下梯时首点就在脚下）
+            if (this.path.length > 1 && !this.path[0].climb && dist2(this.pos.x, this.pos.z, this.path[0].x, this.path[0].z) < 0.9) this.pathIdx = 1;
           } else { this.path = [{ x: activeGoal.x, z: activeGoal.z }]; this.pathIdx = 0; }
         }
       } else if (this._holdT > 0) {
@@ -1619,9 +1677,24 @@ class Actor {
       } else { this.path = null; this._goal = null; this.arriveT = 0; }
       if (this.path && this.pathIdx < this.path.length) {
         // 前瞻：下一个航点若已直线可达，直接跳过中间点（自然切角，走位顺滑）
-        while (this.pathIdx + 1 < this.path.length && nav.clearXZ(this.pos.x, this.pos.z, this.path[this.pathIdx + 1])) this.pathIdx++;
+        while (this.pathIdx + 1 < this.path.length && !this.path[this.pathIdx].climb && !this.path[this.pathIdx + 1].climb && nav.clearXZ(this.pos.x, this.pos.z, this.path[this.pathIdx + 1])) this.pathIdx++;
         const wp = this.path[this.pathIdx];
         const dx = wp.x - this.pos.x, dz = wp.z - this.pos.z, d = Math.hypot(dx, dz);
+        // 第 156 批：到达梯子航点 → 进入攀爬（上梯 / 下梯），由 updateBot 顶部 tickBotClimb 驱动
+        if (wp.climb && this.onGround && this.vaultT <= 0 && this.slideT <= 0 && this._climbBot == null) {
+          const ladders = g.map.ladders || [], l = ladders[wp.ladder], dir = wp.climb > 0 ? 1 : -1;
+          if (l) {
+            const baseY = dir > 0 ? (l.y0 || 0) : l.y1;
+            if (d < 1.45 && Math.abs((this.pos.y || 0) - baseY) < 0.95) {
+              this._climbBot = { i: wp.ladder, dir, kind: 'nav' };
+              this.pathIdx = Math.min(this.pathIdx + 1, this.path.length);
+              this.vel.x = 0; this.vel.z = 0; this.speedNow = 0; this.sprinting = false;
+              this.tickBotClimb(dt);
+              this.animate(dt);
+              return;
+            }
+          }
+        }
         if (d < 0.7) this.pathIdx++;
         else {
           mvx = dx / d; mvz = dz / d;
@@ -1741,11 +1814,28 @@ class Actor {
         const want = Math.hypot(this.vel.x, this.vel.z) * dt;
         if (moved < want * 0.45) this.slideT = 0;   // 滑铲撞墙：提前收身，避免仰身/腿继续插进墙
       } else {
+      const blockedMove = moved < Math.max(0.02, spd * dt * 0.25);
+      // 第 156 批：被低掩体 / 沙袋 / 矮墙挡住（交火与赶路都生效）→ 0.22s 后主动尝试翻越，不再死顶或只会横移
+      if (blockedMove) {
+        this._lowBlockT = (this._lowBlockT || 0) + dt;
+        if (this._lowBlockT > 0.22 && this.vaultCd <= 0 && this.stance === 'stand' && this.onGround && this.medT <= 0) {
+          const vl = Math.hypot(this.vel.x, this.vel.z) || 1;
+          const vi = findVault(g.map, this, this.vel.x / vl, this.vel.z / vl);
+          if (vi && this.startVault(vi)) {
+            const pl = g.player;
+            if (!pl || dist2(this.pos.x, this.pos.z, pl.pos.x, pl.pos.z) < 20) { sfx('step'); FX.burst(this.pos.x, 0.15, this.pos.z, 4, 0xd9cfbb, 1.2, 0.10, 0.35, { up: 0.7 }); }
+            this.animate(dt);
+            return;
+          }
+          this._lowBlockT = 0;
+        }
+      } else this._lowBlockT = 0;
       if (inCombat && moved < spd * dt * 0.25) { this.strafeDir = -this.strafeDir; this.strafeT = rnd(0.7, 1.5); }
       if (!inCombat && moved < spd * dt * 0.2) {
         this.stuckT += dt;
         if (this.stuckT > 0.28) {
           this.stuckT = 0; this.path = null; this._goal = null; this.goalT = 0; this.arriveT = 0;
+          this._unstickN = (this._unstickN || 0) + 1;
           // 侧向脱困：沿行进方向的垂直方向挪一步，绕开卡住的墙角 / 队友
           const vl = Math.hypot(this.vel.x, this.vel.z) || 1;
           const side = (this.unstickDir = -(this.unstickDir || 1));
@@ -1753,8 +1843,29 @@ class Actor {
           const r2 = moveActorBody(g.map, this, this.pos.x + sx, this.pos.z + sz, BODY_R);
           if (Math.hypot(r2.x - this.pos.x, r2.z - this.pos.z) > 0.3) { this.pos.x = r2.x; this.pos.z = r2.z; }
           this.yaw += rnd(-0.8, 0.8);
+          // 第 156 批：连续两次卡同一处（墙角 / 塔架 / 楼梯拐角）→ 从导航网格挑一个侧前方开阔格作为短时绕行点，而不是原地反复撞
+          if (this._unstickN >= 2 && g.map.nav && g.aiGoal) {
+            const gn = g.aiGoal(this);
+            if (gn) {
+              const gdx = gn.x - this.pos.x, gdz = gn.z - this.pos.z, gl = Math.hypot(gdx, gdz) || 1;
+              let best = null;
+              for (let rr = 1; rr <= 4 && !best; rr++) for (const sd of [side, -side]) {
+                for (const fw of [0.9, 1.9, 2.9]) {
+                  const tx = this.pos.x + (-gdz / gl) * sd * rr * 1.15 + (gdx / gl) * fw;
+                  const tz = this.pos.z + (gdx / gl) * sd * rr * 1.15 + (gdz / gl) * fw;
+                  const cc = g.map.nav.toCell(tx, tz);
+                  if (!g.map.nav.open(cc.i, cc.j)) continue;
+                  const ww = g.map.nav.toWorld(cc.i, cc.j);
+                  if (Math.hypot(ww.x - this.pos.x, ww.z - this.pos.z) < 0.8) continue;
+                  best = { x: ww.x, z: ww.z, y: this.pos.y || 0 }; break;
+                }
+                if (best) break;
+              }
+              if (best) { this._route = best; this._routeT = Math.max(this._routeT || 0, rnd(1.6, 2.6)); this._goal = null; this.goalT = 0; this._humanPlan = 'detour'; this._unstickN = 1; }
+            }
+          }
         }
-      } else if (!inCombat) this.stuckT = 0;
+      } else if (!inCombat) { this.stuckT = 0; this._unstickN = 0; }
       }
     } else this.speedNow = 0;
     // 第 57 批：原地转身 / 趴下时也解算一次胶囊，防止转身时头脚扫进墙体

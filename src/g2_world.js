@@ -1838,6 +1838,8 @@ function _buildMapInner(mapId, big, opt) {
     hemi, dir, ground, gTex, gMat, skyDome, skyTex, skyMat, clouds, pixelized,
     rocketLaunch: B.rocketLaunch || null
   };
+  // 第 156 批：给多层地图（航母甲板 / 天桥 / 平台）建立分层导航与梯子门户，供人机与自动寻路上下层
+  try { if (nav.buildLayers) nav.buildLayers(map.platforms, map.ladders, map.colliders); } catch (e) { }
   g.visible = false;
   try { if (G.anisoDeep) G.anisoDeep(g); } catch (e) { }
   if (G.Perf && G.Perf.mark) { try { G.Perf.mark('mapBuild:' + map.id, +(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - _perfT0).toFixed(1)); } catch (e) { } }
@@ -2551,19 +2553,35 @@ function layCasino(B, S, R) {
 }
 
 /* ------------------------------ 导航网格 + A* ------------------------------ */
+/* 第 156 批：低矮可翻越掩体（沙袋 / 矮墙 / 木箱 / 油桶）—— 寻路可穿行但代价更高，人机走到跟前会自动翻越，不再被低掩体堵死绕远 */
+function navLowVaultCol(c) {
+  const top = c.top != null ? c.top : c.h, miny = c.miny || 0;
+  if (top < 0.45 || miny >= 0.5 || top > 2.3) return false;
+  if (c.shape === 'cyl') return (c.r || c.w * 0.5 || 0) <= 1.0;
+  const w = (typeof c.w === 'number' ? c.w : (c.maxx - c.minx)), d = (typeof c.d === 'number' ? c.d : (c.maxz - c.minz));
+  return Math.min(w, d) <= 2.0 && Math.max(w, d) <= 12.0;   // 长矮墙可垂直翻越；巨型低台 / 建筑不算
+}
 function makeNav(colliders, size, cellSize) {
   const CS = cellSize || CELL;                 // 第 15 批：大地图（200×200 装甲战场）用 1.6m 粗网格，A* 更快
   const gw = Math.round(size / CS);
   const blocked = new Uint8Array(gw * gw);
+  const soft = new Uint8Array(gw * gw);        // 第 156 批：1=仅低矮可翻越掩体阻挡（A* 可通过但加代价）
   const half = size / 2;
   const R = Math.max(0.55, CS * 0.34);
+  const classifyCell = (x, z) => {
+    let low = false;
+    for (const c of colliders) {
+      if (c.top < 0.45 || (c.miny || 0) >= 1.9) continue;   // 第 22 批：门楣 / 屋顶 / 高架连廊属头顶体积，地面寻路可从下方通过
+      if (!colPointHit(c, x, z, R)) continue;
+      if (navLowVaultCol(c)) low = true; else return 2;      // 2=硬阻挡
+    }
+    return low ? 1 : 0;                                      // 1=软阻挡（可翻越）
+  };
   for (let j = 0; j < gw; j++) {
     for (let i = 0; i < gw; i++) {
       const x = -half + (i + 0.5) * CS, z = -half + (j + 0.5) * CS;
-      for (const c of colliders) {
-        if (c.top < 0.45 || (c.miny || 0) >= 1.9) continue;   // 第 22 批：门楣 / 屋顶 / 高架连廊属头顶体积，地面寻路可从下方通过
-        if (colPointHit(c, x, z, R)) { blocked[j * gw + i] = 1; break; }
-      }
+      const k = classifyCell(x, z);
+      if (k === 2) blocked[j * gw + i] = 1; else if (k === 1) soft[j * gw + i] = 1;
     }
   }
   const toCell = (x, z) => ({ i: clamp(Math.floor((x + half) / CS), 0, gw - 1), j: clamp(Math.floor((z + half) / CS), 0, gw - 1) });
@@ -2573,15 +2591,13 @@ function makeNav(colliders, size, cellSize) {
     const c0 = toCell(rect.minx - R, rect.minz - R), c1 = toCell(rect.maxx + R, rect.maxz + R);
     for (let j = c0.j; j <= c1.j; j++) for (let i = c0.i; i <= c1.i; i++) {
       const x = -half + (i + 0.5) * CS, z = -half + (j + 0.5) * CS;
-      let b = 0;
-      for (const c of colliders) {
-        if (c.top < 0.45 || (c.miny || 0) >= 1.9) continue;
-        if (colPointHit(c, x, z, R)) { b = 1; break; }
-      }
-      blocked[j * gw + i] = b;
+      const k = classifyCell(x, z);
+      blocked[j * gw + i] = k === 2 ? 1 : 0;
+      soft[j * gw + i] = k === 1 ? 1 : 0;
     }
   }
-  const open = (i, j) => i >= 0 && j >= 0 && i < gw && j < gw && !blocked[j * gw + i];
+  const open = (i, j) => i >= 0 && j >= 0 && i < gw && j < gw && !blocked[j * gw + i] && !soft[j * gw + i];
+  const passable = (i, j) => i >= 0 && j >= 0 && i < gw && j < gw && !blocked[j * gw + i];
 
   function nearestOpen(x, z, rad) {
     const c = toCell(x, z);
@@ -2654,7 +2670,7 @@ function makeNav(colliders, size, cellSize) {
   }
 
   const HW = 1.08; // 轻微加权的启发函数：路径接近最短，同时大幅减少扩展格数
-  function findPath(from, to) {
+  function findPathGround(from, to) {
     const A = toCell(from.x, from.z), Bc = toCell(to.x, to.z);
     let si = A.j * gw + A.i, ti = Bc.j * gw + Bc.i;
     if (!open(A.i, A.j)) { const f = nearestOpen(from.x, from.z, 12); const c = toCell(f.x, f.z); si = c.j * gw + c.i; }
@@ -2678,11 +2694,12 @@ function makeNav(colliders, size, cellSize) {
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
         if (!di && !dj) continue;
         const ni = ci + di, nj = cj + dj;
-        if (!open(ni, nj)) continue;
-        if (di && dj && (!open(ci + di, cj) || !open(ci, cj + dj))) continue; // 不切角
+        if (!passable(ni, nj)) continue;
+        if (di && dj && (!passable(ci + di, cj) || !passable(ci, cj + dj))) continue; // 不切角
         const n = nj * gw + ni;
         if (state[n] === 2) continue;
-        const cost = gScore[cur] + (di && dj ? 1.414 : 1);
+        // 第 156 批：穿过低掩体（软格）代价 ×6.5，绕路更近则绕行，只有明显更短/唯一通路时才翻越
+        const cost = gScore[cur] + (di && dj ? 1.414 : 1) * (soft[n] ? 6.5 : 1);
         if (state[n] !== 1 || cost < gScore[n]) {
           gScore[n] = cost; came[n] = cur;
           fScore[n] = cost + Math.hypot(ni - Bc.i, nj - Bc.j) * HW;
@@ -2695,14 +2712,16 @@ function makeNav(colliders, size, cellSize) {
     let cur = ti, guard = 0;
     while (cur !== si && guard++ < gw * gw) {
       const ci = cur % gw, cj = (cur / gw) | 0;
-      cells.push(toWorld(ci, cj));
+      const wp = toWorld(ci, cj); if (soft[cur]) wp.vault = true;
+      cells.push(wp);
       cur = came[cur];
     }
-    cells.push(toWorld(si % gw, (si / gw) | 0));
+    const sp = toWorld(si % gw, (si / gw) | 0); if (soft[si]) sp.vault = true;
+    cells.push(sp);
     cells.reverse();
     const sm = smooth(cells);
     // 终点必须是可到达的落点，避免把人机往墙里引
-    sm[sm.length - 1] = endPt;
+    if (sm.length > 1) sm[sm.length - 1] = endPt; else sm[0] = endPt;
     return sm;
   }
 
@@ -2769,7 +2788,223 @@ function makeNav(colliders, size, cellSize) {
     return true;
   }
 
-  return { gw, size, cell: CS, blocked, open, nearestOpen, findPath, toCell, toWorld, clear2D, clearXZ, half, reachFrom, reachArea, relocate, carve };
+  /* ============================================================
+   * 第 156 批：多层导航（航母甲板 / 天桥 / 多层楼 / 塔架平台）
+   *  - 地面网格仍为 layer 0；地图 platforms 每块高处可行走面生成一层独立网格（按该层高度过滤碰撞体）
+   *  - map.ladders 作为层间门户：地面/下层 ↔ 高处平台，A* 自动规划「走到梯脚→攀爬→到达目标层」
+   *  - 从高层去地面走同一条门户反向（下梯），不再只用于人机登舰载机
+   * ============================================================ */
+  const layers = [];
+  const portals = [];
+
+  function makeLayerNav(p, cols) {
+    const cs = 1.0;
+    const minx = p.minx, maxx = p.maxx, minz = p.minz, maxz = p.maxz, y = p.y;
+    const gw = Math.max(1, Math.ceil((maxx - minx) / cs));
+    const gh = Math.max(1, Math.ceil((maxz - minz) / cs));
+    const lb = new Uint8Array(gw * gh);
+    const edge = 0.38;
+    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+      const x = minx + (i + 0.5) * cs, z = minz + (j + 0.5) * cs;
+      if (x < minx + edge || x > maxx - edge || z < minz + edge || z > maxz - edge) { lb[j * gw + i] = 1; continue; }
+      for (const c of cols) {
+        const ctop = c.top != null ? c.top : c.h, cmin = c.miny || 0;
+        if (ctop <= y + 0.45 || cmin >= y + 1.9) continue;   // 脚下平台/地面碰撞不挡高处；只有与人物身高重叠的物体才挡
+        if (colPointHit(c, x, z, 0.42)) { lb[j * gw + i] = 1; break; }
+      }
+    }
+    const lToCell = (x, z) => ({ i: clamp(Math.floor((x - minx) / cs), 0, gw - 1), j: clamp(Math.floor((z - minz) / cs), 0, gh - 1) });
+    const lToWorld = (i, j) => ({ x: minx + (i + 0.5) * cs, z: minz + (j + 0.5) * cs });
+    const lOpen = (i, j) => i >= 0 && j >= 0 && i < gw && j < gh && !lb[j * gw + i];
+    function lNearest(x, z, rad) {
+      const c = lToCell(x, z);
+      if (lOpen(c.i, c.j)) return lToWorld(c.i, c.j);
+      rad = rad || Math.max(gw, gh);
+      for (let r = 1; r <= rad; r++) {
+        let best = null, bd = 1e9;
+        for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+          if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue;
+          const i = c.i + di, j = c.j + dj;
+          if (!lOpen(i, j)) continue;
+          const w = lToWorld(i, j), d = Math.hypot(w.x - x, w.z - z);
+          if (d < bd) { bd = d; best = w; }
+        }
+        if (best) return best;
+      }
+      return { x: clamp(x, minx + 0.5, maxx - 0.5), z: clamp(z, minz + 0.5, maxz - 0.5) };
+    }
+    function lClear(ax, az, b) {
+      const dx = b.x - ax, dz = b.z - az, len = Math.hypot(dx, dz);
+      if (len < 0.4) return true;
+      const steps = Math.max(1, Math.ceil(len / 0.45));
+      for (let k = 1; k <= steps; k++) {
+        const t = k / steps, c = lToCell(ax + dx * t, az + dz * t);
+        if (!lOpen(c.i, c.j)) return false;
+      }
+      return true;
+    }
+    function lFindPath(from, to) {
+      const sf = lNearest(from.x, from.z), tf = lNearest(to.x, to.z);
+      if (lClear(sf.x, sf.z, tf)) return [{ x: tf.x, z: tf.z }];
+      const A = lToCell(sf.x, sf.z), Bc = lToCell(tf.x, tf.z);
+      const si = A.j * gw + A.i, ti = Bc.j * gw + Bc.i;
+      if (si === ti) return [{ x: tf.x, z: tf.z }];
+      const n = gw * gh;
+      const gS = new Float32Array(n), fS = new Float32Array(n), came = new Int32Array(n), st = new Uint8Array(n), hp = [];
+      const push = (x) => {
+        hp.push(x); let i = hp.length - 1;
+        while (i > 0) { const p2 = (i - 1) >> 1; if (fS[hp[p2]] <= fS[hp[i]]) break; const t = hp[p2]; hp[p2] = hp[i]; hp[i] = t; i = p2; }
+      };
+      const pop = () => {
+        const top = hp[0], last = hp.pop();
+        if (hp.length) { hp[0] = last; let i = 0; while (true) { let l = i * 2 + 1, r = l + 1, m = i; if (l < hp.length && fS[hp[l]] < fS[hp[m]]) m = l; if (r < hp.length && fS[hp[r]] < fS[hp[m]]) m = r; if (m === i) break; const t = hp[m]; hp[m] = hp[i]; hp[i] = t; i = m; } }
+        return top;
+      };
+      gS[si] = 0; fS[si] = Math.hypot(A.i - Bc.i, A.j - Bc.j) * 1.08; st[si] = 1; push(si);
+      let exp = 0;
+      while (hp.length && exp < n) {
+        const cur = pop();
+        if (st[cur] === 2) continue;
+        if (cur === ti) { st[cur] = 2; break; }
+        st[cur] = 2; exp++;
+        const ci = cur % gw, cj = (cur / gw) | 0;
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+          if (!di && !dj) continue;
+          const ni = ci + di, nj = cj + dj;
+          if (!lOpen(ni, nj)) continue;
+          if (di && dj && (!lOpen(ci + di, cj) || !lOpen(ci, cj + dj))) continue;
+          const nn = nj * gw + ni; if (st[nn] === 2) continue;
+          const cost = gS[cur] + (di && dj ? 1.414 : 1);
+          if (st[nn] !== 1 || cost < gS[nn]) {
+            gS[nn] = cost; came[nn] = cur;
+            fS[nn] = cost + Math.hypot(ni - Bc.i, nj - Bc.j) * 1.08;
+            st[nn] = 1; push(nn);
+          }
+        }
+      }
+      if (st[ti] !== 2) return null;
+      const cells = []; let cur = ti, guard = 0;
+      while (cur !== si && guard++ < n) { cells.push(lToWorld(cur % gw, (cur / gw) | 0)); cur = came[cur]; }
+      cells.push(lToWorld(si % gw, (si / gw) | 0)); cells.reverse();
+      // 视线拉直（与地面一致的切角平滑）
+      const out = [cells[0]]; let i = 0;
+      while (i < cells.length - 1) {
+        let j = cells.length - 1;
+        for (; j > i + 1; j--) if (lClear(cells[i].x, cells[i].z, cells[j])) break;
+        out.push(cells[j]); i = j;
+      }
+      out[out.length - 1] = tf;
+      return out;
+    }
+    return { gw, gh, open: lOpen, nearestOpen: lNearest, findPath: lFindPath, clearXZ: lClear, toCell: lToCell, toWorld: lToWorld, blocked: lb };
+  }
+
+  function layerContaining(x, z, y, tol) {
+    let best = -1, bd = 1e9;
+    for (let k = 0; k < layers.length; k++) {
+      const L = layers[k], p = L.platform;
+      if (x < p.minx - 0.05 || x > p.maxx + 0.05 || z < p.minz - 0.05 || z > p.maxz + 0.05) continue;
+      if (y == null) continue;
+      const d = Math.abs(L.y - y);
+      if (d <= tol && d < bd) { bd = d; best = L.idx; }
+    }
+    return best;
+  }
+  function buildLayers(platforms, ladders, cols) {
+    layers.length = 0; portals.length = 0;
+    const ps = (platforms || []).filter(p => p && p.maxx > p.minx && p.maxz > p.minz).slice().sort((a, b) => a.y - b.y);
+    for (const p of ps) layers.push({ idx: layers.length + 1, y: p.y, platform: p, nav: makeLayerNav(p, cols || colliders) });
+    (ladders || []).forEach((l, li) => {
+      if (!l) return;
+      let a = 0;
+      const bl = layerContaining(l.x, l.z, l.y0 || 0, 0.8); if (bl > 0) a = bl;
+      const b = layerContaining(l.topX, l.topZ, l.y1, 0.8);
+      if (b > 0 && b !== a) portals.push({ ladder: li, l, a, b, ax: l.x, az: l.z, ay: l.y0 || 0, bx: l.topX, bz: l.topZ, by: l.y1 });
+    });
+  }
+  function layerNavOf(idx) {
+    if (idx === 0) return { findPath: findPathGround, nearestOpen, clearXZ, open, toCell, toWorld };
+    return layers[idx - 1].nav;
+  }
+  function layerOfPos(pos, isTarget) {
+    if (!layers.length || !pos) return 0;
+    const hasY = typeof pos.y === 'number';
+    const y = hasY ? pos.y : 0;
+    if (hasY && y > 0.8) { const li = layerContaining(pos.x, pos.z, y, 1.25); return li > 0 ? li : 0; }
+    if (isTarget) {
+      // 目标没带高度：若目标落在高处平台投影内（如航母甲板 / 舰载机停机坪），优先判定为高处目标：
+      // 地面格不可走，或平台层在目标 2.2m 内有可走格（外飘甲板下方为水面/不可达，不能当成地面目标）
+      for (const L of layers) {
+        const p = L.platform;
+        if (pos.x >= p.minx && pos.x <= p.maxx && pos.z >= p.minz && pos.z <= p.maxz) {
+          const c = toCell(pos.x, pos.z);
+          if (!open(c.i, c.j)) return L.idx;
+          const ln = L.nav.nearestOpen(pos.x, pos.z, 2);
+          if (ln && Math.hypot(ln.x - pos.x, ln.z - pos.z) < 2.2) return L.idx;
+        }
+      }
+    }
+    return 0;
+  }
+  function findPathLayered(from, to) {
+    const sl = layerOfPos(from, false), tl = layerOfPos(to, true);
+    if (sl === tl) return layerNavOf(sl).findPath(from, to);
+    const N = layers.length + 1;
+    const dist = new Array(N).fill(Infinity), prev = new Array(N).fill(null), done = new Array(N).fill(false), entry = new Array(N).fill(null);
+    dist[sl] = 0; entry[sl] = { x: from.x, z: from.z, y: (typeof from.y === 'number' ? from.y : 0) };
+    for (let iter = 0; iter < N; iter++) {
+      let cur = -1, cd = Infinity;
+      for (let k = 0; k < N; k++) if (!done[k] && dist[k] < cd) { cd = dist[k]; cur = k; }
+      if (cur < 0 || cur === tl) break;
+      done[cur] = true;
+      const navCur = layerNavOf(cur), ent = entry[cur] || { x: from.x, z: from.z };
+      for (const po of portals) {
+        let toLayer, ep, xp, dir;
+        if (po.a === cur) { toLayer = po.b; ep = { x: po.ax, z: po.az }; xp = { x: po.bx, z: po.bz, y: po.by }; dir = 1; }
+        else if (po.b === cur) { toLayer = po.a; ep = { x: po.bx, z: po.bz }; xp = { x: po.ax, z: po.az, y: po.ay }; dir = -1; }
+        else continue;
+        if (done[toLayer]) continue;
+        const seg = navCur.findPath(ent, ep);
+        if (!seg || !seg.length) continue;
+        let len = 0, px = ent.x, pz = ent.z;
+        for (const q of seg) { len += Math.hypot(q.x - px, q.z - pz); px = q.x; pz = q.z; }
+        len += Math.abs(po.by - po.ay) * 0.65 + 2.0;   // 攀爬时间成本
+        const nd = dist[cur] + len;
+        if (nd < dist[toLayer]) { dist[toLayer] = nd; entry[toLayer] = xp; prev[toLayer] = { fromLayer: cur, seg, po, dir }; }
+      }
+    }
+    if (!prev[tl] || !isFinite(dist[tl])) return findPathGround(from, to);
+    const chain = []; let cur = tl; let guard = 0;
+    while (cur !== sl && prev[cur] && guard++ < N) { chain.push(Object.assign({ toLayer: cur }, prev[cur])); cur = prev[cur].fromLayer; }
+    chain.reverse();
+    const out = [];
+    const pushPt = (pt) => {
+      if (!pt) return;
+      const last = out[out.length - 1];
+      if (last && Math.hypot(last.x - pt.x, last.z - pt.z) < 0.25) { Object.assign(last, pt); return; }
+      out.push(pt);
+    };
+    for (const st of chain) {
+      for (const q of (st.seg || [])) { const w = { x: q.x, z: q.z }; if (q.vault) w.vault = true; pushPt(w); }
+      const po = st.po, l = po.l;
+      if (st.dir > 0) pushPt({ x: l.x, z: l.z, climb: 1, ladder: po.ladder, y0: po.ay, y1: po.by });
+      else pushPt({ x: l.topX, z: l.topZ, climb: -1, ladder: po.ladder, y0: po.ay, y1: po.by });
+    }
+    const lastSt = chain[chain.length - 1], lpo = lastSt.po;
+    const exitPt = lastSt.dir > 0 ? { x: lpo.bx, z: lpo.bz, y: lpo.by } : { x: lpo.ax, z: lpo.az, y: lpo.ay };
+    const fin = layerNavOf(tl).findPath(exitPt, to);
+    if (fin && fin.length) for (const q of fin) {
+      if (Math.hypot(q.x - exitPt.x, q.z - exitPt.z) < 0.2 && out.length && out[out.length - 1].climb) continue;
+      const w = { x: q.x, z: q.z }; if (q.vault) w.vault = true; pushPt(w);
+    }
+    return out.length ? out : findPathGround(from, to);
+  }
+  function findPath(from, to) {
+    if (!layers.length) return findPathGround(from, to);
+    return findPathLayered(from, to);
+  }
+
+  return { gw, size, cell: CS, blocked, soft, passable, open, nearestOpen, findPath, findPathGround, findPathLayered, buildLayers, layers, portals, layerOfPos, toCell, toWorld, clear2D, clearXZ, half, reachFrom, reachArea, relocate, carve };
 }
 
 /* ============================================================

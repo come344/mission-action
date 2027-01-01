@@ -2,6 +2,18 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.62 / 第 156 批（复杂场景导航）— 2027-01-01
+
+| 项目 | 值 |
+| --- | --- |
+| 批次 / 版本 | **v94.62 / 第 156 批 / package 94.62.0**（基于 v94.61 `dc320cc`） |
+| 分层导航与梯子（`g2_world.js` `makeNav`） | `makeLayerNav` 每块 `map.platforms` 生成 1m 网格独立导航层（`layers`，航母甲板 y=8.4 / 61×42 格，按该层高度过滤碰撞体）；`buildLayers(platforms, ladders, cols)` 在 `_buildMapInner` 地图完成后调用（无平台地图不建层），按 `map.ladders` 生成 `portals`（地面↔高处，含 `a/b/ax/az/ay/bx/bz/by/ladder`）；`findPathLayered` 用 Dijkstra 在各层门户间选路并拼接「到梯脚→climb 航点→层内路径」；`layerOfPos` 处理带 y 起点/终点，无高度目标落在平台投影内时优先判为高处层（地面格不可走或平台层 2.2m 内有可走格）；`findPath` 统一入口（无层回落 `findPathGround`）。返回对象新增 `soft/passable/findPathGround/findPathLayered/buildLayers/layers/portals/layerOfPos`。 |
+| 人机上下梯（`g3_actors.js` / `g4_vehicles.js`） | `Actor.tickBotClimb(dt)` 沿 `map.ladders[i]` 以 4.9m/s 上下，`_climbBot={i,dir,kind:'nav'}`；到顶 `pos.set(l.topX,y1,l.topZ)`（载具目标 `padY>1` 同步把 `vehGoal` 改到 `spawnX/Z`），到底 `pos.set(l.x,y0,l.z)`；`updateBot` 顶部优先调用；到达 `climb` 航点且距离 <1.45、高度差 <0.95 时进入攀爬；**首航点跳过与前瞻拉直都排除 `climb` 航点**（否则从梯顶下梯会被跳过直接走出甲板）；`respawnAt` 清空 `_climbBot/_ladder/_lowBlockT/_unstickN/vaultBaseY=0`；`updateVehicles` 若 `a._climbBot.kind==='nav'` 则 `continue`，不跑旧版单独爬梯。`goal.y` 读取加 `goal &&` 判空。 |
+| 低掩体软阻挡与翻越（`g2_world.js` / `g3_actors.js`） | `navLowVaultCol(c)`：顶面 0.45~2.3m、贴地 miny<0.5、柱半径 ≤1.0 或矩形短边 ≤2.0 长边 ≤12 的矮掩体 → `soft=1`；`open` 不含 soft，`passable` 含 soft；A* 软格代价 ×6.5、航点带 `vault:true`，`smooth` 保留 `vault`；`carve` 重算 `blocked/soft`；人机移动被阻挡累计 `_lowBlockT>0.22s` 时向移动方向 `findVault` + `startVault`（`vaultBaseY` 记录起翻高度，结束落点 `G.groundY(map,x,z,baseY+0.2)`，并跳过身后未完成的 vault 航点）；连续两次赶路卡住（`_unstickN>=2`）则找侧前方 0.9~2.9m 开阔格作 1.6~2.6s 绕行点。 |
+| 测试 | 新增 `tests/regression/t201_batch156.mjs` 双端 **18/0**（源码、航母 1 层/2 门户、up/down/deck/no-y jet 目标寻路、人机上梯 226 帧/下梯 510 帧、沙漠软格 + 翻越穿墙、截图 `t201_nav_pc/mb.png`）；同步 `t169_batch121.mjs` 第 155 批单选断言 **36/0**；回归 `t200_batch155.mjs` 20/0、`t199_batch154.mjs` 25/0；`balance_report --no-match` 61/61 地图连通性 + 16/16 模式 roster、issues=0；`check.sh` 通过。 |
+| 构建 / 发布 | 产物 **3,305,979 字节**，sha256 `5439dc14665ca82c1ab4d760ded43b09a7a8e2ebb68e27ad6fc28287d51e04ca`；release `7725673685148306740` 已 finished；线上 https://4msbzw7sk8mh1.doubao.link/app/app_17mdm67kryn。 |
+| 交接注意 | 当前仅 `armornaval` 有 `platforms`（1 块甲板）+ `ladders`（2 部登舰梯）；以后新增高处可行走面时只需在 `B.platforms.push({minx,maxx,minz,maxz,y})` 并在 `B.ladders.push({x,z,y0,y1,topX,topZ})` 登记，分层导航自动生效，无需改寻路；`nav.soft` 为低掩体软格，`open()` 不含软格（用于出生点/据点可达性校验，仍按安全可走算），找「可穿行」请用 `passable()`；`findPathGround` 返回航点可能有 `vault:true`，`findPathLayered` 返回还可能有 `climb:±1,ladder,y0,y1`；`Actor.updateBot` 首航点跳过与前瞻拉直均不可移除 `climb` 排除条件（否则下梯会直接走出甲板）；`t169` 的连杀解锁断言已按 v94.61 每类单选改为默认 uav/sentry/heli。 |
+
 ## 0. v94.61 / 第 155 批（连杀技能每类单选 + 感染模式平衡）— 2027-01-01
 
 | 项目 | 值 |

@@ -1656,6 +1656,7 @@ Object.assign(Game, {
         }
         if (a.vehGoal && a.vehGoal.veh) {
           const gv = a.vehGoal.veh;
+          if (a._climbBot && a._climbBot.kind === 'nav') continue;   // 第 156 批：通用分层寻路正在走梯子，交给 updateBot.tickBotClimb 驱动，避免同帧双倍爬升
           const padY = gv.padY || 0;
           const inCombat = a.target && a.target.alive && a.seesTarget && Math.hypot(a.target.pos.x - a.pos.x, a.target.pos.z - a.pos.z) < 24;
           // 第 121 批：目标舰载机在航母甲板（padY>1）—— 人机先走到最近登舰梯，攀爬梯子上到甲板后再去登机

@@ -3,6 +3,15 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.62 — 第 156 批（2027-01-01，复杂场景导航：分层寻路上下梯 + 低掩体翻越 + 卡点脱困）
+
+- **多层导航与梯子门户（`g2_world.js` / `makeNav`）**：新增 `makeLayerNav` / `buildLayers` / `findPathLayered` / `layerOfPos`，地图构建时按 `map.platforms` 建立高处独立导航层（航母甲板 y=8.4，61×42 格）并过滤该高度以上碰撞体；`map.ladders` 生成地面↔高处门户（`portals`），A* 自动规划「走到梯脚 → 攀爬 → 上/下到目标层 → 层内寻路」，地面/甲板/舰载机目标（含不带高度字段的载具停机坪目标）均可识别；无平台地图不建层、零额外开销。
+- **人机上下梯与状态清理（`g3_actors.js` / `g4_vehicles.js`）**：新增 `tickBotClimb(dt)` 驱动 `_climbBot.kind='nav'` 沿梯以 4.9m/s 上升/下降，到顶/到底自动回到寻路；到达 `climb` 航点时锁梯进入攀爬，修复了「起点就在梯顶时首航点被跳过」与「视线拉直跨过 climb 航点直接走出甲板坠落」两处问题（首航点跳过与前瞻均排除 climb 航点）；`respawnAt` 清空 `_climbBot/_ladder/_lowBlockT/_unstickN`；`updateVehicles` 对 nav 攀爬中的载具目标跳过旧的单独爬梯，避免同帧双倍爬升。
+- **低矮掩体软阻挡与主动翻越（`g2_world.js` / `g3_actors.js`）**：新增 `navLowVaultCol` 把沙袋/矮墙/木箱/油桶等低矮可翻越物登记为软格（`soft`），`open` 仍不含软格，`findPathGround` 可穿软格但代价 ×6.5（绕路更近就绕行），穿行航点带 `vault` 标记；`carve` 同步重算软格；人机前行被低掩体阻挡 0.22s 后自动 `findVault` + `startVault` 翻越；`startVault` 记录 `vaultBaseY`，翻越落点按 `G.groundY` 回到原高度（航母甲板等高台不会落回 0），翻越完成后跳过身后的 vault 航点避免回头撞墙。
+- **连续卡点脱困（`g3_actors.js`）**：人机赶路连续两次卡住（墙角 / 塔架 / 楼梯拐角）时，从导航网格挑侧前方 0.9~2.9m 的开阔格作为 1.6~2.6s 短时绕行点并重置计数，减少原地反复顶墙；另修复 `goal` 为空时读取 `goal.y` 的空指针（感染/守卫等无目标阶段）。
+- **测试**：新增 `tests/regression/t201_batch156.mjs` 双端 **18/0**（源码、航母 1 层/2 门户、上梯/下梯/甲板内/无高度舰载机目标寻路、人机上梯与下梯实战模拟、沙漠软格与翻越穿墙、截图 `t201_nav_*`）；同步 `t169_batch121.mjs` 适配第 155 批连杀单选断言 **36/0**（含航母玩家/人机上下梯与登舰）；回归 `t200_batch155.mjs` 20/0、`t199_batch154.mjs` 25/0；`balance_report --no-match` 61/61 地图连通性、16/16 模式人机名单通过、issues=0；`check.sh` 通过。
+- **构建 / 发布**：产物 3,305,979 字节，sha256 `5439dc14665ca82c1ab4d760ded43b09a7a8e2ebb68e27ad6fc28287d51e04ca`；release `7725673685148306740` 已 finished；package 94.62.0。
+
 ## v94.61 — 第 155 批（2027-01-01，连杀技能每类单选 + 感染模式平衡）
 
 - **连杀技能每类只能选 1 种（`g1_data.js` / `g5_ui.js`）**：按解锁连杀数新增 `G.STREAK_CATS` 8 类（3 杀：无人侦察机/反侦察机；5 杀：哨戒机枪/重型喷火器；7 杀：空中直升机/天基激光炮；9 杀 EMP；11 杀蜂群无人机；13 杀迫击炮；15 杀炮火支援；17 杀战机空袭）；`G.defaultStreaks()` 默认每类第 1 种共 8 个，`G.sanitizeStreaks()` 运行时与 `normalizeLoadouts` 存档规范化都强制每类恰好 1 种（旧存档同类多个只保留其一、空数组回退默认）；`G.equippedStreaks` 始终返回归并后的 8 种，`checkPlayerStreaks` 只对已选技能就绪。
