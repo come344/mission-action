@@ -3,6 +3,13 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.80 — 第 174 批（2027-01-01，取消军需箱开箱时间限制）
+
+- **用户需求**：取消军需箱开箱时间。
+- **取消每日刷新倒计时与领取时间门槛（`g1_data.js`）**：`G.dailyFreeCrateInfo(now)` 兼容旧字段恒返回 `{ claimed:false, msLeft:0, date:today, unlimited:true }`（不再计算次日 0 点 `msLeft`）；`G.claimDailyFreeCrate(now)` 删除 `info.claimed` 判断与「已领取，明天 0 点刷新」失败分支，每次调用直接 `S.boxes = (S.boxes||0)+1`、清零旧存档 `S.freeCrateDate=''`、`persist()`，返回 `{ ok:true, boxes:S.boxes, unlimited:true }`；免费军需箱不再受每日 0 点刷新或等待时间约束，可随时无限领取。`G.openCrate(useCp, now)` 本身为同步即时开箱，未改开奖逻辑与 CP 开启路径（`CP_CRATE_COST=100` 不变）。
+- **UI 去除倒计时/禁用态（`g5_ui.js`）**：`openCrate()` 删除 `_fh/_fm` 小时/分钟倒计时与 `fc.claimed` 禁用按钮逻辑，免费条改为「🎁 免费军需箱 / 不限时 · 取消每日刷新等待，可随时领取 / [领取免费箱 ×1]」，按钮始终可点、始终带 `data-act="claimDailyCrate"`；`refreshMenu` 徽标文案有箱时为「有 N 个免费军需箱可开启 · 免费箱不限时可领」、无箱时为「免费军需箱可随时领取（不限时）」、按钮不再置灰；领取 toast 改为「🎁 领取免费军需箱 ×1，已放入『我的军需箱』（不限时）」；领取后仍进入「我的军需箱」，用原「开启军需箱」按钮立即开箱。
+- **验证**：新增 `tests/regression/t215_batch174.mjs` 20/0（桌面 1280×720 + 手机 844×390：任意日期 info 恒 claimed=false/msLeft=0/unlimited=true；同一时刻连续领取 10 次全部成功、箱数 +10 且 freeCrateDate 清零；同一时刻连续开箱 10 次全部成功均为免费箱、记录 10 条；无箱正确提示；CP 连续开启成功；弹窗/大厅无距刷新、小时、已领取禁用文案，领取按钮连续点击 0→1→2→3 仍可点，随后立即开箱成功；截图 `t215_crate_modal_pc.png`、`t215_crate_modal_mb.png`）；旧回归 `tests/regression/t173_batch125.mjs` 按新语义改为不限时领取并全过。产物 3464322 字节，release 7725861219344698357。
+
 ## v94.79 — 第 173 批（2027-01-01，去掉二次元脸上多余的眼睛）
 
 - **用户需求**：去掉二次元脸上其他位置多余的眼睛。

@@ -4656,21 +4656,20 @@ function openCrate(useCp, now) {
 }
 G.openCrate = openCrate;
 
-/* ---- 第 125 批：每日免费军需箱（每天 0 点刷新，领取后 +1 个军需箱进背包） ---- */
+/* ---- 第 174 批：取消军需箱开箱时间限制 —— 免费军需箱不再每日 0 点刷新、无倒计时/冷却，可随时无限领取（领取后 +1 个军需箱进背包） ---- */
 G.dailyFreeCrateInfo = function (now) {
   now = (now === undefined) ? Date.now() : now;
-  const S = G.S; const d = new Date(now);
+  const d = new Date(now);
   const today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0).getTime();
-  return { claimed: S.freeCrateDate === today, msLeft: Math.max(0, next - now), date: today };
+  // 兼容旧接口字段：claimed 恒为 false、msLeft 恒为 0（不再有等待时间），unlimited=true 标记不限时
+  return { claimed: false, msLeft: 0, date: today, unlimited: true };
 };
 G.claimDailyFreeCrate = function (now) {
-  now = (now === undefined) ? Date.now() : now;
-  const S = G.S; const info = G.dailyFreeCrateInfo(now);
-  if (info.claimed) return { ok: false, msg: '今日免费军需箱已领取，明天 0 点刷新' };
-  S.freeCrateDate = info.date; S.boxes = (S.boxes || 0) + 1;
+  const S = G.S;
+  S.boxes = (S.boxes || 0) + 1;
+  S.freeCrateDate = '';   // 不再记录每日领取日期，旧存档字段清零
   persist();
-  return { ok: true, boxes: S.boxes };
+  return { ok: true, boxes: S.boxes, unlimited: true };
 };
 
 /* ---- 大厅卡片式周榜：每周轮换 100 名人机 + 玩家本人（按本周击杀排序） ---- */

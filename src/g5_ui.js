@@ -513,11 +513,11 @@ const UI = G.UI = {
     this.setText('mEventText', (S.boostNext ? '🔥 双倍经验：已开启（下一场战斗生效）' : '双倍经验：未开启') + ' · 今日已战斗 ' + (S.matchesToday || 0) + ' 场 · 双倍卡 ×' + (S.tokens || 0) + ' · CP ' + Math.floor(S.cp || 0));
     const dl = this.$('drawBadge'); if (dl) dl.textContent = (S.draw ? S.draw.left : 5) + '/5';
     const _boxN = S.boxes || 0;
-    /* 第 125 批：每日免费军需箱——当天未领也算「有箱可拿」，徽标提示 */
+    /* 第 174 批：取消军需箱开箱时间限制——免费军需箱随时可无限领取，无每日刷新倒计时（徽标常亮提示） */
     let _freeReady = false; try { _freeReady = !!(G.dailyFreeCrateInfo && !G.dailyFreeCrateInfo().claimed); } catch (e) { }
     const _hasAny = _boxN > 0 || _freeReady;
     const cb = this.$('crateBadge'); if (cb) cb.textContent = '×' + _boxN;
-    const _ct = _boxN > 0 ? ('有 ' + _boxN + ' 个免费军需箱可开启') : (_freeReady ? '今日免费军需箱可领取' : '暂无免费军需箱（可用 CP 开启）');
+    const _ct = _boxN > 0 ? ('有 ' + _boxN + ' 个免费军需箱可开启 · 免费箱不限时可领') : (_freeReady ? '免费军需箱可随时领取（不限时）' : '暂无免费军需箱（可用 CP 开启）');
     const cbtn = this.$('btnCrate'); if (cbtn) { cbtn.classList.toggle('noBox', !_hasAny); cbtn.classList.toggle('hasBox', _hasAny); cbtn.title = _ct; }
     const ctop = this.$('btnCrateTop'); if (ctop) { ctop.classList.toggle('noBox', !_hasAny); ctop.classList.toggle('hasBox', _hasAny); ctop.title = _ct; }
     if (S.seasonResetNotice) {
@@ -810,10 +810,8 @@ const UI = G.UI = {
         <div class="crItems">${last.items.map((it, i) => `<div class="crItem pop" style="animation-delay:${i * 0.09}s;--ic:${it.color || '#ffc46b'}"><i>${it.icon}</i><b>${escapeHtml(it.label)}</b><span>×${it.amount}</span><em>${escapeHtml(it.text || '')}</em></div>`).join('')}</div>
       </div>` : `<div class="crateEmpty"><div class="crBox idle">📦</div><b>服役宝箱 · 每场结算必得</b><span>完成任意模式（含训练场）都会结算丰富奖励：CP 点数、军需箱与经验。开箱随机获得 CP、双倍经验卡、枪皮与角色等稀有收藏。</span></div>`;
     const log = (S.crateLog || []).slice(0, 6).map(r => `<div class="drawLogRow"><i>📦</i><b style="color:${r.color}">${r.rarityName}</b><span>${r.items.map(i => i.icon + i.label + ' +' + i.amount).join(' · ')}</span></div>`).join('');
-    /* 第 125 批：每日免费军需箱（每天 1 次，0 点刷新） */
-    const fc = G.dailyFreeCrateInfo ? G.dailyFreeCrateInfo() : { claimed: true, msLeft: 0 };
-    const _fh = Math.floor((fc.msLeft || 0) / 3600000), _fm = Math.floor(((fc.msLeft || 0) % 3600000) / 60000);
-    const freeBar = `<div class="crateTop" style="margin-top:2px"><span>🎁 每日免费军需箱</span><span>${fc.claimed ? ('已领取 · 距刷新 ' + _fh + ' 小时 ' + _fm + ' 分') : '今日可免费领取 1 次'}</span><button class="drawBtn${fc.claimed ? ' no' : ''}" style="min-width:auto;padding:7px 14px" data-act="claimDailyCrate"${fc.claimed ? ' disabled aria-disabled="true"' : ''}>${fc.claimed ? '已领取' : '领取免费箱 ×1'}</button></div>`;
+    /* 第 174 批：取消军需箱开箱时间限制 —— 免费军需箱不显示倒计时/刷新等待、按钮常亮可无限领取 */
+    const freeBar = `<div class="crateTop" style="margin-top:2px"><span>🎁 免费军需箱</span><span>不限时 · 取消每日刷新等待，可随时领取</span><button class="drawBtn" style="min-width:auto;padding:7px 14px" data-act="claimDailyCrate">领取免费箱 ×1</button></div>`;
     const body = `<div class="crateTop"><span>📦 我的军需箱 <b>${boxes}</b></span><span>💎 CP <b>${cp}</b></span><span>下次 CP 开启：<b>${G.CP_CRATE_COST} CP</b></span></div>
       ${freeBar}
       ${reveal}
@@ -841,7 +839,7 @@ const UI = G.UI = {
     if (!res || !res.ok) { this.toast((res && res.msg) || '领取失败'); return; }
     audioInit(); sfx('rank');
     this.openCrate(); this.refreshMenu();
-    this.toast('🎁 领取今日免费军需箱 ×1，已放入「我的军需箱」');
+    this.toast('🎁 领取免费军需箱 ×1，已放入「我的军需箱」（不限时）');
   },
 
   setPickupTip(d) {

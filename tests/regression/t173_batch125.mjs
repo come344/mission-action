@@ -89,10 +89,11 @@ async function run(tag, cfg) {
       out.infoBefore = G.dailyFreeCrateInfo(base);
       const r1 = G.claimDailyFreeCrate(base);
       out.r1 = r1; out.boxesAfter = S.boxes;
+      // 第 174 批：取消开箱时间限制 —— 同日 1 小时后无需等待、直接再领
       const r2 = G.claimDailyFreeCrate(base + 3600000);
-      out.r2 = r2;
+      out.r2 = r2; out.boxesAfter2 = S.boxes;
       out.infoSameDay = G.dailyFreeCrateInfo(base + 3600000);
-      // 跨日（次日 0:05）刷新可再领
+      // 跨日（次日 0:05）同样可领
       const nextDay = new Date(2026, 11, 31, 0, 5, 0).getTime();
       out.infoNextDay = G.dailyFreeCrateInfo(nextDay);
       const r3 = G.claimDailyFreeCrate(nextDay);
@@ -101,10 +102,10 @@ async function run(tag, cfg) {
       S.freeCrateDate = ''; S.boxes = 1; G.persist();
       return out;
     })())`));
-    chk(tag + ' 免费箱：当天未领时 claimed=false 且有倒计时', R3.infoBefore && R3.infoBefore.claimed === false && R3.infoBefore.msLeft > 0, R3.infoBefore);
+    chk(tag + ' 免费箱：取消开箱时间限制——claimed 恒为 false、无倒计时 msLeft=0、unlimited=true', R3.infoBefore && R3.infoBefore.claimed === false && R3.infoBefore.msLeft === 0 && R3.infoBefore.unlimited === true, R3.infoBefore);
     chk(tag + ' 免费箱：领取成功 +1 军需箱', R3.r1 && R3.r1.ok === true && R3.boxesAfter === 1, R3);
-    chk(tag + ' 免费箱：同日重复领取被拒', R3.r2 && R3.r2.ok === false && R3.infoSameDay.claimed === true, R3);
-    chk(tag + ' 免费箱：跨日 0 点后刷新可再领', R3.infoNextDay.claimed === false && R3.r3 && R3.r3.ok === true && R3.boxesFinal === 2, R3);
+    chk(tag + ' 免费箱：同日无需等待、立即再领成功 +1（累计 2）', R3.r2 && R3.r2.ok === true && R3.boxesAfter2 === 2 && R3.infoSameDay.claimed === false && R3.infoSameDay.msLeft === 0 && R3.infoSameDay.unlimited === true, R3);
+    chk(tag + ' 免费箱：跨日 0 点后仍可领（累计 3）', R3.infoNextDay.claimed === false && R3.r3 && R3.r3.ok === true && R3.boxesFinal === 3, R3);
 
     // ---------- UI：大厅按钮 / 周常弹窗 / 战绩弹窗 / 军需箱免费领取 ----------
     await ev(`G.UI.refreshMenu(); true`);
@@ -124,7 +125,8 @@ async function run(tag, cfg) {
       G.UI.openCrate();
       const txt = document.body.innerText;
       out.crateFreeBtn = !!document.querySelector('[data-act="claimDailyCrate"]');
-      out.crateFreeText = txt.indexOf('每日免费军需箱') >= 0;
+      out.crateFreeText = txt.indexOf('免费军需箱') >= 0;
+      out.crateNoTime = txt.indexOf('不限时') >= 0 && txt.indexOf('距刷新') < 0 && txt.indexOf('小时') < 0 && txt.indexOf('已领取 ·') < 0;
       const boxBefore = G.S.boxes || 0;
       const btn = document.querySelector('[data-act="claimDailyCrate"]');
       out.btnEnabled = !!btn && !btn.disabled;
@@ -133,13 +135,17 @@ async function run(tag, cfg) {
       // 领取后按钮变已领取/disabled
       const btn2 = document.querySelector('[data-act="claimDailyCrate"]');
       out.afterDisabled = !!btn2 && !!btn2.disabled;
+      out.afterEnabled = !!btn2 && !btn2.disabled;
+      // 第 174 批：取消开箱时间限制后，领取后按钮仍可继续领取
+      if (btn2 && !btn2.disabled) btn2.click();
+      out.boxAfter2 = G.S.boxes || 0;
       G.UI.closeModal();
       return out;
     })())`));
     chk(tag + ' 大厅：周常挑战 / 战绩 按钮可见', UI1.hasWeekly && UI1.hasStats, UI1);
     chk(tag + ' 周常弹窗：3 个任务条渲染', UI1.weeklyModal === true, UI1);
     chk(tag + ' 战绩弹窗：总览 / 模式分布 / 武器 TOP3 / 地图胜率 / 最近对局 均展示且不含“人机”', UI1.statsModal === true && UI1.statsNoBotWord === true, UI1);
-    chk(tag + ' 军需箱弹窗：每日免费军需箱按钮存在且可领取 → 军需箱 +1 → 变为已领取', UI1.crateFreeBtn && UI1.crateFreeText && UI1.btnEnabled && UI1.boxAfter === UI1.boxBefore + 1 && UI1.afterDisabled === true, UI1);
+    chk(tag + ' 军需箱弹窗：取消开箱时间限制——不显示刷新倒计时/已领取禁用，免费军需箱按钮常亮可连续领取（+1 → 再 +1）', UI1.crateFreeBtn && UI1.crateFreeText && UI1.crateNoTime && UI1.btnEnabled && UI1.boxAfter === UI1.boxBefore + 1 && UI1.afterDisabled === false && UI1.afterEnabled === true && UI1.boxAfter2 === UI1.boxBefore + 2, UI1);
 
     await b.shot(DIR + 't173_' + (cfg.m ? 'm' : 'pc') + '.png');
     chk(tag + ' 全程无脚本错误', b.errors.length === 0, b.errors.slice(0, 3));

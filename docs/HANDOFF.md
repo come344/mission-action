@@ -2,6 +2,15 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.80 / 第 174 批（取消军需箱开箱时间限制）— 2027-01-01
+- 文件：`src/g1_data.js`（`dailyFreeCrateInfo`/`claimDailyFreeCrate` 去掉每日刷新计算与 claimed 校验）、`src/g5_ui.js`（`refreshMenu` 军需箱徽标文案、`openCrate()` 免费条去倒计时/禁用、`doClaimDailyCrate` toast）、`package.json` 94.80.0、新增 `tests/regression/t215_batch174.mjs` 20/0、同步旧测试 `tests/regression/t173_batch125.mjs`。
+- 需求：取消军需箱开箱时间（原每日免费军需箱「每天 0 点刷新 / 距刷新 X 小时 Y 分 / 已领取禁用」时间门槛）。
+- 修改：① `G.dailyFreeCrateInfo(now)` 保留 `now` 与 `date:today` 字段，恒返回 `{ claimed:false, msLeft:0, date:today, unlimited:true }`；② `G.claimDailyFreeCrate(now)` 删除 `if (info.claimed) return {ok:false,msg:'今日免费军需箱已领取，明天 0 点刷新'}`，每次 `S.boxes=(S.boxes||0)+1; S.freeCrateDate=''; persist(); return {ok:true,boxes:S.boxes,unlimited:true}`；③ `UI.openCrate()` 删除 `_fh/_fm` 与倒计时/禁用按钮逻辑，`freeBar` 固定为「🎁 免费军需箱 / 不限时 · 取消每日刷新等待，可随时领取 / 领取免费箱 ×1」常亮按钮（`data-act="claimDailyCrate"`）；④ `refreshMenu` `btnCrate/btnCrateTop` 始终 `hasBox=true、noBox=false`，title 文案「有 N 个免费军需箱可开启 · 免费箱不限时可领」/「免费军需箱可随时领取（不限时）」；⑤ `doClaimDailyCrate` toast 加「（不限时）」。`G.openCrate` 同步即时开箱与 CP 100 开启路径未改。
+- 兼容：`Crate` 弹窗仍先领取进「我的军需箱」再由「开启军需箱」按钮开箱；`S.freeCrateDate` 字段保留但领取即清空；`G.dailyFreeCrateInfo` 旧字段 `claimed/msLeft/date` 均在，旧调用不报错；t173 已更新为不限时断言；t215 覆盖 PC+手机。
+- 截图：`tests/screenshots/t215_crate_modal_pc.png`、`t215_crate_modal_mb.png`（弹窗免费条「不限时 · 取消每日刷新等待」、无刷新倒计时、领取按钮常亮）。
+- 验证：t215 20/0（桌面+手机），t173 通过。
+- 发布：release 7725861219344698357，产物 3464322 字节。
+
 ## 0. v94.79 / 第 173 批（去掉二次元脸上其他位置多余的眼睛）— 2027-01-01
 - 文件：`src/g2_world.js`（`_chamferMakeBox` 前半球棱倒角/角球面分组与 UV 钳边）、`package.json` 94.79.0、新增 `tests/regression/t214_batch173.mjs` 7/0。
 - 根因：`CH_HEAD`（`_chamferMakeBox(CH_BOX_REPS, { bevel:0.24, faceSeg:3, edgeSeg:3, bevelSeg:4, cornerSeg:4 })`）前半球倒角按 `domGroup` 落入 +Z 材质组 4（faceM），却使用整幅 0..1 贴图 UV（`(j/nB)*rBevel` / `(t+q)/(2q)` 混用），把眼睛重复压印在脸颊两侧、下巴与额头边缘；主 +Z 平面 UV 正常。
