@@ -3,6 +3,13 @@
 > 格式：按批次倒序（最新在上）。版本 tag 与线上 release 对应关系见 `docs/RELEASES.md`。
 > 第 81 批起有可靠记录；更早历史未归档进 Git（v88 之前无源码快照）。
 
+## v94.87 — 第 181 批（2027-01-02，修正全部带炮塔载具炮塔俯仰方向）
+
+- **用户需求**：全部由炮塔的载具向上瞄的时候向下歪，改一下。
+- **根因**：`src/g4_vehicles.js` `updateVehicles` 的炮塔视觉俯仰直接取 `rotation.x = -v.aimPitch`，但载具车头/炮管统一朝 `-Z`，绕 `+X` 正旋转才是炮口上抬；`aimPitch > 0` 表示向上瞄准，负号导致向上瞄时炮塔实际向下歪。MLRS 分支 `rotation.x = -0.16 - clamp(v.aimPitch, -0.2, 0.38)` 同样反向，且建模初始 `turret.rotation.x = -0.16`（默认压低）也反了。
+- **修复（`src/g4_vehicles.js`）**：① 通用载具（坦克 M1A2/T-90、步战 CV-90、APC LAV-25/BTR-90、防空 LAV-AD/2K22 Tunguska、吉普 M151/GAZ-69 环形枪架）改 `v.parts.turret.rotation.x = clamp(v.aimPitch, -0.42, 0.42)`；② 武直阿帕奇改 `clamp(v.aimPitch, -0.45, 0.45)`；③ 火箭炮 M270 改 `0.16 + clamp(v.aimPitch, -0.2, 0.38)`，建模初始 `turret.rotation.x = 0.16`（静态微仰基准不再向下压）。炮口朝向与瞄准 pitch 同号后，向上瞄准炮管/火箭巢同步上抬、向下瞄准同步下压。
+- **验证**：新增 `tests/regression/t222_batch181.mjs`（源码无 `-v.aimPitch`/`-0.16 - clamp`/`-0.16` 残留；8 类带炮塔载具 tank/ifv/apc/spaa/mlrs/jeep/heli/jet × 两派共 16 组，`aimPitch=+0.3` 时炮口 `-Z` 世界 y>0 且 `rotation.x` 单调大于 0 与 -0.3；两派现实型号 M1A2/T-90、LAV-25/BTR-90、LAV-AD/2K22 Tunguska 仍齐全；装甲图实机载具复核；全程无脚本错误）。回归 t130/t132/t156 等炮塔/弹道测试。
+
 ## v94.86 — 第 180 批（2027-01-02，彻底删除感染模式）
 
 - **用户需求**：删除感染者模式。

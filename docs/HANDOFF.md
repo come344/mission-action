@@ -2,6 +2,13 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.87 / 第 181 批（炮塔俯仰方向修正）— 2027-01-02
+- 文件：`src/g4_vehicles.js`（MLRS 建模初始 `turret.rotation.x = 0.16`；`updateVehicles` 炮塔俯仰同步：heli `clamp(v.aimPitch, -0.45, 0.45)`、mlrs `0.16 + clamp(v.aimPitch, -0.2, 0.38)`、其余 `clamp(v.aimPitch, -0.42, 0.42)`）、`package.json` 94.87.0、新增 `tests/regression/t222_batch181.mjs`。
+- 需求：全部由炮塔的载具向上瞄的时候向下歪，改一下。
+- 根因：车头/炮管统一朝 `-Z`，绕 `+X` 正转为抬头；原代码 `rotation.x = -v.aimPitch` 与 `-0.16 - clamp(...)` 取反，`aimPitch>0`（向上瞄）实际把炮塔压低。
+- 验证：t222 8 类带炮塔载具 × 两派 16 组正/负 pitch 与装甲图实机复核；回归 t130/t132/t156 及装甲/导弹相关测试。
+- 发布：release 7725919755274537922 finished，产物 3476435 字节。
+
 ## 0. v94.86 / 第 180 批（彻底删除感染模式）— 2027-01-02
 - 文件：`src/g1_data.js`（删 `MODES.infect`、`MODE_MAPS.infect`、`NO_SKILL_MODES` 的 infect）、`src/g4_game.js`（删 `ms.infect` / `updateInfect` / 感染出生强化 / 近战转化 / 不复活观战 / AI 扑人 / HUD / 结算 / 经验全部分支）、`src/g5_ui.js`（删 `modeSub` / 模式副标题 / 敌方名单 / 敌人数感染分支）、`src/g3_actors.js`（删 `_infectSpeed`）、`src/g4_vehicles.js`（清理感染 skip 条件）、`src/02_ui.html`（静态文案 15 种模式）、`package.json` 94.86.0、新增 `tests/regression/t221_batch180.mjs` 14/0。
 - 需求：删除感染者模式（彻底移除，不只隐藏入口）。

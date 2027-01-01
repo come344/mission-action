@@ -1274,7 +1274,7 @@ Object.assign(Game, {
       }
       put(turret, P(2.4, 0.16, 2.5, 0x495056), 0, 0.5, 0.15);
       muzzle.position.set(0, 0.1, -1.35);
-      turret.rotation.x = -0.16;
+      turret.rotation.x = 0.16;   // 炮管朝 -Z，绕 X 正转才是抬头
     }
     // 第 80 批：载具精细化细节（轮毂随轮转、炮塔件随炮塔转；静态件随后一起合批）
     if (def.id === 'ifv' || def.id === 'mlrs') addVehicleDetails(grp, turret, def, wheels, P, put, lamp, vCyl, vSphere);
@@ -2679,9 +2679,10 @@ Object.assign(Game, {
         G.animateVehicleRoll(v, dt);   // 第 171 批：车轮轮辐/胎纹、Tunguska 链轮与坦克履带齿块随有符号速度正反转
         if (v.parts.turret) {
           const ty = clamp(angDiff(v.yaw, v.aimYaw), -Math.PI, Math.PI);
-          if (def.id === 'heli') { v.parts.turret.rotation.y = clamp(ty, -1.15, 1.15); v.parts.turret.rotation.x = clamp(-v.aimPitch, -0.45, 0.45); }
-          else if (def.id === 'mlrs') { v.parts.turret.rotation.y = clamp(ty, -0.9, 0.9); v.parts.turret.rotation.x = -0.16 - clamp(v.aimPitch, -0.2, 0.38); }
-          else { v.parts.turret.rotation.y = ty; v.parts.turret.rotation.x = clamp(-v.aimPitch, -0.42, 0.42); }
+          // 炮管朝 -Z：绕 X 正转 = 炮口上抬，负转 = 下压；aimPitch>0 表示向上瞄准，直接取同号
+          if (def.id === 'heli') { v.parts.turret.rotation.y = clamp(ty, -1.15, 1.15); v.parts.turret.rotation.x = clamp(v.aimPitch, -0.45, 0.45); }
+          else if (def.id === 'mlrs') { v.parts.turret.rotation.y = clamp(ty, -0.9, 0.9); v.parts.turret.rotation.x = 0.16 + clamp(v.aimPitch, -0.2, 0.38); }
+          else { v.parts.turret.rotation.y = ty; v.parts.turret.rotation.x = clamp(v.aimPitch, -0.42, 0.42); }
         }
       }
       // 受损冒烟 / 残血起火
