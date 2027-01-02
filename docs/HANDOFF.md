@@ -2,6 +2,14 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.94 / 第 188 批（雷暴真实感升级：7 类雷声 + 循环噪声长滚尾 + 分叉闪电 + 夜间云层强闪）— 2027-01-02
+- 文件：`src/g1_data.js`（新增 `thR/thNoise/thSwell/thCrack/thBoom/thunderSynth` 雷暴合成辅助；`thNoise`/`thSwell` 设 `src.loop = true` + 随机起始偏移实现 2–7s 长滚尾，`thCrack` 随机撕裂炸裂簇，`thBoom` 正弦 sub-boom + 三角二次谐波，`thunderSynth` 7 类随机参数且总峰值 ×0.52 防削波；`sfx` 的 panner 支持 `panTo/panDur` 线性漂移；新增 `thunderSharp`/`thunderDouble`/`thunderDeep` 3 个 case，保留原 4 类）、`src/g4_game.js`（`_thunderPanFor(ang)` 相机相对方位 ±0.65；`_spawnThunder(kind)` 7 类权重随机 + 延迟 0.28–4.2s + panTo 漂移 + panDur/lite；`triggerThunder(kind)` / `triggerThunderAt(kind, ang)`；`_drawLightningBolt(x)` 生成 12 段主折线与两条分叉；`#lightningFlash` 内嵌 SVG 4 条 polyline（8.5/3.0/1.7/1.35px），PC drop-shadow；双响雷 `_lightningPulse2` 0.28–0.56s 后触发 0.24s 二次短闪 `_lightningSecond` 并重画折线；夜间落点云层冷蓝强闪 0.88 + 灯光 ×1.45；手机端 `normal` 混合/0.52 亮度/折线 0.55/lite 声层；自动间隔 `rnd(8, 22)` 35% 延长至 ≤25s、双响后 +2.2s；`_clearWeatherFx` 保留 SVG 引用仅归零隐藏）、`package.json` 94.94.0、新增 `tests/regression/t229_batch188.mjs` 15/0。
+- 需求：用户引用此前「打雷真实不同音效」方案并追问「可以做好点」。
+- 实现结果：① 7 类雷声（近炸/中距/远距低滚/连续低滚/撕裂近雷/双响雷/深渊长滚雷）全部随机参数合成，循环噪声长滚尾不再被 0.6s 缓冲截断，sub-boom 二次谐波保证手机外放可听，手机端 lite 精简声层；② 雷声按相机相对方位左右定位，滚雷/深渊/双响带声像缓慢漂移；③ 暴雨闪电显示分叉折线 + 光晕，夜间云层强闪更亮且灯光提亮更高，双响雷带二次短闪；④ 自动触发 8–25s 不连续轰炸，7 类权重随机覆盖；⑤ 原 4 类名称/延迟/音量与 t228 断言全部兼容。
+- 验证：t229 15/0；t228 18/0；t227 17/0；t204 35/0；t208 6/0；t196 20/0；t161 23/0；t211 8/0；t213 12/0。
+- 截图：`tests/screenshots/t229_riverbend_lightning_pc.png`（暴雨河图光晕/分叉闪电/云层强闪）。
+- 发布：release __RELEASE_ID__ finished，产物 3554823 字节，sha256 `a37f9bb95a2dd8d678420eb803745b5176e5e5db53c03ea5c1a8020f0935decf`。
+
 ## 0. v94.93 / 第 187 批（真实感增强：雷暴真实雷声 + 涉水系统 + 材质脚步 + 抛壳硝烟 + 载具悬挂下洗 + 夜间灯光月光）— 2027-01-02
 - 文件：`src/g1_data.js`（`thunderNear/thunderMid/thunderFar/thunderRoll` 4 类程序合成雷声 + `opt.pan` 立体声像总线，修复声像节点回授；新增 `stepGrass/stepDirt/stepStone/stepWood/stepSand/stepSnow/stepMetal/stepWater/shell` 9 个音效 case 与节流规则）、`src/g2_world.js`（`G.waterDepthAt` / `G.wadingSpeedMul` / `G.surfaceTypeAt` / `G.footstepSound` / `G.playFootstep`；`riverbend` 桥面按 `map.platforms` 判木/石；河水 GLSL 夜间月光反射带）、`src/g3_actors.js`（FX 28 发 `InstancedMesh` 弹壳池 + `FX.casing`；玩家/人机涉水减速/禁奔跑/散布 ×1.28；材质脚步空间音与涉水水花；开火抛壳/枪口硝烟/曳光间隔）、`src/g4_game.js`（`_spawnThunder` / `triggerThunder` / `_updateThunder` 暴雨雷暴闪电 + 4 类雷声距离延迟/左右声像 + `#lightningFlash` 懒创建；暴雨雨点水花与河面雨圈；玩家 `_wading`；落地缓冲 `landT` 镜头下沉；`playerShoot` 抛壳/硝烟/曳光；`_updateNightLights` 夜间枪灯/车大灯最多 2 盏 SpotLight；`WEATHER_MAP.rain.hint` 改「视野受阻 · 雷暴闪电」）、`src/g4_vehicles.js`（载具涉水限速 0.40×/下沉/水花/水雾/音效；四轮高差悬挂 pitch/roll；直升机 <9m 下洗涟漪/水雾/环形尘土；`_vmap` 修复）、`package.json` 94.93.0、新增 `tests/regression/t228_batch187.mjs` 18/0。
 - 需求：用户批准「可以加入真实的」7 类清单（涉水系统、枪械细节、材质音效、人物动作、载具真实感、夜间氛围等）并确认可做「打雷真实不同音效」。

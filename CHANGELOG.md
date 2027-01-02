@@ -1,5 +1,11 @@
 # 更新日志
 
+## v94.94 / 第 188 批（2027-01-02）— 雷暴真实感升级：7 类雷声 + 长滚尾 + 分叉闪电 + 云层强闪
+- 雷声合成升级：`src/g1_data.js` 新增 `thNoise`/`thSwell`/`thCrack`/`thBoom`/`thunderSynth` 辅助；雷声噪声源 `src.loop = true` + 随机起始偏移（不再被 0.6s 噪声缓冲截断），新增多段涌动包络 `thSwell` 与随机撕裂炸裂簇 `thCrack`，`thBoom` 正弦 sub-boom + 三角二次谐波（手机小扬声器可听见）；每层随机频率/时长/音量/声像漂移，每次雷声都不同；总峰值缩放 0.52 防削波。
+- 7 类雷声：原 4 类 `thunderNear`/`thunderMid`/`thunderFar`/`thunderRoll` 重构，新增 `thunderSharp`（撕裂型近雷）、`thunderDouble`（约 0.55–0.85s 后第二记滚雷+二次闪电）、`thunderDeep`（深渊长滚雷约 5.6–6.8s）；`_spawnThunder` 按权重随机 7 类（near 20% / sharp 11% / mid 20% / far 18% / roll 10% / double 8% / deep 13%），延迟 0.28–4.2s 随类别变化；自动间隔 8–22s 有 35% 延长至最高 25s，双响雷后额外 +2.2s。
+- 左右声像：`sfx` 支持 `opt.panTo`/`panDur` 线性漂移；`_thunderPanFor(ang)` 按相机右向量计算相机相对方位（±0.65），滚雷/深渊/双响雷带 0.18–0.38 的声像漂移；`_spawnThunder` 队列记录 `panTo/panDur/lite`。
+- 闪电表现：`#lightningFlash` 内新增 SVG 四条折线（8.5px 光晕 + 3.0px 主闪电 + 1.7/1.35px 两条分叉，`_drawLightningBolt` 每次重新生成 12 段主折线），PC 加 drop-shadow 辉光；双响雷 `_lightningPulse2` 触发 0.24s 二次短闪并重画折线；夜间闪电落点上方冷蓝云层径向强闪（0.88，白天 0.72），场景灯光额外 ×1.45；手机端 `lite` 精简声层、`normal` 混合避免全屏混合开销、闪电亮度 0.52 / 折线 0.55。
+- 测试：新增 `tests/regression/t229_batch188.mjs` 15/0（含 120 次间隔与 7 类覆盖采样、真实 AudioContext 7 类调度）；回归 t228 18/0、t227 17/0、t204 35/0、t208 6/0、t196 20/0、t161 23/0、t211 8/0、t213 12/0。
 ## v94.93 / 第 187 批（2027-01-02）— 真实感增强：雷暴真实雷声 + 涉水系统 + 材质脚步 + 抛壳硝烟 + 载具悬挂下洗 + 夜间灯光月光
 - 雷暴与真实雷声：`src/g1_data.js` 新增 `thunderNear` / `thunderMid` / `thunderFar` / `thunderRoll` 4 类程序合成雷声（高频炸裂 + 低频 boom + 多段滚尾）并支持 `opt.pan` 声像；`src/g4_game.js` 暴雨时 `_spawnThunder` / `triggerThunder` / `_updateThunder` 按 3.2–6.5s 首雷、8–22s 随机间隔触发，闪电双闪 + `#lightningFlash` 全屏叠加并短暂提亮场景灯光，按 0.35–4s 距离延迟带方位播放对应雷声；暴雨时生成地面雨点水花与河面雨圈（触屏省电跳过）；`WEATHER_MAP.rain.hint` 改「视野受阻 · 雷暴闪电」。
 - 涉水系统：`src/g2_world.js` 新增 `G.waterDepthAt` / `G.wadingSpeedMul`（河心约 1.03m → 移速约 0.57×）/ `G.surfaceTypeAt` / `G.footstepSound` / `G.playFootstep`；玩家与人机进入河水按水深减速、禁冲刺/滑铲（人机禁奔跑）、散布惩罚与涉水水花；`riverbend` 桥面按 `map.platforms` 矩形判定木/石材质。

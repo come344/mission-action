@@ -950,6 +950,8 @@ const Game = G.Game = {
     this.weatherPoints = null; this.weatherGeo = null;
     // 第 187 批：雷暴状态复位
     this._thunderNext = 0; this._thunderQueue = []; this._thunderLog = []; this._lightningT = 0;
+    this._lightningTotal = 0.44; this._lightningPulse2 = 0; this._lightningSecond = false; this._lightningBoltX = 0.5; this._thunderAng = null;
+    if (this._boltSvg) { try { this._boltSvg.style.opacity = '0'; } catch (e) { } }
     if (this._lightningEl) { try { this._lightningEl.style.opacity = '0'; } catch (e) { } }
   },
   _clearWeatherSky() {
@@ -1050,7 +1052,7 @@ const Game = G.Game = {
     }
     this._night = night; this._overcast = overcast;
     this._lApplied = B.lights.map(L => L.l.intensity);   // 第 187 批：记录应用后的灯光强度，闪电提亮后便于准确回落
-    if (W.id === 'rain') { this._thunderQueue = []; this._thunderNext = rnd(3.2, 6.5); }
+    if (W.id === 'rain') { this._thunderQueue = []; this._lightningPulse2 = 0; this._lightningTotal = 0.44; this._lightningSecond = false; this._thunderNext = rnd(3.2, 6.5); }
     if (night) { try { const qp = this.gfxPreset(); this._ensureStarfield(qp.stars || 0); } catch (e) { } }
     else if (!B.metaNight) { try { this._ensureStarfield(0); } catch (e) { } }
     if (this.sunSprite) { try { this.sunSprite.visible = !overcast; } catch (e) { } }
@@ -1061,30 +1063,86 @@ const Game = G.Game = {
     if (G.UI && G.UI.setWeather) { try { G.UI.setWeather(W.id); } catch (e) { } }
     return W;
   },
-  /* 第 187 批：雷暴闪电与真实多音色雷声 —— 仅暴雨天触发；近炸雷/中距滚雷/远距闷雷/连续低滚雷 4 类，
-   * 闪电瞬间全屏冷白光提亮 + 场景灯光短促增强，并按方位延迟 0.35~4s 传来左右声道雷声；手机端少闪不降音色 */
+  /* 第 187 批：雷暴闪电与真实多音色雷声；第 188 批升级：7 类雷声（近炸/中距/远距/低滚/撕裂/双响/深渊）、
+   * 相机相对方位左右声像 + 滚雷缓慢漂移、夜间云层冷白强闪 + 分叉闪电折线 + 双闪二次脉冲、8~25s 随机间隔、手机端精简声层与闪电。 */
+  _thunderPanFor(ang) {
+    let rx = 1, rz = 0;
+    try {
+      const cam = this.camera;
+      if (cam && cam.matrixWorld && cam.matrixWorld.elements) { const e = cam.matrixWorld.elements; rx = e[0]; rz = e[2]; }
+      else if (this.player && this.player.yaw != null) { rx = Math.cos(this.player.yaw); rz = -Math.sin(this.player.yaw); }
+    } catch (e) { }
+    const rl = Math.hypot(rx, rz) || 1;
+    const dx = Math.sin(ang), dz = -Math.cos(ang);
+    return Math.max(-0.65, Math.min(0.65, ((dx * rx + dz * rz) / rl) * 0.86));
+  },
+  _drawLightningBolt(x) {
+    try {
+      const L = this._boltLine; if (!L) return;
+      const mkMain = (x0, y0, y1, segs, jit) => {
+        const pts = []; let px = x0, py = y0;
+        for (let i = 0; i <= segs; i++) {
+          const k = i / segs; py = y0 + (y1 - y0) * k;
+          px = px + (i === 0 || i === segs ? (Math.random() - 0.5) * jit * 0.2 : (Math.random() - 0.5) * jit * 2);
+          px = Math.max(4, Math.min(96, px));
+          pts.push(px.toFixed(1) + ',' + py.toFixed(1));
+        }
+        return pts.join(' ');
+      };
+      const mkBranch = (x0, y0, y1, dir, spread, segs) => {
+        const pts = [];
+        for (let i = 0; i <= segs; i++) {
+          const k = i / segs, py = y0 + (y1 - y0) * k;
+          const px = Math.max(3, Math.min(97, x0 + dir * spread * k + (i > 0 && i < segs ? (Math.random() - 0.5) * 5 : 0)));
+          pts.push(px.toFixed(1) + ',' + py.toFixed(1));
+        }
+        return pts.join(' ');
+      };
+      const bx = Math.max(8, Math.min(92, (x || 0.5) * 100));
+      const main = mkMain(bx, 4, 60 + Math.random() * 12, 12, 3.6);
+      L.setAttribute('points', main);
+      if (this._boltHalo) this._boltHalo.setAttribute('points', main);
+      const fork = Math.random() < 0.5 ? -1 : 1, by = 16 + Math.random() * 20;
+      if (this._boltBranchA) this._boltBranchA.setAttribute('points', mkBranch(bx, by, by + 10 + Math.random() * 9, fork, 8 + Math.random() * 10, 5));
+      if (this._boltBranchB) { const by2 = by + 5 + Math.random() * 10; this._boltBranchB.setAttribute('points', mkBranch(bx, by2, by2 + 8 + Math.random() * 8, -fork, 6 + Math.random() * 9, 4)); }
+    } catch (e) { }
+  },
   _spawnThunder(kind) {
     if (!this._thunderQueue) this._thunderQueue = [];
-    const k = (kind === 'near' || kind === 'mid' || kind === 'far' || kind === 'roll') ? kind : (Math.random() < 0.24 ? 'near' : (Math.random() < 0.58 ? 'mid' : (Math.random() < 0.82 ? 'far' : 'roll')));
-    const ang = rnd(TAU);
-    const pan = Math.sin(ang) * 0.65;
+    const valid = (kind === 'near' || kind === 'mid' || kind === 'far' || kind === 'roll' || kind === 'sharp' || kind === 'double' || kind === 'deep');
+    const r = Math.random();
+    const k = valid ? kind : (r < 0.20 ? 'near' : r < 0.31 ? 'sharp' : r < 0.51 ? 'mid' : r < 0.69 ? 'far' : r < 0.79 ? 'roll' : r < 0.87 ? 'double' : 'deep');
+    const ang = (this._thunderAng != null) ? this._thunderAng : rnd(TAU);
+    this._thunderAng = null;
+    const pan = this._thunderPanFor ? this._thunderPanFor(ang) : Math.sin(ang) * 0.65;
+    const drift = (k === 'roll' || k === 'deep' || k === 'double') ? (Math.random() < 0.5 ? -1 : 1) * rnd(0.18, 0.38) : ((k === 'mid' || k === 'far') ? (Math.random() < 0.5 ? -1 : 1) * rnd(0.04, 0.16) : 0);
+    const panTo = Math.max(-0.9, Math.min(0.9, pan + drift));
+    const panDur = k === 'deep' ? 5.2 : k === 'roll' ? 4.2 : k === 'double' ? 2.6 : k === 'far' ? 3.2 : 2.0;
     this._lightningT = 0.44;
-    const delay = k === 'near' ? 0.35 + rnd(0, 0.25) : k === 'mid' ? 1.1 + rnd(0, 0.9) : k === 'far' ? 2.7 + rnd(0, 1.3) : 1.5 + rnd(0, 0.8);
-    const name = k === 'near' ? 'thunderNear' : k === 'mid' ? 'thunderMid' : k === 'far' ? 'thunderFar' : 'thunderRoll';
-    const vol = k === 'near' ? 1.0 : k === 'mid' ? 0.86 : k === 'far' ? 0.72 : 0.78;
-    this._thunderQueue.push({ t: delay, name: name, pan: pan, vol: vol });
-    this._lastThunder = k; this._thunderCount = (this._thunderCount || 0) + 1;
+    this._lightningTotal = 0.44;
+    this._lightningSecond = false;
+    this._lightningPulse2 = (k === 'double') ? rnd(0.28, 0.56) : 0;
+    this._lightningBoltX = 0.16 + Math.random() * 0.68;
+    this._drawLightningBolt(this._lightningBoltX);
+    const delay = k === 'near' ? 0.35 + rnd(0, 0.25) : k === 'sharp' ? 0.28 + rnd(0, 0.22) : k === 'mid' ? 1.1 + rnd(0, 0.9) : k === 'far' ? 2.7 + rnd(0, 1.3) : k === 'roll' ? 1.5 + rnd(0, 0.8) : k === 'double' ? 0.42 + rnd(0, 0.4) : 3.1 + rnd(0, 1.1);
+    const name = k === 'near' ? 'thunderNear' : k === 'mid' ? 'thunderMid' : k === 'far' ? 'thunderFar' : k === 'roll' ? 'thunderRoll' : k === 'sharp' ? 'thunderSharp' : k === 'double' ? 'thunderDouble' : 'thunderDeep';
+    const vol = k === 'near' ? 1.0 : k === 'mid' ? 0.86 : k === 'far' ? 0.72 : k === 'roll' ? 0.78 : k === 'sharp' ? 1.0 : k === 'double' ? 0.94 : 0.8;
+    this._thunderQueue.push({ t: delay, name: name, pan: pan, panTo: panTo, panDur: panDur, vol: vol, lite: !!this.isTouch });
+    this._lastThunder = k; this._thunderCount = (this._thunderCount || 0) + 1; this._lastThunderAt = this.time || 0;
     if (!this._thunderLog) this._thunderLog = [];
-    this._thunderLog.push({ kind: k, pan: +pan.toFixed(2), delay: +delay.toFixed(2) });
+    this._thunderLog.push({ kind: k, pan: +pan.toFixed(2), to: +panTo.toFixed(2), delay: +delay.toFixed(2) });
     if (this._thunderLog.length > 12) this._thunderLog.shift();
   },
   triggerThunder(kind) { this._spawnThunder(kind); },
+  triggerThunderAt(kind, ang) { this._thunderAng = ang; this._spawnThunder(kind); },
   _updateThunder(dt) {
     const rain = this.weatherId === 'rain' && this.state === 'battle';
     if (!rain) {
       const ov0 = this._lightningEl;
       if (ov0 && ov0.style.opacity !== '0') ov0.style.opacity = '0';
+      if (this._boltSvg && this._boltSvg.style.opacity !== '0') this._boltSvg.style.opacity = '0';
       if (this._lightningT > 0) this._lightningT = 0;
+      this._lightningPulse2 = 0; this._lightningTotal = 0.44; this._lightningSecond = false;
       if (this._thunderQueue && this._thunderQueue.length) this._thunderQueue.length = 0;
       return;
     }
@@ -1095,10 +1153,34 @@ const Game = G.Game = {
         ov = document.getElementById('lightningFlash');
         if (!ov) {
           ov = document.createElement('div'); ov.id = 'lightningFlash';
-          ov.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;background:radial-gradient(ellipse at 42% 16%, rgba(238,246,255,0.98), rgba(155,190,235,0.62) 42%, rgba(88,118,172,0.16) 74%);mix-blend-mode:screen;transition:opacity 34ms linear;';
+          const blend = this.isTouch ? 'normal' : 'screen';
+          ov.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;overflow:hidden;background:radial-gradient(ellipse at 42% 16%, rgba(238,246,255,0.98), rgba(155,190,235,0.62) 42%, rgba(88,118,172,0.16) 74%);mix-blend-mode:' + blend + ';transition:opacity 34ms linear;';
           document.body.appendChild(ov);
         }
         this._lightningEl = ov;
+      }
+      if (ov && !this._boltSvg && typeof document !== 'undefined') {
+        try {
+          const ns = 'http://www.w3.org/2000/svg';
+          const svg = document.createElementNS(ns, 'svg');
+          svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('preserveAspectRatio', 'none');
+          svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;opacity:0;' + (this.isTouch ? '' : 'filter:drop-shadow(0 0 6px rgba(178,218,255,0.85));');
+          const mkLine = (w, op) => {
+            const pl = document.createElementNS(ns, 'polyline');
+            pl.setAttribute('fill', 'none'); pl.setAttribute('stroke', 'rgb(238,247,255)');
+            pl.setAttribute('stroke-width', String(w)); pl.setAttribute('stroke-opacity', String(op));
+            pl.setAttribute('stroke-linejoin', 'round'); pl.setAttribute('stroke-linecap', 'round');
+            pl.setAttribute('vector-effect', 'non-scaling-stroke');
+            svg.appendChild(pl); return pl;
+          };
+          this._boltHalo = mkLine(8.5, 0.30);
+          this._boltLine = mkLine(3.0, 0.98);
+          this._boltBranchA = mkLine(1.7, 0.78);
+          this._boltBranchB = mkLine(1.35, 0.62);
+          ov.appendChild(svg);
+          this._boltSvg = svg;
+          this._drawLightningBolt(this._lightningBoltX || 0.5);
+        } catch (e) { }
       }
     } catch (e) { }
     const ov = this._lightningEl;
@@ -1107,35 +1189,68 @@ const Game = G.Game = {
     this._thunderNext -= dt;
     if (this._thunderNext <= 0) {
       this._thunderNext = rnd(8, 22);
+      if (Math.random() < 0.35) this._thunderNext = Math.min(25, this._thunderNext + rnd(1.5, 3.0));
+      if (this._lastThunder === 'double') this._thunderNext = Math.min(25, this._thunderNext + 2.2);
       const r = Math.random();
-      this._spawnThunder(r < 0.24 ? 'near' : (r < 0.58 ? 'mid' : (r < 0.82 ? 'far' : 'roll')));
+      const k = r < 0.20 ? 'near' : r < 0.31 ? 'sharp' : r < 0.51 ? 'mid' : r < 0.69 ? 'far' : r < 0.79 ? 'roll' : r < 0.87 ? 'double' : 'deep';
+      this._spawnThunder(k);
+    }
+    if (this._lightningPulse2 > 0) {
+      this._lightningPulse2 -= dt;
+      if (this._lightningPulse2 <= 0) {
+        this._lightningPulse2 = 0;
+        this._lightningT = 0.24; this._lightningTotal = 0.24; this._lightningSecond = true;
+        this._lightningBoltX = 0.16 + Math.random() * 0.68;
+        this._drawLightningBolt(this._lightningBoltX);
+      }
     }
     let fl = 0;
     if (this._lightningT > 0) {
       this._lightningT = Math.max(0, this._lightningT - dt);
-      const t = 0.44 - this._lightningT;
-      if (t < 0.07) fl = t / 0.07;
-      else if (t < 0.13) fl = Math.max(0, 1 - (t - 0.07) / 0.06);
-      else if (t < 0.23) fl = ((t - 0.13) / 0.10) * 0.85;
-      else fl = Math.max(0, 0.85 * (1 - (t - 0.23) / 0.21));
+      const lt = this._lightningTotal || 0.44;
+      const t = lt - this._lightningT;
+      const u = Math.max(0, Math.min(1, t / Math.max(0.08, lt)));
+      if (u < 0.16) fl = u / 0.16;
+      else if (u < 0.30) fl = Math.max(0, 1 - (u - 0.16) / 0.14);
+      else if (u < 0.52) fl = ((u - 0.30) / 0.22) * 0.85;
+      else fl = Math.max(0, 0.85 * (1 - (u - 0.52) / 0.48));
       fl *= 0.78 + 0.22 * Math.sin((this.time || 0) * 68);
+      if (this._lightningSecond) fl *= 0.8;
     }
     if (ov) {
-      const op = fl > 0.006 ? (fl * (this.isTouch ? 0.52 : 0.72)) : 0;
+      const ovMax = this.isTouch ? 0.52 : (this._night ? 0.88 : 0.72);
+      const op = fl > 0.006 ? (fl * ovMax) : 0;
       const txt = op > 0 ? op.toFixed(2) : '0';
       if (ov.style.opacity !== txt) ov.style.opacity = txt;
+      // 夜间闪电照亮云层：把冷白亮斑移到闪电落点上方，云顶更亮更蓝
+      if (fl > 0.02 && this._lightningBoltX != null && ov.style.backgroundPosition !== undefined) {
+        if (ov._ltBx !== this._lightningBoltX || ov._ltNight !== !!this._night) {
+          ov._ltBx = this._lightningBoltX; ov._ltNight = !!this._night;
+          const px = Math.round(this._lightningBoltX * 100);
+          ov.style.background = this._night
+            ? 'radial-gradient(ellipse at ' + px + '% 4%, rgba(246,251,255,0.99), rgba(176,212,250,0.9) 30%, rgba(104,142,206,0.46) 60%, rgba(26,38,82,0.14) 100%)'
+            : 'radial-gradient(ellipse at ' + px + '% 12%, rgba(238,246,255,0.98), rgba(155,190,235,0.64) 40%, rgba(88,118,172,0.16) 72%)';
+        }
+      }
+      if (this._boltSvg) {
+        const bMax = this.isTouch ? 0.55 : 0.95;
+        const bop = fl > 0.18 ? Math.min(bMax, fl * 1.1) : 0;
+        const bt = bop > 0 ? bop.toFixed(2) : '0';
+        if (this._boltSvg.style.opacity !== bt) this._boltSvg.style.opacity = bt;
+      }
     }
     if (this._atmoBase && this._atmoBase.lights && this._lApplied) {
+      const litK = (this._night ? 1.45 : 1) * (this.isTouch ? 0.85 : 1);
       for (let i = 0; i < this._atmoBase.lights.length; i++) {
         const L = this._atmoBase.lights[i], base = this._lApplied[i] || 0;
-        try { L.l.intensity = base + fl * (L.l.isHemisphereLight || L.l.isAmbientLight ? 0.95 : 2.6); } catch (e) { }
+        try { L.l.intensity = base + fl * litK * (L.l.isHemisphereLight || L.l.isAmbientLight ? 0.95 : 2.6); } catch (e) { }
       }
     }
     for (let i = this._thunderQueue.length - 1; i >= 0; i--) {
       const q = this._thunderQueue[i]; q.t -= dt;
       if (q.t <= 0) {
         this._thunderQueue.splice(i, 1);
-        try { sfx(q.name, { pan: q.pan, vol: q.vol }); } catch (e) { }
+        try { sfx(q.name, { pan: q.pan, panTo: q.panTo, panDur: q.panDur, vol: q.vol, lite: q.lite }); } catch (e) { }
       }
     }
     // 第 187 批：雨点落地小水花 / 河面雨圈（围绕玩家小范围生成，只占 1~2 个粒子池槽位）

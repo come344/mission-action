@@ -5378,13 +5378,144 @@ function sfx(name, opt) {
   if (!_spatialReq && opt && typeof opt.pan === 'number' && Math.abs(opt.pan) > 0.01 && typeof c.createStereoPanner === 'function') {
     try {
       // 声像节点直接作为本次音效总线：后续 tone/nz 连到 panner，再输出到原总线（不能把原总线接回 panner，否则形成回授环）
-      const _pn = c.createStereoPanner(); _pn.pan.value = Math.max(-1, Math.min(1, opt.pan));
+      const _pn = c.createStereoPanner();
+      const _p0 = Math.max(-1, Math.min(1, opt.pan));
+      // 第 188 批：雷声等长音效可从起始声像缓慢漂移到另一侧（滚雷由左滚到右）
+      if (typeof opt.panTo === 'number') {
+        _pn.pan.setValueAtTime(_p0, c.currentTime);
+        _pn.pan.linearRampToValueAtTime(Math.max(-1, Math.min(1, opt.panTo)), c.currentTime + Math.max(0.4, opt.panDur || 3.2));
+      } else _pn.pan.value = _p0;
       _pn.connect(AUD.bus || AUD.master); AUD.bus = _pn;
     } catch (e) { }
   }
   // 局部辅助：任意起始时间的振荡音 / 噪声（用于换弹多段音效与新增技能音效）
   const tone = (t0, f0, f1, dur, wave, vol) => { try { const o = c.createOscillator(), g = c.createGain(); o.type = wave || 'sine'; o.frequency.setValueAtTime(f0, t0); if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + dur); g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + Math.min(0.012, dur * 0.25)); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur); o.connect(g); g.connect(AUD.bus || AUD.master); o.onended = () => { try { o.disconnect(); g.disconnect(); } catch (e) { } }; o.start(t0); o.stop(t0 + dur + 0.03); } catch (e) {} };
   const nz = (t0, dur, vol, fq, type) => { try { const src = c.createBufferSource(), g = c.createGain(), fl = c.createBiquadFilter(); src.buffer = AUD.noise; fl.type = type || 'bandpass'; fl.frequency.setValueAtTime(fq, t0); g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur); src.connect(fl); fl.connect(g); g.connect(AUD.bus || AUD.master); src.onended = () => { try { src.disconnect(); fl.disconnect(); g.disconnect(); } catch (e) { } }; src.start(t0); src.stop(t0 + dur + 0.02); } catch (e) {} };
+  // 第 188 批：真实雷声升级 —— 循环噪声长滚尾（不再被 0.6s 噪声缓冲截断）、多段涌动包络、多重重叠雷层、
+  // 随机撕裂炸裂簇、低频 sub-boom + 二次谐波（手机小扬声器也能听到）、手机端 lite 精简声层
+  const thR = (a, b) => a + Math.random() * (b - a);
+  const thNoise = (t0, dur, vol, fq, type, q, f2, att, rate) => {
+    try {
+      const src = c.createBufferSource(), g = c.createGain(), fl = c.createBiquadFilter();
+      src.buffer = AUD.noise; src.loop = true;
+      if (rate) src.playbackRate.value = rate;
+      fl.type = type || 'lowpass'; fl.Q.value = q == null ? 0.7 : q;
+      fl.frequency.setValueAtTime(Math.max(24, fq), t0);
+      if (f2) fl.frequency.exponentialRampToValueAtTime(Math.max(24, f2), t0 + dur);
+      const a = Math.max(0.002, Math.min(att || 0.02, dur * 0.35));
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(Math.max(0.0004, vol), t0 + a);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0004, vol * 0.6), t0 + dur * 0.42);
+      g.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+      src.connect(fl); fl.connect(g); g.connect(AUD.bus || AUD.master);
+      src.onended = () => { try { src.disconnect(); fl.disconnect(); g.disconnect(); } catch (e) { } };
+      src.start(t0, Math.random() * 0.5); src.stop(t0 + dur + 0.05);
+    } catch (e) { }
+  };
+  const thSwell = (t0, dur, vol, fq, peaks, rate) => {
+    try {
+      const src = c.createBufferSource(), g = c.createGain(), fl = c.createBiquadFilter();
+      src.buffer = AUD.noise; src.loop = true; if (rate) src.playbackRate.value = rate;
+      fl.type = 'lowpass'; fl.Q.value = 0.55;
+      fl.frequency.setValueAtTime(Math.max(28, fq), t0);
+      fl.frequency.exponentialRampToValueAtTime(Math.max(26, fq * 0.62), t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      for (let i = 0; i < peaks.length; i++) {
+        const p = peaks[i];
+        const tt = t0 + Math.min(dur * 0.94, Math.max(0.01, p[0]));
+        g.gain.linearRampToValueAtTime(Math.max(0.0004, vol * p[1]), tt);
+        const nx = (i + 1 < peaks.length) ? Math.min(dur * 0.97, peaks[i + 1][0] - 0.08) : dur * 0.99;
+        g.gain.linearRampToValueAtTime(Math.max(0.0004, vol * p[1] * 0.42), t0 + Math.max(tt - t0 + 0.05, nx));
+      }
+      g.gain.linearRampToValueAtTime(0.0006, t0 + dur);
+      src.connect(fl); fl.connect(g); g.connect(AUD.bus || AUD.master);
+      src.onended = () => { try { src.disconnect(); fl.disconnect(); g.disconnect(); } catch (e) { } };
+      src.start(t0, Math.random() * 0.5); src.stop(t0 + dur + 0.05);
+    } catch (e) { }
+  };
+  const thCrack = (t0, v, count, bright) => {
+    const n = Math.max(1, count | 0);
+    for (let i = 0; i < n; i++) {
+      const off = i === 0 ? 0 : thR(0.012, 0.075) * (1 + i * 0.45);
+      thNoise(t0 + off, thR(0.032, 0.085), v * thR(0.3, 0.58), thR(1900, 4300) * bright, 'highpass', 0.85, 0, 0.002, thR(0.85, 1.35));
+    }
+  };
+  const thBoom = (t0, f0, f1, dur, vol) => {
+    try {
+      const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), g2 = c.createGain(), lp = c.createBiquadFilter();
+      o.type = 'sine'; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(Math.max(14, f1), t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + Math.min(0.03, dur * 0.25)); g.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+      o.connect(g); g.connect(AUD.bus || AUD.master);
+      o.onended = () => { try { o.disconnect(); g.disconnect(); } catch (e) { } };
+      o.start(t0); o.stop(t0 + dur + 0.04);
+      o2.type = 'triangle'; o2.frequency.setValueAtTime(f0 * 1.9, t0); o2.frequency.exponentialRampToValueAtTime(Math.max(24, f1 * 1.7), t0 + dur * 0.85);
+      g2.gain.setValueAtTime(0.0001, t0); g2.gain.linearRampToValueAtTime(vol * 0.24, t0 + Math.min(0.04, dur * 0.25)); g2.gain.exponentialRampToValueAtTime(0.0008, t0 + dur * 0.9);
+      lp.type = 'lowpass'; lp.frequency.setValueAtTime(Math.min(520, Math.max(140, f0 * 6)), t0); lp.frequency.exponentialRampToValueAtTime(90, t0 + dur);
+      o2.connect(lp); lp.connect(g2); g2.connect(AUD.bus || AUD.master);
+      o2.onended = () => { try { o2.disconnect(); g2.disconnect(); lp.disconnect(); } catch (e) { } };
+      o2.start(t0); o2.stop(t0 + dur * 0.92);
+    } catch (e) { }
+  };
+  const thunderSynth = (kind, t0, v, opt) => {
+    const lite = !!(opt && opt.lite);
+    v = Math.max(0.05, v * 0.52);   // 多层叠加总峰值低于 1，避免削波
+    if (kind === 'near') {
+      thCrack(t0, v, lite ? 3 : 6, 1);
+      thNoise(t0 + 0.004, thR(0.10, 0.16), v * 0.95, thR(2300, 3400), 'bandpass', 1.4, thR(420, 700), 0.003, thR(0.95, 1.25));
+      thNoise(t0 + 0.02, thR(2.4, 3.2), v * 1.35, thR(115, 165), 'lowpass', 0.8, thR(48, 64), 0.015, thR(0.78, 0.92));
+      thSwell(t0 + 0.12, thR(3.2, 4.0), v * 0.9, thR(64, 92), [[0, 0.55], [0.42, 1.0], [1.2, 0.62], [2.35, 0.3]], thR(0.68, 0.8));
+      thBoom(t0 + 0.01, thR(70, 86), 22, thR(1.2, 1.8), v * 0.6);
+      thBoom(t0 + 0.2, thR(46, 56), 17, thR(2.0, 2.8), v * 0.4);
+      if (!lite) {
+        thCrack(t0 + thR(0.18, 0.32), v * 0.42, 3, 0.85);
+        thNoise(t0 + thR(0.75, 1.05), thR(1.8, 2.4), v * 0.34, thR(55, 68), 'lowpass', 0.5, 30, 0.25, thR(0.6, 0.72));
+      }
+    } else if (kind === 'sharp') {
+      // 撕裂型近雷：极短高频炸裂 + 撕裂带通下扫 + 低频反扑
+      thCrack(t0, v, lite ? 4 : 8, 1.15);
+      thNoise(t0 + 0.006, thR(0.14, 0.2), v * 1.05, thR(2900, 4100), 'bandpass', 1.8, thR(360, 560), 0.002, thR(1.0, 1.3));
+      thNoise(t0 + 0.05, thR(0.18, 0.28), v * 0.72, thR(1200, 1900), 'bandpass', 1.2, thR(220, 320), 0.004, 1.0);
+      thNoise(t0 + 0.08, thR(1.7, 2.3), v * 1.0, thR(130, 185), 'lowpass', 0.8, thR(52, 70), 0.02, thR(0.82, 0.95));
+      thSwell(t0 + 0.22, thR(2.6, 3.2), v * 0.62, thR(70, 98), [[0, 0.65], [0.5, 1.0], [1.4, 0.42]], thR(0.7, 0.82));
+      thBoom(t0 + 0.02, thR(78, 94), 24, thR(0.9, 1.3), v * 0.55);
+      if (!lite) thCrack(t0 + thR(0.12, 0.2), v * 0.5, 4, 0.95);
+    } else if (kind === 'mid') {
+      thCrack(t0, v * 0.5, lite ? 2 : 4, 0.85);
+      thNoise(t0, thR(0.08, 0.13), v * 0.52, thR(1500, 2200), 'bandpass', 1.3, 650, 0.003, 0.95);
+      thNoise(t0 + 0.02, thR(1.5, 2.1), v * 1.02, thR(180, 245), 'lowpass', 0.8, thR(75, 105), 0.03, thR(0.78, 0.9));
+      thSwell(t0 + 0.28, thR(3.6, 4.6), v * 0.78, thR(62, 88), [[0, 0.6], [0.55, 0.95], [1.5, 0.72], [2.7, 0.34]], thR(0.66, 0.78));
+      thBoom(t0 + 0.03, thR(58, 72), 20, thR(1.4, 1.9), v * 0.46);
+      thBoom(t0 + 0.7, thR(44, 52), 18, thR(2.0, 2.6), v * 0.26);
+      if (!lite) thNoise(t0 + thR(0.5, 0.7), thR(0.1, 0.16), v * 0.34, thR(900, 1400), 'bandpass', 1.0, 360, 0.004, 0.9);
+    } else if (kind === 'far') {
+      thNoise(t0, thR(2.8, 3.6), v * 0.7, thR(125, 165), 'lowpass', 0.65, 70, 0.35, thR(0.62, 0.74));
+      thSwell(t0 + 0.25, thR(4.2, 5.2), v * 0.62, thR(55, 74), [[0, 0.5], [0.8, 0.9], [1.8, 0.66], [3.2, 0.3]], thR(0.56, 0.68));
+      thBoom(t0 + 0.12, thR(42, 50), 18, thR(2.6, 3.4), v * 0.34);
+      if (!lite) thNoise(t0 + thR(1.0, 1.4), thR(2.2, 2.8), v * 0.3, 55, 'lowpass', 0.5, 34, 0.4, 0.55);
+    } else if (kind === 'roll') {
+      thNoise(t0, thR(5.0, 6.2), v * 0.7, thR(120, 165), 'lowpass', 0.65, 55, 0.25, thR(0.68, 0.8));
+      thSwell(t0 + 0.08, thR(5.0, 6.0), v * 0.72, thR(62, 86), [[0, 0.55], [0.5, 0.92], [1.18, 0.55], [1.78, 0.86], [2.7, 0.48], [3.6, 0.3]], thR(0.62, 0.74));
+      thBoom(t0 + 0.08, thR(52, 62), 20, 1.5, v * 0.36);
+      thBoom(t0 + 1.05, thR(44, 52), 18, 2.0, v * 0.24);
+      if (!lite) thSwell(t0 + 1.6, thR(3.2, 4.0), v * 0.36, 50, [[0, 0.5], [1.1, 0.9], [2.3, 0.35]], 0.58);
+    } else if (kind === 'double') {
+      // 双响雷：第一记近炸 + 0.55~0.85s 后第二记滚雷
+      thCrack(t0, v, lite ? 3 : 5, 1.0);
+      thNoise(t0, thR(0.1, 0.15), v * 0.88, thR(2200, 3200), 'bandpass', 1.5, thR(500, 760), 0.003, 1.0);
+      thNoise(t0 + 0.02, thR(1.8, 2.3), v * 1.1, thR(130, 180), 'lowpass', 0.8, thR(56, 70), 0.018, 0.85);
+      thBoom(t0 + 0.01, thR(70, 84), 22, 1.5, v * 0.5);
+      const d2 = thR(0.55, 0.85);
+      thCrack(t0 + d2, v * 0.6, lite ? 2 : 4, 0.9);
+      thNoise(t0 + d2 + 0.01, thR(2.2, 2.9), v * 0.82, thR(110, 155), 'lowpass', 0.75, thR(48, 62), 0.03, 0.78);
+      thSwell(t0 + d2 + 0.15, thR(2.8, 3.6), v * 0.56, thR(64, 90), [[0, 0.5], [0.6, 0.95], [1.6, 0.42]], 0.7);
+      thBoom(t0 + d2 + 0.02, thR(54, 68), 19, 1.8, v * 0.38);
+    } else { // 深渊长滚雷
+      thSwell(t0, thR(5.6, 6.8), v * 0.68, thR(48, 62), [[0, 0.45], [0.9, 0.86], [1.7, 0.62], [2.5, 0.92], [3.6, 0.5], [4.8, 0.26]], thR(0.5, 0.62));
+      thNoise(t0 + 0.15, thR(3.4, 4.2), v * 0.42, thR(80, 110), 'lowpass', 0.6, 42, 0.4, 0.6);
+      thBoom(t0 + 0.1, thR(38, 46), 16, 3.2, v * 0.34);
+      if (!lite) thBoom(t0 + 1.7, thR(34, 42), 15, 3.0, v * 0.2);
+    }
+  };
   // 第 85 批：载具专属补充音色 —— 叠在上下车 / 爆炸 / 刷新 / 通用事件音上，让 5 类载具的同一事件听感也互不相同
   const vFlavor = (vid, kind) => {
     if (!vid) return;
@@ -5746,46 +5877,15 @@ function sfx(name, opt) {
       tone(t, 2600 + Math.random() * 900, 1900, 0.045, 'triangle', 0.045);
       noiseBurst(0.055, 0.022, 4200, 0, 'highpass');
       break;
-    /* 第 187 批：真实雷声 —— 近距炸雷 / 中距滚雷 / 远距闷雷 / 连续低滚雷 4 类，程序合成，不依赖音频文件 */
-    case 'thunderNear': {
-      const v = (opt && opt.vol != null) ? opt.vol : 1;
-      nz(t, 0.055, 0.95 * v, 3600, 'highpass');
-      nz(t + 0.01, 0.20, 1.05 * v, 1100, 'bandpass');
-      nz(t + 0.025, 1.25, 1.35 * v, 300, 'lowpass');
-      nz(t + 0.16, 2.0, 0.95 * v, 115, 'lowpass');
-      nz(t + 0.72, 2.4, 0.58 * v, 82, 'lowpass');
-      tone(t + 0.015, 76, 24, 1.15, 'sine', 0.52 * v);
-      tone(t + 0.22, 48, 19, 1.9, 'sine', 0.36 * v);
-      break;
-    }
-    case 'thunderMid': {
-      const v = (opt && opt.vol != null) ? opt.vol : 1;
-      nz(t, 0.09, 0.55 * v, 1800, 'bandpass');
-      nz(t + 0.02, 1.45, 1.15 * v, 230, 'lowpass');
-      nz(t + 0.55, 2.1, 0.82 * v, 105, 'lowpass');
-      nz(t + 1.35, 2.5, 0.42 * v, 68, 'lowpass');
-      tone(t + 0.04, 62, 21, 1.4, 'sine', 0.46 * v);
-      break;
-    }
-    case 'thunderFar': {
-      const v = (opt && opt.vol != null) ? opt.vol : 1;
-      nz(t, 1.8, 0.72 * v, 150, 'lowpass');
-      nz(t + 0.65, 2.2, 0.55 * v, 95, 'lowpass');
-      nz(t + 1.6, 2.6, 0.34 * v, 62, 'lowpass');
-      tone(t + 0.1, 44, 18, 2.4, 'sine', 0.32 * v);
-      break;
-    }
-    case 'thunderRoll': {
-      const v = (opt && opt.vol != null) ? opt.vol : 1;
-      nz(t, 0.8, 0.72 * v, 210, 'lowpass');
-      nz(t + 0.42, 1.1, 0.62 * v, 160, 'lowpass');
-      nz(t + 0.95, 1.3, 0.5 * v, 120, 'lowpass');
-      nz(t + 1.55, 1.7, 0.36 * v, 78, 'lowpass');
-      nz(t + 2.3, 2.0, 0.22 * v, 55, 'lowpass');
-      tone(t + 0.1, 54, 22, 1.2, 'sine', 0.3 * v);
-      tone(t + 0.95, 40, 19, 1.8, 'sine', 0.2 * v);
-      break;
-    }
+    /* 第 187 批：真实雷声 4 类（近距炸雷 / 中距滚雷 / 远距闷雷 / 连续低滚雷）；第 188 批升级为 7 类多段随机合成：
+     * thunderNear / thunderMid / thunderFar / thunderRoll / thunderSharp 撕裂近雷 / thunderDouble 双响雷 / thunderDeep 深渊长滚雷 */
+    case 'thunderNear': { const v = (opt && opt.vol != null) ? opt.vol : 1; thunderSynth('near', t, v, opt); break; }
+    case 'thunderMid': { const v = (opt && opt.vol != null) ? opt.vol : 1; thunderSynth('mid', t, v, opt); break; }
+    case 'thunderFar': { const v = (opt && opt.vol != null) ? opt.vol : 1; thunderSynth('far', t, v, opt); break; }
+    case 'thunderRoll': { const v = (opt && opt.vol != null) ? opt.vol : 1; thunderSynth('roll', t, v, opt); break; }
+    case 'thunderSharp': { const v = (opt && opt.vol != null) ? opt.vol : 1; thunderSynth('sharp', t, v, opt); break; }
+    case 'thunderDouble': { const v = (opt && opt.vol != null) ? opt.vol : 1; thunderSynth('double', t, v, opt); break; }
+    case 'thunderDeep': { const v = (opt && opt.vol != null) ? opt.vol : 1; thunderSynth('deep', t, v, opt); break; }
     case 'slide':
       // 第 13 批：滑铲 —— 鞋底/布料摩擦地面的「唰」声（带通下扫 + 低频摩擦余音）
       noiseBurst(0.26, 0.36, 2500, 560, 'bandpass', 420);
