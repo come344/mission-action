@@ -7,7 +7,7 @@
 - 需求：用户引用此前「破坏后碎片会消失」方案（短时视觉演出、落地淡出回收、对象池复用、同屏上限 60–80、手机 2–3s/数量减半、建筑 6–10s、切图清理、不参与碰撞/寻路/AI/存档）并回复「可以，做好点」。
 - 实现结果：① 单个 InstancedMesh 72 槽对象池（PC 上限 72 / 手机 40，手机数量减半），超出按生成序号回收最早碎片；② 碎片带重力、旋转、落地弹跳衰减，落地扬尘与入水涟漪；③ 建筑碎片落地停留 6~10s、载具碎片存活 3~5s（手机 2~3s）后 smoothstep 缩小淡出并回收，切换地图/重开清空归零；④ 纯视觉，不生成碰撞体、不改寻路与 AI、不写存档；⑤ 保留既有爆炸/烟雾/音效/燃料罐殉爆/计分/驾驶员伤害；⑥ 截图 `tests/screenshots/t230_armorfield_debris_pc.png`（装甲图建筑 + 载具同时摧毁碎片飞散）。
 - 验证：t230 22/0；回归 t227 17/0、t228 18/0、t229 15/0、t212 13/0。
-- 发布：release __RELEASE_ID__ finished，产物 __BYTES__ 字节。
+- 发布：release 7726121312180555007 finished，产物 3568000 字节，sha256 `622afbc047c75df64ceab7301ce3734368ab54d6d9246c9ee17faf21717dca4a`。
 
 ## 0. v94.94 / 第 188 批（雷暴真实感升级：7 类雷声 + 循环噪声长滚尾 + 分叉闪电 + 夜间云层强闪）— 2027-01-02
 - 文件：`src/g1_data.js`（新增 `thR/thNoise/thSwell/thCrack/thBoom/thunderSynth` 雷暴合成辅助；`thNoise`/`thSwell` 设 `src.loop = true` + 随机起始偏移实现 2–7s 长滚尾，`thCrack` 随机撕裂炸裂簇，`thBoom` 正弦 sub-boom + 三角二次谐波，`thunderSynth` 7 类随机参数且总峰值 ×0.52 防削波；`sfx` 的 panner 支持 `panTo/panDur` 线性漂移；新增 `thunderSharp`/`thunderDouble`/`thunderDeep` 3 个 case，保留原 4 类）、`src/g4_game.js`（`_thunderPanFor(ang)` 相机相对方位 ±0.65；`_spawnThunder(kind)` 7 类权重随机 + 延迟 0.28–4.2s + panTo 漂移 + panDur/lite；`triggerThunder(kind)` / `triggerThunderAt(kind, ang)`；`_drawLightningBolt(x)` 生成 12 段主折线与两条分叉；`#lightningFlash` 内嵌 SVG 4 条 polyline（8.5/3.0/1.7/1.35px），PC drop-shadow；双响雷 `_lightningPulse2` 0.28–0.56s 后触发 0.24s 二次短闪 `_lightningSecond` 并重画折线；夜间落点云层冷蓝强闪 0.88 + 灯光 ×1.45；手机端 `normal` 混合/0.52 亮度/折线 0.55/lite 声层；自动间隔 `rnd(8, 22)` 35% 延长至 ≤25s、双响后 +2.2s；`_clearWeatherFx` 保留 SVG 引用仅归零隐藏）、`package.json` 94.94.0、新增 `tests/regression/t229_batch188.mjs` 15/0。
