@@ -13,9 +13,9 @@ let pass = 0, fail = 0; const fails = [];
 const chk = (n, ok, info) => { console.log((ok ? '  PASS ' : '  FAIL ') + n + (ok ? '' : ' :: ' + JSON.stringify(info === undefined ? null : info).slice(0, 1600))); if (ok) pass++; else { fail++; fails.push(n); } };
 
 const MODES_SRC = (HTML.match(/const MODES = \[([\s\S]*?)\n\];/) || ['', ''])[1];
-chk('源码：MODES 已移除 surv 与 infect（15 个模式定义），快速匹配文案同步 15 种模式 · 51 张地图',
+chk('源码：MODES 已移除 surv 与 infect（15 个模式定义），快速匹配文案同步 15 种模式 · 52 张地图',
   MODES_SRC.length > 0 && !/id:\s*'surv'/.test(MODES_SRC) && !/id:\s*'infect'/.test(MODES_SRC) && !/updateInfect\(dt\)/.test(HTML) && !/_infectConvert/.test(HTML)
-  && /选择模式与地图 · 15 种模式 · 51 张地图/.test(HTML)
+  && /选择模式与地图 · 15 种模式 · 52 张地图/.test(HTML)
   && !/选择模式与地图 · 16 种模式/.test(HTML)
   && !/qchip\[data-mode="surv"\]/.test(HTML));
 chk('源码：生存模式相关任务/成就/名片解锁/统计文案已清理（周常/日常/成就/名片/战绩面板无残留）',
@@ -59,9 +59,9 @@ async function run(tag, cfg) {
       return JSON.parse(JSON.stringify(out));
     })()`);
 
-    chk(tag + ' 模式池：仅 15 种模式，MODES/MMAP/MODE_MAPS 无 surv 与 infect，快速匹配大厅文案已同步 15 种模式 · 51 张地图',
+    chk(tag + ' 模式池：仅 15 种模式，MODES/MMAP/MODE_MAPS 无 surv 与 infect，快速匹配大厅文案已同步 15 种模式 · 52 张地图',
       R.modes === 15 && !R.modeHasSurv && !R.mmapHasSurv && !R.modeHasInfect && !R.mmapHasInfect && !R.modeMapsHasInfect && R.infectMaps === 0 && R.ids.length === 15 && R.ids.join(',') === 'tdm,dom,sd,koth,kc,ffa,gg,sniper,melee,pistol,shotgun,roulette,war,armor,guard'
-      && /15 种模式 · 51 张地图/.test(R.quickBtn), R);
+      && /15 种模式 · 52 张地图/.test(R.quickBtn), R);
     chk(tag + ' 部署页：模式条 15 个、无生存/感染模式可选，默认可选团队死斗',
       R.deploy.n === 15 && R.deploy.ids.length === 15 && !R.deploy.hasSurv && !R.deploy.hasInfect && !R.deploy.ids.includes('surv') && !R.deploy.ids.includes('infect') && R.deploy.mode === 'tdm', R.deploy);
     chk(tag + ' 名片/成就：总数不变（372 名片 / 130 成就），无生存模式文案；3 张旧生存解锁名片改按累计击杀解锁',

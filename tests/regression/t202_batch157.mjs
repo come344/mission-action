@@ -77,7 +77,7 @@ async function run(tag, cfg) {
       && U.onlyHome === true && U.tooLate === true && Math.abs(U.noT.x - U.sc2[0]) < 0.01 && U.ownFar === true
       && Math.abs(U.playerGoal.x - U.playerGoal.px - U.pc[0]) < 0.6 && Math.abs(U.playerGoal.z - U.playerGoal.pz - U.pc[1]) < 0.6, U);
 
-    // ---------- ② 39 张标准地图：狗牌落点全部可争抢且可通行 ----------
+    // ---------- ② 40 张标准地图：狗牌落点全部可争抢且可通行 ----------
     const M = J(await ev(`JSON.stringify((()=>{
       const out = { n:0, bad:[], own:[], maps:[], stdCount:G.STD_MAPS.length };
       const g = G.Game;
@@ -109,8 +109,8 @@ async function run(tag, cfg) {
       g.map = saved.map; g.ms = saved.ms; g.mode = saved.mode; g.ffa = saved.ffa; g.kcTags = saved.kcTags; g.wzGroup = saved.wz;
       return out;
     })())`));
-    chk(tag + ' 全部 39 张标准地图：己方基地内阵亡的军牌被挪到基地外可通行格（双方均可争抢），场地中央军牌双方人机都能选中',
-      M.stdCount === 39 && M.n === 39 && M.bad.length === 0, M.bad);
+    chk(tag + ' 全部 40 张标准地图：己方基地内阵亡的军牌被挪到基地外可通行格（双方均可争抢），场地中央军牌双方人机都能选中',
+      M.stdCount === 40 && M.n === 40 && M.bad.length === 0, M.bad);
 
     // ---------- ③ 实机模拟：双方人机都能捡到敌方军牌得分 ----------
     const maps = cfg.fullAudit ? ['skycarrier', 'hospital', 'desert', 'campus', 'train', 'harbor'] : ['skycarrier', 'hospital', 'desert'];

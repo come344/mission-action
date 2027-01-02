@@ -66,7 +66,7 @@ async function run(tag, cfg) {
       return JSON.parse(JSON.stringify(out));
     })()`);
     chk(tag + ' 训练基地已扩容为 160×160（名称/副标题更新）', R.meta.size === 160 && R.meta.name === '训练基地' && /160 × 160/.test(R.meta.sub), R.meta);
-    chk(tag + ' 普通部署页按本模式推荐地图池展示（第 177 批：多张但少于全量标准地图）且仍可选多个模式', R.normalMaps >= 5 && R.normalMaps < 39 && R.normalModes >= 5, R);
+    chk(tag + ' 普通部署页按本模式推荐地图池展示（第 177 批：多张但少于全量标准地图）且仍可选多个模式', R.normalMaps >= 5 && R.normalMaps < 40 && R.normalModes >= 5, R);
     chk(tag + ' 训练场入口只显示唯一地图「训练基地」+ 唯一模式 TDM，隐藏难度下拉', R.trMapChips.length === 1 && R.trMapChips[0] === 'train' && R.trModeChips.length === 1 && R.trModeChips[0] === 'tdm' && R.trDiffHidden && R.deploy.mapId === 'train' && R.deploy.mode === 'tdm' && R.deploy.diff === 0, R);
     chk(tag + ' 部署页训练场标题显示 160×160 训练基地', R.trMapName === '训练基地' && /160/.test(R.trSub), { n: R.trMapName, s: R.trSub });
     chk(tag + ' 强行传别的图/模式/难度进入训练场仍锁定 训练基地·TDM·新兵', R.force.mode === 'tdm' && R.force.mapId === 'train' && R.force.diff === 0 && R.force.size === 160 && R.force.state === 'battle', R.force);

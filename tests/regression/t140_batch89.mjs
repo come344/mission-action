@@ -122,7 +122,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
         for(const id of G.WAR_MAPS) run(id,true);
         const worstRR=Math.min(...rows.filter(r=>r.rr!=null).map(r=>r.rr)); const maxFair=Math.max(...rows.filter(r=>r.fair!=null).map(r=>r.fair));
         return { total:rows.length, bad, worstRR, maxFair, badRows:rows.filter(r=>!r.ok).slice(0,5) }; })())`));
-      chk('地图质量门禁：51 张地图 + 11 张大战场加宽版全部连通（出生/据点/炸弹点/热点可达、基地到目标点有路、公平度 ≤2.6）', conn.total === 62 && conn.bad === 0 && conn.worstRR >= 0.90 && conn.maxFair <= 2.6, conn);
+      chk('地图质量门禁：52 张地图 + 11 张大战场加宽版全部连通（出生/据点/炸弹点/热点可达、基地到目标点有路、公平度 ≤2.6）', conn.total === 63 && conn.bad === 0 && conn.worstRR >= 0.90 && conn.maxFair <= 2.6, conn);
 
       // -------- 跨设备云端恢复（第二个全新浏览器上下文） --------
       const b2 = await launch({ width: 960, height: 540, mobile: false, seed: 0x2222 });

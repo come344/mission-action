@@ -17,7 +17,7 @@ chk('源码：守卫战核心代码保留、感染模式已彻底移除（MODES 
   /id: 'guard'/.test(HTML) && !/id: 'infect'/.test(HTML)
   && /startGuardWave\(/.test(HTML) && /spawnGuardBoss\(/.test(HTML) && /updateGuard\(dt\)/.test(HTML)
   && !/updateInfect\(dt\)/.test(HTML) && !/_infectConvert/.test(HTML) && !/mode === 'infect'/.test(HTML) && !/感染模式|感染者/.test(HTML)
-  && /选择模式与地图 · 15 种模式 · 51 张地图/.test(HTML));
+  && /选择模式与地图 · 15 种模式 · 52 张地图/.test(HTML));
 
 async function run(tag, cfg) {
   const b = await launch({ width: cfg.w, height: cfg.h, mobile: cfg.m });

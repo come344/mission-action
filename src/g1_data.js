@@ -3782,9 +3782,13 @@ const MAPS = [
     desc: '风暴笼罩的跨海大桥：横贯东西的双塔斜拉桥连接两端港区，中央人工岛设调度塔与补给站，桥面护栏与沙袋掩体提供中远距离对枪；风暴湾海面停泊货轮与吊机，桥塔、港区仓库与人工岛组成多路进攻路线，大战场加宽后桥面与人工岛同步放大。', sky: 0x7d93a6, fog: 0x94a8b8, gnd: 0x506a78 },
   { id: 'icecamp', name: '极地破冰科考站', size: 96, sub: '96 × 96 · 穹顶科考站与破冰船冻港', kind: 'snow', overcast: true, noDistrict: true,
     desc: '极地冰原科考站：北侧玻璃穹顶主站与东西实验楼组成核心区，东侧冻港停泊红色破冰船与栈桥，西南油罐区、雪地冰裂带与冰墙掩体交错；站区道路开阔、建筑门窗可架枪，适合中远距离控制与侧翼绕后。', sky: 0xa9bccd, fog: 0xc0cfdb, gnd: 0xc9dbe6 },
+  /* ---------- 第 192 批：核弹小镇（黄昏环形死胡同 + 黄/绿双层小楼 + 中央巴士/车辆掩体，72×72 常规/排位地图池） ---------- */
+  { id: 'nuketown', name: '核弹小镇', size: 72, sub: '72 × 72 · 环形死胡同与双层民居', kind: 'urban', zoneR: 6.5, noDistrict: true,
+    desc: '黄昏下的美式郊区死胡同：南北两栋黄、绿配色的双层小楼隔街相望，二楼阳台可经外侧铁梯登高架枪；中央环岛停着废弃巴士，四周散布皮卡、厢式货车与旧轿车残骸，木栅栏后院、秋千、晾衣绳、靶场假人与辐射警示牌点缀其间，适合中近距离巷战与绕楼突击。', sky: 0xe6a46c, fog: 0xe8b98a, gnd: 0xa8946a },
   /* ---------- 第 159 批：首张多地形试水图（真实起伏山坡 / 贯通河流 / 石桥木桥 / 村镇木屋，92×92 常规/排位池） ---------- */
   { id: 'riverbend', name: '溪谷山镇', size: 92, sub: '92 × 92 · 山坡、石桥、河流与村屋', kind: 'jungle', zoneR: 6.5, noDistrict: true,
     desc: '群山环抱的河谷小镇：一条清溪自北向南蜿蜒穿过镇东，中央五孔石桥与北侧木桥横跨河面；四角起伏山坡可登高望远，西岸与东岸散布石砌村屋与山坡木屋，河滩、草地、岩坡与水面四种地形俱全，适合试水立体走位与远距对枪。', sky: 0x9cc4e4, fog: 0xb8d4e6, gnd: 0x7d945f }
+
 ];
 const MMAPD = {}; MAPS.forEach(m => MMAPD[m.id] = m);
 G.MAPS = MAPS; G.MMAPD = MMAPD;
@@ -3794,18 +3798,18 @@ G.STD_MAPS = MAPS.filter(m => !m.armor);   // 常规模式地图池（不含 200
    - 每模式推荐 5–13 张，均为均衡适配该玩法的地图；G.STD_MAPS / WAR_MAPS / ARMOR_MAPS 仍保留为全量地图清单
    - 部署页地图条、快速匹配随机、切换模式、排位随机、再来一局、startBattle 校验统一走 G.modeMaps(mode) */
 const MODE_MAPS = {
-  tdm: ['desert', 'snow', 'harbor', 'jungle', 'school', 'oldtown', 'campus', 'night', 'casino', 'island', 'megacity', 'skyport', 'riverbend'],
-  dom: ['desert', 'harbor', 'school', 'docks', 'oldtown', 'campus', 'railway', 'stadium'],
-  sd: ['desert', 'metro', 'factory', 'school', 'oldtown', 'docks', 'hospital', 'bunker'],
-  koth: ['desert', 'snow', 'factory', 'metro', 'oldtown', 'campus', 'docks', 'casino'],
-  kc: ['desert', 'snow', 'jungle', 'island', 'hospital', 'campus', 'skycarrier'],
-  ffa: ['desert', 'metro', 'harbor', 'night', 'school', 'casino', 'factory'],
-  gg: ['desert', 'metro', 'harbor', 'bunker', 'factory', 'school', 'casino'],
-  sniper: ['desert', 'snow', 'quarry', 'canyon', 'arcticport', 'farmland', 'riverbend', 'skycarrier'],
-  melee: ['desert', 'metro', 'harbor', 'bunker', 'oldtown', 'factory'],
-  pistol: ['desert', 'harbor', 'metro', 'oldtown', 'campus', 'night'],
-  shotgun: ['desert', 'metro', 'harbor', 'bunker', 'factory', 'night', 'oldtown'],
-  roulette: ['desert', 'harbor', 'campus', 'school', 'docks', 'oldtown', 'jungle'],
+  tdm: ['desert', 'snow', 'harbor', 'jungle', 'school', 'oldtown', 'campus', 'night', 'casino', 'island', 'nuketown', 'skyport', 'riverbend'],
+  dom: ['desert', 'harbor', 'school', 'docks', 'oldtown', 'campus', 'railway', 'stadium', 'nuketown'],
+  sd: ['desert', 'metro', 'factory', 'school', 'oldtown', 'docks', 'hospital', 'bunker', 'nuketown'],
+  koth: ['desert', 'snow', 'factory', 'metro', 'oldtown', 'campus', 'docks', 'casino', 'nuketown'],
+  kc: ['desert', 'snow', 'jungle', 'island', 'hospital', 'campus', 'skycarrier', 'nuketown'],
+  ffa: ['desert', 'metro', 'harbor', 'night', 'school', 'casino', 'factory', 'nuketown'],
+  gg: ['desert', 'metro', 'harbor', 'bunker', 'factory', 'school', 'casino', 'nuketown'],
+  sniper: ['desert', 'snow', 'quarry', 'canyon', 'arcticport', 'farmland', 'riverbend', 'skycarrier', 'nuketown'],
+  melee: ['desert', 'metro', 'harbor', 'bunker', 'oldtown', 'factory', 'nuketown'],
+  pistol: ['desert', 'harbor', 'metro', 'oldtown', 'campus', 'night', 'nuketown'],
+  shotgun: ['desert', 'metro', 'harbor', 'bunker', 'factory', 'night', 'oldtown', 'nuketown'],
+  roulette: ['desert', 'harbor', 'campus', 'school', 'docks', 'oldtown', 'jungle', 'nuketown'],
   war: ['island', 'ruins', 'ski', 'quarry', 'skyport', 'resort', 'stormbridge', 'icecamp'],
   armor: ['armorfield', 'armorport', 'armorsnow', 'armorairbase', 'armorsolar', 'armorvolcano', 'armornaval', 'armorspace'],
   guard: ['desert', 'snow', 'docks', 'hospital', 'farmland']

@@ -26,7 +26,7 @@ const pixBlock = (HTML.match(/const PIX_STYLE_MAP = \{([\s\S]*?)\n\};/) || [])[1
 const pixKeys = [...pixBlock.matchAll(/([A-Za-z0-9_]+)\s*:\s*'([a-z]+)'/g)].map(m => m[1]);
 const pixVals = [...new Set([...pixBlock.matchAll(/([A-Za-z0-9_]+)\s*:\s*'([a-z]+)'/g)].map(m => m[2]))];
 chk('源码：PIX_STYLE_MAP 覆盖 44 张地图、10 套主题贴图；pixelSet / pixelGround 高清重写与 dispose 释放保留',
-  pixKeys.length === 51 && pixVals.length === 10 && /function pixelSet\(/.test(HTML) && /pixDrawAtlas/.test(HTML) && /function pixelGround\(/.test(HTML)
+  pixKeys.length === 52 && pixVals.length === 10 && /function pixelSet\(/.test(HTML) && /pixDrawAtlas/.test(HTML) && /function pixelGround\(/.test(HTML)
   && /PIX_LRU/.test(HTML) && /disposeMapGroup/.test(HTML) && /pixelStyleForMap/.test(HTML), { n: pixKeys.length, vals: pixVals.length });
 chk('源码：轮盘大乱斗已接入模式表 / 统一规则 / 计分 / 结算 / 配装锁 / 拾取锁 / UI 副标题',
   /id: 'roulette', name: '轮盘大乱斗'/.test(HTML) && /G\.ROULETTE_WHEEL/.test(HTML) && /'roulette'/.test(HTML)
@@ -49,7 +49,7 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
     })())`));
     chk(tag + ' 大厅背景：明亮室内训练场（无吊灯/聚光灯；嵌顶方灯 3；靶位 4；灰墙/军绿地板/深灰顶），快速匹配文案已同步 15 种模式',
       !!lobby.mr && lobby.mr.style === 'indoor-training-range' && lobby.mr.dark === false && lobby.mr.lamps.length === 0 && lobby.mr.spotlights === 0 && lobby.mr.ceilingPanels === 3 && lobby.mr.panels.length === 3 && lobby.mr.targets === 4 && lobby.bg === '15181d'
-      && /15 种模式 · 51 张地图/.test(lobby.quick), lobby);
+      && /15 种模式 · 52 张地图/.test(lobby.quick), lobby);
     await b.shot(SHOT + 't155_menu_' + (cfg.m ? 'touch' : 'pc') + '.png');
 
     // 部署页 14 种模式含轮盘大乱斗
@@ -117,7 +117,8 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
         const g = G.Game; const out = {};
         for (const mid of ['campus', 'skyport', 'armorsnow', 'factory']) {
           try { g.quitBattle(true); } catch (e) {}
-          g.startBattle({ mode: 'tdm', mapId: mid, diff: 1, ranked: false });
+          const _mm = G.MODES.find(md => (G.modeMaps(md.id) || []).includes(mid));
+          g.startBattle({ mode: _mm ? _mm.id : 'tdm', mapId: mid, diff: 1, ranked: false });
           const ud = g.map.group.userData || {};
           out[mid] = { style: ud.pixStyle, keys: (ud.pixKeys || []).length, gnd: (g.map.ground && g.map.ground.material && g.map.ground.material.map && g.map.ground.material.map.image && g.map.ground.material.map.image.width) || 0 };
         }
@@ -125,7 +126,7 @@ for (const cfg of [{ w: 1280, h: 720, m: false, tag: '桌面' }, { w: 844, h: 39
         return out;
       })())`));
       chk('高清主题贴图：G.MAPS 全部 ' + maps.length + ' 张地图均在 PIX_STYLE_MAP 覆盖（无遗漏），4 张代表图实测应用主题且地面贴图已生成',
-        maps.length === 51 && missingTex.length === 0 && tex.campus.style === 'brick' && tex.skyport.style === 'metal' && tex.armorsnow.style === 'snow' && tex.factory.style === 'industrial'
+        maps.length === 52 && missingTex.length === 0 && tex.campus.style === 'brick' && tex.skyport.style === 'metal' && tex.armorsnow.style === 'snow' && tex.factory.style === 'industrial'
         && ['campus', 'skyport', 'armorsnow', 'factory'].every(k => tex[k].keys >= 4 && tex[k].gnd === 512), { maps: maps.length, missing: missingTex, tex });
 
       // ③ 战斗中强化减伤/穿甲生效 + 鞋子随玩家/人机实际装到模型

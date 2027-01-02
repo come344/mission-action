@@ -73,9 +73,9 @@ try {
     g.map=old.map; g.ms=old.ms; g.mode=old.mode; g.ffa=old.ffa; g.time=old.time;
     return out;
   })())`));
-  chk('51 张地图（含第 159 批溪谷山镇）全部生成双方出生基地胶囊（覆盖全部本家出生点，半径 8~16m 且不越界）', mapRes.n === 51 && mapRes.bad.length === 0 && mapRes.ownBad.length === 0 && mapRes.ranges[0] >= 8 && mapRes.ranges[1] <= 16, mapRes);
-  chk('51 张地图中心点不在任何一方敌方基地保护区内', mapRes.centerIn.length === 0, mapRes.centerIn);
-  chk('51 张地图双方 frontlineGoal 落点都在敌方基地保护区之外', mapRes.frontIn.length === 0, mapRes.frontIn);
+  chk('52 张地图（含第 159 批溪谷山镇）全部生成双方出生基地胶囊（覆盖全部本家出生点，半径 8~16m 且不越界）', mapRes.n === 52 && mapRes.bad.length === 0 && mapRes.ownBad.length === 0 && mapRes.ranges[0] >= 8 && mapRes.ranges[1] <= 16, mapRes);
+  chk('52 张地图中心点不在任何一方敌方基地保护区内', mapRes.centerIn.length === 0, mapRes.centerIn);
+  chk('52 张地图双方 frontlineGoal 落点都在敌方基地保护区之外', mapRes.frontIn.length === 0, mapRes.frontIn);
   chk('装甲 200×200 地图两阵营基地（第183批）：蓝隼/赤焰互不把南部 C 当作敌方基地，team2 视角仍避开 A/B', Object.keys(mapRes.sizes).some(s => +s === 200) && mapRes.bad.length === 0, mapRes.bad);
 
   // ---------- 3. clampPursuitGoal / 横穿绕行 / 误入退出 ----------

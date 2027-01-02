@@ -19,9 +19,9 @@ chk('源码：WAR_MAPS 扩至 11 张（末尾新增 stormbridge / icecamp），�
   && /function layStormbridge\(/.test(HTML) && /function layIcecamp\(/.test(HTML)
   && /stormbridge: layStormbridge, icecamp: layIcecamp/.test(HTML)
   && /stormbridge: 'metal', icecamp: 'snow'/.test(HTML));
-chk('源码：快速匹配静态文案同步 14 种模式 · 51 张地图，且新图在 PIX_STYLE_MAP 全覆盖（51 键 / 10 套贴图）',
-  /选择模式与地图 · 15 种模式 · 51 张地图/.test(HTML)
-  && ((HTML.match(/const PIX_STYLE_MAP = \{([\s\S]*?)\n\};/) || ['', ''])[1].match(/[A-Za-z0-9_]+\s*:\s*'[a-z]+'/g) || []).length === 51);
+chk('源码：快速匹配静态文案同步 15 种模式 · 52 张地图，且新图在 PIX_STYLE_MAP 全覆盖（52 键 / 10 套贴图）',
+  /选择模式与地图 · 15 种模式 · 52 张地图/.test(HTML)
+  && ((HTML.match(/const PIX_STYLE_MAP = \{([\s\S]*?)\n\};/) || ['', ''])[1].match(/[A-Za-z0-9_]+\s*:\s*'[a-z]+'/g) || []).length === 52);
 
 async function run(tag, cfg) {
   console.log('==== ' + tag + ' ====');
@@ -35,7 +35,7 @@ async function run(tag, cfg) {
 
     const pool = J(await ev(`JSON.stringify((()=>{ const meta=id=>({m:G.MMAPD[id]||null, inStd:G.STD_MAPS.some(x=>x.id===id), inWar:G.WAR_MAPS.includes(id), inArmor:G.ARMOR_MAPS.includes(id)}); const pick=(o)=>o&&{name:o.m.name,size:o.m.size,kind:o.m.kind,overcast:!!o.m.overcast,noDistrict:!!o.m.noDistrict,descLen:(o.m.desc||'').length,inStd:o.inStd,inWar:o.inWar,inArmor:o.inArmor,sub:o.m.sub}; return {n:G.MAPS.length,std:G.STD_MAPS.length,armor:G.ARMOR_MAPS.length,war:G.WAR_MAPS.length,warList:G.WAR_MAPS.slice(),storm:pick(meta('stormbridge')),ice:pick(meta('icecamp')),overcast:G.MAPS.filter(m=>!!m.overcast).length}; })())`));
     chk(tag + ' 地图池：总数 50 / 常规 38 / 装甲 12 / 大战场 11，两张新图同时进入常规图池与大战场池且非装甲图',
-      pool.n === 51 && pool.std === 39 && pool.armor === 12 && pool.war === 11 && pool.warList.slice(-2).join(',') === 'stormbridge,icecamp'
+      pool.n === 52 && pool.std === 40 && pool.armor === 12 && pool.war === 11 && pool.warList.slice(-2).join(',') === 'stormbridge,icecamp'
       && pool.storm && pool.ice && pool.storm.inStd && pool.storm.inWar && !pool.storm.inArmor && pool.ice.inStd && pool.ice.inWar && !pool.ice.inArmor, pool);
     chk(tag + ' 新图元数据：跨海大桥·风暴湾 100×100 harbor 阴天 / 极地破冰科考站 96×96 snow 阴天，主题专属布局不叠通用建筑，简介完整',
       pool.storm.name === '跨海大桥·风暴湾' && pool.storm.size === 100 && pool.storm.kind === 'harbor' && pool.storm.overcast && pool.storm.noDistrict && pool.storm.descLen > 40 && /大桥|跨海/.test(pool.storm.sub)

@@ -20,9 +20,9 @@ chk('源码：第 146 批两张装甲新图已登记（ARMOR_MAPS 末尾 armorvo
   && /armorvolcano: layArmorvolcano, armorspace: layArmorspace/.test(HTML)
   && /armorvolcano: 'industrial', armorspace: 'modern'/.test(HTML)
   && /火山口与熔岩裂谷/.test(HTML) && /火箭发射塔与总装厂房/.test(HTML));
-chk('源码：大厅静态文案同步 14 种模式 · 51 张地图，PIX_STYLE_MAP 共 51 键',
-  /选择模式与地图 · 15 种模式 · 51 张地图/.test(HTML)
-  && ((HTML.match(/const PIX_STYLE_MAP = \{([\s\S]*?)\n\};/) || ['', ''])[1].match(/[A-Za-z0-9_]+\s*:\s*'[a-z]+'/g) || []).length === 51);
+chk('源码：大厅静态文案同步 15 种模式 · 52 张地图，PIX_STYLE_MAP 共 52 键',
+  /选择模式与地图 · 15 种模式 · 52 张地图/.test(HTML)
+  && ((HTML.match(/const PIX_STYLE_MAP = \{([\s\S]*?)\n\};/) || ['', ''])[1].match(/[A-Za-z0-9_]+\s*:\s*'[a-z]+'/g) || []).length === 52);
 
 const EXP = {
   armorvolcano: 'tank3|ifv1|apc2|jeep0|spaa1|heli1|mlrs1|jet1',
@@ -41,7 +41,7 @@ async function run(tag, cfg) {
 
     const pool = J(await ev(`JSON.stringify((()=>{ const pick=id=>{ const m=G.MMAPD[id]||{}; return { name:m.name, size:m.size, kind:m.kind, overcast:!!m.overcast, armor:m.armor===true, descLen:(m.desc||'').length, sub:m.sub, inArmor:G.ARMOR_MAPS.includes(id), inMaps:G.MAPS.some(x=>x.id===id), inStd:G.STD_MAPS.some(x=>x.id===id) }; }; return { n:G.MAPS.length, std:G.STD_MAPS.length, armor:G.ARMOR_MAPS.length, war:G.WAR_MAPS.length, oc:G.MAPS.filter(m=>!!m.overcast).length, list:G.ARMOR_MAPS.slice(), v:pick('armorvolcano'), s:pick('armorspace') }; })())`));
     chk(tag + ' 地图池：总数 50 / 常规 38 / 装甲 12 / 大战场 11，两张新图仅入装甲图池且清单末尾为 armorvolcano,armorspace',
-      pool.n === 51 && pool.std === 39 && pool.armor === 12 && pool.war === 11 && pool.list.slice(-2).join(',') === 'armorvolcano,armorspace'
+      pool.n === 52 && pool.std === 40 && pool.armor === 12 && pool.war === 11 && pool.list.slice(-2).join(',') === 'armorvolcano,armorspace'
       && pool.v.inArmor && pool.v.inMaps && !pool.v.inStd && pool.s.inArmor && pool.s.inMaps && !pool.s.inStd && pool.oc === 22, pool);
     chk(tag + ' 元数据：熔岩火山要塞 200×200 factory 阴天 / 航天发射场 200×200 harbor 晴天，简介完整',
       pool.v.name === '熔岩火山要塞·装甲战场' && pool.v.size === 200 && pool.v.kind === 'factory' && pool.v.overcast && pool.v.armor && pool.v.descLen > 60 && /火山口|熔岩/.test(pool.v.sub + pool.v.name)

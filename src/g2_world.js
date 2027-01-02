@@ -213,7 +213,7 @@ const PIX_STYLE_MAP = {
   reactor: 'industrial', fortress: 'industrial', volcano: 'industrial', armorfield: 'industrial',
   airport: 'modern', casino: 'modern', megacity: 'modern', night: 'modern', hospital: 'modern',
   stadium: 'modern', skycarrier: 'metal', amusepark: 'plaster', stormbridge: 'metal', icecamp: 'snow',
-  armorvolcano: 'industrial', armorspace: 'modern', riverbend: 'wood'
+  armorvolcano: 'industrial', armorspace: 'modern', riverbend: 'wood', nuketown: 'wood'
 };
 function pixelStyleForMap(meta) {
   const id = (meta && meta.id) || '';
@@ -1843,7 +1843,8 @@ const BLD_STYLE = {
   armorsolar: [0xa6a8a2, 0x4a5866, 0xb8b4a6],
   stormbridge: [0x8a98a4, 0x3f4a54, 0x6a7478], icecamp: [0xc6d6e0, 0x5e7482, 0xaebfca],
   armorvolcano: [0x5a4e48, 0x2e2624, 0x6a5a50], armorspace: [0xb2bcc2, 0x4e5b66, 0x8e9aa2],
-  riverbend: [0xc9b693, 0x86483a, 0x8d887c]
+  riverbend: [0xc9b693, 0x86483a, 0x8d887c],
+  nuketown: [0xcab06a, 0x7a5544, 0x8a6b4a]
 };
 MapBuilder.prototype.addDistrict = function (baseId, S, opt) {
   opt = opt || {};
@@ -1924,7 +1925,8 @@ const DOM_EXTRA = {
   skycarrier: [[-0.27, 0.30], [0.27, 0.30]], amusepark: [[-0.27, 0.28], [0.27, 0.28]],
   stormbridge: [[-0.38, 0.28], [0.38, -0.34]], icecamp: [[-0.27, 0.02], [0.25, -0.29]],
   armorvolcano: [[-0.30, 0.26], [0.30, 0.26]], armorspace: [[-0.30, 0.25], [0.30, 0.25]],
-  riverbend: [[-0.30, 0.28], [0.30, 0.28]]
+  riverbend: [[-0.30, 0.28], [0.30, 0.28]],
+  nuketown: [[-0.30, 0.24], [0.30, 0.24]]
 };
 G.DOM_EXTRA = DOM_EXTRA;
 function _buildMapInner(mapId, big, opt) {
@@ -2008,7 +2010,8 @@ function _buildMapInner(mapId, big, opt) {
     hospital: layHospital, museum: layMuseum, railway: layRailway, shipyard: layShipyard, farmland: layFarmland,
     resort: layResort, stadium: layStadium, armorvalley: layArmorvalley, armornaval: layArmornaval,
     skycarrier: laySkycarrier, amusepark: layAmusepark, stormbridge: layStormbridge, icecamp: layIcecamp,
-    armorvolcano: layArmorvolcano, armorspace: layArmorspace, riverbend: layRiverbend
+    armorvolcano: layArmorvolcano, armorspace: layArmorspace, riverbend: layRiverbend,
+    nuketown: layNuketown
   }[meta.id] || layTrain;
   theme(B, S, B.rng);
   // 第 159 批：多地形地图（山坡 / 河床 / 水面 / 桥台）—— 真实地形高度写入 colliders 供射线 / 视线 / 子弹遮挡；原平面地面下沉作兜底
@@ -2032,7 +2035,7 @@ function _buildMapInner(mapId, big, opt) {
   g.add(hemi);
   const litMap = { metro: [0.55, 0.55], night: [0.56, 0.62], factory: [0.86, 0.36], island: [0.92, 0.3], snow: [0.78, 0.24] };
   const lit = litMap[meta.kind] || [1.0, 0.32];
-  const dir = new THREE.DirectionalLight(meta.kind === 'island' ? 0xffd7a8 : 0xffffff, lit[0]);
+  const dir = new THREE.DirectionalLight((meta.kind === 'island' || meta.id === 'nuketown') ? 0xffd7a8 : 0xffffff, meta.id === 'nuketown' ? 0.95 : lit[0]);
   dir.position.set(S * 0.5, S * 0.9, S * 0.25);
   g.add(dir);
   const amb = new THREE.AmbientLight(meta.kind === 'night' ? 0x8f9cff : 0xffffff, lit[1]);
@@ -2124,6 +2127,452 @@ function _buildMapInner(mapId, big, opt) {
   if (G.Perf && G.Perf.mark) { try { G.Perf.mark('mapBuild:' + map.id, +(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - _perfT0).toFixed(1)); } catch (e) { } }
   return map;
 }
+/* ============ 第 192 批：核弹小镇（72×72 黄昏环形死胡同 + 黄/绿双层小楼 + 中央巴士/车辆 + 后院木栅栏） ============ */
+function layNuketown(B, S, R) {
+  const asph = 0x464749, asphD = 0x3a3b3d, curbC = 0xb6ae9f, conc = 0xa69d8e, concD = 0x8a8377;
+  const iron = 0x3a3d42, wood = 0x8a6a44, woodD = 0x5f4530, lineW = 0xd9d2bd, lineY = 0xd0aa45;
+  const glassD = 0x26343e;
+
+  // ---- 基准地面：前后院草坪 / 侧院干土（低高度纯装饰，不参与碰撞）----
+  B.addBox(0, -25.0, 33, 18.6, 0.03, 0x6d7848, { kind: 'floor', noCollide: true });
+  B.addBox(0, 25.0, 33, 18.6, 0.03, 0x677345, { kind: 'floor', noCollide: true });
+  B.addBox(-27, -2, 12, 22, 0.02, 0x9e8d62, { kind: 'floor', noCollide: true });
+  B.addBox(27, 2, 12, 22, 0.02, 0x9e8d62, { kind: 'floor', noCollide: true });
+
+  // ---- 中央环形沥青场地 + 东西出入道路 ----
+  B.addBox(0, 0, 31, 23.6, 0.08, asph, { kind: 'floor', noCollide: true });
+  B.addBox(-24.75, 0, 18.5, 6.4, 0.08, asph, { kind: 'floor', noCollide: true });
+  B.addBox(24.75, 0, 18.5, 6.4, 0.08, asph, { kind: 'floor', noCollide: true });
+  // 宽人行道（南北两侧 top .12）+ 东西路缘（top .12），互不重叠避免闪烁
+  B.addBox(0, -12.5, 31, 1.4, 0.12, conc, { kind: 'floor', noCollide: true });
+  B.addBox(0, 12.5, 31, 1.4, 0.12, conc, { kind: 'floor', noCollide: true });
+  B.addBox(-15.75, 0, 0.5, 23.6, 0.12, curbC, { kind: 'floor', noCollide: true });
+  B.addBox(15.75, 0, 0.5, 23.6, 0.12, curbC, { kind: 'floor', noCollide: true });
+  B.addBox(-25, -3.45, 18, 0.5, 0.12, curbC, { kind: 'floor', noCollide: true });
+  B.addBox(-25, 3.45, 18, 0.5, 0.12, curbC, { kind: 'floor', noCollide: true });
+  B.addBox(25, -3.45, 18, 0.5, 0.12, curbC, { kind: 'floor', noCollide: true });
+  B.addBox(25, 3.45, 18, 0.5, 0.12, curbC, { kind: 'floor', noCollide: true });
+  // 中央水泥安全岛（top .16，高过沥青 .08 留 8cm 防闪）
+  B.addBox(0, 0, 16.8, 6.2, 0.16, conc, { kind: 'floor', noCollide: true });
+  // 路缘白线 + 东西道路黄色虚线（top .10，比沥青 .08 高 2cm）
+  B.addBox(0, -11.3, 27.2, 0.14, 0.02, lineW, { kind: 'stripe', noCollide: true, y: 0.08 });
+  B.addBox(0, 11.3, 27.2, 0.14, 0.02, lineW, { kind: 'stripe', noCollide: true, y: 0.08 });
+  for (const sx of [-1, 1]) for (let k = 0; k < 5; k++) {
+    B.addBox(sx * (18.2 + k * 3.5), 0, 1.9, 0.18, 0.02, lineY, { kind: 'stripe', noCollide: true, y: 0.08 });
+  }
+  // 两条车道入口斑马线（白色短条，top .10）
+  for (const sx of [-1, 1]) for (let k = 0; k < 5; k++) {
+    B.addBox(sx * 17.4, -2.4 + k * 1.2, 1.6, 0.52, 0.02, lineW, { kind: 'stripe', noCollide: true, y: 0.08 });
+  }
+
+  // ---- 工具：可旋转车轮（noCollide 装饰，几何体与车身合并）----
+  function wheel(x, y, z, r, w, alongZ) {
+    const rot = alongZ ? Math.PI / 2 : 0;   // alongZ=true：轮轴沿 Z（车头沿 X 的巴士）；false：轮轴沿 X（车头沿 Z 的轿车/货车）
+    const m = new THREE.Mesh(UNIT_CYL, mat(0x1b1d21));
+    m.scale.set(r * 2, w, r * 2); if (alongZ) m.rotation.x = Math.PI / 2; else m.rotation.z = Math.PI / 2;
+    m.position.set(x, y, z); B.group.add(m);
+    const h = new THREE.Mesh(UNIT_CYL, mat(0x878c91));
+    h.scale.set(r * 1.08, w + 0.04, r * 1.08); if (alongZ) h.rotation.x = Math.PI / 2; else h.rotation.z = Math.PI / 2;
+    h.position.set(x, y, z); B.group.add(h);
+  }
+
+  // ---- 中央标志物：横在环岛上的废弃巴士（横跨东西向，挡在南北两楼之间）----
+  (function bus(cx, cz) {
+    const bC = 0xb8a35c, bD = 0x8d7a43, strC = 0x4c6a6a;
+    B.addBox(cx, cz, 10.6, 2.65, 2.32, bC, { y: 0.48, kind: 'container' });
+    B.addBox(cx, cz, 10.1, 2.72, 0.26, bD, { y: 2.8, noCollide: true });
+    B.addBox(cx + 0.4, cz, 3.8, 1.8, 0.26, 0x8a9298, { y: 3.06, noCollide: true });
+    for (const sz of [-1, 1]) {
+      B.addBox(cx, cz + sz * 1.35, 8.8, 0.06, 0.62, glassD, { y: 1.72, noCollide: true });
+      B.addBox(cx, cz + sz * 1.35, 10.3, 0.06, 0.20, strC, { y: 1.16, noCollide: true });
+      for (let i = -3; i <= 3; i++) B.addBox(cx + i * 1.24, cz + sz * 1.36, 0.14, 0.09, 0.66, bC, { y: 1.70, noCollide: true });
+      for (const wx of [-3.45, 3.35]) wheel(cx + wx, 0.65, cz + sz * 1.23, 0.5, 0.34, true);
+    }
+    B.addBox(cx + 5.34, cz, 0.06, 2.0, 0.70, glassD, { y: 1.62, noCollide: true });
+    B.addBox(cx - 5.34, cz, 0.06, 2.05, 0.58, glassD, { y: 1.76, noCollide: true });
+    B.addBox(cx + 5.42, cz, 0.18, 2.5, 0.26, 0x555a60, { y: 0.42, noCollide: true });
+    B.addBox(cx + 5.40, cz - 0.85, 0.10, 0.38, 0.18, 0xf2dc9a, { y: 0.84, noCollide: true });
+    B.addBox(cx + 5.40, cz + 0.85, 0.10, 0.38, 0.18, 0xf2dc9a, { y: 0.84, noCollide: true });
+    B.addBox(cx + 5.37, cz, 0.07, 1.65, 0.26, 0x2a2d30, { y: 2.42, noCollide: true });
+    B.addBox(cx - 0.6, cz + 1.34, 3.4, 0.05, 0.34, 0x8a6a44, { y: 0.58, noCollide: true });
+    B.addBox(cx - 0.6, cz - 1.34, 3.4, 0.05, 0.34, 0x8a6a44, { y: 0.58, noCollide: true });
+  })(0, 0);
+
+  // ---- 轿车（车头沿 Z）----
+  function sedan(cx, cz, col, roofCol) {
+    B.addBox(cx, cz, 1.92, 4.45, 0.62, col, { y: 0.38, kind: 'container' });
+    B.addBox(cx, cz - 0.15, 1.68, 2.35, 0.58, col, { y: 1.0, kind: 'panel' });
+    B.addBox(cx, cz - 0.15, 1.72, 2.05, 0.06, roofCol, { y: 1.56, noCollide: true });
+    for (const sx of [-1, 1]) {
+      B.addBox(cx + sx * 0.85, cz - 0.15, 0.06, 1.8, 0.36, glassD, { y: 1.12, noCollide: true });
+      for (const wz of [-1.38, 1.38]) wheel(cx + sx * 0.92, 0.42, cz + wz, 0.36, 0.24, false);
+    }
+    B.addBox(cx, cz + 1.03, 1.48, 0.06, 0.34, glassD, { y: 1.15, noCollide: true });
+    B.addBox(cx, cz - 1.33, 1.48, 0.06, 0.34, glassD, { y: 1.15, noCollide: true });
+    B.addBox(cx, cz + 2.24, 1.88, 0.14, 0.16, 0x555a60, { y: 0.42, noCollide: true });
+    B.addBox(cx, cz - 2.24, 1.88, 0.14, 0.16, 0x555a60, { y: 0.42, noCollide: true });
+    for (const sx of [-0.65, 0.65]) B.addBox(cx + sx, cz + 2.23, 0.30, 0.07, 0.15, 0xe8d9a0, { y: 0.72, noCollide: true });
+    // 车门缝 / 锈斑
+    B.addBox(cx + 0.96, cz + 0.25, 0.04, 1.55, 0.05, 0x6a4a32, { y: 0.82, noCollide: true });
+    B.addBox(cx - 0.53, cz + 2.25, 0.34, 0.05, 0.20, 0x7a4f35, { y: 0.55, noCollide: true });
+  }
+  sedan(-11.9, -6.3, 0x4f6b7a, 0x3f5866);
+  sedan(11.9, 6.3, 0x9a4a40, 0x7a3830);
+
+  // ---- 皮卡（车头沿 +Z，后斗敞开）----
+  function pickup(cx, cz, col) {
+    B.addBox(cx, cz, 2.0, 4.9, 0.58, col, { y: 0.42, kind: 'container' });
+    B.addBox(cx, cz + 0.55, 1.86, 1.95, 0.78, col, { y: 1.0, kind: 'panel' });
+    B.addBox(cx, cz + 0.55, 1.9, 1.72, 0.06, 0x3a4a52, { y: 1.78, noCollide: true });
+    B.addBox(cx, cz - 2.32, 1.92, 0.12, 0.62, col, { y: 1.0, kind: 'panel' });
+    for (const sx of [-1, 1]) {
+      B.addBox(cx + sx * 0.92, cz - 1.05, 0.09, 2.2, 0.36, col, { y: 1.0, noCollide: true });
+      B.addBox(cx + sx * 0.94, cz + 0.55, 0.06, 1.6, 0.36, glassD, { y: 1.16, noCollide: true });
+      for (const wz of [-1.52, 1.58]) wheel(cx + sx * 0.98, 0.45, cz + wz, 0.42, 0.28, false);
+    }
+    B.addBox(cx, cz + 1.54, 1.62, 0.06, 0.38, glassD, { y: 1.14, noCollide: true });
+    B.addBox(cx, cz + 2.46, 1.98, 0.14, 0.2, 0x50555a, { y: 0.46, noCollide: true });
+    for (const sx of [-0.68, 0.68]) B.addBox(cx + sx, cz + 2.45, 0.32, 0.07, 0.16, 0xe8d9a0, { y: 0.78, noCollide: true });
+    B.addBox(cx - 0.28, cz - 1.15, 1.2, 1.25, 0.55, 0x6a5a42, { y: 1.02, noCollide: true });
+    B.addBox(cx + 0.58, cz - 1.25, 0.6, 0.9, 0.5, 0x5a5f66, { y: 1.02, noCollide: true });
+  }
+  pickup(-12.3, 6.7, 0x5f7480);
+
+  // ---- 厢式货车（车头沿 +Z）----
+  function boxTruck(cx, cz, cabCol, boxCol) {
+    B.addBox(cx, cz - 0.9, 2.24, 3.45, 2.25, boxCol, { y: 0.55, kind: 'container' });
+    B.addBox(cx, cz + 1.95, 2.08, 1.62, 1.36, cabCol, { y: 0.55, kind: 'container' });
+    B.addBox(cx, cz + 1.95, 2.12, 1.35, 0.06, 0x5a6a70, { y: 1.91, noCollide: true });
+    B.addBox(cx, cz, 2.28, 3.3, 0.24, 0x8a5a42, { y: 1.12, noCollide: true });
+    B.addBox(cx, cz - 2.63, 2.1, 0.06, 1.82, 0x7a7468, { y: 0.74, noCollide: true });
+    B.addBox(cx, cz - 2.67, 0.08, 0.09, 1.82, 0x4a4338, { y: 0.74, noCollide: true });
+    for (const sx of [-1, 1]) {
+      B.addBox(cx + sx * 1.02, cz + 1.95, 0.06, 1.15, 0.46, glassD, { y: 1.20, noCollide: true });
+      for (const wz of [-1.95, 1.65]) wheel(cx + sx * 1.08, 0.48, cz + wz, 0.46, 0.3, false);
+    }
+    B.addBox(cx, cz + 2.77, 1.86, 0.06, 0.48, glassD, { y: 1.18, noCollide: true });
+    B.addBox(cx, cz + 2.8, 2.14, 0.15, 0.22, 0x50555a, { y: 0.44, noCollide: true });
+    for (const sx of [-0.72, 0.72]) B.addBox(cx + sx, cz + 2.79, 0.34, 0.07, 0.16, 0xe8d9a0, { y: 0.80, noCollide: true });
+    B.addBox(cx - 0.5, cz + 1.08, 0.5, 0.9, 0.28, 0x4a4a4a, { y: 1.68, noCollide: true });
+  }
+  boxTruck(12.3, -6.7, 0xb8a98a, 0xcfc4a8);
+
+  // ---- 双层小楼（底层可进 + 上层平台/阳台 + 外侧铁梯可达）----
+  const floorY = 3.76, upTop = 6.38;
+  function house(hx, hz, frontDir, wallCol, trimCol, roofCol, shutCol, accentCol) {
+    const w = 15.2, d = 8.8, h = 3.42;
+    const zFront = hz + frontDir * d / 2, zBack = hz - frontDir * d / 2;
+    const x0 = hx - w / 2, x1 = hx + w / 2;
+    // 底层：门洞 + 窗 + 内隔墙（前厅 / 后厨）
+    B.addBuilding({ x: hx, z: hz, w, d, h, color: wallCol, roof: roofCol, floor: 0x8a6b4a, doors: { n: true, s: true }, inner: { axis: 'x', dx: 0, dz: 0 }, winW: 2.0, doorW: 2.6 });
+    // 二楼楼板装饰（木地板 + 前挑阳台，top = floorY）
+    B.addBox(hx, hz, w - 1.0, d - 0.9, 0.04, 0x9a7a52, { kind: 'floor', noCollide: true, y: floorY - 0.04 });
+    B.addBox(hx, zFront + frontDir * 0.95, 15.0, 1.9, 0.18, 0x8a6a48, { kind: 'floor', noCollide: true, y: floorY - 0.18 });
+    // 上层可行走平台（整层室内 + 前阳台一条完整矩形，供分层导航）
+    const pz0 = Math.min(zBack - frontDir * 0.25, zFront + frontDir * 1.9);
+    const pz1 = Math.max(zBack - frontDir * 0.25, zFront + frontDir * 1.9);
+    B.platforms.push({ minx: hx - 7.45, maxx: hx + 7.45, minz: pz0, maxz: pz1, y: floorY });
+    // 阳台支撑柱
+    for (const sx of [-1, 1]) B.addCyl(hx + sx * 7.0, zFront + frontDir * 1.55, 0.13, floorY - 0.18, woodD, { kind: 'pillar' });
+
+    // 上层墙体（带门窗洞，碰撞 miny=floorY）
+    const t = 0.5, bh = upTop - floorY;
+    const seg = (horiz, fixed, a, b, yb, yt) => {
+      if (b - a < 0.12 || yt - yb < 0.05) return;
+      if (horiz) B.addBox((a + b) / 2, fixed, b - a, t, yt - yb, wallCol, { y: floorY + yb, kind: 'wall' });
+      else B.addBox(fixed, (a + b) / 2, t, b - a, yt - yb, wallCol, { y: floorY + yb, kind: 'wall' });
+    };
+    const upWall = (horiz, fixed, a, b, ops) => {
+      ops.sort((p, q) => p.c - q.c); let cur = a;
+      for (const o of ops) {
+        const oa = Math.max(a + 0.28, o.c - o.hw), ob = Math.min(b - 0.28, o.c + o.hw);
+        if (oa > cur + 0.04) seg(horiz, fixed, cur, oa, 0, bh);
+        if (o.y0 > 0.05) seg(horiz, fixed, oa, ob, 0, o.y0);
+        if (o.y1 < bh - 0.05) seg(horiz, fixed, oa, ob, o.y1, bh);
+        cur = ob;
+      }
+      if (b - cur > 0.04) seg(horiz, fixed, cur, b, 0, bh);
+    };
+    const frontOps = [{ c: hx, hw: 1.05, y0: 0, y1: 2.25 }, { c: hx - 4.8, hw: 1.05, y0: 0.95, y1: 2.0 }, { c: hx + 4.8, hw: 1.05, y0: 0.95, y1: 2.0 }];
+    const backOps = [{ c: hx - 3.5, hw: 1.05, y0: 0.95, y1: 2.0 }, { c: hx + 3.5, hw: 1.05, y0: 0.95, y1: 2.0 }];
+    const sideOps = [{ c: hz, hw: 1.2, y0: 0.95, y1: 2.0 }];
+    // 前后墙（通长，含转角）；东西墙接在南北墙内侧
+    upWall(true, zFront, x0, x1, frontOps); upWall(true, zBack, x0, x1, backOps);
+    const zs0 = Math.min(zFront, zBack) + t / 2, zs1 = Math.max(zFront, zBack) - t / 2;
+    upWall(false, x0, zs0, zs1, sideOps);
+    upWall(false, x1, zs0, zs1, sideOps);
+    // 窗台/百叶装饰（贴墙外侧，不碰撞）
+    const trimWin = (horiz, fixed, c, hw, out) => {
+      if (horiz) {
+        B.addBox(c, fixed + out * 0.28, hw * 2 + 0.36, 0.15, 0.12, trimCol, { y: floorY + 0.86, kind: 'panel', noCollide: true });
+        for (const sx of [-1, 1]) B.addBox(c + sx * (hw + 0.19), fixed + out * 0.27, 0.34, 0.09, 1.08, shutCol, { y: floorY + 0.92, kind: 'panel', noCollide: true });
+      } else {
+        B.addBox(fixed + out * 0.28, c, 0.15, hw * 2 + 0.36, 0.12, trimCol, { y: floorY + 0.86, kind: 'panel', noCollide: true });
+        for (const sz of [-1, 1]) B.addBox(fixed + out * 0.27, c + sz * (hw + 0.19), 0.09, 0.34, 1.08, shutCol, { y: floorY + 0.92, kind: 'panel', noCollide: true });
+      }
+    };
+    trimWin(true, zFront, hx - 4.8, 1.05, frontDir);
+    trimWin(true, zFront, hx + 4.8, 1.05, frontDir);
+    trimWin(true, zBack, hx - 3.5, 1.05, -frontDir);
+    trimWin(true, zBack, hx + 3.5, 1.05, -frontDir);
+    trimWin(false, x0, hz, 1.2, -1);
+    trimWin(false, x1, hz, 1.2, 1);
+    // 上层屋顶（平顶碰撞 + 四坡屋顶视觉 + 烟囱）
+    B.addBox(hx, hz, w + 1.1, d + 1.1, 0.3, roofCol, { y: upTop, kind: 'roof' });
+    const cone = pixelCone(roofCol);
+    cone.scale.set(w + 1.8, 2.5, d + 1.8);
+    cone.position.set(hx, upTop + 0.3 + 1.25, hz);
+    B.group.add(cone);
+    B.addBox(hx + 3.8, hz - frontDir * 1.8, 0.8, 0.8, 1.35, 0x8a6a58, { y: upTop + 1.05, noCollide: true, kind: 'wall' });
+    B.addBox(hx + 3.8, hz - frontDir * 1.8, 0.95, 0.95, 0.14, 0x5a5550, { y: upTop + 2.4, noCollide: true });
+    // 阳台栏杆（视觉，不碰撞；平台边缘由导航/地面高度处理）
+    for (const sx of [-1, 1]) {
+      B.addBox(hx + sx * 7.32, zFront + frontDir * 0.95, 0.12, 1.9, 0.1, trimCol, { y: floorY + 0.95, noCollide: true });
+      for (const k of [0, 1]) B.addBox(hx + sx * 7.32, zFront + frontDir * (0.12 + k * 0.82), 0.14, 0.14, 0.98, trimCol, { y: floorY, noCollide: true });
+    }
+    B.addBox(hx, zFront + frontDir * 1.86, 14.7, 0.12, 0.1, trimCol, { y: floorY + 0.95, noCollide: true });
+    B.addBox(hx, zFront + frontDir * 1.86, 14.7, 0.1, 0.08, trimCol, { y: floorY + 0.25, noCollide: true });
+    for (let k = -3; k <= 3; k++) B.addBox(hx + k * 2.1, zFront + frontDir * 1.86, 0.14, 0.14, 0.98, trimCol, { y: floorY, noCollide: true });
+
+    // 门廊（木地板 top .2 + 台阶 + 两根柱 + 雨棚 + 暖灯）
+    B.addBox(hx, zFront + frontDir * 0.75, 7.4, 1.5, 0.2, 0x8a6a48, { kind: 'floor', noCollide: true });
+    B.addBox(hx, zFront + frontDir * 1.62, 4.1, 0.55, 0.14, conc, { kind: 'floor', noCollide: true });
+    for (const sx of [-1, 1]) B.addCyl(hx + sx * 3.4, zFront + frontDir * 1.28, 0.14, 2.9, woodD, { kind: 'pillar' });
+    B.addBox(hx, zFront + frontDir * 0.86, 7.6, 1.85, 0.14, roofCol, { y: 2.9, noCollide: true });
+    B.addBox(hx - 1.85, zFront + frontDir * 0.34, 0.22, 0.2, 0.26, 0xffd27a, { y: 2.3, emissive: true, ei: 1.0, noCollide: true });
+    B.addBox(hx + 1.85, zFront + frontDir * 0.34, 0.22, 0.2, 0.26, 0xffd27a, { y: 2.3, emissive: true, ei: 1.0, noCollide: true });
+    // 门前花坛 / 灌木
+    for (const sx of [-1, 1]) {
+      B.addBox(hx + sx * 5.7, zFront + frontDir * 0.48, 2.3, 0.7, 0.42, 0x4f6a3a, { kind: 'crate', noCollide: true });
+      B.addBox(hx + sx * 5.7, zFront + frontDir * 0.48, 1.8, 0.5, 0.1, accentCol, { y: 0.42, noCollide: true });
+    }
+
+    // 底层室内家具：厨房台面 / 冰箱 / 沙发 / 茶几 / 电视柜
+    B.addBox(hx - 4.8, hz - frontDir * 3.35, 3.6, 0.72, 0.95, 0xd0c4a8, { kind: 'crate' });
+    B.addBox(hx - 4.8, hz - frontDir * 3.35, 3.6, 0.42, 0.7, 0xb8ac90, { y: 1.65, noCollide: true });
+    B.addBox(hx + 5.8, hz - frontDir * 3.35, 1.05, 0.8, 2.0, 0xb8c0c0, { kind: 'panel' });
+    B.addBox(hx - 6.5, hz + frontDir * 2.35, 0.95, 2.35, 0.85, accentCol, { kind: 'crate' });
+    B.addBox(hx - 6.98, hz + frontDir * 2.35, 0.22, 2.35, 1.18, shade(accentCol, 0.82), { noCollide: true });
+    B.addBox(hx + 2.6, hz + frontDir * 2.15, 1.4, 0.8, 0.45, 0x8a6a48, { kind: 'crate' });
+    B.addBox(hx + 2.6, zFront - frontDir * 0.62, 1.6, 0.32, 0.5, 0x6a5038, { kind: 'crate' });
+    B.addBox(hx + 2.6, zFront - frontDir * 0.52, 1.25, 0.08, 0.66, glassD, { y: 0.8, noCollide: true });
+    // 二楼掩体箱
+    B.addBox(hx - 4.7, hz - frontDir * 3.05, 1.25, 1.15, 0.8, 0x6f5a3c, { kind: 'crate', y: floorY });
+    B.addBox(hx + 5.2, hz - frontDir * 0.35, 1.15, 1.15, 0.78, 0x5c5f55, { kind: 'crate', y: floorY });
+
+    // 外侧铁梯：地面 → 二楼平台（玩家与分层导航共用）
+    const lx = hx + (frontDir > 0 ? -8.55 : 8.55), lz = zFront - frontDir * 0.9;
+    const topX = hx + (frontDir > 0 ? -6.35 : 6.35), topZ = lz;
+    B.ladders.push({ x: lx, z: lz, y0: 0, y1: floorY, topX, topZ });
+    const toWall = Math.sign(hx - lx);
+    for (const side of [-0.32, 0.32]) {
+      const rail = new THREE.Mesh(UNIT_BOX, mat(0x4a4e54)); rail.scale.set(0.09, floorY + 1.05, 0.09); rail.position.set(lx, (floorY + 1.05) / 2, lz + side); B.group.add(rail);
+    }
+    for (let i = 0; i < 9; i++) {
+      const rung = new THREE.Mesh(UNIT_BOX, mat(0x8a8f94)); rung.scale.set(0.07, 0.07, 0.68); rung.position.set(lx, 0.36 + i * 0.4, lz); B.group.add(rung);
+    }
+    for (const yy of [1.2, 2.75]) {
+      const br = new THREE.Mesh(UNIT_BOX, mat(0x4a4e54)); br.scale.set(0.6, 0.08, 0.08); br.position.set(lx + toWall * 0.33, yy, lz); B.group.add(br);
+    }
+    // 二楼入口扶手 + 墙面门洞装饰
+    B.addBox(lx + toWall * 0.15, lz, 0.12, 1.0, 0.08, trimCol, { y: floorY + 0.02, noCollide: true });
+  }
+
+  // 北侧黄色小楼（门朝南面向中央）+ 东侧车库；南侧绿色小楼（门朝北）+ 西侧车库
+  house(0, -19.5, 1, 0xd0b76a, 0xf0e4c4, 0x7a5544, 0x55604e, 0x4a6a7a);
+  house(0, 19.5, -1, 0x8ca886, 0xe2e8d2, 0x485a50, 0x4a3d36, 0x8a4a3a);
+  // 车库（单层，前门敞开）
+  function garage(gx, gz, frontDir, col, roof, accent) {
+    const w = 6.2, d = 7.2, h = 3.45;
+    B.addBuilding({ x: gx, z: gz, w, d, h, color: col, roof, floor: concD, doors: frontDir > 0 ? { s: true } : { n: true }, win: false, doorW: 4.6 });
+    const zF = gz + frontDir * d / 2;
+    // 卷帘门上方导轨盒 + 侧柱暖灯
+    B.addBox(gx, zF + frontDir * 0.32, 5.2, 0.14, 0.42, 0x918a7c, { y: 2.3, noCollide: true });
+    B.addBox(gx + 2.62, zF + frontDir * 0.34, 0.18, 0.18, 0.24, 0xffd27a, { y: 2.25, emissive: true, ei: 1.0, noCollide: true });
+    B.addBox(gx + 2.35, gz - frontDir * 0.8, 0.55, 2.1, 1.05, accent, { kind: 'crate' });
+    B.addBox(gx - 2.45, gz + frontDir * 0.3, 0.45, 1.8, 0.75, 0x5a5f66, { noCollide: true });
+    // 车库顶水箱/杂物
+    B.addBox(gx - 1.6, gz - 1.2, 1.0, 1.0, 0.6, 0x6f7378, { y: h + 0.3, noCollide: true });
+  }
+  garage(11.05, -20.0, 1, 0xc9ae64, 0x6f4c3c, 0x556b7a);
+  garage(-11.05, 20.0, -1, 0x86a080, 0x405248, 0x7a463a);
+  // 车道（top .16，压过路缘/人行道 .12 不闪）+ 油渍
+  B.addBox(11.05, -14.1, 5.4, 4.6, 0.16, 0x9a9488, { kind: 'floor', noCollide: true });
+  B.addBox(-11.05, 14.1, 5.4, 4.6, 0.16, 0x9a9488, { kind: 'floor', noCollide: true });
+  B.addBox(10.6, -14.0, 1.4, 1.1, 0.02, 0x424244, { kind: 'floor', noCollide: true, y: 0.16 });
+  B.addBox(-11.5, 14.3, 1.2, 1.4, 0.02, 0x424244, { kind: 'floor', noCollide: true, y: 0.16 });
+
+  // ---- 后院可破坏木栅栏（左右两段，中间留 2.2m 通道）----
+  function fenceLine(fz, sign) {
+    for (const fx of [-10.2, -7.0, -3.8, 3.8, 7.0, 10.2]) {
+      B.addDestructible('fence', '木栅栏', fx, fz, 3.0, 0.35, 1.55, 36, b => {
+        b.addBox(fx, fz, 3.0, 0.35, 1.35, wood, { kind: 'crate' });
+        b.addBox(fx, fz, 3.06, 0.42, 0.16, woodD, { y: 1.35, noCollide: true });
+        b.addBox(fx, fz, 0.18, 0.45, 1.72, woodD, { y: 0, noCollide: true });
+        b.addBox(fx, fz, 2.9, 0.38, 0.13, 0x9a7a50, { y: 0.62, noCollide: true });
+      });
+    }
+    for (const px of [-11.8, -2.15, 2.15, 11.8]) B.addBox(px, fz, 0.22, 0.42, 1.85, woodD, { kind: 'pillar' });
+    // 栅栏旁辐射警示牌（画布纹理，双面显示）
+    B.addBox(-8.2, fz + sign * 0.22, 0.95, 0.06, 0.95, 0xd6b43a, { y: 0.45, noCollide: true });
+  }
+  fenceLine(-28.4, 1);
+  fenceLine(28.4, -1);
+
+  // ---- 花径画布纹理：广告牌 + 辐射警示牌（纯装饰，随地图释放）----
+  const signTex = (function () {
+    if (typeof document === 'undefined') return null;
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 192; const c = cv.getContext('2d');
+    c.fillStyle = '#d8c7a0'; c.fillRect(0, 0, 512, 192);
+    for (let i = 0; i < 14; i++) { c.fillStyle = 'rgba(108,82,52,' + (0.05 + (i % 4) * 0.025) + ')'; c.fillRect(0, 20 + i * 12 + (i % 3) * 4, 512, 3 + (i % 2) * 3); }
+    c.strokeStyle = '#3c3024'; c.lineWidth = 10; c.strokeRect(5, 5, 502, 182);
+    c.strokeStyle = 'rgba(120,80,40,0.35)'; c.lineWidth = 2; c.strokeRect(15, 15, 482, 162);
+    // 辐射三叶草
+    const cx = 86, cy = 96, RR = 46, ink = '#2c241c';
+    c.fillStyle = '#e7d48a'; c.beginPath(); c.arc(cx, cy, RR * 1.2, 0, 6.3); c.fill();
+    c.lineWidth = 6; c.strokeStyle = ink; c.beginPath(); c.arc(cx, cy, RR * 1.13, 0, 6.3); c.stroke();
+    c.fillStyle = ink;
+    for (let k = 0; k < 3; k++) {
+      const a = -Math.PI / 2 + k * 2 * Math.PI / 3, a0 = a - Math.PI / 6, a1 = a + Math.PI / 6;
+      c.beginPath(); c.arc(cx, cy, RR, a0, a1); c.arc(cx, cy, RR * 0.33, a1, a0, true); c.closePath(); c.fill();
+    }
+    c.beginPath(); c.arc(cx, cy, RR * 0.25, 0, 6.3); c.fill();
+    // 文字
+    c.fillStyle = '#2c241c'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    c.font = '900 62px Impact, "Arial Black", "Microsoft YaHei", sans-serif';
+    c.fillText('NUKETOWN', 154, 104);
+    c.fillStyle = '#5a3a24'; c.font = '700 34px "Microsoft YaHei", "PingFang SC", sans-serif';
+    c.fillText('核 弹 小 镇', 158, 148);
+    c.fillStyle = 'rgba(60,48,36,0.65)'; c.font = '700 17px Arial, sans-serif';
+    c.fillText('WELCOME HOME  ·  POP. 1962', 160, 172);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.__owned = true; t.name = 'nuketownSign'; t.anisotropy = (typeof PIX_ANISO_EFF !== 'undefined' ? PIX_ANISO_EFF : 4);
+    return t;
+  })();
+  const warnTex = (function () {
+    if (typeof document === 'undefined') return null;
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256; const c = cv.getContext('2d');
+    c.fillStyle = '#d9b53a'; c.fillRect(0, 0, 256, 256);
+    c.strokeStyle = '#2a241a'; c.lineWidth = 14; c.strokeRect(7, 7, 242, 242);
+    const cx = 128, cy = 104, RR = 58, ink = '#2a241a';
+    for (let k = 0; k < 3; k++) {
+      const a = -Math.PI / 2 + k * 2 * Math.PI / 3, a0 = a - Math.PI / 6, a1 = a + Math.PI / 6;
+      c.fillStyle = ink; c.beginPath(); c.arc(cx, cy, RR, a0, a1); c.arc(cx, cy, RR * 0.33, a1, a0, true); c.closePath(); c.fill();
+    }
+    c.beginPath(); c.arc(cx, cy, RR * 0.25, 0, 6.3); c.fill();
+    c.fillStyle = '#2a241a'; c.textAlign = 'center'; c.font = '900 34px "Microsoft YaHei", "PingFang SC", sans-serif';
+    c.fillText('辐射危险', 128, 224);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.__owned = true; t.name = 'nuketownWarn'; t.anisotropy = (typeof PIX_ANISO_EFF !== 'undefined' ? PIX_ANISO_EFF : 4);
+    return t;
+  })();
+  if (signTex) {
+    B.addBox(24.5, -30.55, 11.4, 0.28, 4.7, 0x6a5544, { y: 5.55, noCollide: true, kind: 'panel' });
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(10.8, 4.0), new THREE.MeshBasicMaterial({ map: signTex }));
+    board.position.set(24.5, 7.9, -30.4); B.group.add(board);
+    for (const px of [20.6, 28.4]) B.addCyl(px, -30.85, 0.24, 10.0, 0x5a6068, { kind: 'pillar' });
+    B.addBox(24.5, -30.88, 8.4, 0.14, 0.3, 0x4a5058, { y: 5.35, noCollide: true });
+  }
+  if (warnTex) {
+    const wm = new THREE.MeshBasicMaterial({ map: warnTex, side: THREE.DoubleSide });
+    const mkSign = (x, y, z, s, ry) => {
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(s, s), wm); p.position.set(x, y, z); p.rotation.y = ry || 0; B.group.add(p);
+    };
+    mkSign(16.0, 1.5, -28.02, 0.95, 0);        // 靶场后挡墙
+    mkSign(-10.2, 1.35, -28.14, 0.72, 0);      // 北后院栅栏
+    mkSign(10.2, 1.35, 28.14, 0.72, Math.PI);  // 南后院栅栏
+    // 东侧入口辐射警示立牌
+    B.addCyl(19.8, -11.4, 0.09, 2.0, iron, { kind: 'pillar' });
+    mkSign(19.8, 1.75, -11.28, 0.85, 0);
+  }
+
+  // ---- 北后院：工具棚 / 晾衣绳 / 杂物 ----
+  B.addBuilding({ x: -8.2, z: -31.2, w: 3.2, d: 2.8, h: 3.35, color: 0xa88f6a, roof: 0x6a5038, floor: 0x7a7468, doors: { s: true }, win: false, doorW: 2.2 });
+  B.addBox(-8.9, -31.4, 1.0, 0.8, 0.9, 0x6a7076, { y: 0.12, noCollide: true });
+  B.addBox(-7.5, -31.9, 0.9, 0.5, 0.3, 0x7a5a3a, { y: 0.12, noCollide: true });
+  B.addCyl(5.0, -30.8, 0.09, 2.15, woodD, { kind: 'pillar' });
+  B.addCyl(8.8, -30.8, 0.09, 2.15, woodD, { kind: 'pillar' });
+  for (const zz of [-31.12, -30.8, -30.48]) {
+    const line = new THREE.Mesh(UNIT_BOX, mat(0xcfc8b8)); line.scale.set(3.8, 0.03, 0.03); line.position.set(6.9, 2.05, zz); B.group.add(line);
+  }
+  B.addBox(6.0, -31.12, 0.85, 0.05, 0.7, 0xc9d8e0, { y: 1.33, noCollide: true });
+  B.addBox(7.2, -30.8, 0.75, 0.05, 0.62, 0x9a5a4a, { y: 1.4, noCollide: true });
+  B.addBox(8.0, -30.48, 0.55, 0.05, 0.55, 0xd8c89a, { y: 1.45, noCollide: true });
+  B.tryCrate(-4.9, -31.0, 1.6, 1.5, 0x6f5a3c);
+  B.tryCyl(-3.6, -31.4, 0.42, 1.0, 0x4a5a66);
+
+  // ---- 南后院：秋千 / 小狗屋 / 杂物 ----
+  (function swing(sx, sz) {
+    for (const dx of [-1.9, 1.9]) for (const dz of [-0.55, 0.55]) B.addCyl(sx + dx, sz + dz, 0.07, 2.35, iron, { kind: 'pillar' });
+    B.addBox(sx, sz, 4.2, 0.14, 0.14, 0x6a7078, { y: 2.28, noCollide: true });
+    for (const dx of [-0.75, 0.75]) {
+      for (const dz of [-0.2, 0.2]) {
+        const rope = new THREE.Mesh(UNIT_BOX, mat(0xb8b2a2)); rope.scale.set(0.04, 1.55, 0.04); rope.position.set(sx + dx, 1.5, sz + dz); B.group.add(rope);
+      }
+      B.addBox(sx + dx, sz, 0.55, 0.42, 0.08, 0x3a3d42, { y: 0.72, noCollide: true });
+    }
+  })(8.7, 30.4);
+  // 小狗屋（纯装饰，不碰撞）
+  B.addBox(-8.4, 31.6, 1.5, 1.7, 1.25, 0x9a7a52, { kind: 'crate', noCollide: true });
+  B.addBox(-8.4, 31.6, 1.8, 2.0, 0.22, 0x6a4a36, { y: 1.25, noCollide: true });
+  B.addBox(-8.4, 32.46, 0.66, 0.08, 0.78, 0x2e2a26, { y: 0.06, noCollide: true });
+  B.tryCrate(-4.6, 31.2, 1.55, 1.45, 0x6a5a40);
+
+  // ---- 东北后院：混凝土挡墙 + 三个靶场假人 ----
+  B.addBox(15.8, -28.4, 7.2, 0.5, 2.25, 0x9a9488, { kind: 'wall' });
+  function dummy(x, z) {
+    B.addCyl(x, z, 0.32, 0.12, 0x5a5d60, { kind: 'floor', noCollide: true });
+    B.addBox(x - 0.18, z, 0.17, 0.22, 0.86, 0x8a8f96, { y: 0.12, noCollide: true });
+    B.addBox(x + 0.18, z, 0.17, 0.22, 0.86, 0x8a8f96, { y: 0.12, noCollide: true });
+    B.addBox(x, z, 0.58, 0.32, 0.8, 0xd8cfc0, { y: 0.96, noCollide: true });
+    B.addBox(x - 0.42, z, 0.16, 0.2, 0.72, 0xd8cfc0, { y: 1.05, noCollide: true });
+    B.addBox(x + 0.42, z, 0.16, 0.2, 0.72, 0xd8cfc0, { y: 1.05, noCollide: true });
+    B.addBox(x, z + 0.18, 0.3, 0.06, 0.34, 0xb84a3a, { y: 1.2, noCollide: true });
+    const hd = new THREE.Mesh(UNIT_SPH, mat(0xd8cfc0)); hd.scale.set(0.36, 0.4, 0.36); hd.position.set(x, 2.02, z); B.group.add(hd);
+    const eye = new THREE.Mesh(UNIT_BOX, mat(0x3a3a3a)); eye.scale.set(0.08, 0.04, 0.04); eye.position.set(x, 2.06, z + 0.18); B.group.add(eye);
+  }
+  dummy(13.6, -27.35); dummy(15.8, -27.35); dummy(18.0, -27.35);
+
+  // ---- 路边生活细节：消防栓 / 信箱 / 垃圾桶 / 自行车 / 花圃 ----
+  B.addCyl(-14.9, -13.0, 0.17, 0.62, 0xa84232, { kind: 'pillar' });
+  B.addBox(-14.9, -13.0, 0.46, 0.24, 0.16, 0xa84232, { y: 0.46, noCollide: true });
+  B.addBox(14.9, 13.0, 0.34, 0.3, 0.14, 0xa84232, { y: 0.55, noCollide: true });
+  B.addCyl(14.9, 13.0, 0.15, 0.55, 0xa84232, { kind: 'pillar' });
+  for (const mb of [[-5.1, -13.42], [5.1, 13.42]]) {
+    B.addBox(mb[0], mb[1], 0.13, 0.13, 1.02, woodD, { kind: 'pillar' });
+    B.addBox(mb[0], mb[1], 0.5, 0.28, 0.28, 0x6a7a8a, { y: 1.02, noCollide: true });
+  }
+  B.tryCyl(14.2, -14.2, 0.42, 1.0, 0x4f5f52);
+  B.tryCyl(-14.2, 14.2, 0.42, 1.0, 0x4f5f52);
+  (function bike(bx, bz) {
+    for (const dx of [-0.55, 0.55]) {
+      const wm = new THREE.Mesh(UNIT_CYL, mat(0x24262a)); wm.scale.set(0.68, 0.07, 0.68); wm.rotation.x = Math.PI / 2; wm.position.set(bx + dx, 0.34, bz); B.group.add(wm);
+    }
+    const fr = new THREE.Mesh(UNIT_BOX, mat(0x8a4a3a)); fr.scale.set(1.05, 0.08, 0.08); fr.position.set(bx, 0.62, bz); B.group.add(fr);
+    const sp = new THREE.Mesh(UNIT_BOX, mat(0x3a3d42)); sp.scale.set(0.08, 0.55, 0.08); sp.position.set(bx - 0.15, 0.78, bz); B.group.add(sp);
+    const hp = new THREE.Mesh(UNIT_BOX, mat(0x3a3d42)); hp.scale.set(0.08, 0.55, 0.08); hp.position.set(bx + 0.45, 0.82, bz); B.group.add(hp);
+    B.addBox(bx - 0.15, bz, 0.32, 0.12, 0.08, 0x2a2d30, { y: 1.05, noCollide: true });
+    const hb = new THREE.Mesh(UNIT_BOX, mat(0x3a3d42)); hb.scale.set(0.08, 0.08, 0.52); hb.position.set(bx + 0.45, 1.08, bz); B.group.add(hb);
+  })(6.4, -14.55);
+
+  // ---- 沙袋 / 木箱 / 油桶：中央场地与侧院掩体（自动避让已有碰撞体）----
+  [[-7.8, -11.1, 4.2, false], [7.8, -11.1, 4.2, false], [-7.8, 11.1, 4.2, false], [7.8, 11.1, 4.2, false],
+   [-14.5, 1.2, 3.2, true], [14.5, -1.2, 3.2, true], [-4.4, -8.5, 3.0, true], [4.4, 8.5, 3.0, true]].forEach(b => B.trySandbag(b[0], b[1], b[2], 1.15, b[3]));
+  [[-9.4, -10.2], [9.4, 10.2], [14.6, -12.4], [-14.6, 12.4], [10.5, 24.8], [-10.5, -24.8], [-15.0, -26.2], [15.0, 25.8]].forEach((c, i) => B.tryCrate(c[0], c[1], 1.75, 1.65, i % 2 ? 0x6f5a3c : 0x5c6a5e));
+  [[-13.2, -16.2], [13.2, 16.2], [10.8, -27.0], [-11.8, 27.1], [-15.2, 19.4], [15.2, -19.4]].forEach((b, i) => B.tryCyl(b[0], b[1], 0.5, 1.12, i % 2 ? 0x6a4a32 : 0x4a5a66));
+
+  // ---- 庭院树（无砖块条纹的多团块树冠；自动避让建筑/掩体/通道）----
+  [[-30, -28, 4.2, 1.9, 0x6b7a3a], [30, -25, 3.8, 1.7, 0x8a7a3a], [-29, 24, 4.0, 1.8, 0x5f7038],
+   [30, 29, 4.3, 1.9, 0x8a7a3a], [-16.5, -32, 3.6, 1.6, 0x6b7a3a], [19.5, -32.4, 3.8, 1.7, 0x7a7a3a],
+   [-20, 32, 4.0, 1.8, 0x5f7038], [20.5, 31.8, 3.7, 1.7, 0x6b7a3a], [-30, 8, 3.7, 1.6, 0x8a7a3a],
+   [29.5, -8, 3.6, 1.6, 0x5f7038]].forEach(t => B.tryTree(t[0], t[1], t[2], t[3], t[4]));
+
+  // ---- 庭院散落枯叶/土斑（纯地面装饰，高度略高于草皮低于路面）----
+  [[-20, -29, 2.2, 1.3, 0x9a6a3a], [22, 26, 2.0, 1.2, 0xb07a3a], [-25, 18, 1.8, 1.0, 0x8a6a3a],
+   [24, -20, 1.6, 1.1, 0xa06a3a], [-11, -33, 1.7, 0.9, 0x9a7a3a], [11, 33, 1.6, 0.9, 0x8a6a3a]].forEach((p, i) => {
+    B.addBox(p[0], p[1], p[2], p[3], 0.025 + i * 0.002, p[4], { kind: 'floor', noCollide: true });
+  });
+}
+G.layNuketown = layNuketown;
+
 /* 第 104 批：构建地图时切换该图专属高清贴图主题，并记录本次生成的贴图以便换图时释放显存 */
 function buildMap(mapId, big, opt) {
   const baseMeta = MMAPD[mapId] || MAPS[0];

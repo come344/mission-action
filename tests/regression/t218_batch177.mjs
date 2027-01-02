@@ -43,8 +43,8 @@ try {
     return out;
   })())`));
   chk('15 个模式全部配置推荐地图池（5–13 张、无重复、地图 ID 合法，且均为本类全量地图的真子集；无 infect 池）', data.modes.length === 15 && Object.keys(data.pools).length === 15 && data.ok && !data.modeIds.includes('infect') && !data.pools.infect && !data.modeMaps.hasInfect, { bad: data.bad, pools: data.pools });
-  chk('全量地图清单保持 51 张 / 标准 39 / 装甲 12 / 大战场 11 不被破坏', data.maps === 51 && data.std === 39 && data.armor === 12 && data.war === 11, data);
-  chk('TDM 推荐池按均衡中大型图筛选（13 张，含沙漠小镇 / 临河古镇 / 溪谷山镇，不含全量 39 张中的训练基地/装甲图）',
+  chk('全量地图清单保持 52 张 / 标准 40 / 装甲 12 / 大战场 11 不被破坏', data.maps === 52 && data.std === 40 && data.armor === 12 && data.war === 11, data);
+  chk('TDM 推荐池按均衡中大型图筛选（13 张，含沙漠小镇 / 临河古镇 / 溪谷山镇，不含全量 40 张中的训练基地/装甲图）',
     data.pools.tdm && data.pools.tdm.n === 13 && ['desert','oldtown','riverbend','campus','skyport','island'].every(x => data.pools.tdm.list.includes(x)) && !data.pools.tdm.list.includes('train') && !data.pools.tdm.list.includes('armorfield'), data.pools.tdm);
   chk('特色模式推荐池不包含无关地图（装甲图仅装甲池、大战场图按推荐 8 张、近战/手枪/狙击等各自筛选）',
     data.pools.armor.n === 8 && data.pools.war.n === 8 && data.pools.melee.list.includes('oldtown') && data.pools.pistol.list.includes('campus') && data.pools.sniper.list.includes('canyon') && data.pools.kc.list.includes('skycarrier') && data.pools.guard.n === 5,
@@ -70,8 +70,8 @@ try {
     const quick=(document.querySelector('#btnQuick span')||{}).textContent||'';
     return { n:chips.length, txt, quick, mapId:G.UI.deploy.mapId, pool:G.modeMaps('tdm') };
   })())`));
-  chk('TDM 部署页地图条 13 张（少于全量 39），含「临河古镇」「沙漠小镇」及 92×92 溪谷山镇；大厅快速匹配文案保留地图总数并标注每模式推荐池',
-    tdmUI.n === 13 && tdmUI.pool.includes(tdmUI.mapId) && /临河古镇/.test(tdmUI.txt) && /沙漠小镇/.test(tdmUI.txt) && /溪谷山镇/.test(tdmUI.txt) && !/训练基地/.test(tdmUI.txt) && /每模式推荐池/.test(tdmUI.quick) && /51 张地图/.test(tdmUI.quick) && /15 种模式/.test(tdmUI.quick), tdmUI);
+  chk('TDM 部署页地图条 13 张（少于全量 40），含「临河古镇」「沙漠小镇」及 92×92 溪谷山镇；大厅快速匹配文案保留地图总数并标注每模式推荐池',
+    tdmUI.n === 13 && tdmUI.pool.includes(tdmUI.mapId) && /临河古镇/.test(tdmUI.txt) && /沙漠小镇/.test(tdmUI.txt) && /溪谷山镇/.test(tdmUI.txt) && !/训练基地/.test(tdmUI.txt) && /每模式推荐池/.test(tdmUI.quick) && /52 张地图/.test(tdmUI.quick) && /15 种模式/.test(tdmUI.quick), tdmUI);
 
   // ③ 切换模式：点击模式 chip 后地图自动换到该模式推荐池，地图条同步
   const sw = J(await ev(`JSON.stringify((()=>{

@@ -17,8 +17,8 @@ chk('源码：MODES 无 surv / infect（15 个模式定义），感染相关逻�
   MODES_SRC.length > 0 && !/id:\s*'surv'/.test(MODES_SRC) && !/id:\s*'infect'/.test(MODES_SRC)
   && !/infect/.test(HTML) && !/感染/.test(HTML)
   && !/updateInfect|_infectSpeed|_infectConvert|ms\.infect/.test(HTML));
-chk('源码：静态文案同步「15 种模式 · 51 张地图」，无「16 种模式」残留',
-  /选择模式与地图 · 15 种模式 · 51 张地图/.test(HTML) && !/选择模式与地图 · 16 种模式/.test(HTML));
+chk('源码：静态文案同步「15 种模式 · 52 张地图」，无「16 种模式」残留',
+  /选择模式与地图 · 15 种模式 · 52 张地图/.test(HTML) && !/选择模式与地图 · 16 种模式/.test(HTML));
 
 async function run(tag, cfg) {
   const b = await launch({ width: cfg.w, height: cfg.h, mobile: cfg.m });
@@ -55,10 +55,10 @@ async function run(tag, cfg) {
       R.modes === 15 && !R.hasInfectMode && R.ids.join(',') === 'tdm,dom,sd,koth,kc,ffa,gg,sniper,melee,pistol,shotgun,roulette,war,armor,guard'
       && !R.hasInfectMap && !R.hasInfectMeta && !R.hasInfectPool && R.infectPoolLen === 0 && R.poolKeys === 15
       && !R.noSkillInfect && !R.weaponInfect, R);
-    chk(tag + ' 全量地图与推荐池其他模式不受影响：51 张（标准 39 / 装甲 12 / 大战场 11），推荐池 15 键',
-      R.maps === 51 && R.std === 39 && R.armor === 12 && R.war === 11 && R.poolKeys === 15, { maps: R.maps, std: R.std, armor: R.armor, war: R.war });
+    chk(tag + ' 全量地图与推荐池其他模式不受影响：52 张（标准 40 / 装甲 12 / 大战场 11），推荐池 15 键',
+      R.maps === 52 && R.std === 40 && R.armor === 12 && R.war === 11 && R.poolKeys === 15, { maps: R.maps, std: R.std, armor: R.armor, war: R.war });
     chk(tag + ' 大厅文案与部署页：15 种模式、模式条 15 个无感染模式，openDeploy("infect") 回退到团队死斗',
-      /15 种模式 · 51 张地图/.test(R.quick) && R.deploy.n === 15 && R.deploy.ids.length === 15 && !R.deploy.hasInfect && R.deploy.mode === 'tdm'
+      /15 种模式 · 52 张地图/.test(R.quick) && R.deploy.n === 15 && R.deploy.ids.length === 15 && !R.deploy.hasInfect && R.deploy.mode === 'tdm'
       && R.fallback.mode === 'tdm' && !R.fallback.hasInfect && R.fallback.n === 15, { quick: R.quick, deploy: R.deploy, fallback: R.fallback });
 
     const B = JSON.parse(await ev(`JSON.stringify((()=>{

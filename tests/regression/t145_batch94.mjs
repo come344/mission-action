@@ -19,8 +19,8 @@ const J = s => JSON.parse(s);
 // ---------- 静态源码检查 ----------
 chk('源码：MODES 新增霰弹对决 shotgun（4v4/300s/40杀/排位）；NO_SKILL_MODES 与 MODE_WEAPON.shotgun 已注册', /id: 'shotgun', name: '霰弹对决', short: 'SHOTGUN', team: 4, time: 300, target: 40, ranked: true/.test(HTML) && /NO_SKILL_MODES = \[[^\]]*'shotgun'/.test(HTML) && /shotgun: WEAPONS\.filter\(w => w\.cls === '霰弹枪'\)/.test(HTML));
 chk('源码：霰弹对决统一规则/拾取限制/复活/配装禁用/模式计分/结算均已接线，大厅模式格统一黑底（第 97 批取消专属高亮）', /mode === 'shotgun'\) \{ const _sg/.test(HTML) && /applyShotgunWeapon/.test(HTML) && /霰弹对决仅可拾取霰弹枪/.test(HTML) && /霰弹对决仅限霰弹枪：本模式不能切换配装组/.test(HTML) && /霰弹对决 · 仅霰弹枪/.test(HTML) && !/qchip\[data-mode="(melee|pistol|shotgun)"\]/.test(HTML));
-chk('源码：快速匹配静态文案 15 种模式 / 51 张地图（第159批溪谷山镇）+ modeSub shotgun', /选择模式与地图 · 15 种模式 · 51 张地图/.test(HTML) && /id="modeChips"/.test(HTML) && /case 'shotgun': return '4v4 · 霰弹 ' \+ n \+ ' 杀'/.test(HTML));
-chk('源码：云港物流城黄色导流线改为独立抬高贴地层（y=0.10 / h=0.025），灰色传送带 y=0.10 / h=0.015，不与地台 y=0.08 共面', /B\.addBox\(0, -4 \+ i \* 4\.4, 6\.2, 0\.5, 0\.025, yellow, \{ y: 0\.10, kind: 'floor', noCollide: true \}\)/.test(HTML) && /B\.addBox\(0, -9, 1\.2, 20, 0\.015, steelD, \{ y: 0\.10, kind: 'floor', noCollide: true \}\)/.test(HTML));
+chk('源码：快速匹配静态文案 15 种模式 / 52 张地图（第159批溪谷山镇）+ modeSub shotgun', /选择模式与地图 · 15 种模式 · 52 张地图/.test(HTML) && /id="modeChips"/.test(HTML) && /case 'shotgun': return '4v4 · 霰弹 ' \+ n \+ ' 杀'/.test(HTML));
+chk('源码（第 176 批更新）：云港物流城分层贴地：地台 .08 / 黄色导流线底 .08 高 .06（顶 .14）/ 灰色传送带底 .14 高 .06（顶 .20），逐层抬高 6cm 不共面', /B\.addBox\(0, 2\.2, 22, 28\.8, 0\.08, 0x7d8082/.test(HTML) && /B\.addBox\(0, -4 \+ i \* 4\.4, 6\.2, 0\.5, 0\.06, yellow, \{ y: 0\.08, kind: 'floor', noCollide: true \}\)/.test(HTML) && /B\.addBox\(0, -4\.7, 1\.2, 11\.4, 0\.06, steelD, \{ y: 0\.14, kind: 'floor', noCollide: true \}\)/.test(HTML));
 
 for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 390, m: true, tag: '手机' }]) {
   const b = await launch({ width: cfg.w, height: cfg.h, mobile: cfg.m });
@@ -40,7 +40,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
         pool:pool.length, allShotgun:pool.length>0&&pool.every(id=>WMAP[id]&&WMAP[id].cls==='霰弹枪'), skillsOff:G.skillsOff('shotgun'), noHexBase:G.NO_SKILL_MODES.includes('shotgun'),
         sub:G.UI.modeSub(m), hasChip:chips.includes('shotgun'), chips:chips.length, quickTxt:(document.getElementById('btnQuick')||{}).innerText||'',
         rosterN:all.length, rosterAllShotgun:all.length===7&&all.every(p=>WMAP[p.weapon]&&WMAP[p.weapon].cls==='霰弹枪'), allyN:(r.allies||[]).length, foeN:(r.foes||[]).length }; })())`));
-    chk(tag + ' 模式元数据：霰弹对决 / SHOTGUN / 4v4 / 300s / 40 杀 / 排位；共 14 种模式，快速匹配部署页模式列表与大厅文案同步', meta.n === 15 && meta.id === 'shotgun' && meta.name === '霰弹对决' && meta.short === 'SHOTGUN' && meta.team === 4 && meta.time === 300 && meta.target === 40 && meta.ranked && meta.hasChip && meta.chips === 15 && /15 种模式 · 51 张地图/.test(meta.quickTxt) && /霰弹/.test(meta.sub), meta);
+    chk(tag + ' 模式元数据：霰弹对决 / SHOTGUN / 4v4 / 300s / 40 杀 / 排位；共 14 种模式，快速匹配部署页模式列表与大厅文案同步', meta.n === 15 && meta.id === 'shotgun' && meta.name === '霰弹对决' && meta.short === 'SHOTGUN' && meta.team === 4 && meta.time === 300 && meta.target === 40 && meta.ranked && meta.hasChip && meta.chips === 15 && /15 种模式 · 52 张地图/.test(meta.quickTxt) && /霰弹/.test(meta.sub), meta);
     await ev(`document.getElementById('btnDeployBack').click()`); await wait(100);
     chk(tag + ' 武器池：全部为霰弹枪（' + meta.pool + ' 把），技能/海克斯禁用；部署名单 3 友 + 4 敌全部为霰弹枪', meta.pool >= 20 && meta.allShotgun && meta.skillsOff && meta.noHexBase && meta.rosterN === 7 && meta.rosterAllShotgun, { pool: meta.pool, all: meta.allShotgun, skillsOff: meta.skillsOff, roster: meta.rosterN });
 
@@ -86,22 +86,22 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
       collect('base', false); collect('wide', true);
       const inspect=(rec,k)=>{
         const near=(a,b)=>Math.abs(a-b)<0.08;
-        const slab=rec.find(o=>near(o.x,0)&&near(o.z,2*k)&&near(o.w,22*k)&&near(o.d,30*k)&&near(o.h,0.08*k)&&near(o.y,0));
-        const yellow=rec.filter(o=>near(o.x,0)&&near(o.w,6.2*k)&&near(o.d,0.5*k)&&near(o.h,0.025*k)&&near(o.y,0.10*k));
-        const steel=rec.find(o=>near(o.x,0)&&near(o.w,1.2*k)&&near(o.d,20*k)&&near(o.h,0.015*k)&&near(o.y,0.10*k));
+        const slab=rec.find(o=>near(o.x,0)&&near(o.z,2.2*k)&&near(o.w,22*k)&&near(o.d,28.8*k)&&near(o.h,0.08*k)&&near(o.y,0));
+        const yellow=rec.filter(o=>near(o.x,0)&&near(o.w,6.2*k)&&near(o.d,0.5*k)&&near(o.h,0.06*k)&&near(o.y,0.08*k));
+        const steel=rec.find(o=>near(o.x,0)&&near(o.w,1.2*k)&&near(o.d,11.4*k)&&near(o.h,0.06*k)&&near(o.y,0.14*k));
         if(!slab) return {missing:'slab', sample:rec.slice(0,4)};
         const slabTop=slab.y+slab.h;
         const yb=yellow.map(o=>o.y), yt=yellow.map(o=>o.y+o.h);
         return { slabTop:+slabTop.toFixed(4), yellowN:yellow.length, minBottomGap:+((yb.length?Math.min(...yb):-1)-slabTop).toFixed(4),
           minTopGap:+((yt.length?Math.min(...yt):-1)-slabTop).toFixed(4), steelGap:steel?+(steel.y-slabTop).toFixed(4):null,
           steelTopGap:steel?+((steel.y+steel.h)-slabTop).toFixed(4):null,
-          coplanar:(yb.some(v=>Math.abs(v-slabTop)<0.004)) || (steel && Math.abs(steel.y-slabTop)<0.004),
+          coplanar:(yt.some(v=>Math.abs(v-slabTop)<0.004)) || (steel && Math.abs(steel.y+steel.h-slabTop)<0.004),
           yellowTopVsSteel: (yt.length&&steel)?+((yt[0])-(steel.y+steel.h)).toFixed(4):null,
           ys:yellow.map(o=>+o.y.toFixed(3)) };
       };
       return { base:inspect(recs.base,1), wide:inspect(recs.wide,136/94) }; })())`));
-    chk(tag + ' 云港物流城普通 94m：地台顶 y=' + sky.base.slabTop + '，5 条黄色横条底距地台 ' + sky.base.minBottomGap + 'm（≥0.02）、不共面，灰传送带亦抬高', sky.base.yellowN === 5 && sky.base.minBottomGap >= 0.02 && sky.base.minTopGap >= 0.02 && sky.base.steelGap >= 0.02 && !sky.base.coplanar, sky.base);
-    chk(tag + ' 云港物流城大战场 136m（1.45×）：5 条黄色横条同步抬高、底距 ' + sky.wide.minBottomGap + 'm（≥0.02）、不共面，且顶面高于灰传送带避免交叠闪烁', sky.wide.yellowN === 5 && sky.wide.minBottomGap >= 0.02 && sky.wide.minTopGap >= 0.02 && sky.wide.steelGap >= 0.02 && !sky.wide.coplanar && sky.wide.yellowTopVsSteel >= 0.01, sky.wide);
+    chk(tag + ' 云港物流城普通 94m：地台顶 y=' + sky.base.slabTop + '，5 条黄色横条顶 .14 / 钢带底 .14 顶 .20（第 176 批 6cm 分层）、互不共面', sky.base.yellowN === 5 && sky.base.minTopGap >= 0.05 && sky.base.steelGap >= 0.05 && sky.base.steelTopGap >= 0.10 && !sky.base.coplanar && sky.base.steelTopGap > sky.base.minTopGap + 0.01, sky.base);
+    chk(tag + ' 云港物流城大战场 136m（1.45×）：5 条黄色横条与钢带同步分层抬高、互不共面，钢带顶面高于黄条顶面', sky.wide.yellowN === 5 && sky.wide.minTopGap >= 0.05 && sky.wide.steelGap >= 0.05 && sky.wide.steelTopGap >= 0.10 && !sky.wide.coplanar && sky.wide.steelTopGap > sky.wide.minTopGap + 0.01, sky.wide);
 
     // ---------- ④ 截图（仅桌面端一次） ----------
     if (!cfg.m) {
