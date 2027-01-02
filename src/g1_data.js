@@ -742,7 +742,7 @@ const OPTICS = {
   prism:  { id: 'prism',  name: '棱镜瞄具',    short: '棱镜',  zmul: 1.22, zmulScope: 0.58, ads: 0.92, spread: 0.90, scoped: true, ring: 0.075, lens: 0xd2a8ff, dot: 0xff5fd2, desc: '紫晶棱镜 · 放大 ×1.22 · 中近距通透' },
   thermal:{ id: 'thermal',name: '热成像镜',    short: '热成像', zmul: 1.40, zmulScope: 0.76, ads: 1.10, spread: 0.89, scoped: true, ring: 0.086, lens: 0xff9a4a, dot: '#ffb020', vision: 'thermal', desc: '琥珀热成像视野 · 放大 ×1.4 · 开镜显示热源 · 雨雾黑夜更清晰' },
   /* ---- 第 151 批：动态天气与夜战 ---- 夜视仪：绿色夜视增强，不遮镜圈，雨雾/黑夜下依然清晰 */
-  nvg:    { id: 'nvg',    name: '夜视仪',      short: '夜视仪', zmul: 1.12, zmulScope: 0.55, ads: 0.94, spread: 0.94, open: true, dot: '#7dff8a', lens: 0x7dff8a, vision: 'nvg', desc: '绿色夜视增强 · 放大 ×1.12 · 雨雾与黑夜视野更清晰' },
+  nvg:    { id: 'nvg',    name: '夜视仪',      short: '夜视仪', zmul: 1.12, zmulScope: 0.55, ads: 0.94, spread: 0.94, open: true, dot: '#7dff8a', lens: 0x7dff8a, vision: 'nvg', desc: '绿色夜视增强 · 放大 ×1.12 · 仅黑夜/夜战自动开启（白天不启用）· 敌方热能橙红高亮' },
   /* ---- 第 59 批：新增 10 种瞄具（5 种速瞄/红点 + 5 种倍镜，全部中心镂空不挡视野，玩家改装 / 其他角色随机均可使用） ---- */
   o59_canted: { id: 'o59_canted', name: '斜置红点镜',   short: '斜红点', zmul: 1.06, zmulScope: 0.50, ads: 0.84, spread: 0.96, open: true, dot: '#ff5a3c', lens: 0xff9a7a, desc: '45° 斜置速瞄镜 · 开镜极快 · 近距反应先手' },
   o59_dotx:   { id: 'o59_dotx',   name: '双环红点镜',   short: '双环点', zmul: 1.08, zmulScope: 0.51, ads: 0.88, spread: 0.95, open: true, dot: '#ff3a3a', lens: 0x8fe6ff, desc: '双环护翼镂空红点 · 开镜稳 · 散布 -5%' },

@@ -2,6 +2,13 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.97 / 第 191 批（夜视仪白天关闭 + 夜视/热成像敌方热能剪影）— 2027-01-02
+- 文件：`src/g4_game.js`（`updateWeather` 夜视仪仅 `this._night` 生效；新增 `G.heatSilhouetteTex` 64×128 热源剪影纹理缓存、`Game._ensureHeatPool` 共享品红 Sprite 池 PC 24 / 手机 16、`updateEnemyHeat(dt)` 只标存活非载具敌人 / 96m（手机 64m）/ 背后剔除 / 朝相机偏移 0.42m / 站蹲趴游缩放、`applyWeather` 隐藏热能组、`cleanupBattle` 调 `_clearHeatFx` 并 dispose 材质；`fxMat` 片段着色器新增 `heatM` 品红标记提取与 `nhot` / `thot` 橙黄热源叠加）、`src/g1_data.js`（`OPTICS.nvg.desc` 改「仅黑夜/夜战自动开启（白天不启用）· 敌方热能橙红高亮」）、`package.json` 94.97.0、新增 `tests/regression/t232_batch191.mjs` 17/0（截图 `t232_night_nvg_heat_pc.png`）、更新 `tests/regression/t196_batch151.mjs`（夜视仪用例改夜间天气验证，20/0）。
+- 需求：用户「自动战斗白天不要开启夜视仪，夜视仪要显示敌人热能？」。
+- 实现结果：① 夜视仪不再装备即常开：仅黑夜天气 / 夜战 / 夜间与地铁类地图（`_night=true`）自动开启；晴朗 / 暴雨 / 暴雪 / 浓雾等白天天气即使自动战斗切到带夜视仪的枪也保持普通视觉，不会泛绿；热成像开镜逻辑保持 ADS>0.55 触发。② 夜视仪激活与热成像开镜时显示敌方热能剪影：绿/热成像画面中敌人呈橙红→琥珀人体热源轮廓，随站立 / 半蹲 / 匍匐 / 游泳变化大小，只标敌人不标友军 / 尸体 / 载具乘员；距离 96m（手机 64m），背后剔除，实体掩体遮挡、烟雾可透；PC 最多 24 / 手机 16 个共享材质精灵，性能开销低。③ cleanupBattle / applyWeather 完整清理隐藏并释放材质。
+- 验证：t232 17/0；t196 更新后 20/0；回归 t231 23/0、t137 49/0、t204 35/0、t212 13/0、t161 23/0，相关回归全部通过。
+- 发布：release `__RELEASE_ID__`，产物 `__BYTES__` 字节（待回填 sha256）。
+
 ## 0. v94.96 / 第 190 批（人物游泳系统：玩家 + 人机深水自动游泳 / 收枪漂浮 / 蛙泳划水 / 水面反馈）— 2027-01-02
 - 文件：`src/g2_world.js`（新增 `G.SWIM_DEPTH=0.78`、`G.SWIM_FLOAT_Y=0.88`、`G.canSwimAt`、`G.swimFloatY`；`G.updateOperatorLimbs` 增加 `swim/swimT` 膝/肘联动；原 `waterDepthAt`/`wadingSpeedMul` 不变）、`src/g3_actors.js`（Actor 构造/`respawnAt` 增加游泳状态与清理、`setStance` 游泳强制站姿、`startMedInject`/`throwGrenade` 游泳拦截、`updateStanceVis` 新增 `_swimVis` 6/s 与 eyeH -0.50m、`updateBot` 深水自动游泳 + 浮力 + 禁姿态/小跳/滑铲/翻越 + 移速 `min(spd×0.753,3.25)` + 53m 涟漪/26m 空间划水声 + 射击散布 ×1.18、`animate` 第三人称游泳姿态（前倾 1.12rad / 上浮 0.84m / 双臂蛙泳划水 / 双腿交替打水 / 枪收身侧）、`updateBot` 游动相位 `_swimT`）、`src/g4_game.js`（`updatePlayer` 深水自动游泳判定/强制站姿/取消滑铲翻越/移速 `min(spd×0.684,3.6)`/收枪清空 ADS 与开火/入水 `waterSplash`+提示/浮力+起伏/守卫拦截；`playerShoot`/`playerMelee`/`startSlide` 游泳拒绝；`syncViewmodel` 游泳压枪并在 `_swimVis>0.55` 隐藏第一人称枪模；`updateCamera` 第一人称划水起伏 + 不低于水面 0.14m、`thirdCamBase` 游泳机位压低 0.22m 且不低于水面 0.36m）、`src/g4_vehicles.js`（`enterVehicle`/`exitVehicle` 清空游泳并恢复站高）、`src/g1_data.js`（`sfx('swim')` 拨水合成 + 180ms 节流）、`package.json` 94.96.0、新增 `tests/regression/t231_batch190.mjs` 23/0、更新 `tests/regression/t228_batch187.mjs`（河心改浅滩涉水回归，河心改由 t231 验证自动游泳）。
 - 需求：用户「给人物添加游泳功能」。

@@ -141,8 +141,8 @@ try {
   chk('黑夜：_night=true、星空出现、太阳隐藏、背景极暗、光照降至 ≤45%、HUD「🌙 黑夜」', night.weather === 'night' && night.night && night.overcast && night.starN > 0 && night.sunHidden && night.bgMax < 0.12 && night.lightsDim && night.chipData === 'night' && night.chip.indexOf('黑夜') >= 0 && night.points === false, night);
   await b.shot(DIR + 't196_night_desert.png');
 
-  // 4. 夜视仪：绿色夜视常开 + 雨雾拉回视野；关闭/阵亡回到普通视觉
-  await start('fog', `G.S.loadout.primary='m4a1'; G.S.gunsmith.m4a1=Object.assign({}, G.S.gunsmith.m4a1||{}, { optic:'nvg' });`);
+  // 4. 夜视仪：仅夜间/夜战自动生效（第 191 批起白天不开启）+ 拉回视野；关闭/阵亡回到普通视觉
+  await start('night', `G.S.loadout.primary='m4a1'; G.S.gunsmith.m4a1=Object.assign({}, G.S.gunsmith.m4a1||{}, { optic:'nvg' });`);
   const nvg0 = J(await ev(`JSON.stringify((()=>{ const g=G.Game,p=g.player,u=g.fxMat.uniforms;
     return { wOptic:p.wdef.optic, slotOptic:p.slotOptics[0], chip:document.getElementById('weatherChip').textContent }; })())`));
   await wait(420);
@@ -150,8 +150,8 @@ try {
     return { target:g._visionTarget, mode:g._visionMode, k:+g._visionK.toFixed(2), uVision:u.uVision.value, uVisionK:+u.uVisionK.value.toFixed(2),
       adsk:+p.adsK.toFixed(2), fogNear:+f.near.toFixed(2), wfNear:g._weatherFog?+g._weatherFog.near.toFixed(2):null, baseNear:+g._atmoBase.fogNear.toFixed(2),
       visionFlag:G.OPTICS.nvg.vision, shader:!!g.fxMat.fragmentShader && g.fxMat.fragmentShader.indexOf('uVision') >= 0 }; })())`));
-  chk('夜视仪装备生效：无需开镜常驻绿色夜视（uVision=1、uVisionK≈1），浓雾下视野距离被拉回', nvg0.wOptic === 'nvg' && nvg0.slotOptic === 'nvg' && nvg.target === 1 && nvg.mode === 1 && nvg.k > 0.85 && nvg.uVision === 1 && nvg.uVisionK > 0.85 && nvg.fogNear > nvg.wfNear + 1 && nvg.fogNear < nvg.baseNear && nvg.shader, { nvg0, nvg });
-  await b.shot(DIR + 't196_nvg_fog.png');
+  chk('夜视仪夜间装备生效：无需开镜常驻绿色夜视（uVision=1、uVisionK≈1），夜间视野距离被拉回', nvg0.wOptic === 'nvg' && nvg0.slotOptic === 'nvg' && nvg.target === 1 && nvg.mode === 1 && nvg.k > 0.85 && nvg.uVision === 1 && nvg.uVisionK > 0.85 && nvg.fogNear > nvg.wfNear + 1 && nvg.fogNear < nvg.baseNear && nvg.shader, { nvg0, nvg });
+  await b.shot(DIR + 't196_nvg_night.png');
   // 阵亡关闭
   await ev(`(()=>{ const g=G.Game; g.player.alive=false; for(let i=0;i<20;i++) g.updateWeather(0.05); })()`);
   const nvgOff = J(await ev(`JSON.stringify((()=>{ const g=G.Game,u=g.fxMat.uniforms; return { target:g._visionTarget, k:+g._visionK.toFixed(2), uVisionK:+u.uVisionK.value.toFixed(2), fogNear:+g.scene.fog.near.toFixed(2), wfNear:g._weatherFog?+g._weatherFog.near.toFixed(2):null }; })())`));

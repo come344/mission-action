@@ -51,6 +51,38 @@ G.rollWeatherId = function () {
   return 'clear';
 };
 
+
+/* ==== 第 191 批：夜视仪敌方热能 —— 人体热源剪影纹理；夜视/热成像激活时以品红标记色绘制，由后处理转为橙黄热源 ==== */
+let _heatSilTex = null;
+G.heatSilhouetteTex = function () {
+  if (_heatSilTex) return _heatSilTex;
+  try {
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128;
+    const c = cv.getContext('2d');
+    // 外层热晕
+    const gr = c.createRadialGradient(32, 64, 4, 32, 64, 62);
+    gr.addColorStop(0, 'rgba(255,255,255,0.26)'); gr.addColorStop(0.62, 'rgba(255,255,255,0.10)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = gr; c.fillRect(0, 0, 64, 128);
+    // 头部
+    c.fillStyle = 'rgba(255,255,255,0.96)';
+    c.beginPath(); c.arc(32, 17, 10, 0, Math.PI * 2); c.fill();
+    // 躯干
+    c.beginPath(); c.moveTo(21, 29); c.lineTo(43, 29); c.lineTo(48, 62); c.lineTo(41, 86); c.lineTo(23, 86); c.lineTo(16, 62); c.closePath(); c.fill();
+    // 双臂
+    c.lineCap = 'round'; c.strokeStyle = 'rgba(255,255,255,0.90)'; c.lineWidth = 8;
+    c.beginPath(); c.moveTo(20, 35); c.lineTo(11, 58); c.lineTo(14, 78); c.stroke();
+    c.beginPath(); c.moveTo(44, 35); c.lineTo(53, 58); c.lineTo(50, 78); c.stroke();
+    // 双腿
+    c.lineWidth = 9;
+    c.beginPath(); c.moveTo(26, 86); c.lineTo(24, 110); c.lineTo(23, 122); c.stroke();
+    c.beginPath(); c.moveTo(38, 86); c.lineTo(40, 110); c.lineTo(41, 122); c.stroke();
+    const tex = new THREE.CanvasTexture(cv);
+    tex.name = 'heatSilhouette'; tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+    _heatSilTex = tex;
+    return tex;
+  } catch (e) { return null; }
+};
+
 const Game = G.Game = {
   state: 'menu', quickMode: 'tdm',
   cfg: { mode: 'tdm', mapId: 'desert', diff: 1, ranked: false, training: false },
@@ -62,6 +94,7 @@ const Game = G.Game = {
   _spawnRecent: [],
   _nextFrameT: null,
   lastT: 0, shake: 0, camSnap: true, rankUps: [],
+  _heatGrp: null, _heatSprites: null, _heatMat: null, _heatShown: 0, _heatFwd: null,
 
   /* ============================ 初始化 ============================ */
   init() {
@@ -701,7 +734,10 @@ const Game = G.Game = {
           '  if (uVignette > 0.001) { vec2 q = vUv - 0.5; outc *= 1.0 - uVignette * smoothstep(0.06, 0.52, dot(q, q)); }',
           '  if (uGrain > 0.001) { float gn = fract(sin(dot(vUv * 91.7 + fract(uTime) * 7.3, vec2(12.9898, 78.233))) * 43758.5453); outc += (gn - 0.5) * uGrain; }',
           '  // 第 151 批：夜视仪（绿色单色增亮）/ 热成像（冷底→橙黄热源）后处理视觉',
+          '  // 第 191 批：敌方热能标记 —— 场景内热源精灵用品红标记色 (r=1,g=0,b=1) 绘制，这里转为橙红→亮黄热源',
           '  if (uVision > 0.5 && uVisionK > 0.001) {',
+          '    float heatM = clamp(min(outc.r, outc.b) - outc.g, 0.0, 1.0);',
+          '    heatM = smoothstep(0.08, 0.52, heatM);',
           '    float vl = fxLuma(outc);',
           '    vec3 vis;',
           '    if (uVision > 1.5) {',
@@ -713,10 +749,14 @@ const Game = G.Game = {
           '      vec3 hot = vec3(1.0, 0.86, 0.36);',
           '      vis = mix(cold, mix(mid, hot, smoothstep(0.42, 0.90, tv)), ht);',
           '      vis *= 0.94 + 0.06 * sin(vUv.y * 680.0);',
+          '      vec3 thot = mix(vec3(1.0, 0.36, 0.08), vec3(1.0, 0.98, 0.82), smoothstep(0.35, 0.95, heatM));',
+          '      vis = mix(vis, thot, heatM * 0.94);',
           '    } else {',
           '      float nt = clamp(pow(max(vl, 0.0), 0.70) * 1.65 + 0.028, 0.0, 1.0);',
           '      vis = vec3(0.055, 0.20, 0.085) * 0.35 + vec3(0.16, 1.0, 0.26) * nt;',
           '      vis *= 0.93 + 0.07 * sin(vUv.y * 900.0);',
+          '      vec3 nhot = mix(vec3(1.0, 0.10, 0.005), vec3(1.0, 0.36, 0.06), smoothstep(0.15, 0.85, heatM));',
+          '      vis = mix(vis, nhot, heatM * 0.96);',
           '    }',
           '    outc = mix(outc, vis, clamp(uVisionK, 0.0, 1.0));',
           '  }',
@@ -962,6 +1002,74 @@ const Game = G.Game = {
     }
     if (map && map.clouds) { try { map.clouds.visible = true; } catch (e) { } }
   },
+  /* 第 191 批：敌方热能精灵池（单共享材质，PC 最多 24 / 手机 16；仅视觉，不参与碰撞/伤害/AI） */
+  _clearHeatFx() {
+    if (this._heatGrp) { try { if (this._heatGrp.parent) this._heatGrp.parent.remove(this._heatGrp); } catch (e) { } }
+    if (this._heatMat) { try { this._heatMat.dispose(); } catch (e) { } }
+    this._heatGrp = null; this._heatSprites = null; this._heatMat = null; this._heatShown = 0;
+  },
+  _ensureHeatPool() {
+    if (this._heatGrp && this._heatSprites && this._heatGrp.parent === this.scene) return this._heatSprites;
+    this._clearHeatFx();
+    const grp = new THREE.Group(); grp.name = 'heatFxGroup';
+    const mat = new THREE.SpriteMaterial({
+      map: G.heatSilhouetteTex ? G.heatSilhouetteTex() : null, color: 0xff00ff, transparent: true, opacity: 1,
+      depthTest: true, depthWrite: false, fog: false, toneMapped: false, blending: THREE.NormalBlending
+    });
+    mat.name = 'heatMarkerMat';
+    const maxN = this.isTouch ? 16 : 24;
+    const arr = [];
+    for (let i = 0; i < maxN; i++) {
+      const sp = new THREE.Sprite(mat);
+      sp.visible = false; sp.renderOrder = 7; sp.frustumCulled = false; sp.name = 'heatEnemy';
+      grp.add(sp); arr.push(sp);
+    }
+    this.scene.add(grp);
+    this._heatGrp = grp; this._heatMat = mat; this._heatSprites = arr;
+    return arr;
+  },
+  /* 每帧更新敌方热气剪影：仅当夜视/热成像完全激活时显示；只显示敌人、不打友军；实体掩体深度遮挡；距离 96m（手机 64m） */
+  updateEnemyHeat(dt) {
+    const p = this.player;
+    const on = !!(this.state === 'battle' && p && p.alive && !p.vehicle && this._visionTarget > 0 && (this._visionK || 0) >= 0.99);
+    if (!on) {
+      if (this._heatGrp) this._heatGrp.visible = false;
+      this._heatShown = 0;
+      return;
+    }
+    const cam = this.camera; if (!cam) return;
+    const pool = this._ensureHeatPool();
+    this._heatGrp.visible = true;
+    if (!this._heatFwd) this._heatFwd = new THREE.Vector3();
+    cam.getWorldDirection(this._heatFwd);
+    const fx = this._heatFwd.x, fy = this._heatFwd.y, fz = this._heatFwd.z;
+    const cx0 = cam.position.x, cy0 = cam.position.y, cz0 = cam.position.z;
+    const maxD = this.isTouch ? 64 : 96, maxD2 = maxD * maxD;
+    const map = this.map, wy = (map && map.waterY != null) ? map.waterY : null;
+    let n = 0;
+    for (let i = 0; i < this.actors.length && n < pool.length; i++) {
+      const o = this.actors[i];
+      if (!o || o === p || !o.isBot || !o.alive || o.vehicle || !this.isEnemy(p, o)) continue;
+      let w = 0.92, h = 1.92, yOff = 0.96, baseY = o.pos.y;
+      if (o.swimming) { w = 0.64; h = 0.58; baseY = (wy != null ? wy : o.pos.y); yOff = 0.17; }
+      else if (o.stance === 'prone') { w = 1.50; h = 0.72; yOff = 0.32; }
+      else if (o.stance === 'crouch') { w = 0.96; h = 1.30; yOff = 0.65; }
+      const cx = o.pos.x, cy = baseY + yOff, cz = o.pos.z;
+      const dx = cx - cx0, dy = cy - cy0, dz = cz - cz0;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 > maxD2 || d2 < 0.04) continue;
+      const inv = 1 / Math.sqrt(d2);
+      if ((dx * fx + dy * fy + dz * fz) * inv < 0.05) continue;   // 背后 / 视野外剔除
+      // 朝相机方向前移 0.42m：让精灵位于角色体表之前、但不越过实体掩体深度（角色碰撞半径约 0.46m）
+      const off = 0.42 * inv;
+      const sp = pool[n++];
+      sp.position.set(cx - dx * off, cy - dy * off, cz - dz * off);
+      sp.scale.set(w, h, 1);
+      sp.visible = true;
+    }
+    for (let i = n; i < pool.length; i++) pool[i].visible = false;
+    this._heatShown = n;
+  },
   _spawnWeatherParticles(kind) {
     try {
       const snow = kind === 'snow';
@@ -1059,6 +1167,7 @@ const Game = G.Game = {
     if (this.lensCv) { try { this.lensCv.style.display = (overcast) ? 'none' : (G.S.settings.fxEnh !== false ? 'block' : 'none'); } catch (e) { } }
     if (W.particle) this._spawnWeatherParticles(W.particle);
     this._visionK = 0; this._visionMode = 0; this._visionTarget = 0;
+    if (this._heatGrp) { this._heatGrp.visible = false; this._heatShown = 0; }
     try { if (this.fxMat && this.fxMat.uniforms) { this.fxMat.uniforms.uVision.value = 0; this.fxMat.uniforms.uVisionK.value = 0; } } catch (e) { }
     if (G.UI && G.UI.setWeather) { try { G.UI.setWeather(W.id); } catch (e) { } }
     return W;
@@ -1276,7 +1385,8 @@ const Game = G.Game = {
     let vt = 0;
     if (p && p.alive && !p.vehicle && p.wdef && !p.wdef.melee) {
       const op = OPTICS[p.wdef.optic] || {};
-      if (op.vision === 'nvg') vt = 1;
+      // 第 191 批：夜视仪只在黑夜 / 夜战 / 夜间地图（this._night）自动生效；白天（含自动战斗切到夜视枪）不再开启绿色夜视
+      if (op.vision === 'nvg') { if (this._night) vt = 1; }
       else if (op.vision === 'thermal' && (p.adsK || 0) > 0.55) vt = 2;
     }
     this._visionTarget = vt;
@@ -1301,6 +1411,8 @@ const Game = G.Game = {
       f.near = wk.near + (B.fogNear * 0.95 - wk.near) * vk;
       f.far = wk.far + (B.fogFar * 1.12 - wk.far) * vk;
     }
+    // 第 191 批：夜视 / 热成像激活时显示敌方热能剪影
+    this.updateEnemyHeat(dt);
     const pts = this.weatherPoints;
     if (pts && pts.geometry) {
       const kind = pts.userData.kind || 'rain';
@@ -2055,6 +2167,7 @@ const Game = G.Game = {
     this._clearWeatherSky();
     this.weatherId = 'clear'; this.weather = null; this._weatherFog = null; this._atmoBase = null;
     this._visionK = 0; this._visionMode = 0; this._visionTarget = 0; this._overcast = false;
+    this._clearHeatFx();
     try { if (this.fxMat && this.fxMat.uniforms) { this.fxMat.uniforms.uVision.value = 0; this.fxMat.uniforms.uVisionK.value = 0; } } catch (e) { }
     if (G.UI && G.UI.setWeather) { try { G.UI.setWeather('clear'); } catch (e) { } }
     this.clearProtectRings();   // 第 77 批：退出 / 重开战斗时销毁光圈对象池

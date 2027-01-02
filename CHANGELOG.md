@@ -1,5 +1,12 @@
 # 更新日志
 
+## v94.97 / 第 191 批（2027-01-02）— 夜视仪白天关闭 + 敌方热能剪影（自动战斗白天不再泛绿 / 夜视·热成像显示敌人热源）
+- 白天禁用夜视：`src/g4_game.js` `updateWeather` 中夜视仪改为仅在 `this._night`（黑夜天气 / 夜战 / 夜间地图）自动生效；晴朗 / 暴雨 / 暴雪 / 浓雾等白天天气即使自动战斗切到带夜视仪的枪械也不开启绿色夜视，热成像瞄具开镜逻辑不变。`src/g1_data.js` `OPTICS.nvg.desc` 同步为「仅黑夜/夜战自动开启（白天不启用）· 敌方热能橙红高亮」。
+- 敌方热能剪影：新增 `G.heatSilhouetteTex()` 64×128 人体热源剪影纹理（缓存复用）；`Game._ensureHeatPool()` 创建共享 `SpriteMaterial`（品红标记色 `0xff00ff`、透明、`depthTest:true`、`depthWrite:false`、`fog:false`、`toneMapped:false`、`renderOrder=7`），精灵池 PC 24 / 手机 16；`updateEnemyHeat(dt)` 仅在 `state==='battle'`、玩家存活且非载具、`_visionTarget>0` 且 `_visionK>=0.99` 时显示，只选 `isEnemy` 且非载具乘员的存活人机，距离 96m（手机 64m）、背后剔除；精灵朝相机方向前移 0.42m 确保位于角色体表之前且不越过实体掩体深度（角色碰撞半径约 0.46m）。
+- 姿态/遮挡：站立 0.92×1.92 / 半蹲 0.96×1.30 / 匍匐 1.50×0.72 / 游泳 0.64×0.58（头部贴水面）；实体掩体通过深度测试遮挡，烟雾/粒子不写深度仍可透出。
+- 后处理：`fxMat` 片段着色器新增 `heatM = smoothstep(0.08,0.52,min(outc.r,outc.b)-outc.g)`，夜视绿色底叠加橙红→琥珀 `nhot`（线性色 `(1.0,0.10,0.005)→(1.0,0.36,0.06)`，经 sRGB 输出为橙色），热成像叠加 `thot`；`updateWeather` 每帧调用 `updateEnemyHeat(dt)`。
+- 清理：`applyWeather` 隐藏热能组并清零 `_heatShown`；`Game._clearHeatFx()` 移除 group、`dispose` 共享材质并置空池；`cleanupBattle` 调用 `_clearHeatFx()`；`_heatShown` 参与状态复位。
+- 测试：新增 `tests/regression/t232_batch191.mjs` 17/0（源码断言 6 项 + 白天四天气自动战斗夜视关闭 + 夜间夜视开启 + 3 敌热能剪影/友军不标/池 24/材质贴图/姿态缩放/0.42m 偏移 + 背后/140m/尸体/载具剔除 + 阵亡隐藏 + 热成像开镜显示 + 实机截图 `t232_night_nvg_heat_pc.png` + cleanup/手机池 16/纹理缓存）；同步更新 `tests/regression/t196_batch151.mjs` 夜视仪用例改为夜间天气验证（20/0）；相关回归 t231 23/0、t137 49/0、t204 35/0、t212 13/0、t161 23/0 全部通过。
 ## v94.96 / 第 190 批（2027-01-02）— 人物游泳系统（玩家与人机：深水自动收枪漂浮 / 蛙泳划水 / 水面反馈）
 - 公共判定：`src/g2_world.js` 新增 `G.SWIM_DEPTH = 0.78`、`G.SWIM_FLOAT_Y = 0.88`、`G.canSwimAt(map,x,z,y)`、`G.swimFloatY(map,x,z)`（`max(groundY, waterY-0.88)`，漂浮不低于河床）；原第 187 批 `waterDepthAt` / `wadingSpeedMul` 公式保留，浅水（0.12~0.78m）继续涉水行走。
 - 玩家游泳：`src/g4_game.js` `updatePlayer` 在涉水判定后若水深 > `SWIM_DEPTH` 自动置 `p.swimming=true`：强制站姿、取消滑铲/翻越、移速 `min(spd×0.684, 3.6)`（约 3.35m/s，保留减速类修正）；收枪清空 `fireHeld/adsHeld/smartADS/smartFire`，禁跳跃/翻越/蹲趴/开镜/开火（`playerShoot`/`playerMelee`/`throwGrenade`/`startMedInject`/`startSlide`/`setStance` 全部拦截）；浮力平滑浮到水面并带轻微起伏，入水触发 `G.waterSplash` 大水花与首次提示，游动周期性生成水面涟漪/水花与 `sfx('swim')` 划水声。
