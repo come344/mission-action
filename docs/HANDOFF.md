@@ -7,7 +7,7 @@
 - 需求：用户「单手战术冲刺动作在冲刺时把左手调出来，位置尽量靠枪的左边一些的位置位置，只露出前半截就行，动作符合现实」。
 - 实现结果：① 单手举枪冲刺时显示专用自由左手（半握拳、手背护垫/拇指可见，手背朝镜头、拇指靠枪侧），只含手掌+小臂前半截，无肘垫/上臂；② 位置在画面中下部、枪身左侧靠前（M4A1 x 差 0.188m / Glock 0.153m / MP5 0.190m，桌面 NDC x≈0.21、y≈-0.41，手机 x≈0.17），小臂向画面左下角延伸出镜头；③ 随步伐 2 倍频轻幅摆动，进入单手冲刺时从下缘平滑抬起，双手冲刺/普通持枪/近战/换弹保持原动作；④ M4A1、Glock、MP5 三种手型（fore/pistol/vgrip）及桌面、手机双端均验证。
 - 验证：t236 20/0；相关回归 t216 13/0、t234 19/0、t235 19/0。
-- 发布：release PENDING finished，产物 PENDING 字节，sha256 `PENDING`。
+- 发布：release 7726213721580850400 finished，产物 3630373 字节，sha256 `cc74cc9b07c9d441ad3f04211415928fc6dedd3705b6d017eb1ed99930b6f9f1`。
 
 ## 0. v94.100 / 第 194 批（核弹小镇出生点左右对调：我方换到左路、对方换到右路，双方仍朝向中心前方）— 2027-01-02
 - 文件：`src/g2_world.js`（`_buildMapInner` 在出生点自检 try 块后新增仅 `meta.id === 'nuketown'` 生效的 `spawnsA` / `spawnsB` 位置数组对调：我方 team 0 取得原 `spawns.b` 的 8 个点，对方 team 1 取得原 `spawns.a` 的 8 个点；出生/复活朝向沿用 `dirToYaw(-sp.x, -sp.z)` / `dirToYaw(-sp.x + rnd(-3,3), -sp.z + rnd(-3,3))` 指向地图中心前方，未改朝向逻辑；其他地图不变）、`package.json` 94.100.0、新增 `tests/regression/t235_batch194.mjs` 19/0（截图 `tests/screenshots/t235_nuketown_spawn_pc.png`）。
