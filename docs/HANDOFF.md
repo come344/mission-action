@@ -2,6 +2,14 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.91 / 第 185 批（自动战斗全地图防卡墙、载具 AI 前瞻避障）— 2027-01-02
+- 文件：`src/g4_vehicles.js`（新增 `aiVehicleBlockedAt` 边界/碰撞体/其他载具 3 圆 + 0.55×tau 预测阻挡；新增 `aiVehicleSteer` 5 点前瞻 + 12 候选方向评分 + 全堵刹停 + 卡住换边 + 大角度收油 0.85；`enterVehicle` 重置避障缓存；`updatePlayerVehicleAI` / `updateBotVehicle` 接入，旧 `stuckT>0.7` 侧移删除；弃车阈值 2.8s/2.4s；`playerAutoVehicleOn` 含 `armor||war`；巡逻点 `nearestOpen(...,12)`）、`src/g3_actors.js`（交火顶墙相对速度判定 `_cWant` + 0.2s 后 8 向探测 `_wallEscT=0.55`，脱困 ≥0.75 油门，复活清零）、`src/g4_game.js`（玩家自动移动 `_autoBlockT`/`_autoEscT` 8 向脱困；自动上车扫描仅 `armor`）、`package.json` 94.91.0、新增 `tests/regression/t226_batch185.mjs` 20/0。
+- 需求：检查自动战斗全部地图是否卡住墙体等等，大战场开载具会撞到障碍物和其他载具就傻了，反应慢。
+- 实现结果：载具 AI 对建筑/障碍/边界/其他载具提前 5 点前瞻并立即选侧向绕行，遇车跟车预测不乱变道，卡住时快速换边且更不容易弃车；人机交火顶墙改 8 向脱困，玩家自动战斗顶墙短时脱困并重算路径；徒步自动战斗 51 图 0 卡墙，12 张装甲图 10 车 0 停滞 0 弃车（20s 平均行驶 143.5–207.4m，最少 94.5–122.3m）。
+- 验证：t226 20/0；回归 t137 49/0、t141 33/0、t107 31/0、t224 24/0、t201 18/0、t225 21/0；专项全地图审计 51 图 A 0 卡墙、12 装甲图 B 0 stall/0 abandon。
+- 截图：`tests/screenshots/t226_armorfield_pc.png`、`t226_armorfield_mb.png`。
+- 发布：release 7726033398045641664 finished，产物 3489315 字节，sha256 `19dd9d48e8ff870ad42977b0a280985447b2c16ffb5d2b647a6c2caa910ba501`。
+
 ## 0. v94.90 / 第 184 批（删除免费军需箱、修复 t163 旧源码断言）— 2027-01-02
 - 文件：`src/g1_data.js`（删除 `G.dailyFreeCrateInfo` / `G.claimDailyFreeCrate` 与 `defaultSave().freeCrateDate`；`migrateSave` / `loadSave` 清理旧档 `freeCrateDate`）、`src/g5_ui.js`（`refreshMenu` 删除 `_freeReady` 与免费箱提示，改 `_hasAny = _boxN > 0`、标题「有 N 个军需箱可开启」/「暂无军需箱（完成对局结算获得，或用 CP 开启）」；`openCrate()` 删除 `freeBar` 与 `claimDailyCrate` 按钮，结果头部改「军需箱开启 / CP 开启」，库存按钮「开启军需箱（剩 N 个）/（暂无库存）」；删除 `doClaimDailyCrate` 与 action 分发）、`src/g6_account.js`（`mergeSaves` 丢弃旧档 `freeCrateDate`）、`package.json` 94.90.0、更新 `tests/regression/t163_batch112.mjs`（旧 `e.code` 正则兼容现行 `kc`）、`t173_batch125.mjs`、`t215_batch174.mjs`（改为删除回归），新增 `tests/regression/t225_batch184.mjs` 21/0。
 - 需求：删除免费军需，不要了；处理 t163 中一条与本批无关的旧源码断言失败。

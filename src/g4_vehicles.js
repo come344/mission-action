@@ -1392,6 +1392,7 @@ Object.assign(Game, {
     // 第 92 批：每次上车重置武器槽 / 变焦 / 地狱火锁定状态
     v.selWeapon = 1; v.zoomOn = false; v.zoomK = 0; v.lockTarget = null; v.lockType = null; v.lockT = 0; v.lockProg = 0; v.locked = false; v.lockName = '';
     v.pManual = false; v.pThrottle = 0; v.pSteer = 0; v.pMoveX = 0; v.pMoveZ = 0;   // 第 90 批：每次上车从静止重新接管，避免残留旧输入
+    v._aiMoveCache = null; v._aiSteerT = 0; v._aiStuckT = 0; v._aiDeadT = 0; v._aiAvoidSide = 0; v._aiFlipT = 0; v._aiSideKeep = 0;   // 第 185 批：上车重置避障缓存
     v.bound = true;
     actor.pos.set(v.pos.x, v.def.fly ? v.pos.y : 0, v.pos.z);
     actor.vel.x = 0; actor.vel.z = 0; actor.stance = 'stand'; actor.slideT = 0;
@@ -1714,9 +1715,108 @@ Object.assign(Game, {
     }
   },
 
+  /* 第 185 批：载具 AI 前瞻避障辅助 —— 点/前瞻位置是否被静态障碍、其他地面载具或地图边界挡住（带 0.55×tau 他车速度预测，跟车时不乱变道） */
+  aiVehicleBlockedAt(v, x, z, tau) {
+    const map = this.map, def = v.def;
+    const lim = map.size / 2 - def.radius * 0.8 - 0.8;
+    if (Math.abs(x) > lim || Math.abs(z) > lim) return true;
+    const rad = def.radius * 0.76;   // 略小于真实碰撞半径 0.8，贴墙沿切线行驶时不会被误判为全堵
+    const cols = map.colliders;
+    if (cols) {
+      for (let i = 0; i < cols.length; i++) {
+        const c = cols[i];
+        if (c.top < 0.45 || (c.miny || 0) >= 1.9) continue;
+        if (colPointHit(c, x, z, rad)) return true;
+      }
+    }
+    const vs = this.vehicles;
+    if (vs) {
+      const vy = v.pos.y || 0;
+      for (let i = 0; i < vs.length; i++) {
+        const ov = vs[i];
+        if (ov === v || !ov.alive || !ov.def || !G.vehGrounded(ov)) continue;
+        if (Math.abs((ov.pos.y || 0) - vy) > 2.0) continue;
+        const r2 = Math.max(0.9, (ov.def.radius || 2) * 0.82);
+        const k = (tau || 0) * 0.55;
+        const px = ov.pos.x + (ov.vel.x || 0) * k, pz = ov.pos.z + (ov.vel.z || 0) * k;
+        const fx = -Math.sin(ov.yaw), fz = -Math.cos(ov.yaw);
+        const rr = r2 + rad + 0.06;
+        for (let s = -1; s <= 1; s++) {
+          const cx = px + fx * r2 * 0.72 * s, cz = pz + fz * r2 * 0.72 * s;
+          const dx = x - cx, dz = z - cz;
+          if (dx * dx + dz * dz < rr * rr) return true;
+        }
+      }
+    }
+    return false;
+  },
+  /* 第 185 批：载具 AI 方向决策 —— 前方畅通直行；被墙/载具挡住时按 12 个候选方向采样选最空的绕行方向，
+     约 10Hz 重算（卡住时 18Hz 快速换边脱困）；大角度倒车/绕行自动收油，完全堵死时先刹停再重试 */
+  aiVehicleSteer(v, dt, dx, dz, magScale) {
+    const def = v.def;
+    const l = Math.hypot(dx, dz);
+    const ms = magScale == null ? 1 : magScale;
+    if (l < 1e-4) { v._aiStuckT = Math.max(0, (v._aiStuckT || 0) - dt * 2.0); v._aiDeadT = Math.max(0, (v._aiDeadT || 0) - dt * 3.0); v._aiSteerT = 0; v._aiMoveCache = null; return { x: 0, z: 0 }; }
+    const wantMag = Math.min(1, l) * ms;
+    const dxn = dx / l, dzn = dz / l;
+    if (def.fly) return { x: dxn * wantMag, z: dzn * wantMag };
+    const spNow = v.speedNow || 0;
+    if (spNow < 0.6) v._aiStuckT = (v._aiStuckT || 0) + dt;
+    else v._aiStuckT = Math.max(0, (v._aiStuckT || 0) - dt * 2.4);
+    if (spNow < 0.45) v._aiDeadT = (v._aiDeadT || 0) + dt; else v._aiDeadT = Math.max(0, (v._aiDeadT || 0) - dt * 2.0);   // 持续无法移动计时（完全堵死/楔住时用于弃车，静止刹停时衰减）
+    v._aiSteerT = (v._aiSteerT || 0) - dt;
+    const cache = v._aiMoveCache;
+    const changed = !cache || Math.abs(cache.wx - dxn) + Math.abs(cache.wz - dzn) > 0.6;
+    let stuckNow = (spNow < 0.8 && v.stuckT > 0.3) || (v._aiStuckT || 0) > 0.55;
+    if (cache && !changed && v._aiSteerT > 0 && !stuckNow) return { x: cache.x * wantMag, z: cache.z * wantMag };
+    v._aiSteerT = stuckNow ? 0.055 : (0.085 + Math.random() * 0.02);
+    if (stuckNow) {
+      // 卡住时快速换边绕行，但每 0.8s 最多换一次，避免左右来回抖动
+      if (this.time > (v._aiFlipT || 0)) { v._aiAvoidSide = -(v._aiAvoidSide || 1); v._aiFlipT = this.time + 0.8; }
+      v._aiStuckT = 0.12;
+    }
+    const sp0 = Math.max(3.6, spNow, def.speed * 0.45);
+    const look = clamp(def.radius * 2.0 + sp0 * 0.8, 5.0, 19.0);
+    const fr = [0.16, 0.32, 0.52, 0.76, 1.0];
+    const hitAt = (gx, gz) => {
+      let n = 0;
+      for (let j = 0; j < fr.length; j++) {
+        const ds = fr[j] * look;
+        if (this.aiVehicleBlockedAt(v, v.pos.x + gx * ds, v.pos.z + gz * ds, ds / sp0)) n += (j < 2 ? 1.6 : 1);
+      }
+      return n;
+    };
+    const fBlock = hitAt(dxn, dzn);
+    let chosen = null;
+    if (fBlock === 0 && !stuckNow) {
+      chosen = { x: dxn, z: dzn, deg: 0, bl: 0 };
+    } else {
+      const angles = [0, 24, -24, 48, -48, 76, -76, 112, -112, 150, -150, 180];
+      const side = v._aiAvoidSide || 0;
+      let best = 1e9;
+      for (let k = 0; k < angles.length; k++) {
+        const deg = angles[k], a = deg * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+        const gx = dxn * ca - dzn * sa, gz = dxn * sa + dzn * ca;
+        const bl = k === 0 ? fBlock : hitAt(gx, gz);
+        let sc = bl * 100 + Math.abs(deg) * 0.9 + (Math.abs(deg) > 100 ? 26 : 0);
+        if (side && deg * side > 0) sc -= 12;
+        if (stuckNow && Math.abs(deg) < 48) sc += 35;
+        else if (stuckNow && Math.abs(deg) >= 48) sc -= 30;
+        if (sc < best) { best = sc; chosen = { x: gx, z: gz, deg, bl }; }
+      }
+    }
+    if (!chosen) chosen = { x: dxn, z: dzn, deg: 0, bl: fBlock };
+    if (chosen.bl != null && chosen.bl >= 4) { v._aiSteerT = 0.05; v._aiMoveCache = null; return { x: 0, z: 0 }; }   // 全方向堵死：先刹停，稍后重试
+    if (chosen.deg && Math.abs(chosen.deg) >= 20) { v._aiAvoidSide = Math.sign(chosen.deg); v._aiSideKeep = this.time + 1.3; }
+    else if (this.time > (v._aiSideKeep || 0)) v._aiAvoidSide = 0;
+    const mul = Math.abs(chosen.deg) >= 100 ? 0.85 : 1;   // 大角度绕行 / 倒车时收一点油，车体转得更快
+    v._aiMoveCache = { x: chosen.x, z: chosen.z, wx: dxn, wz: dzn };
+    return { x: chosen.x * wantMag * mul, z: chosen.z * wantMag * mul };
+  },
+
   /* ============================ 第 86 批：装甲模式智能战斗 · 自动载具 ============================ */
   playerAutoVehicleOn(p) {
-    return !!(p && p.alive && (p.smart || p.autoBattle || p.autoPath) && this.mode === 'armor' && !this.frozenAI && !this.playerLocked);
+    return !!(p && p.alive && (p.smart || p.autoBattle || p.autoPath) && (this.mode === 'armor' || this.mode === 'war') && !this.frozenAI && !this.playerLocked);
   },
   /* 步行时：挑选附近空闲友方载具 → 自动寻路靠过去 → 进入；刚下车躲避期间冷却不再抢车 */
   updatePlayerAutoVehicleScan(dt, p) {
@@ -1772,7 +1872,7 @@ Object.assign(Game, {
     const recentHit = (this.time - (v.lastHitT || -99)) < 1.3;
     const lowHp = hpK < 0.34;
     const hurtBad = recentHit && hpK < 0.62;
-    const stuck = v.stuckT > 2.0;
+    const stuck = v.stuckT > 2.8 || (v._aiDeadT || 0) > 2.4;   // 第 185 批：先由避障脱困，长时间完全无法移动才弃车
     const infantryClose = !def.fly && tgt && !tgt.vehicle && td < 9.5 && hpK < 0.7;
     if (lowHp || hurtBad || stuck || infantryClose) {
       const tx = tgt ? tgt.pos.x : v.pos.x + Math.sin(v.yaw) * 10, tz = tgt ? tgt.pos.z : v.pos.z + Math.cos(v.yaw) * 10;
@@ -1807,17 +1907,15 @@ Object.assign(Game, {
         const z = zs.length ? choice(zs) : null;
         p._vehGoal = (p.autoGoal && isFinite(p.autoGoal.x)) ? { x: p.autoGoal.x, z: p.autoGoal.z }
           : (z ? { x: z.x + rnd(-12, 12), z: z.z + rnd(-12, 12) } : { x: rnd(-40, 40), z: rnd(-40, 40) });
+        // 第 185 批：随机目标点若落在建筑/障碍里，先吸附到最近可通行格，避免 AI 对着墙里的点死顶
+        if (this.map.nav && this.map.nav.nearestOpen) { const ng = this.map.nav.nearestOpen(p._vehGoal.x, p._vehGoal.z, 12); if (ng) p._vehGoal = { x: ng.x, z: ng.z }; }
       }
       const dx = p._vehGoal.x - v.pos.x, dz = p._vehGoal.z - v.pos.z, d = Math.hypot(dx, dz) || 1;
       if (d > 6) { mx = dx / d; mz = dz / d; aimY = dirToYaw(dx, dz); aimP = 0; }
-      if (v.stuckT > 0.7) {   // 被卡住：侧向绕行
-        const sd = p._vehAvoidSide || (p._vehAvoidSide = Math.random() < 0.5 ? -1 : 1);
-        const l = Math.hypot(mx, mz) || 1;
-        mx = mx / l * 0.35 + (-dz / d) * sd; mz = mz / l * 0.35 + (dx / d) * sd;
-        const l2 = Math.hypot(mx, mz) || 1; mx /= l2; mz /= l2;
-      }
       p.fireHeld = false;
     }
+    // 第 185 批：统一前瞻避障（墙体 / 其他载具 / 边界）与快速换边脱困，交战时横移后撤同样生效
+    { const mv = this.aiVehicleSteer(v, dt, mx, mz); mx = mv.x; mz = mv.z; }
     p.yaw += clamp(angDiff(p.yaw, aimY), -2.4 * dt, 2.4 * dt);
     p.pitch = lerp(p.pitch, aimP, Math.min(1, dt * 2.4));
     p.adsHeld = false;
@@ -1913,7 +2011,7 @@ Object.assign(Game, {
       bot.vehTarget = best; bot.vehDist = bd;
       // 跳车：残血 / 卡住 / 步兵贴脸（地面载具）
       const lowHp = v.hp < v.maxHp * 0.33;
-      const stuck = v.stuckT > 2.1;
+      const stuck = v.stuckT > 2.8 || (v._aiDeadT || 0) > 2.4;
       const enemyClose = !def.fly && best && bd < 8.5 && Math.random() < 0.55;
       if (!v._guardBoss && (lowHp || stuck || enemyClose)) {
         this.exitVehicle(bot, false, true);
@@ -1955,12 +2053,15 @@ Object.assign(Game, {
         const zs = this.map.zones || [];
         const z = zs.length ? choice(zs) : null;
         bot.vehPatrol = z ? { x: z.x + rnd(-10, 10), z: z.z + rnd(-10, 10) } : { x: rnd(-40, 40), z: rnd(-40, 40) };
+        if (this.map.nav && this.map.nav.nearestOpen) { const ng = this.map.nav.nearestOpen(bot.vehPatrol.x, bot.vehPatrol.z, 12); if (ng) bot.vehPatrol = { x: ng.x, z: ng.z }; }   // 第 185 批：避免巡逻点落在障碍里
       }
       const dx = bot.vehPatrol.x - v.pos.x, dz = bot.vehPatrol.z - v.pos.z, d = Math.hypot(dx, dz) || 1;
       if (d > 5) { mx = dx / d; mz = dz / d; }
       v.aimYaw += clamp(angDiff(v.aimYaw, v.yaw), -1.8 * dt, 1.8 * dt);
       v.aimPitch = lerp(v.aimPitch, 0, Math.min(1, dt * 2));
     }
+    // 第 185 批：统一前瞻避障（墙体 / 其他载具 / 边界）与快速换边脱困
+    { const mv = this.aiVehicleSteer(v, dt, mx, mz); mx = mv.x; mz = mv.z; }
     if (def.fly) v.faceYaw = (tgt && tgt.alive) ? v.aimYaw : (Math.hypot(mx, mz) > 0.1 ? Math.atan2(-mx, -mz) : v.yaw);
     else v.faceYaw = null;
     v.ctrlX = mx; v.ctrlZ = mz;

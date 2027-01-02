@@ -1022,6 +1022,7 @@ class Actor {
     this.hp = this.maxHp; this.alive = true; this.deadT = 0;
     this.target = null; this.seesTarget = false; this.path = null; this.repathT = 0; this.thinkT = rnd(0.05, 0.25);
     this._climbBot = null; this.vaultBaseY = 0; this._lowBlockT = 0; this._unstickN = 0; this._ladder = null;   // 第 156 批：复活清空攀爬 / 脱困状态
+    this._wallEscT = 0; this._wallEscX = 0; this._wallEscZ = 0; this._combatBlockT = 0;   // 第 185 批：复活清空交火顶墙脱困状态
     this._kcTag = null; this._kcPath = null; this._kcPathIdx = 0; this._kcPathT = 0;   // 第 157 批：复活清空狗牌寻路缓存
     this.reactT = 0; this.fireCd = 0; this.reloading = false; this.reloadT = 0; this.blindT = 0;
     if (this.isBot && this._pickedWeapon) this.restoreOwnWeapon();   // 第 43 批：人机阵亡重生后丢弃拾取武器，恢复自有武器
@@ -1765,6 +1766,14 @@ class Actor {
     }
     if (g.frozenAI) { mvx = 0; mvz = 0; }
     else if (!this.isPlayer) this.updateBotSkills(dt, inCombat, t);
+    // 第 185 批：交火顶墙后的短时脱困方向优先于横移/寻路方向
+    if (this._wallEscT > 0) {
+      this._wallEscT = Math.max(0, this._wallEscT - dt);
+      const mvl = Math.hypot(mvx, mvz) || 1;
+      const _em = Math.max(0.75, Math.min(1, mvl));   // 第 185 批：脱困至少保持 0.75 油门，避免原横移分量很小导致慢慢蹭
+      mvx = this._wallEscX * _em; mvz = this._wallEscZ * _em;
+      if (this._wallEscT <= 0) { this._wallEscX = 0; this._wallEscZ = 0; }
+    }
     const len = Math.hypot(mvx, mvz);
     // 第 73 批：交火中偶尔小跳/跃步规避（不频繁，不打断翻越/滑铲/趴姿）
     if (!g.frozenAI && inCombat && this.onGround && this.slideT <= 0 && this.vaultT <= 0 && this.stance === 'stand' && !this.reloading && Math.random() < dt * 0.22) {
@@ -1849,7 +1858,36 @@ class Actor {
           this._lowBlockT = 0;
         }
       } else this._lowBlockT = 0;
-      if (inCombat && moved < spd * dt * 0.25) { this.strafeDir = -this.strafeDir; this.strafeT = rnd(0.7, 1.5); }
+      const _cWant = Math.hypot(this.vel.x, this.vel.z) * dt;   // 按当前实际输入速度判定顶墙，小步幅横移/慢速后撤不会误判为卡死
+      if (inCombat && _cWant > 1e-4 && moved < _cWant * 0.35) {
+        this._combatBlockT = (this._combatBlockT || 0) + dt;
+        if (this._combatBlockT > 0.2) {
+          this._combatBlockT = 0;
+          // 第 185 批：交火中顶墙不再每帧翻转横移（原地抽搐），改为探测可走方向并短时绕行
+          const vl = Math.hypot(this.vel.x, this.vel.z) || 1, vxn = this.vel.x / vl, vzn = this.vel.z / vl;
+          let best = null, bestSc = -1e9;
+          for (let k = 1; k <= 8; k++) {
+            const ang = k * Math.PI / 4, ca = Math.cos(ang), sa = Math.sin(ang);
+            const ex = vxn * ca - vzn * sa, ez = vxn * sa + vzn * ca;
+            const tx = this.pos.x + ex * 1.6, tz = this.pos.z + ez * 1.6;
+            const pr = moveActorBody(g.map, this, tx, tz, BODY_R);
+            const stp = Math.hypot(pr.x - this.pos.x, pr.z - this.pos.z);
+            if (stp < 0.85) continue;
+            let sc = stp * 1.2;
+            if (k === 4) sc -= 0.55;                          // 正后方最后选（能侧移先侧移）
+            else if (k === 2 || k === 6) sc += 0.35;          // 纯侧移优先
+            else if (k === 1 || k === 7) sc += 0.15;
+            if (g.map.nav && g.map.nav.passable && g.map.nav.toCell) { const cc = g.map.nav.toCell(tx, tz); if (cc && g.map.nav.passable(cc.i, cc.j)) sc += 0.3; }
+            if (sc > bestSc) { bestSc = sc; best = { x: pr.x - this.pos.x, z: pr.z - this.pos.z }; }
+          }
+          if (best) {
+            const bl = Math.hypot(best.x, best.z) || 1;
+            this._wallEscX = best.x / bl; this._wallEscZ = best.z / bl; this._wallEscT = 0.55;
+          } else { this._wallEscX = -vxn; this._wallEscZ = -vzn; this._wallEscT = 0.4; }   // 被围死：先后退
+          this.strafeDir = -this.strafeDir; this.strafeT = rnd(0.7, 1.5);
+          this.path = null; this.goalT = 0; this.arriveT = 0;   // 脱困后重算寻路，避免沿撞墙路径继续顶
+        }
+      } else if (inCombat && this._combatBlockT) this._combatBlockT = Math.max(0, this._combatBlockT - dt * 2);
       if (!inCombat && moved < spd * dt * 0.2) {
         this.stuckT += dt;
         if (this.stuckT > 0.28) {

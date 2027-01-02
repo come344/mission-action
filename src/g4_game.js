@@ -2741,8 +2741,9 @@ const Game = G.Game = {
       if (p.smartThinkT <= 0 || !p.smartTarget || !p.smartTarget.alive) { p.smartThinkT = 0.14; this.acquireSmartTarget(); }
       if (p.smartTarget && p.smartTarget.alive) this.smartAim(dt); else { p.smartTarget = null; p.smartFire = false; p.smartADS = false; }
     } else { p.smartTarget = null; p.smartFire = false; p.smartADS = false; }
-    // ---------- 第 86 批：装甲模式智能战斗 —— 自动上载具 / 下车躲避 ----------
-    if (this.playerAutoVehicleOn(p)) this.updatePlayerAutoVehicleScan(dt, p); else { p._vehWant = null; p._vehDodgeT = 0; }
+    // ---------- 第 86 批：装甲模式智能战斗 —— 自动上载具 / 下车躲避；第 185 批：大战场手动上车后智能战斗同样 AI 接管驾驶 ----------
+    if (this.mode === 'armor' && this.playerAutoVehicleOn(p)) this.updatePlayerAutoVehicleScan(dt, p);
+    else { p._vehWant = null; if (!this.playerAutoVehicleOn(p)) p._vehDodgeT = 0; }
     if (p.vehicle) return;   // 刚自动登车：本帧交给 updatePlayerVehicle 驾驶
     // ---------- 自动寻路 / 自动战斗移动 ----------
     const _dodging = (p._vehDodgeT || 0) > this.time;
@@ -2825,6 +2826,8 @@ const Game = G.Game = {
       const fwdX = -Math.sin(p.yaw), fwdZ = -Math.cos(p.yaw), rX = Math.cos(p.yaw), rZ = -Math.sin(p.yaw);
       wx = fwdX * lz + rX * lx; wz = fwdZ * lz + rZ * lx;
     }
+    // 第 185 批：自动战斗被墙/障碍顶住后的短时脱困方向（优先于横移/寻路）
+    if (p._autoEscT > 0) { p._autoEscT = Math.max(0, p._autoEscT - dt); wx = p._autoEscX; wz = p._autoEscZ; }
     const wl = Math.hypot(wx, wz);
     // 第 121 批：航母登舰梯 —— 朝梯子移动自动攀爬上下甲板（攀爬期间暂停射击 / 移动）
     if (G.playerLadder && G.playerLadder(this.map, p, dt, wx, wz)) {
@@ -2907,6 +2910,7 @@ const Game = G.Game = {
       if (p.syncSprintStyle) p.syncSprintStyle();
       if (canSprint) spd *= (_tacOn ? 1.50 : 1.30) * (_pm.sprintSpeed || 1) * ((G.playerSkillOn && G.playerSkillOn(p, 'sprint')) ? 1.15 : 1);
     }
+    const _ax0 = p.pos.x, _az0 = p.pos.z;   // 第 185 批：记录移动前坐标，用于检测自动战斗被墙顶住
     if (p.slideT > 0) {
       // 滑铲移动：方向锁定 + 4.4→8.8 m/s 爆发衰减；尘烟拖尾
       // 第 57 批：滑铲用沿朝向前后加长的胶囊（覆盖后仰的上身与拖后的腿），撞墙立即收身，不再继续顶进墙里
@@ -2946,6 +2950,37 @@ const Game = G.Game = {
       }
       p.pos.x = nx; p.pos.z = nz; p.vel.x = vx; p.vel.z = vz;
     } else { p.speedNow = 0; p.vel.x = 0; p.vel.z = 0; }
+    // 第 185 批：自动战斗/自动寻路被墙、载具或其他障碍顶住 → 0.16s 内探测可走方向并短时脱困，不再对着墙反复摩擦
+    if (autoMove && !p.vehicle && p.onGround && p.slideT <= 0 && p.vaultT <= 0 && (wl > 0.25 || p._autoEscT > 0)) {
+      const _wantM = p.speedNow * dt;
+      const _gotM = Math.hypot(p.pos.x - _ax0, p.pos.z - _az0);
+      if (_wantM > 0.02 && _gotM < _wantM * 0.28) {
+        p._autoBlockT = (p._autoBlockT || 0) + dt;
+        if (p._autoBlockT > 0.16) {
+          p._autoBlockT = 0;
+          const _vl = Math.hypot(wx, wz) || 1, _vxn = wx / _vl, _vzn = wz / _vl;
+          let _best = null, _bestSc = -1e9;
+          for (let k = 1; k <= 8; k++) {
+            const ang = k * Math.PI / 4, ca = Math.cos(ang), sa = Math.sin(ang);
+            const ex = _vxn * ca - _vzn * sa, ez = _vxn * sa + _vzn * ca;
+            const tx = p.pos.x + ex * 1.7, tz = p.pos.z + ez * 1.7;
+            const rr = collideStep(this.map, p.pos.x, p.pos.z, G.BODY_R || 0.45, tx, tz, p.pos.y);
+            const vr = G.vehicleResolve ? G.vehicleResolve(this, rr.x, rr.z, G.BODY_R || 0.45, p) : rr;
+            const stp = Math.hypot(vr.x - p.pos.x, vr.z - p.pos.z);
+            if (stp < 0.85) continue;
+            let sc = stp * 1.2;
+            if (k === 4) sc -= 0.55; else if (k === 2 || k === 6) sc += 0.35; else if (k === 1 || k === 7) sc += 0.15;
+            if (this.map.nav && this.map.nav.passable && this.map.nav.toCell) { const cc = this.map.nav.toCell(tx, tz); if (cc && this.map.nav.passable(cc.i, cc.j)) sc += 0.3; }
+            if (sc > _bestSc) { _bestSc = sc; _best = { x: vr.x - p.pos.x, z: vr.z - p.pos.z }; }
+          }
+          if (_best) { const bl = Math.hypot(_best.x, _best.z) || 1; p._autoEscX = _best.x / bl; p._autoEscZ = _best.z / bl; p._autoEscT = 0.5; }
+          else { p._autoEscX = -_vxn; p._autoEscZ = -_vzn; p._autoEscT = 0.4; }
+          if (p.strafeDir) p.strafeDir = -p.strafeDir;
+          p.strafeT = rnd(0.5, 1.0);
+          p.repathT = 0; p.goalT = 0; p.path = null; p.arriveT = 0;   // 脱困后重新寻路，避免继续沿撞墙路线走
+        }
+      } else p._autoBlockT = Math.max(0, (p._autoBlockT || 0) - dt * 3);
+    } else if (p._autoBlockT) p._autoBlockT = 0;
     // 第 57 批：匍匐时原地转身 / 被推挤后同样解算胶囊，防止头脚扫进墙体
     if (p.stance === 'prone') {
       const rp = G.capsuleResolve(this.map, p.pos.x, p.pos.z, p.yaw, G.PRONE_HALF, G.PRONE_R, p.pos.y);
