@@ -963,6 +963,8 @@ G.disposeMapGroup = function (group) {
       if (m.map && m.map.__owned && !doneTex.has(m.map)) { doneTex.add(m.map); try { m.map.dispose(); } catch (e) { } }
       // 第 172 批：同步回收高清地形法线贴图，避免切换地图显存累积
       if (m.normalMap && m.normalMap.__owned && !doneTex.has(m.normalMap)) { doneTex.add(m.normalMap); try { m.normalMap.dispose(); } catch (e) { } }
+      // 第 186 批：ShaderMaterial 自定义 uniform 贴图（河水深度图）同步释放
+      if (m.uniforms) for (const uk in m.uniforms) { const uv = m.uniforms[uk] && m.uniforms[uk].value; if (uv && uv.isTexture && uv.__owned && !doneTex.has(uv)) { doneTex.add(uv); try { uv.dispose(); } catch (e) { } } }
       if (!m.__shared) { try { m.dispose(); } catch (e) { } }
     }
   });
@@ -2110,7 +2112,7 @@ function _buildMapInner(mapId, big, opt) {
     id: meta.id + (big ? '#war' : ''), baseId: meta.id, big: !!big, meta, size: S, group: g, colliders: B.colliders, allColliders: B.colliders,
     spawns: { a: spawnsA, b: spawnsB, c: spawnsC }, zones, sites, nav, hpSpots,
     destructibles, vehPads: B.vehPads || [], ladders: B.ladders || [], platforms: B.platforms || [],
-    terrainY: B.terrainY || null, terrainInfo: B.terrainInfo || null, waterY: B.waterY != null ? B.waterY : null,
+    terrainY: B.terrainY || null, terrainInfo: B.terrainInfo || null, waterY: B.waterY != null ? B.waterY : null, waterMat: B.waterMat || null,
     mergedStatic, mergeInfo: _mapMerge, districtPlaced,
     hemi, dir, ground, gTex, gMat, skyDome, skyTex, skyMat, clouds, pixelized,
     rocketLaunch: B.rocketLaunch || null
@@ -3944,22 +3946,156 @@ function layRiverbend(B, S, R) {
   terrain.name = 'terrain'; terrain.userData.noMerge = true;
   B.group.add(terrain);
 
-  // ---- 2. 河水（全图透明平面，河床高于水面处被地形遮挡；桥下可见）----
-  const wMat = new THREE.MeshStandardMaterial({ color: 0x3f8bb0, roughness: 0.16, metalness: 0.28, transparent: true, opacity: 0.78, emissive: 0x0e3446, emissiveIntensity: 0.32, depthWrite: false });
+  // ---- 2. 河水（第 186 批：真实感动态水面 —— 深度图浅滩/深水渐变、流动法线、菲涅尔天空反射、日光高光、岸线/桥墩泡沫；桥上桥下均可见）----
+  const _wLite = _PIX_TOUCH || _qT === 'low';
+  const _wDN = _wLite ? 96 : 128;
+  const _wDepthCv = document.createElement('canvas'); _wDepthCv.width = _wDepthCv.height = _wDN;
+  const _wDepthCtx = _wDepthCv.getContext('2d');
+  const _wDepthImg = _wDepthCtx.createImageData(_wDN, _wDN);
+  for (let iz = 0; iz < _wDN; iz++) for (let ix = 0; ix < _wDN; ix++) {
+    const wx = ((ix + 0.5) / _wDN - 0.5) * S, wz = ((iz + 0.5) / _wDN - 0.5) * S;
+    const dep = clamp((waterY - terrainH(wx, wz)) / 1.05, 0, 1);
+    const o = (iz * _wDN + ix) * 4, v = Math.round(dep * 255);
+    _wDepthImg.data[o] = v; _wDepthImg.data[o + 1] = v; _wDepthImg.data[o + 2] = v; _wDepthImg.data[o + 3] = 255;
+  }
+  _wDepthCtx.putImageData(_wDepthImg, 0, 0);
+  const _wDepthTex = new THREE.CanvasTexture(_wDepthCv);
+  _wDepthTex.name = 'riverbendWaterDepth'; _wDepthTex.colorSpace = THREE.NoColorSpace; _wDepthTex.flipY = false;
+  _wDepthTex.wrapS = _wDepthTex.wrapT = THREE.ClampToEdgeWrapping; _wDepthTex.minFilter = THREE.LinearFilter; _wDepthTex.magFilter = THREE.LinearFilter; _wDepthTex.generateMipmaps = false;
+  _wDepthTex.__owned = true;
+  const wMat = new THREE.ShaderMaterial({
+    name: 'riverWaterMat', transparent: true, depthWrite: false, depthTest: true,
+    defines: _wLite ? { WATER_LITE: 1 } : {},
+    uniforms: {
+      uTime: { value: 0 }, uMapSize: { value: S }, uDepthTex: { value: _wDepthTex },
+      uSunDir: { value: new THREE.Vector3(0.4, 0.5, 0.76).normalize() },
+      uSunCol: { value: new THREE.Vector3(1.0, 0.93, 0.82) },
+      uSkyTop: { value: new THREE.Vector3(0.38, 0.60, 0.80) },
+      uSkyHorizon: { value: new THREE.Vector3(0.74, 0.84, 0.92) },
+      uSkyLow: { value: new THREE.Vector3(0.20, 0.32, 0.22) },
+      uNight: { value: 0 }, uRain: { value: 0 }
+    },
+    vertexShader: `
+      varying vec3 vWorld;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorld = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: `
+      precision highp float;
+      uniform float uTime, uMapSize, uNight, uRain;
+      uniform sampler2D uDepthTex;
+      uniform vec3 uSunDir, uSunCol, uSkyTop, uSkyHorizon, uSkyLow;
+      varying vec3 vWorld;
+      float hash21(vec2 p) { p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 34.5); return fract(p.x * p.y); }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash21(i), b = hash21(i + vec2(1.0, 0.0));
+        float c = hash21(i + vec2(0.0, 1.0)), d = hash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+      void addWave(vec2 q, vec2 dir, float freq, float spd, float amp, float fade, inout vec2 grad) {
+        float ph = dot(q, dir) * freq + uTime * spd;
+        grad += dir * (amp * freq * cos(ph) * fade);
+      }
+      float pierRing(vec2 p, vec2 c, vec2 hm, float t) {
+        vec2 d = abs(p - c) / hm;
+        float m = max(d.x, d.y);
+        float ring = smoothstep(0.90, 1.04, m) * (1.0 - smoothstep(1.10, 1.80, m));
+        return ring * (0.72 + 0.28 * sin(t * 2.3 + c.x * 1.9 + c.y * 0.7));
+      }
+      void main() {
+        vec2 duv = (vWorld.xz + vec2(uMapSize * 0.5)) / uMapSize;
+        float depth = texture2D(uDepthTex, duv).r * 1.05;
+        if (depth < 0.002) discard;
+        float cx = 13.0 + 3.0 * sin((vWorld.z - 5.5) * 0.06);
+        vec2 q = vec2(vWorld.x - cx, vWorld.z);
+        float camDist = length(cameraPosition - vWorld);
+        float nearK = clamp(1.0 - camDist / 58.0, 0.10, 1.0);
+        float t = uTime;
+        vec2 grad = vec2(0.0);
+        addWave(q, normalize(vec2(0.18, 1.0)), 0.95, 0.85, 0.075, 1.0, grad);
+        addWave(q, normalize(vec2(-0.55, 0.83)), 1.55, 1.25, 0.040, 1.0, grad);
+        addWave(q, normalize(vec2(0.72, 0.69)), 2.45, 1.9, 0.020, nearK + 0.22, grad);
+        addWave(q, normalize(vec2(-0.92, 0.38)), 3.8, 2.6, 0.009, nearK, grad);
+        addWave(q, normalize(vec2(0.35, 0.94)), 5.6, 3.4, 0.0038, nearK, grad);
+        // 水流噪声 + 细碎法线：沿下游方向漂移
+        vec2 fp = vec2(q.x * 1.25, q.y * 0.72 - t * 0.95);
+        float n0 = vnoise(fp);
+        float flowDetail = 0.5;
+#ifndef WATER_LITE
+        float nx = vnoise(fp + vec2(0.22, 0.0));
+        float nz = vnoise(fp + vec2(0.0, 0.22));
+        grad += vec2(n0 - nx, n0 - nz) / 0.22 * 0.085 * nearK;
+        flowDetail = vnoise(vec2(q.x * 3.1, q.y * 1.85 - t * 1.15) + vec2(7.3, 2.1));
+#endif
+#ifdef WATER_LITE
+        flowDetail = vnoise(fp * 2.3 + vec2(7.3, 2.1));
+#endif
+        if (uRain > 0.5) {
+          vec2 rp = vWorld.xz * 2.4 + vec2(t * 0.7, -t * 0.9);
+          float r0 = vnoise(rp), r1 = vnoise(rp + vec2(0.35, 0.0)), r2 = vnoise(rp + vec2(0.0, 0.35));
+          grad += vec2(r0 - r1, r0 - r2) * 1.45;
+        }
+        vec3 N = normalize(vec3(-grad.x, 1.0, -grad.y));
+        vec3 V = normalize(cameraPosition - vWorld);
+        float NdV = max(dot(N, V), 0.0);
+        float fres = clamp(0.025 + 0.975 * pow(1.0 - NdV, 5.0), 0.0, 1.0);
+        // 反射：天空渐变 + 太阳/月光高光
+        vec3 R = reflect(-V, N);
+        R.y = abs(R.y) + 0.015; R = normalize(R);
+        float ry = clamp(R.y, 0.0, 1.0);
+        vec3 skyRef = mix(uSkyHorizon, uSkyTop, pow(ry, 0.55));
+        skyRef = mix(uSkyLow, skyRef, smoothstep(0.0, 0.20, ry));
+        vec3 sunD = normalize(uSunDir);
+        float sd = max(dot(R, sunD), 0.0);
+        skyRef += uSunCol * (pow(sd, 240.0) * 3.6 + pow(sd, 28.0) * 0.24 + pow(sd, 5.0) * 0.035) * (1.0 - uNight * 0.72);
+        // 水体色：浅水青绿透出河床，深水蓝绿，含水下光斑与浑浊变化
+        float depthK = smoothstep(0.03, 0.62, depth);
+        vec3 shallowC = vec3(0.24, 0.55, 0.52);
+        vec3 deepC = vec3(0.030, 0.165, 0.205);
+        vec3 body = mix(shallowC, deepC, depthK);
+#ifndef WATER_LITE
+        float caust = vnoise(q * vec2(1.9, 1.35) + vec2(t * 0.16, -t * 0.55));
+        body += vec3(0.34, 0.48, 0.40) * (smoothstep(0.56, 0.86, caust) * (1.0 - depthK) * 0.55);
+#endif
+        float turb = vnoise(q * vec2(0.42, 0.26) + vec2(3.1, -t * 0.12));
+        body *= mix(0.84, 1.12, turb);
+        body *= mix(1.0, 0.24, uNight);
+        // 岸边浪花泡沫（深度带 + 流动噪声呼吸）
+        float foamN = n0 * 0.58 + flowDetail * 0.42;
+        float shoreBand = smoothstep(0.36, 0.03, depth) * smoothstep(0.004, 0.045, depth);
+        float shoreFoam = shoreBand * smoothstep(0.36, 0.68, foamN + shoreBand * 0.16);
+        // 河道中流线泡沫（软边稀疏，不形成条纹）
+        float streak = smoothstep(0.72, 0.90, foamN) * smoothstep(0.18, 0.58, depth) * 0.42;
+        // 桥墩周围环形浪花
+        float c1 = 13.0 + 3.0 * sin((-4.0 - 5.5) * 0.06);
+        float c2 = 13.0 + 3.0 * sin((-24.0 - 5.5) * 0.06);
+        float pf = 0.0;
+        pf += pierRing(vWorld.xz, vec2(c1 - 6.72, -4.0), vec2(1.18, 2.35), t);
+        pf += pierRing(vWorld.xz, vec2(c1 - 2.24, -4.0), vec2(1.18, 2.35), t);
+        pf += pierRing(vWorld.xz, vec2(c1 + 2.24, -4.0), vec2(1.18, 2.35), t);
+        pf += pierRing(vWorld.xz, vec2(c1 + 6.72, -4.0), vec2(1.18, 2.35), t);
+        pf += pierRing(vWorld.xz, vec2(c2 - 5.12, -24.0), vec2(0.62, 1.35), t);
+        pf += pierRing(vWorld.xz, vec2(c2 + 5.12, -24.0), vec2(0.62, 1.35), t);
+        pf *= smoothstep(0.22, 0.62, foamN);
+        float foam = clamp(shoreFoam * 0.92 + streak + pf * 0.88, 0.0, 0.92);
+        vec3 col = mix(body, skyRef, clamp(fres * 0.88, 0.0, 0.92));
+        col *= mix(0.70, 1.0, smoothstep(0.0, 0.14, depth));
+        vec3 foamCol = vec3(0.90, 0.96, 0.99) * mix(1.0, 0.46, uNight);
+        col = mix(col, foamCol, foam);
+        float alpha = mix(0.36, 0.93, smoothstep(0.0, 0.44, depth));
+        alpha = clamp(alpha + fres * 0.42 + foam * 0.42, 0.0, 0.985);
+        alpha *= smoothstep(0.0, 0.045, depth);
+        gl_FragColor = vec4(col, alpha);
+      }`
+  });
   const water = new THREE.Mesh(new THREE.PlaneGeometry(S - 0.4, S - 0.4), wMat);
   water.name = 'riverWater'; water.rotation.x = -Math.PI / 2; water.position.y = waterY; water.renderOrder = 2;
   water.userData.noMerge = true; B.group.add(water);
-  // 河面细碎水纹（不透明浅色细条，略高于水面，增加流动感；不参与合批的透明件保持独立）
-  {
-    const foamMat = new THREE.MeshBasicMaterial({ color: 0xcfeaf5, transparent: true, opacity: 0.34, depthWrite: false });
-    for (let i = 0; i < 16; i++) {
-      const z = -42 + i * 5.3, cxr = riverbendRiverCx(z);
-      const f = new THREE.Mesh(new THREE.PlaneGeometry(2.0 + (i % 3) * 0.7, 0.1), foamMat);
-      f.rotation.x = -Math.PI / 2; f.rotation.z = 0.35 * Math.sin(i * 1.7);
-      f.position.set(cxr + Math.sin(i * 2.3) * 1.6, waterY + 0.014, z);
-      f.renderOrder = 3; f.userData.noMerge = true; B.group.add(f);
-    }
-  }
+  B.waterMat = wMat; B.waterDepthTex = _wDepthTex;
 
   // ---- 3. 中央五孔石桥（z=-4）+ 北侧木桥（z=-24）：桥面写入 platforms 便于站立/通行 ----
   const addBridge = (bz, span, depth, deckY, col, colD, railH, nPiers, woodBridge) => {
@@ -4204,6 +4340,24 @@ function rayWorld(colliders, o, d, maxT) {
   return best;
 }
 G.rayWorld = rayWorld;
+/* 第 186 批：溪谷山镇水面判定 / 射线求交 —— 仅在地图带 waterY 且落点位于可见河道（terrainY < waterY）时生效 */
+G.waterVisibleAt = function (map, x, z) {
+  if (!map || map.waterY == null) return false;
+  const ti = map.terrainInfo;
+  if (ti && ti.riverCx) { if (Math.abs(x - ti.riverCx(z)) > 5.6) return false; }
+  if (typeof map.terrainY === 'function') return map.terrainY(x, z) < map.waterY - 0.002;
+  return true;
+};
+G.rayWater = function (map, o, d, maxT) {
+  if (!map || map.waterY == null || !o || !d || d.y >= -1e-4) return null;
+  const wy = map.waterY;
+  if (o.y <= wy) return null;
+  const t = (wy - o.y) / d.y;
+  if (t <= 0.02 || t > maxT) return null;
+  const x = o.x + d.x * t, z = o.z + d.z * t;
+  if (!G.waterVisibleAt(map, x, z)) return null;
+  return { t: t, x: x, y: wy, z: z };
+};
 /* 第 57 批：第三人称相机 3D 防穿 —— 从角色眼位向理想越肩机位做「带半径球体」的等距扫掠：
  * 每一小步都检查相机近裁剪球（margin≈0.26m）是否碰到墙体 / 门楣 / 低顶 / 掩体 / 圆柱，
  * 一旦碰到就停在上一安全步；这样既不会穿进墙里，也能在低门楣下提前收近，不会卡在门槛中间。 */

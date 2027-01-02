@@ -3332,7 +3332,10 @@ const Game = G.Game = {
       const yw = yaw0 + Math.cos(ea) * er, pt = clamp(pitch0 + Math.sin(ea) * er, -1.5, 1.5);
       const dir = dirFromAngles(yw, pt);
       const wall = rayWorld(this.map.colliders, origin, dir, maxRange);
-      const maxT = wall ? wall.t : maxRange;
+      let maxT = wall ? wall.t : maxRange;
+      // 第 186 批：子弹打到河面（在河床/墙体之前）截停并溅水花
+      const waterHit = (G.rayWater && this.map && this.map.waterY != null) ? G.rayWater(this.map, origin, dir, maxT) : null;
+      if (waterHit) maxT = waterHit.t;
       // 沿弹道收集敌人，按最近目标结算
       const cands = [];
       for (const o of this.actors) {
@@ -3374,6 +3377,8 @@ const Game = G.Game = {
           const ok = o.takeDamage(dmg, p, { head: best.head, weapon: p.weapon, dist: best.t });
           if (ok) { anyHit = true; anyDmg += dmg; anyDist = Math.max(anyDist, best.t); if (best.head) anyHead = true; if (_wasAlive && !o.alive) anyKill = true; weaponTraitHit(p, w, o, dmg); FX.burst(hx, hy, hz, 5, 0xb3161b, 2.4 + Math.min(2.4, best.t * 0.03), 0.06, 0.34, { up: 0.65 }); }
         }
+      } else if (waterHit) {
+        if (G.waterSplash) G.waterSplash(this, waterHit.x, waterHit.y, waterHit.z, w.pellets ? 0.42 : 0.62, { sfx: i === 0, kind: 'bullet' });
       } else if (wall) {
         FX.burst(ex, ey, ez, 3, 0xffd28a, 2.2, 0.05, 0.25, { up: 0.7 });
       }
@@ -3515,9 +3520,12 @@ const Game = G.Game = {
       const stepLen = r.speed * dt, sub = Math.max(1, Math.ceil(stepLen / 0.6));
       let boom = false, bx = r.pos.x, by = r.pos.y, bz = r.pos.z;
       const lim = this.map.size / 2 - 1;
+      const _wyR = (this.map && this.map.waterY != null) ? this.map.waterY : null;
       for (let s = 0; s < sub && !boom; s++) {
         const sd = dt / sub;
         const nx = r.pos.x + r.dir.x * r.speed * sd, ny = r.pos.y + r.dir.y * r.speed * sd, nz = r.pos.z + r.dir.z * r.speed * sd;
+        // 第 186 批：火箭弹/榴弹打到河面 → 改在河面炸开水柱
+        if (_wyR != null && r.pos.y > _wyR && ny <= _wyR && G.waterVisibleAt && G.waterVisibleAt(this.map, nx, nz)) { boom = true; bx = nx; by = _wyR; bz = nz; break; }
         if (ny <= 0.15) { boom = true; bx = nx; by = 0.25; bz = nz; break; }
         if (Math.abs(nx) > lim || Math.abs(nz) > lim) { boom = true; bx = nx; by = Math.max(0.25, ny); bz = nz; break; }
         if (ny < 7.5) {
@@ -3555,7 +3563,8 @@ const Game = G.Game = {
       if (r.t > r.life) boom = true;
       if (boom) {
         this.fxGroup.remove(r.grp); rs.splice(i, 1);
-        FX.smoke(bx, by + 0.5, bz, 2.8, 3.6);
+        const _wetR = _wyR != null && G.waterVisibleAt && G.waterVisibleAt(this.map, bx, bz);
+        if (!_wetR) FX.smoke(bx, by + 0.5, bz, 2.8, 3.6);
         this.explodeAt(bx, Math.max(0.3, by), bz, w.blast || 6.4, w.blastDmg || w.dmg || 150, r.owner, w.id, { explosive: true, fx: 1.55 });
       }
     }
@@ -6110,6 +6119,7 @@ const Game = G.Game = {
         }
       }
       pr.vel.y -= 15 * dt;
+      const _wyN = (this.map && this.map.waterY != null) ? this.map.waterY : null;
       const steps = Math.max(1, Math.ceil(pr.vel.length() * dt / 0.25));
       for (let s = 0; s < steps; s++) {
         const sdt = dt / steps;
@@ -6119,13 +6129,28 @@ const Game = G.Game = {
         if (Math.abs(r.z - nz) > 0.0005) pr.vel.z *= -0.42;
         pr.pos.x = r.x; pr.pos.z = r.z;
         pr.pos.y += pr.vel.y * sdt;
-        if (pr.pos.y < 0.12) {
+        // 第 186 批：投掷物落水 —— 入水溅水花、漂浮减速，引信照常计时（水面上爆炸由 explodeAt 生成水柱）
+        if (_wyN != null && !pr.inWater && pr.pos.y <= _wyN && G.waterVisibleAt && G.waterVisibleAt(this.map, pr.pos.x, pr.pos.z)) {
+          pr.inWater = true;
+          if (G.waterSplash) G.waterSplash(this, pr.pos.x, _wyN, pr.pos.z, pr.lethal ? 0.95 : 0.8, { kind: 'nade', sfx: true });
+          pr.pos.y = _wyN + 0.035; pr.vel.y = 0; pr.vel.x *= 0.16; pr.vel.z *= 0.16;
+          continue;
+        }
+        if (pr.inWater) {
+          pr.pos.y = _wyN + 0.035; pr.vel.y = 0; pr.vel.x *= Math.pow(0.03, sdt); pr.vel.z *= Math.pow(0.03, sdt);
+          continue;
+        }
+        // 第 186 批：溪谷山镇河道上方不再被 y=0.12 硬地面托住（否则投掷物永远落不到 y=-0.72 的水面）
+        const _overRiver = _wyN != null && pr.pos.y > _wyN && G.waterVisibleAt && G.waterVisibleAt(this.map, pr.pos.x, pr.pos.z);
+        if (!_overRiver && pr.pos.y < 0.12) {
           pr.pos.y = 0.12;
           if (Math.abs(pr.vel.y) > 1.2) { pr.vel.y = -pr.vel.y * 0.4; pr.vel.x *= 0.68; pr.vel.z *= 0.68; pr.bounced++; if (pr.kind === 'semtex' && pr.bounced >= 1 && pr.t > 0.25) pr.t = 99; }
           else { pr.vel.y = 0; pr.vel.x *= Math.pow(0.02, sdt); pr.vel.z *= Math.pow(0.02, sdt); }
         }
       }
-      pr.mesh.position.copy(pr.pos); pr.mesh.rotation.x += dt * pr.spin; pr.mesh.rotation.z += dt * pr.spin * 0.7;
+      pr.mesh.position.copy(pr.pos);
+      if (pr.inWater && _wyN != null) pr.mesh.position.y = _wyN + 0.035 + Math.sin(pr.t * 4.2) * 0.015;
+      pr.mesh.rotation.x += dt * pr.spin; pr.mesh.rotation.z += dt * pr.spin * 0.7;
       // 命中敌人立即引爆 (semtex)
       let boom = pr.t >= pr.fuse || pr.bounced >= 4 && pr.vel.length() < 2.2;
       if (!boom && pr.lethal) {
@@ -6144,6 +6169,15 @@ const Game = G.Game = {
   },
   detonate(pr) {
     const x = pr.pos.x, z = pr.pos.z, owner = pr.owner;
+    // 第 186 批：火系投掷物落入溪谷山镇河道直接熄灭（只溅水花/水汽，不生成水面火焰区）
+    const _wyD = (this.map && this.map.waterY != null) ? this.map.waterY : null;
+    const _wetD = _wyD != null && G.waterVisibleAt && G.waterVisibleAt(this.map, x, z);
+    if (_wetD && (pr.kind === 'incend' || pr.kind === 'thermite' || pr.kind === 'napalm' || pr.kind === 'sunfire' || pr.kind === 'inferno' || pr.kind === 'firewall')) {
+      if (G.waterSplash) G.waterSplash(this, x, _wyD, z, 1.5, { kind: 'blast', blast: true, sfx: true });
+      FX.burst(x, _wyD + 0.15, z, 10, 0xdfeef4, 2.0, 0.12, 0.7, { up: 0.8, g: 2, floor: _wyD + 0.02 });
+      if (this.player && owner === this.player) G.UI.toast('💧 火系投掷物落入水中已熄灭');
+      return;
+    }
     if (pr.kind === 'frag') this.explodeAt(x, 0.4, z, 6.2, 105, owner, 'frag', { explosive: true, fx: 1 });
     else if (pr.kind === 'semtex') this.explodeAt(x, 0.4, z, 7, 135, owner, 'semtex', { explosive: true, fx: 1.2 });
     else if (pr.kind === 'incend') {
@@ -6222,9 +6256,17 @@ const Game = G.Game = {
     const _wt = (wId && WMAP[wId] && G.weaponTrait) ? G.weaponTrait(wId) : null;   // 第 43 批：火箭筒等武器的特性在爆炸中生效
     if (_wt && _wt.id === 'blast') radius *= 1.18;
     const f = opts.fx || 1;
-    FX.flash(x, y + 0.3, z, 4.6 * f, 0.3);
-    FX.burst(x, y + 0.2, z, Math.round(18 * f), 0xffb050, 7 * f, 0.14, 0.55, { up: 1.2 });
-    FX.burst(x, y + 0.2, z, 8, 0x555555, 4, 0.2, 0.7, { up: 1.5, g: 2 });
+    // 第 186 批：爆炸落点在河面时改为水柱 + 水雾 + 水面闪光（陆地上仍是火光/黑烟）
+    const _wy = (this.map && this.map.waterY != null) ? this.map.waterY : null;
+    const _wet = _wy != null && G.waterVisibleAt && G.waterVisibleAt(this.map, x, z);
+    if (_wet) {
+      FX.flash(x, _wy + 0.15, z, 4.6 * f, 0.3, 0xcfeaff);
+      if (G.waterSplash) G.waterSplash(this, x, _wy, z, Math.min(2.8, 1.05 + radius * 0.22), { blast: true, big: true, fx: f, sfx: true });
+    } else {
+      FX.flash(x, y + 0.3, z, 4.6 * f, 0.3);
+      FX.burst(x, y + 0.2, z, Math.round(18 * f), 0xffb050, 7 * f, 0.14, 0.55, { up: 1.2 });
+      FX.burst(x, y + 0.2, z, 8, 0x555555, 4, 0.2, 0.7, { up: 1.5, g: 2 });
+    }
     // 第 137 批：连杀技能落点爆炸各自独立音效（迫击炮 / 炮火支援 / 战机空袭）
     sfx(wId === 'streak_arty' ? 'artyBoom' : (wId === 'streak_mortar' ? 'mortarBoom' : (wId === 'streak_airstrike' ? 'airstrikeBoom' : 'boom')));
     const p = this.player;
@@ -6756,8 +6798,34 @@ const Game = G.Game = {
     }
   },
   /* ---------------- 环境特效 ---------------- */
+  // 第 186 批：河水 ShaderMaterial 每帧参数同步（天气调色板与昼夜；所有颜色直接按显示域 sRGB 传入）
+  _updateWaterMat() {
+    const m = this.map && this.map.waterMat; if (!m || !m.uniforms) return;
+    const u = m.uniforms, wid = this.weatherId || 'clear';
+    const night = !!this._night || wid === 'night';
+    u.uTime.value = this.time || 0;
+    if (this.sunDir && u.uSunDir) u.uSunDir.value.copy(this.sunDir);
+    u.uNight.value = night ? 1 : 0;
+    u.uRain.value = wid === 'rain' ? 1 : 0;
+    let top = 0x9cc4e4, hor = 0xcfe2ee, low = 0x3a583c, sr = 1.0, sg = 0.94, sb = 0.82;
+    if (night) { top = 0x0b1a31; hor = 0x263c60; low = 0x0c1726; sr = 0.56; sg = 0.67; sb = 0.88; }
+    else if (wid === 'rain') { top = 0x4b5c6a; hor = 0x7f8e9a; low = 0x2e3c38; sr = 0.60; sg = 0.64; sb = 0.66; }
+    else if (wid === 'fog') { top = 0x93a0a8; hor = 0xbcc6cc; low = 0x56635c; sr = 0.55; sg = 0.58; sb = 0.60; }
+    else if (wid === 'snow') { top = 0x9cadbe; hor = 0xcddae5; low = 0x56645f; sr = 0.62; sg = 0.67; sb = 0.72; }
+    else if (this.map && this.map.meta) {
+      const meta = this.map.meta;
+      if (meta.sky != null) top = meta.sky;
+      hor = meta.fog != null ? mixColor(meta.fog, 0xffffff, 0.25) : 0xdceaf2;
+    }
+    u.uSkyTop.value.set(((top >> 16) & 255) / 255, ((top >> 8) & 255) / 255, (top & 255) / 255);
+    u.uSkyHorizon.value.set(((hor >> 16) & 255) / 255, ((hor >> 8) & 255) / 255, (hor & 255) / 255);
+    u.uSkyLow.value.set(((low >> 16) & 255) / 255, ((low >> 8) & 255) / 255, (low & 255) / 255);
+    u.uSunCol.value.set(sr, sg, sb);
+  },
   updateWorldFx(dt) {
     this.updateWeather(dt);   // 第 151 批：动态天气粒子 / 夜视热成像视觉每帧更新
+    this._updateWaterMat();   // 第 186 批：溪谷山镇动态河水着色器（时间 / 太阳 / 天气 / 夜战）
+
     // 第 148 批：局内角色眨眼（玩家第三人称模型 + 全部人机精细模型；无 blink 状态的头盔角色自动跳过）
     if (G.updateOperatorBlink) {
       const pm = this.player && this.player.mesh;

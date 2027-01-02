@@ -5320,6 +5320,7 @@ function sfx(name, opt) {
   AUD._secN++;
   let _cd = 0;
   if (name === 'step') _cd = 55;
+  else if (name === 'splash' || name === 'splashBig') _cd = 70;
   else if (name === 'engine' || name === 'heliRotor' || name === 'vehHeliRotor' || name.indexOf('vehEngine') === 0) _cd = 110;
   else if (/Mg$/.test(name) || name === 'sentryFire' || name === 'heliGun' || name === 'droneZap' || name === 'flamerFire') _cd = 42;
   else if (_spatialReq && name === 'hit') _cd = 60;
@@ -5688,6 +5689,15 @@ function sfx(name, opt) {
       break;
     case 'step':
       noiseBurst(0.05, 0.05, 420, 0, 'lowpass');
+      break;
+    case 'splash': // 第 186 批：子弹/小物体入水 —— 带通水花「哗」+ 低频气泡余音
+      noiseBurst(0.26, 0.15, 1300, 320, 'bandpass', 0.9);
+      noiseBurst(0.42, 0.07, 520, 180, 'lowpass');
+      break;
+    case 'splashBig': // 炮弹/手雷落水 —— 更厚的水柱喷溅 + 高频水雾
+      noiseBurst(0.55, 0.28, 1050, 240, 'bandpass', 0.7);
+      noiseBurst(0.75, 0.16, 360, 110, 'lowpass');
+      nz(t, 0.22, 0.08, 2600, 'highpass');
       break;
     case 'slide':
       // 第 13 批：滑铲 —— 鞋底/布料摩擦地面的「唰」声（带通下扫 + 低频摩擦余音）

@@ -2,6 +2,14 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.92 / 第 186 批（溪谷山镇真实动态河水 + 子弹/投掷物/载具/爆炸水花）— 2027-01-02
+- 文件：`src/g2_world.js`（`riverbend` 河面升级 `ShaderMaterial riverWaterMat` + 128²/低画质 96² `riverbendWaterDepth` 深度图；解析波法线/流动噪声/顺流泡沫/深度浅滩与深水色/菲涅尔天空反射/太阳高光/岸线泡沫/6 处桥墩环浪；`WATER_LITE` 低画质与触屏减负；旧 16 条静态水纹片删除；`G.waterVisibleAt` / `G.rayWater`；`map.waterMat` 导出；`disposeMapGroup` 回收 uniform `__owned` 贴图）、`src/g3_actors.js`（FX 涟漪池 14 Ring + 水柱池 6 圆筒、`FX.ripple` / `FX.column`、`FX.burst` `opts.floor`、`G.waterSplash` 白蓝水花粒子/分层涟漪/大水柱水雾/`splash` 音效/72m 剔除/低画质减粒子；人机子弹水面截停）、`src/g4_game.js`（玩家子弹水面截停；投掷物 `inWater` 漂浮 + 取消河道上方 `y<0.12` 硬地面托底；水面引信起爆 `explodeAt` 水柱；火系投掷物落水熄灭；`updateRockets` 水面爆炸；`_updateWaterMat` 每帧同步时间/太阳/天气/夜战）、`src/g4_vehicles.js`（`updateVehShots` 机炮/炮弹/火箭/地狱火水面截停与水花/水柱）、`src/g1_data.js`（`splash` / `splashBig` 音效 + 70ms 节流）、`package.json` 94.92.0、更新 `tests/regression/t204_batch159.mjs`、新增 `tests/regression/t227_batch186.mjs` 17/0。
+- 需求：溪谷山镇地图 子弹和投掷物打水里可以有水花吗 → 河水要真实的。
+- 实现结果：① 河面有深浅色变化、流动波光、菲涅尔天空反射、太阳高光、岸线/桥墩浪花，晴天/雨天/夜战自动切换（低画质/触屏走 `WATER_LITE`）；② 玩家与人机子弹、载具机炮打水溅白色水花 + 波纹；炮弹/火箭弹/手雷/爆炸落水生成水柱与水雾；投掷物落水漂浮在水面按引信起爆；火系投掷物落水熄灭不生成火焰区；③ 水花池复用于 14 涟漪 + 6 水柱，无逐发创建；④ 非水域地图不启用（`waterMat=null`、`rayWater=null`）。
+- 验证：t227 17/0；t204 35/0、t208 6/0、t211 8/0、t213 12/0、t217 10/0、t218 14/0、t222 3/0、t223 6/0、t226 20/0。
+- 截图：`tests/screenshots/t227_riverbend_water_clear_pc.png`、`t227_riverbend_water_rain_pc.png`、`t227_riverbend_water_night_pc.png`。
+- 发布：release 7726080205533580562 finished，产物 3510602 字节，sha256 `398d70f4a00c43a82bc99267d5708f3380bc750427fa991402fe1fc169f22f83`。
+
 ## 0. v94.91 / 第 185 批（自动战斗全地图防卡墙、载具 AI 前瞻避障）— 2027-01-02
 - 文件：`src/g4_vehicles.js`（新增 `aiVehicleBlockedAt` 边界/碰撞体/其他载具 3 圆 + 0.55×tau 预测阻挡；新增 `aiVehicleSteer` 5 点前瞻 + 12 候选方向评分 + 全堵刹停 + 卡住换边 + 大角度收油 0.85；`enterVehicle` 重置避障缓存；`updatePlayerVehicleAI` / `updateBotVehicle` 接入，旧 `stuckT>0.7` 侧移删除；弃车阈值 2.8s/2.4s；`playerAutoVehicleOn` 含 `armor||war`；巡逻点 `nearestOpen(...,12)`）、`src/g3_actors.js`（交火顶墙相对速度判定 `_cWant` + 0.2s 后 8 向探测 `_wallEscT=0.55`，脱困 ≥0.75 油门，复活清零）、`src/g4_game.js`（玩家自动移动 `_autoBlockT`/`_autoEscT` 8 向脱困；自动上车扫描仅 `armor`）、`package.json` 94.91.0、新增 `tests/regression/t226_batch185.mjs` 20/0。
 - 需求：检查自动战斗全部地图是否卡住墙体等等，大战场开载具会撞到障碍物和其他载具就傻了，反应慢。

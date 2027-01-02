@@ -2508,9 +2508,16 @@ Object.assign(Game, {
       let dead = false, boom = false, bx = sh.pos.x, by = sh.pos.y, bz = sh.pos.z, hitRef = null, hitType = null;
       const stepLen = sh.speed * dt;
       const sub = Math.max(1, Math.ceil(stepLen / (kind === 'racer' ? 4.0 : 1.3)));
+      const _wyV = (this.map && this.map.waterY != null) ? this.map.waterY : null;
       for (let s = 0; s < sub && !dead && !boom; s++) {
         const sd = dt / sub;
         const nx = sh.pos.x + sh.dir.x * sh.speed * sd, ny = sh.pos.y + sh.dir.y * sh.speed * sd, nz = sh.pos.z + sh.dir.z * sh.speed * sd;
+        // 第 186 批：载具机炮/炮弹/火箭弹打到河面（河面在河床之前）：机炮溅水花，炮弹/火箭炸开水柱
+        if (_wyV != null && sh.pos.y > _wyV && ny <= _wyV && G.waterVisibleAt && G.waterVisibleAt(this.map, nx, nz)) {
+          bx = nx; by = _wyV; bz = nz;
+          if (kind === 'racer') { hitType = 'water'; boom = false; } else { boom = true; hitType = 'water'; }
+          break;
+        }
         if (ny <= 0.14) { boom = kind !== 'racer'; hitType = 'ground'; hitRef = null; bx = nx; by = 0.2; bz = nz; break; }
         if (Math.abs(nx) > lim || Math.abs(nz) > lim) { boom = kind !== 'racer'; hitType = 'wall'; bx = nx; by = Math.max(0.2, ny); bz = nz; break; }
         // 建筑 / 掩体 / 未倒的可破坏物（碰撞体里）
@@ -2584,11 +2591,15 @@ Object.assign(Game, {
         }
       }
       if (!dead && sh.t > sh.life) { boom = kind !== 'racer'; if (!boom) dead = true; }
-      if (hitType === 'actor' || hitType === 'veh' || hitType === 'destr' || hitType === 'wall' || hitType === 'ground' || boom) {
+      if (hitType === 'actor' || hitType === 'veh' || hitType === 'destr' || hitType === 'wall' || hitType === 'ground' || hitType === 'water' || boom) {
         if (hitType === 'wall' || hitType === 'destr') dead = true;
         if (hitType === 'ground') dead = true;
         // 轻武器命中结算（无爆炸）
         if (kind === 'racer') {
+          if (hitType === 'water') {
+            if (G.waterSplash) G.waterSplash(this, bx, by, bz, 0.6, { kind: 'bullet', sfx: true });
+            this.fxGroup.remove(sh.grp); shots.splice(i, 1); continue;
+          }
           if (hitType === 'actor' && hitRef) hitRef.takeDamage(sh.dmg, owner, { weapon: 'veh_' + v.type, dist: sh.t * 40 });
           else if (hitType === 'veh' && hitRef) this.damageVehicle(hitRef, sh.dmg * 0.55, owner, { weapon: 'veh_' + v.type, bullet: true });
           else if (hitType === 'destr' && hitRef) this.damageDestructible(hitRef, sh.dmg * 0.9, owner, { weapon: 'veh_' + v.type });
@@ -2597,7 +2608,8 @@ Object.assign(Game, {
         }
         if (boom || hitType) {
           // 爆炸：范围伤害（步兵 / 载具 / 可破坏物）+ 特效
-          if (p && dist2(p.pos.x, p.pos.z, bx, bz) < 6400) {
+          const _wetB = hitType === 'water' || (_wyV != null && G.waterVisibleAt && G.waterVisibleAt(this.map, bx, bz));
+          if (p && dist2(p.pos.x, p.pos.z, bx, bz) < 6400 && !_wetB) {
             if (kind === 'rocket' || kind === 'hellfire') FX.smoke(bx, Math.max(0.4, by), bz, kind === 'hellfire' ? 4.4 : 3.0, kind === 'hellfire' ? 4.6 : 3.4);
           }
           this.explodeAt(bx, Math.max(0.3, by), bz, sh.splash || 4, sh.dmg, owner, 'veh_' + v.type, { explosive: true, destructMul: kind === 'hellfire' ? 2.4 : (kind === 'rocket' ? 2.1 : 1.7), vehMul: kind === 'hellfire' ? (sh.vehMul || 1.5) : 1.0, fx: kind === 'hellfire' ? 1.7 : (kind === 'rocket' ? 1.25 : 1.5) });

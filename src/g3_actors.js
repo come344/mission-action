@@ -431,6 +431,22 @@ const FX = G.Effects = {
       m.visible = false; scene.add(m);
       this.flashes.push({ mesh: m, life: 0, max: 0.3, r: 1 });
     }
+    // 第 186 批：水面扩散涟漪（对象池 Ring 网格）与水柱（对象池开口圆锥柱）—— 仅溪谷山镇水面触发，开销极小
+    this.ripples = []; this.columns = [];
+    {
+      const rGeo = new THREE.RingGeometry(0.86, 1.0, 30);
+      for (let i = 0; i < 14; i++) {
+        const mat = new THREE.MeshBasicMaterial({ color: 0xdff5ff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+        const m = new THREE.Mesh(rGeo, mat); m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 4; m.frustumCulled = true; scene.add(m);
+        this.ripples.push({ mesh: m, t: 0, life: 0.9, delay: 0, s: 1, active: false });
+      }
+      const cGeo = new THREE.CylinderGeometry(0.12, 0.5, 1, 10, 1, true);
+      for (let i = 0; i < 6; i++) {
+        const mat = new THREE.MeshBasicMaterial({ color: 0xe4f6ff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+        const m = new THREE.Mesh(cGeo, mat); m.visible = false; m.renderOrder = 4; scene.add(m);
+        this.columns.push({ mesh: m, t: 0, life: 0.9, s: 1, y0: 0, active: false });
+      }
+    }
     this.inited = true;
   },
   reset() {
@@ -439,6 +455,8 @@ const FX = G.Effects = {
     this.parts.forEach(t => { t.life = 0; });
     this.smokes.forEach(s => { s.active = false; s.mesh.visible = false; });
     this.flashes.forEach(f => { f.life = 0; f.mesh.visible = false; });
+    if (this.ripples) this.ripples.forEach(r => { r.active = false; r.mesh.visible = false; r.mesh.material.opacity = 0; });
+    if (this.columns) this.columns.forEach(c => { c.active = false; c.mesh.visible = false; c.mesh.material.opacity = 0; });
     if (this.trGeo) this.trGeo.setDrawRange(0, 0);
     if (this.pGeo) this.pGeo.setDrawRange(0, 0);
   },
@@ -465,6 +483,7 @@ const FX = G.Effects = {
       p.life = p.max = (life || 0.3) * rnd(0.7, 1.3);
       p.size = (size || 0.07) * rnd(0.7, 1.3);
       p.grav = opts.g != null ? opts.g : 9;
+      p.floor = opts.floor != null ? opts.floor : 0.04;
       p.x = x; p.y = y; p.z = z;
       p.cr = cr; p.cg = cg; p.cb = cb;
       const a = rnd(TAU), up = opts.up != null ? opts.up : rnd(0.2, 1.0);
@@ -489,6 +508,35 @@ const FX = G.Effects = {
     f.life = f.max = life || 0.28; f.r = radius;
     f.mesh.material.color.setHex(color != null ? color : 0xffb060);
     f.mesh.position.set(x, y, z); f.mesh.scale.setScalar(0.4); f.mesh.visible = true; f.mesh.material.opacity = 0.95;
+  },
+  ripple(x, y, z, scale, life, delay) {
+    if (!this.inited || !this.ripples || !this.ripples.length) return null;
+    let r = null, oldest = null, oldK = -1;
+    for (const q of this.ripples) {
+      if (!q.active) { r = q; break; }
+      const k = q.t / Math.max(0.01, q.life);
+      if (k > oldK) { oldK = k; oldest = q; }
+    }
+    if (!r) r = oldest || this.ripples[0];
+    if (!r) return null;
+    r.active = true; r.t = 0; r.s = Math.max(0.2, scale || 1); r.life = Math.max(0.15, life || 0.9); r.delay = Math.max(0, delay || 0);
+    r.mesh.position.set(x, y + 0.012 + Math.random() * 0.004, z);
+    const s0 = 0.12 * r.s; r.mesh.scale.set(s0, s0, 1); r.mesh.material.opacity = 0; r.mesh.visible = r.delay <= 0;
+    return r;
+  },
+  column(x, y, z, scale, life) {
+    if (!this.inited || !this.columns || !this.columns.length) return null;
+    let c = null, oldest = null, oldK = -1;
+    for (const q of this.columns) {
+      if (!q.active) { c = q; break; }
+      const k = q.t / Math.max(0.01, q.life);
+      if (k > oldK) { oldK = k; oldest = q; }
+    }
+    if (!c) c = oldest || this.columns[0];
+    if (!c) return null;
+    c.active = true; c.t = 0; c.s = Math.max(0.5, scale || 1); c.life = Math.max(0.25, life || 0.9); c.y0 = y;
+    c.mesh.position.set(x, y + 0.04, z); c.mesh.scale.set(0.3, 0.05, 0.3); c.mesh.material.opacity = 0; c.mesh.visible = true;
+    return c;
   },
   update(dt) {
     if (!this.inited) return;
@@ -518,7 +566,8 @@ const FX = G.Effects = {
         if (p.life <= 0) continue;
         p.vy -= p.grav * dt;
         p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-        if (p.y < 0.04) { p.y = 0.04; p.vy = Math.abs(p.vy) * 0.32; p.vx *= 0.6; p.vz *= 0.6; }
+        const _fl = p.floor != null ? p.floor : 0.04;
+        if (p.y < _fl) { p.y = _fl; p.vy = Math.abs(p.vy) * 0.32; p.vx *= 0.6; p.vz *= 0.6; }
         const k = n * 3, c4 = n * 4, a = clamp(p.life / p.max, 0, 1);
         pp[k] = p.x; pp[k + 1] = p.y; pp[k + 2] = p.z;
         pc[c4] = p.cr; pc[c4 + 1] = p.cg; pc[c4 + 2] = p.cb; pc[c4 + 3] = a;
@@ -549,6 +598,60 @@ const FX = G.Effects = {
         if (f.life <= 0) f.mesh.visible = false;
       }
     }
+    // 第 186 批：水面涟漪扩散 / 水柱升腾淡出
+    if (this.ripples) for (const r of this.ripples) {
+      if (!r.active) continue;
+      if (r.delay > 0) { r.delay -= dt; if (r.delay > 0) continue; r.mesh.visible = true; }
+      r.t += dt;
+      const k = clamp(r.t / r.life, 0, 1);
+      const rad = (0.18 + 1.55 * (1 - Math.pow(1 - k, 2))) * r.s;
+      r.mesh.scale.set(rad, rad, 1);
+      r.mesh.material.opacity = Math.pow(1 - k, 1.45) * Math.min(0.62, 0.28 + 0.2 * r.s);
+      if (k >= 1) { r.active = false; r.mesh.visible = false; }
+    }
+    if (this.columns) for (const c of this.columns) {
+      if (!c.active) continue;
+      c.t += dt;
+      const k = clamp(c.t / c.life, 0, 1);
+      const rise = 1 - Math.pow(1 - Math.min(1, k * 1.35), 2);
+      const h = (1.05 + 1.35 * c.s) * rise;
+      const w = c.s * (0.30 + 0.26 * (1 - k));
+      c.mesh.scale.set(w, Math.max(0.05, h), w);
+      c.mesh.position.y = c.y0 + h * 0.5 - 0.06;
+      const op = k < 0.16 ? k / 0.16 : Math.pow(1 - (k - 0.16) / 0.84, 1.25);
+      c.mesh.material.opacity = Math.max(0, op) * 0.68;
+      if (k >= 1) { c.active = false; c.mesh.visible = false; }
+    }
+  }
+};
+
+/* 第 186 批：水面水花总入口 —— 白蓝水花粒子（落在水面弹回）/ 扩散涟漪 / 大水柱；手机端自动减粒子并跳过水柱 */
+G.waterSplash = function (game, x, y, z, scale, opts) {
+  opts = opts || {};
+  if (!FX || !FX.inited || !FX.ripples) return;
+  const map = game && game.map;
+  const wy = (map && map.waterY != null) ? map.waterY : y;
+  if (opts.force !== true && map && G.waterVisibleAt && !G.waterVisibleAt(map, x, z)) return;
+  const s = Math.max(0.25, +scale || 1);
+  const touch = (game && game.isTouch) || (typeof _PIX_TOUCH !== 'undefined' && _PIX_TOUCH);
+  const low = touch || !!(G.S && G.S.settings && G.S.settings.quality === 'low');
+  const p = game && game.player;
+  const distP = p && p.pos ? Math.hypot(p.pos.x - x, p.pos.z - z) : 0;
+  const near = !p || distP < 72;
+  if (!near && s < 1.0) return;
+  const floor = wy + 0.02;
+  const n = Math.max(2, Math.round((low ? 6 : 10) * Math.min(2.4, 0.55 + s * 0.9)));
+  FX.burst(x, wy + 0.03, z, n, 0xe2f6ff, 2.2 + s * 1.7, 0.05 + 0.022 * s, 0.4 + 0.12 * s, { up: 1.35, g: 11, floor: floor });
+  FX.burst(x, wy + 0.02, z, Math.max(2, Math.round(n * 0.45)), 0xa9d7e6, 1.2 + s * 1.1, 0.04 + 0.015 * s, 0.48 + 0.1 * s, { up: 0.8, g: 11.5, floor: floor });
+  FX.ripple(x, wy, z, 0.55 + s * 0.75, 0.75 + s * 0.25, 0);
+  if (s >= 0.75) FX.ripple(x, wy, z, 0.8 + s * 1.05, 1.0 + s * 0.3, 0.12);
+  if (s >= 1.35) FX.ripple(x, wy, z, 0.55 + s * 0.55, 0.7 + s * 0.2, 0.22);
+  if (s >= 1.05) {
+    if (!low) FX.column(x, wy, z, s, 0.85 + s * 0.08);
+    FX.burst(x, wy + 0.15, z, Math.round((low ? 5 : 9) * Math.min(1.8, s)), 0xdff2fb, 1.15 + s * 0.4, 0.15 + 0.02 * s, 0.72 + 0.08 * s, { up: 0.55, g: 2.2, floor: floor });
+  }
+  if (opts.sfx !== false && near) {
+    try { sfx(s >= 1.1 ? 'splashBig' : 'splash', { spatial: { x: x, z: z, y: wy + 0.3, maxDist: 68 } }); } catch (e) { }
   }
 };
 
@@ -1187,7 +1290,10 @@ class Actor {
       const dir = dirFromAngles(yaw0, pitch0);
       const maxRange = w.pellets ? 34 : Math.max(70, w.range[1] * 1.6);
       const wall = rayWorld(g.map.colliders, eye, dir, maxRange);
-      const maxT = wall ? wall.t : maxRange;
+      let maxT = wall ? wall.t : maxRange;
+      // 第 186 批：人机子弹同样被河面截停并溅起水花（水面在河床之前）
+      const waterHit = (G.rayWater && g.map && g.map.waterY != null) ? G.rayWater(g.map, eye, dir, maxT) : null;
+      if (waterHit) maxT = waterHit.t;
       let best = null, bestT = maxT, bestVeh = null;
       for (const o of g.actors) {
         if (o === this || !o.alive || !g.isEnemy(this, o)) continue;
@@ -1215,6 +1321,8 @@ class Actor {
         const ok = best.actor.takeDamage(dmg, this, { head: best.head, weapon: this.weapon, dist: best.t });
         if (ok) weaponTraitHit(this, w, best.actor, dmg);
         if (ok && p < 2) FX.burst(ex, ey, ez, 2, 0xb01a1a, 1.6, 0.06, 0.3, { up: 0.6 });
+      } else if (waterHit && p < 2) {
+        if (G.waterSplash) G.waterSplash(g, waterHit.x, waterHit.y, waterHit.z, w.pellets ? 0.4 : 0.55, { sfx: p === 0, kind: 'bullet' });
       } else if (wall && p < 2) {
         FX.burst(ex, ey, ez, 2, 0xffd08a, 1.9, 0.05, 0.25, { up: 0.6 });
       }
