@@ -7,7 +7,7 @@
 - 需求：用户「给人物添加游泳功能」。
 - 实现结果：① 溪谷山镇河心等深水区（水深 >0.78m）玩家/人机自动进入游泳：身体浮到水面（基准 waterY-0.88，不低于河床）并随划水轻微起伏，浅水 0.12~0.78m 仍为涉水行走；② 玩家游泳时强制站姿、收枪、禁跳跃/翻越/蹲趴/滑铲/开镜/开火/近战/投掷/打针，移速约 3.35m/s（上限 3.6）；人机自动游过深水（约 2.6~3.2m/s，上限 3.25），仍可单手举枪还击但散布 ×1.18；③ 第三人称上身前倾近水平 + 对称蛙泳划水 + 交替打水 + 肘膝屈伸联动；第一人称眼位贴水面 + 划水起伏 + 枪模淡出隐藏；第三人称机位贴水面不没入水中；④ 入水大水花/提示，游动周期涟漪/水花 + `swim` 合成划水音效（180ms 节流，人机 26m 内空间音）；⑤ 上岸/复活/上下载具完整恢复；实机截图 `tests/screenshots/t231_riverbend_swim_pc.png`。
 - 验证：t231 23/0；回归 t230 22/0、t229 15/0、t228 18/0、t227 17/0、t226 20/0、t224 24/0、t212 13/0、t204 35/0、t161 23/0、t137 49/0，全量相关 10/10 通过。
-- 发布：release `__RELEASE_ID__`，产物 `__BYTES__` 字节（待回填 sha256）。
+- 发布：release 7726132527346339102 finished，产物 3579901 字节，sha256 `c2543caae21dcc5cafb4aaa95ec827916ba7670a3b9c3a60137bcebb8d4db4c9`。
 
 ## 0. v94.95 / 第 189 批（建筑破坏碎片 + 载具爆炸碎片：72 槽对象池 / 落地弹跳 / 停留后缩小淡出）— 2027-01-02
 - 文件：`src/g3_actors.js`（FX 新增 `debris` 72 槽 `InstancedMesh` 碎片池 + `instanceColor`、`debrisBurst(x,y,z,count,opts)`、update 物理/落地弹跳/扬尘/涟漪/停留计时/smoothstep 缩小淡出/seq 回收最早、reset 清空归零；支持 `boxW/boxD/boxH` 建筑外墙屋顶矩形分布与 `kind/restMode/lifeMin/lifeMax/sizeMin/sizeMax/speed/spread/slabChance/fade/dust` 等参数）、`src/g4_vehicles.js`（`destroyDestructible` 接入建筑 24 墙块 + 4 残骸与树木 14 碎片，颜色采样建筑材质 + 类别兜底；`destroyVehicle` 接入 22 金属/队色碎片 + 4 大件残骸，PC 3~5s / 手机 2~3s、手机数量减半）、`package.json` 94.95.0、新增 `tests/regression/t230_batch189.mjs` 22/0。
