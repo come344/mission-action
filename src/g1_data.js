@@ -5320,7 +5320,9 @@ function sfx(name, opt) {
   AUD._secN++;
   let _cd = 0;
   if (name === 'step') _cd = 55;
+  else if (name.indexOf('step') === 0) _cd = 45;
   else if (name === 'splash' || name === 'splashBig') _cd = 70;
+  else if (name === 'shell') _cd = 55;
   else if (name === 'engine' || name === 'heliRotor' || name === 'vehHeliRotor' || name.indexOf('vehEngine') === 0) _cd = 110;
   else if (/Mg$/.test(name) || name === 'sentryFire' || name === 'heliGun' || name === 'droneZap' || name === 'flamerFire') _cd = 42;
   else if (_spatialReq && name === 'hit') _cd = 60;
@@ -5371,6 +5373,14 @@ function sfx(name, opt) {
         opt = Object.assign({}, opt, { _dist: dist, _farK: farK, _pan: pan });
       } catch (e) { AUD.bus = _prevBus; }
     }
+  }
+  // 第 187 批：非空间音效也支持左右声像（雷声从闪电方向传来）
+  if (!_spatialReq && opt && typeof opt.pan === 'number' && Math.abs(opt.pan) > 0.01 && typeof c.createStereoPanner === 'function') {
+    try {
+      // 声像节点直接作为本次音效总线：后续 tone/nz 连到 panner，再输出到原总线（不能把原总线接回 panner，否则形成回授环）
+      const _pn = c.createStereoPanner(); _pn.pan.value = Math.max(-1, Math.min(1, opt.pan));
+      _pn.connect(AUD.bus || AUD.master); AUD.bus = _pn;
+    } catch (e) { }
   }
   // 局部辅助：任意起始时间的振荡音 / 噪声（用于换弹多段音效与新增技能音效）
   const tone = (t0, f0, f1, dur, wave, vol) => { try { const o = c.createOscillator(), g = c.createGain(); o.type = wave || 'sine'; o.frequency.setValueAtTime(f0, t0); if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + dur); g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + Math.min(0.012, dur * 0.25)); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur); o.connect(g); g.connect(AUD.bus || AUD.master); o.onended = () => { try { o.disconnect(); g.disconnect(); } catch (e) { } }; o.start(t0); o.stop(t0 + dur + 0.03); } catch (e) {} };
@@ -5699,6 +5709,83 @@ function sfx(name, opt) {
       noiseBurst(0.75, 0.16, 360, 110, 'lowpass');
       nz(t, 0.22, 0.08, 2600, 'highpass');
       break;
+    /* 第 187 批：材质脚步 —— 草地 / 泥土 / 石板 / 木板 / 沙地 / 雪地 / 金属 / 涉水各有独立音色 */
+    case 'stepGrass':
+      noiseBurst(0.075, 0.075, 1050, 520, 'bandpass', 520);
+      noiseBurst(0.05, 0.10, 420, 240, 'lowpass');
+      break;
+    case 'stepDirt':
+      noiseBurst(0.085, 0.065, 620, 300, 'lowpass');
+      noiseBurst(0.04, 0.03, 1500, 800, 'bandpass');
+      break;
+    case 'stepStone':
+      noiseBurst(0.10, 0.028, 2100, 1400, 'bandpass');
+      nz(t, 0.055, 0.07, 320, 'lowpass');
+      break;
+    case 'stepWood':
+      noiseBurst(0.09, 0.045, 520, 360, 'bandpass');
+      tone(t, 190, 145, 0.07, 'triangle', 0.06);
+      break;
+    case 'stepSand':
+      noiseBurst(0.065, 0.11, 1500, 700, 'bandpass', 600);
+      noiseBurst(0.045, 0.12, 380, 210, 'lowpass');
+      break;
+    case 'stepSnow':
+      noiseBurst(0.075, 0.085, 2600, 1300, 'highpass', 1500);
+      noiseBurst(0.06, 0.06, 900, 520, 'bandpass');
+      break;
+    case 'stepMetal':
+      noiseBurst(0.085, 0.03, 2600, 1700, 'bandpass');
+      tone(t, 420, 390, 0.11, 'triangle', 0.045);
+      break;
+    case 'stepWater':
+      noiseBurst(0.14, 0.14, 1400, 420, 'bandpass', 420);
+      noiseBurst(0.10, 0.16, 380, 180, 'lowpass');
+      break;
+    case 'shell': // 弹壳落地清脆金属声
+      tone(t, 2600 + Math.random() * 900, 1900, 0.045, 'triangle', 0.045);
+      noiseBurst(0.055, 0.022, 4200, 0, 'highpass');
+      break;
+    /* 第 187 批：真实雷声 —— 近距炸雷 / 中距滚雷 / 远距闷雷 / 连续低滚雷 4 类，程序合成，不依赖音频文件 */
+    case 'thunderNear': {
+      const v = (opt && opt.vol != null) ? opt.vol : 1;
+      nz(t, 0.055, 0.95 * v, 3600, 'highpass');
+      nz(t + 0.01, 0.20, 1.05 * v, 1100, 'bandpass');
+      nz(t + 0.025, 1.25, 1.35 * v, 300, 'lowpass');
+      nz(t + 0.16, 2.0, 0.95 * v, 115, 'lowpass');
+      nz(t + 0.72, 2.4, 0.58 * v, 82, 'lowpass');
+      tone(t + 0.015, 76, 24, 1.15, 'sine', 0.52 * v);
+      tone(t + 0.22, 48, 19, 1.9, 'sine', 0.36 * v);
+      break;
+    }
+    case 'thunderMid': {
+      const v = (opt && opt.vol != null) ? opt.vol : 1;
+      nz(t, 0.09, 0.55 * v, 1800, 'bandpass');
+      nz(t + 0.02, 1.45, 1.15 * v, 230, 'lowpass');
+      nz(t + 0.55, 2.1, 0.82 * v, 105, 'lowpass');
+      nz(t + 1.35, 2.5, 0.42 * v, 68, 'lowpass');
+      tone(t + 0.04, 62, 21, 1.4, 'sine', 0.46 * v);
+      break;
+    }
+    case 'thunderFar': {
+      const v = (opt && opt.vol != null) ? opt.vol : 1;
+      nz(t, 1.8, 0.72 * v, 150, 'lowpass');
+      nz(t + 0.65, 2.2, 0.55 * v, 95, 'lowpass');
+      nz(t + 1.6, 2.6, 0.34 * v, 62, 'lowpass');
+      tone(t + 0.1, 44, 18, 2.4, 'sine', 0.32 * v);
+      break;
+    }
+    case 'thunderRoll': {
+      const v = (opt && opt.vol != null) ? opt.vol : 1;
+      nz(t, 0.8, 0.72 * v, 210, 'lowpass');
+      nz(t + 0.42, 1.1, 0.62 * v, 160, 'lowpass');
+      nz(t + 0.95, 1.3, 0.5 * v, 120, 'lowpass');
+      nz(t + 1.55, 1.7, 0.36 * v, 78, 'lowpass');
+      nz(t + 2.3, 2.0, 0.22 * v, 55, 'lowpass');
+      tone(t + 0.1, 54, 22, 1.2, 'sine', 0.3 * v);
+      tone(t + 0.95, 40, 19, 1.8, 'sine', 0.2 * v);
+      break;
+    }
     case 'slide':
       // 第 13 批：滑铲 —— 鞋底/布料摩擦地面的「唰」声（带通下扫 + 低频摩擦余音）
       noiseBurst(0.26, 0.36, 2500, 560, 'bandpass', 420);

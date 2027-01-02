@@ -4051,7 +4051,9 @@ function layRiverbend(B, S, R) {
         skyRef = mix(uSkyLow, skyRef, smoothstep(0.0, 0.20, ry));
         vec3 sunD = normalize(uSunDir);
         float sd = max(dot(R, sunD), 0.0);
-        skyRef += uSunCol * (pow(sd, 240.0) * 3.6 + pow(sd, 28.0) * 0.24 + pow(sd, 5.0) * 0.035) * (1.0 - uNight * 0.72);
+        // 第 187 批：夜晚保留月光反射带（冷色高光 + 宽银带），不再被夜色压没
+        float specK = mix(1.0 - uNight * 0.72, 1.68, uNight);
+        skyRef += uSunCol * (pow(sd, 240.0) * 3.6 + pow(sd, 28.0) * 0.24 + pow(sd, 5.0) * 0.035 + pow(sd, 11.0) * 0.085 * uNight) * specK;
         // 水体色：浅水青绿透出河床，深水蓝绿，含水下光斑与浑浊变化
         float depthK = smoothstep(0.03, 0.62, depth);
         vec3 shallowC = vec3(0.24, 0.55, 0.52);
@@ -4357,6 +4359,69 @@ G.rayWater = function (map, o, d, maxT) {
   const x = o.x + d.x * t, z = o.z + d.z * t;
   if (!G.waterVisibleAt(map, x, z)) return null;
   return { t: t, x: x, y: wy, z: z };
+};
+/* 第 187 批：涉水 / 地表材质 / 材质脚步 公共判定 */
+G.waterDepthAt = function (map, x, z, y) {
+  if (!map || map.waterY == null || !G.waterVisibleAt(map, x, z)) return 0;
+  if (y != null && y > map.waterY - 0.22) return 0;   // 站在桥面/水面之上，不算涉水
+  const g = (typeof map.terrainY === 'function') ? map.terrainY(x, z) : (map.waterY - 1);
+  return Math.max(0, map.waterY - g);
+};
+G.wadingSpeedMul = function (map, x, z, y) {
+  const d = G.waterDepthAt(map, x, z, y);
+  if (d < 0.10) return 1;
+  return clamp(1 - d * 0.42, 0.42, 0.90);   // 溪谷山镇河心约 1.03m 深 → 0.57 倍移速
+};
+G.surfaceTypeAt = function (map, x, y, z) {
+  if (!map) return 'stone';
+  const wy = map.waterY;
+  if (wy != null && G.waterVisibleAt(map, x, z)) {
+    if (y == null || y <= wy - 0.16) return 'water';
+  }
+  const id = map.id || (map.meta && map.meta.id) || '';
+  if (id === 'riverbend') {
+    if (y != null && map.platforms) {
+      for (let i = 0; i < map.platforms.length; i++) {
+        const q = map.platforms[i];
+        if (x >= q.minx && x <= q.maxx && z >= q.minz && z <= q.maxz && Math.abs(y - q.y) < 0.35) return q.y < 0.25 ? 'wood' : 'stone';   // 木桥 / 石桥
+      }
+    }
+    return 'grass';
+  }
+  const k = (map.meta && (map.meta.kind || map.meta.theme)) || '';
+  if (k === 'snow') return 'snow';
+  if (k === 'desert') return (id === 'island') ? 'sand' : 'sand';
+  if (k === 'island') return 'sand';
+  if (k === 'jungle') return 'grass';
+  if (k === 'harbor') return (id === 'docks' || id === 'arcticport') ? 'wood' : 'stone';
+  if (k === 'factory' || k === 'metro') return (id === 'factory' || id === 'reactor') ? 'metal' : 'stone';
+  if (k === 'train') return 'stone';
+  if (k === 'urban' || k === 'night') return 'stone';
+  return 'dirt';
+};
+G.footstepSound = function (surf) {
+  return ({ water: 'stepWater', wood: 'stepWood', stone: 'stepStone', grass: 'stepGrass', dirt: 'stepDirt', sand: 'stepSand', snow: 'stepSnow', metal: 'stepMetal' })[surf] || 'step';
+};
+/* 统一脚步：按地表材质选择音色 + 声音空间化 + 水面涟漪/草地尘土；返回地表类型 */
+G.playFootstep = function (game, actor, opt) {
+  const map = game && game.map; if (!map || !actor || !actor.pos) return 'stone';
+  const p = actor.pos, y = p.y;
+  const surf = G.surfaceTypeAt(map, p.x, y, p.z);
+  const nm = G.footstepSound(surf);
+  const o = opt || {};
+  const sp = (o.spatial || o.isBot) ? { x: p.x, z: p.z, maxDist: 26, minDist: 1.2 } : null;
+  if (sp) sfx(nm, { spatial: sp, vol: o.vol || 1 }); else sfx(nm, { vol: o.vol || 1 });
+  if (surf === 'water') {
+    if (G.waterSplash) G.waterSplash(game, p.x, map.waterY, p.z, o.splash || 0.42, { sfx: false });
+    if (typeof FX !== 'undefined' && FX.burst && Math.random() < 0.45) FX.burst(p.x, map.waterY + 0.04, p.z, 1, 0xd8eef8, 0.9, 0.035, 0.3, { up: 0.9, g: 9, floor: map.waterY + 0.01 });
+  } else if (surf === 'grass' || surf === 'sand' || surf === 'snow' || surf === 'dirt') {
+    if (typeof FX !== 'undefined' && FX.burst && Math.random() < 0.45) {
+      const col = surf === 'snow' ? 0xe9f1f9 : (surf === 'sand' ? 0xd8c58f : (surf === 'dirt' ? 0x826a4e : 0x507a3e));
+      FX.burst(p.x, y + 0.04, p.z, 1, col, 0.5, 0.045, 0.32, { up: 0.5, g: 6, floor: y + 0.01 });
+    }
+  }
+  actor._surface = surf;
+  return surf;
 };
 /* 第 57 批：第三人称相机 3D 防穿 —— 从角色眼位向理想越肩机位做「带半径球体」的等距扫掠：
  * 每一小步都检查相机近裁剪球（margin≈0.26m）是否碰到墙体 / 门楣 / 低顶 / 掩体 / 圆柱，

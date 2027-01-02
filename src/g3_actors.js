@@ -447,6 +447,20 @@ const FX = G.Effects = {
         this.columns.push({ mesh: m, t: 0, life: 0.9, s: 1, y0: 0, active: false });
       }
     }
+    // 第 187 批：抛壳弹壳对象池（28 发 InstancedMesh 单次绘制；重力/落地弹跳/1.6s 回收）
+    this.shells = []; this.shellIM = null;
+    try {
+      const sGeo = new THREE.CylinderGeometry(0.014, 0.016, 0.058, 6);
+      const sMat = new THREE.MeshBasicMaterial({ color: 0xd9b25e });
+      const im = new THREE.InstancedMesh(sGeo, sMat, 28);
+      im.frustumCulled = false; im.renderOrder = 3;
+      const dm = new THREE.Object3D(); dm.scale.setScalar(0); dm.updateMatrix();
+      for (let i = 0; i < 28; i++) im.setMatrixAt(i, dm.matrix);
+      im.instanceMatrix.needsUpdate = true;
+      scene.add(im);
+      this.shellIM = im; this._shellDummy = new THREE.Object3D();
+      for (let i = 0; i < 28; i++) this.shells.push({ active: false, x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0, wx: 0, wz: 0, life: 0, floor: 0.04, bounces: 0 });
+    } catch (e) { }
     this.inited = true;
   },
   reset() {
@@ -457,6 +471,11 @@ const FX = G.Effects = {
     this.flashes.forEach(f => { f.life = 0; f.mesh.visible = false; });
     if (this.ripples) this.ripples.forEach(r => { r.active = false; r.mesh.visible = false; r.mesh.material.opacity = 0; });
     if (this.columns) this.columns.forEach(c => { c.active = false; c.mesh.visible = false; c.mesh.material.opacity = 0; });
+    if (this.shells && this.shellIM && this._shellDummy) {
+      const dm = this._shellDummy; dm.scale.setScalar(0); dm.updateMatrix();
+      for (let i = 0; i < this.shells.length; i++) { this.shells[i].active = false; this.shellIM.setMatrixAt(i, dm.matrix); }
+      this.shellIM.instanceMatrix.needsUpdate = true;
+    }
     if (this.trGeo) this.trGeo.setDrawRange(0, 0);
     if (this.pGeo) this.pGeo.setDrawRange(0, 0);
   },
@@ -538,8 +557,48 @@ const FX = G.Effects = {
     c.mesh.position.set(x, y + 0.04, z); c.mesh.scale.set(0.3, 0.05, 0.3); c.mesh.material.opacity = 0; c.mesh.visible = true;
     return c;
   },
+  /* 第 187 批：抛壳 —— 从抛壳窗飞出、翻滚落地弹跳，1.6 秒后回收 */
+  casing(x, y, z, vx, vy, vz, floorY) {
+    if (!this.inited || !this.shells || !this.shells.length) return;
+    let c = null;
+    for (const q of this.shells) if (!q.active) { c = q; break; }
+    if (!c) c = this.shells[0];
+    c.active = true; c.life = 1.6; c.bounces = 0;
+    c.x = x; c.y = y; c.z = z;
+    c.vx = vx; c.vy = vy; c.vz = vz;
+    c.rx = rnd(0, 6.28); c.ry = rnd(0, 6.28); c.rz = rnd(0, 6.28);
+    c.wx = rnd(-14, 14); c.wz = rnd(-14, 14);
+    c.floor = (floorY != null ? floorY : 0.04) + 0.022;
+  },
   update(dt) {
     if (!this.inited) return;
+    /* 第 187 批：弹壳物理与实例矩阵更新 */
+    if (this.shells && this.shellIM && this._shellDummy) {
+      const dm = this._shellDummy; let dirty = false;
+      for (let i = 0; i < this.shells.length; i++) {
+        const c = this.shells[i];
+        if (!c.active) continue;
+        dirty = true;
+        c.life -= dt;
+        c.vy -= 17.5 * dt;
+        c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt;
+        c.rx += c.wx * dt; c.rz += c.wz * dt;
+        if (c.y <= c.floor) {
+          c.y = c.floor;
+          if (c.vy < -0.7) {
+            c.vy = -c.vy * 0.34; c.vx *= 0.62; c.vz *= 0.62; c.wx *= 0.6; c.wz *= 0.6;
+            if (c.bounces === 0) { try { sfx('shell', { spatial: { x: c.x, z: c.z, maxDist: 12, minDist: 0.8 } }); } catch (e) { } }
+            c.bounces++;
+          } else { c.vy = 0; c.vx *= 0.82; c.vz *= 0.82; }
+        }
+        if (c.life <= 0) c.active = false;
+        if (c.active) { dm.position.set(c.x, c.y, c.z); dm.rotation.set(c.rx, c.ry, c.rz); dm.scale.setScalar(1); }
+        else { dm.position.set(0, -99, 0); dm.scale.setScalar(0); }
+        dm.updateMatrix();
+        this.shellIM.setMatrixAt(i, dm.matrix);
+      }
+      if (dirty) this.shellIM.instanceMatrix.needsUpdate = true;
+    }
     // 曳光弹（整批一次绘制）
     {
       const pos = this.trPos, col = this.trCol, T = this.tracers;
@@ -1283,6 +1342,7 @@ class Actor {
       // 第 113 批：人机随机技能「固定射击」腰射散布 -35% / 「快速瞄准」瞄准修正 +20%
       if (G.playerSkillOn) { if (G.playerSkillOn(this, 'steadyshot')) err *= 0.65; if (G.playerSkillOn(this, 'quickaim')) err *= 0.80; }
       if (w.pellets) err *= 1.35 + dist * 0.09;
+      if (this._wading) err *= 1.28;   // 第 187 批：涉水射击更不稳
       if (this.blindT > 0) err *= 7;
       const er = err * Math.sqrt(Math.random()) * DEG, ea = rnd(TAU);
       yaw0 += Math.cos(ea) * er / Math.max(0.35, Math.cos(pitch0));
@@ -1311,7 +1371,18 @@ class Actor {
       }
       const ex = eye.x + dir.x * bestT, ey = eye.y + dir.y * bestT, ez = eye.z + dir.z * bestT;
       const muz = this.muzzleWorld();
-      FX.tracer(muz.x, muz.y, muz.z, ex, ey, ez, this.team === 1 ? 0xffb890 : 0xaef0ff, 0.028);
+      // 第 187 批：曳光弹间隔（每 4 发 1 条曳光，霰弹全曳光）+ 抛壳 + 枪口硝烟
+      this._shotN = (this._shotN || 0) + 1;
+      if (w.pellets || this._shotN % 4 === 1) FX.tracer(muz.x, muz.y, muz.z, ex, ey, ez, this.team === 1 ? 0xffb890 : 0xaef0ff, 0.028);
+      if (p === 0) {
+        const _pl = g.player;
+        if (_pl && _pl.pos && dist2(this.pos.x, this.pos.z, _pl.pos.x, _pl.pos.z) < 30 * 30) {
+          const _cy = this.pos.y + (this.eyeH || 1.46) - 0.16;
+          const _fx = Math.cos(this.yaw), _fz = -Math.sin(this.yaw), _rx = Math.cos(this.yaw + Math.PI / 2), _rz = -Math.sin(this.yaw + Math.PI / 2);
+          if (FX.casing) FX.casing(this.pos.x + _fx * 0.28 + _rx * 0.16, _cy, this.pos.z + _fz * 0.28 + _rz * 0.16, _rx * rnd(1.0, 1.7) + _fx * rnd(0.1, 0.5), rnd(1.5, 2.2), _rz * rnd(1.0, 1.7) + _fz * rnd(0.1, 0.5), this.pos.y + 0.02);
+          FX.burst(muz.x, muz.y, muz.z, 1, 0xc7cdd3, 0.42, 0.085, 0.38, { up: 0.32, g: -0.18 });
+        }
+      }
       if (bestVeh) {
         const dmg = w.dmg * falloff(w, bestT) * sniperRangeMul(w, bestT) * skill.dmg * (this.dmgScale || 1) * ((this.mods && this.mods.dmg) || 1) * weaponTraitDmgMul(w, bestT) * G.metaWeaponMul(this.mods, w) * G.metaDistMul(this.mods, bestT) * G.metaLowHpMul(this, 'lowHpDmg');
         g.damageVehicle(bestVeh, dmg * 0.35, this, { weapon: this.weapon, bullet: true });
@@ -1602,6 +1673,12 @@ class Actor {
     if (this.perks) { if (this.perks.indexOf('sprint') >= 0) spd *= 1.13; if (this.perks.indexOf('runner') >= 0) spd *= 1.09; if (this.perks.indexOf('killerTempo') >= 0 && this.tempoT && g.time < this.tempoT) spd *= 1.08; }
     if (this.slowT > 0) spd *= (this.slowMul || 0.6);
     if (this.adrenalineT > 0) spd *= 1.18;
+    // 第 187 批：人机涉水 —— 河床行走减速、不能奔跑、射击散布增大
+    this._wading = false;
+    if (g.map && g.map.waterY != null && G.waterDepthAt) {
+      const wd = G.waterDepthAt(g.map, this.pos.x, this.pos.z, this.pos.y);
+      if (wd > 0.12) { this._wading = true; spd *= G.wadingSpeedMul(g.map, this.pos.x, this.pos.z, this.pos.y); }
+    }
     const t = this.target, _dtNow = g.time;
     let inCombat = false;
     if (t && t.alive && this.seesTarget && this.blindT <= 0 && !g.frozenAI) {
@@ -1926,7 +2003,7 @@ class Actor {
       if (inCombat) spd *= (g.mode === 'koth' ? 0.96 : 0.84);
       // 第 23 批：人机奔跑 —— 脱战转点 / 远距离赶路时按各自「奔跑倾向 sprintMood」冲刺（速度 ×1.30 + 奔跑动作）；交火 / 蹲趴 / 换弹 / 滑铲时不奔跑
       let bSprint = false;
-      if (!inCombat && !g.frozenAI && this.onGround && this.stance === 'stand' && this.slideT <= 0 && !this.reloading && len > 0.3) {
+      if (!inCombat && !g.frozenAI && this.onGround && this.stance === 'stand' && this.slideT <= 0 && !this.reloading && !this._wading && len > 0.3) {
         const gd = this._goal ? Math.hypot(this._goal.x - this.pos.x, this._goal.z - this.pos.z) : 99;
         if (gd > 7.5 && this.sprintMood > 0.4) bSprint = true;
       }
@@ -2052,11 +2129,22 @@ class Actor {
       if (!this.onGround) {
         this.vy -= 16.5 * dt; this.pos.y += this.vy * dt;
         if (this.pos.y <= _gy) {
+          const _landV = this.vy;
           this.pos.y = _gy; this.vy = 0; this.onGround = true;
-          if (this.speedNow > 1.2) FX.burst(this.pos.x, 0.08, this.pos.z, 3, 0xd9cfbb, 1.1, 0.08, 0.3, { up: 0.6 });
+          if (this.speedNow > 1.2) FX.burst(this.pos.x, 0.08, this.pos.z, 3, 0xcfc6b2, 1.1, 0.08, 0.3, { up: 0.6, floor: _gy + 0.02 });
+          if (_landV < -5 && this._wading && G.waterSplash) G.waterSplash(g, this.pos.x, g.map.waterY, this.pos.z, 0.72, { sfx: false });
         }
       }
     }
+    // 第 187 批：人机材质脚步（近处才发声，按草地/石板/木桥/水面等不同音色，3D 空间定位）
+    if (this.onGround && this.speedNow > 1.2 && this.slideT <= 0 && this.vaultT <= 0) {
+      this.stepT = (this.stepT == null ? rnd(0.12, 0.34) : this.stepT) - dt;
+      if (this.stepT <= 0) {
+        this.stepT = this.sprinting ? 0.29 : 0.42;
+        const pl = g.player;
+        if (pl && pl.pos && dist2(this.pos.x, this.pos.z, pl.pos.x, pl.pos.z) < 26 * 26 && G.playFootstep) G.playFootstep(g, this, { spatial: true, vol: 0.82, splash: this._wading ? 0.52 : 0.40 });
+      }
+    } else this.stepT = 0;
     this.animate(dt);
   }
   /* 第 55 批：冲刺状态上升沿切换两套动作（玩家与人机共用；第三人称 / 第一人称调用同一状态） */
@@ -2601,7 +2689,8 @@ class Player extends Actor {
     }
     const _trSt = (G.weaponTrait ? G.weaponTrait(w) : null);
     const _fl = (G.weaponFeel ? G.weaponFeel(w) : null);
-    return Math.max(0.02, base * k * (autoK ? 0.72 : 1) * this.stanceSpreadMul() * ((this.isPlayer && this.mods) ? this.mods.spread : 1) * ((_trSt && _trSt.id === 'steady') ? 0.78 : 1) * (_fl ? _fl.bloom : 1));
+    const _wadeK = (this._wading ? 1.34 : 1);   // 第 187 批：涉水射击更不稳
+    return Math.max(0.02, base * k * (autoK ? 0.72 : 1) * _wadeK * this.stanceSpreadMul() * ((this.isPlayer && this.mods) ? this.mods.spread : 1) * ((_trSt && _trSt.id === 'steady') ? 0.78 : 1) * (_fl ? _fl.bloom : 1));
   }
   /* 尝试开火：返回是否成功射出一发 */
   tryFire() {

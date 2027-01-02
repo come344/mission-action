@@ -38,7 +38,7 @@ G.playerLadder = function (map, p, dt, wx, wz) {
  * 天气只改变大气/光照/粒子与可见度，不改写地图碰撞与平衡；startBattle 未传 weather 时默认 clear 以保持旧行为，真实开局入口随机抽取。 */
 G.WEATHER_MAP = {
   clear: { id: 'clear', name: '晴朗', icon: '☀', hint: '', fogNear: 1, fogFar: 1, bgMix: 0, fogMix: 0, lightMul: 1, particle: '' },
-  rain:  { id: 'rain',  name: '暴雨', icon: '🌧', hint: '视野受阻', fogNear: 0.62, fogFar: 0.70, bgMix: 0.55, fogMix: 0.58, fogCol: 0x5b6b78, bgCol: 0x3c4b58, lightMul: 0.76, lightTint: 0xa8bdd4, particle: 'rain', skyMeta: { sky: 0x4f5d6b, kind: 'urban', overcast: true } },
+  rain:  { id: 'rain',  name: '暴雨', icon: '🌧', hint: '视野受阻 · 雷暴闪电', fogNear: 0.62, fogFar: 0.70, bgMix: 0.55, fogMix: 0.58, fogCol: 0x5b6b78, bgCol: 0x3c4b58, lightMul: 0.76, lightTint: 0xa8bdd4, particle: 'rain', skyMeta: { sky: 0x4f5d6b, kind: 'urban', overcast: true } },
   snow:  { id: 'snow',  name: '暴雪', icon: '❄', hint: '风雪弥漫', fogNear: 0.52, fogFar: 0.62, bgMix: 0.62, fogMix: 0.66, fogCol: 0xc9d6e2, bgCol: 0xb9c6d2, lightMul: 0.90, lightTint: 0xcfe0f2, particle: 'snow', skyMeta: { sky: 0x96a5b4, kind: 'snow', overcast: true } },
   fog:   { id: 'fog',   name: '浓雾', icon: '🌫', hint: '能见度低', fogNear: 0.26, fogFar: 0.52, bgMix: 0.68, fogMix: 0.74, fogCol: 0xaab6bd, bgCol: 0x9aa7b0, lightMul: 0.82, lightTint: 0xc8d2d8, particle: '', skyMeta: { sky: 0x8f9aa2, kind: 'urban', overcast: true } },
   night: { id: 'night', name: '黑夜', icon: '🌙', hint: '夜视 / 热成像生效', night: true, fogNear: 0.52, fogFar: 0.64, bgMix: 0.86, fogMix: 0.82, fogCol: 0x0a0f1c, bgCol: 0x050811, lightMul: 0.36, lightTint: 0x9db8ff, particle: '', skyMeta: { sky: 0x0b1326, kind: 'night', overcast: false } }
@@ -948,6 +948,9 @@ const Game = G.Game = {
       } catch (e) { }
     }
     this.weatherPoints = null; this.weatherGeo = null;
+    // 第 187 批：雷暴状态复位
+    this._thunderNext = 0; this._thunderQueue = []; this._thunderLog = []; this._lightningT = 0;
+    if (this._lightningEl) { try { this._lightningEl.style.opacity = '0'; } catch (e) { } }
   },
   _clearWeatherSky() {
     if (this._weatherSkyTex) { try { this._weatherSkyTex.dispose(); } catch (e) { } this._weatherSkyTex = null; }
@@ -1046,6 +1049,8 @@ const Game = G.Game = {
       overcast = true;   // 雨 / 雪 / 雾 / 夜均隐藏太阳与日晕耀斑
     }
     this._night = night; this._overcast = overcast;
+    this._lApplied = B.lights.map(L => L.l.intensity);   // 第 187 批：记录应用后的灯光强度，闪电提亮后便于准确回落
+    if (W.id === 'rain') { this._thunderQueue = []; this._thunderNext = rnd(3.2, 6.5); }
     if (night) { try { const qp = this.gfxPreset(); this._ensureStarfield(qp.stars || 0); } catch (e) { } }
     else if (!B.metaNight) { try { this._ensureStarfield(0); } catch (e) { } }
     if (this.sunSprite) { try { this.sunSprite.visible = !overcast; } catch (e) { } }
@@ -1055,6 +1060,101 @@ const Game = G.Game = {
     try { if (this.fxMat && this.fxMat.uniforms) { this.fxMat.uniforms.uVision.value = 0; this.fxMat.uniforms.uVisionK.value = 0; } } catch (e) { }
     if (G.UI && G.UI.setWeather) { try { G.UI.setWeather(W.id); } catch (e) { } }
     return W;
+  },
+  /* 第 187 批：雷暴闪电与真实多音色雷声 —— 仅暴雨天触发；近炸雷/中距滚雷/远距闷雷/连续低滚雷 4 类，
+   * 闪电瞬间全屏冷白光提亮 + 场景灯光短促增强，并按方位延迟 0.35~4s 传来左右声道雷声；手机端少闪不降音色 */
+  _spawnThunder(kind) {
+    if (!this._thunderQueue) this._thunderQueue = [];
+    const k = (kind === 'near' || kind === 'mid' || kind === 'far' || kind === 'roll') ? kind : (Math.random() < 0.24 ? 'near' : (Math.random() < 0.58 ? 'mid' : (Math.random() < 0.82 ? 'far' : 'roll')));
+    const ang = rnd(TAU);
+    const pan = Math.sin(ang) * 0.65;
+    this._lightningT = 0.44;
+    const delay = k === 'near' ? 0.35 + rnd(0, 0.25) : k === 'mid' ? 1.1 + rnd(0, 0.9) : k === 'far' ? 2.7 + rnd(0, 1.3) : 1.5 + rnd(0, 0.8);
+    const name = k === 'near' ? 'thunderNear' : k === 'mid' ? 'thunderMid' : k === 'far' ? 'thunderFar' : 'thunderRoll';
+    const vol = k === 'near' ? 1.0 : k === 'mid' ? 0.86 : k === 'far' ? 0.72 : 0.78;
+    this._thunderQueue.push({ t: delay, name: name, pan: pan, vol: vol });
+    this._lastThunder = k; this._thunderCount = (this._thunderCount || 0) + 1;
+    if (!this._thunderLog) this._thunderLog = [];
+    this._thunderLog.push({ kind: k, pan: +pan.toFixed(2), delay: +delay.toFixed(2) });
+    if (this._thunderLog.length > 12) this._thunderLog.shift();
+  },
+  triggerThunder(kind) { this._spawnThunder(kind); },
+  _updateThunder(dt) {
+    const rain = this.weatherId === 'rain' && this.state === 'battle';
+    if (!rain) {
+      const ov0 = this._lightningEl;
+      if (ov0 && ov0.style.opacity !== '0') ov0.style.opacity = '0';
+      if (this._lightningT > 0) this._lightningT = 0;
+      if (this._thunderQueue && this._thunderQueue.length) this._thunderQueue.length = 0;
+      return;
+    }
+    // 仅暴雨天才创建全屏闪电叠加层，避免晴天/雾天多一层全屏混合开销（手机帧率更稳）
+    try {
+      let ov = this._lightningEl;
+      if (!ov && typeof document !== 'undefined' && document.body) {
+        ov = document.getElementById('lightningFlash');
+        if (!ov) {
+          ov = document.createElement('div'); ov.id = 'lightningFlash';
+          ov.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;background:radial-gradient(ellipse at 42% 16%, rgba(238,246,255,0.98), rgba(155,190,235,0.62) 42%, rgba(88,118,172,0.16) 74%);mix-blend-mode:screen;transition:opacity 34ms linear;';
+          document.body.appendChild(ov);
+        }
+        this._lightningEl = ov;
+      }
+    } catch (e) { }
+    const ov = this._lightningEl;
+    if (!this._thunderQueue) this._thunderQueue = [];
+    if (!(this._thunderNext > 0)) this._thunderNext = rnd(4.0, 8.0);
+    this._thunderNext -= dt;
+    if (this._thunderNext <= 0) {
+      this._thunderNext = rnd(8, 22);
+      const r = Math.random();
+      this._spawnThunder(r < 0.24 ? 'near' : (r < 0.58 ? 'mid' : (r < 0.82 ? 'far' : 'roll')));
+    }
+    let fl = 0;
+    if (this._lightningT > 0) {
+      this._lightningT = Math.max(0, this._lightningT - dt);
+      const t = 0.44 - this._lightningT;
+      if (t < 0.07) fl = t / 0.07;
+      else if (t < 0.13) fl = Math.max(0, 1 - (t - 0.07) / 0.06);
+      else if (t < 0.23) fl = ((t - 0.13) / 0.10) * 0.85;
+      else fl = Math.max(0, 0.85 * (1 - (t - 0.23) / 0.21));
+      fl *= 0.78 + 0.22 * Math.sin((this.time || 0) * 68);
+    }
+    if (ov) {
+      const op = fl > 0.006 ? (fl * (this.isTouch ? 0.52 : 0.72)) : 0;
+      const txt = op > 0 ? op.toFixed(2) : '0';
+      if (ov.style.opacity !== txt) ov.style.opacity = txt;
+    }
+    if (this._atmoBase && this._atmoBase.lights && this._lApplied) {
+      for (let i = 0; i < this._atmoBase.lights.length; i++) {
+        const L = this._atmoBase.lights[i], base = this._lApplied[i] || 0;
+        try { L.l.intensity = base + fl * (L.l.isHemisphereLight || L.l.isAmbientLight ? 0.95 : 2.6); } catch (e) { }
+      }
+    }
+    for (let i = this._thunderQueue.length - 1; i >= 0; i--) {
+      const q = this._thunderQueue[i]; q.t -= dt;
+      if (q.t <= 0) {
+        this._thunderQueue.splice(i, 1);
+        try { sfx(q.name, { pan: q.pan, vol: q.vol }); } catch (e) { }
+      }
+    }
+    // 第 187 批：雨点落地小水花 / 河面雨圈（围绕玩家小范围生成，只占 1~2 个粒子池槽位）
+    const pl = this.player;
+    if (pl && pl.pos && this.map && (!this.isTouch || !this.powerSaveOn || !this.powerSaveOn())) {
+      this._rainFxT = (this._rainFxT || 0) - dt;
+      if (this._rainFxT <= 0) {
+        this._rainFxT = this.isTouch ? 0.085 : 0.05;
+        const map = this.map;
+        const rx = pl.pos.x + rnd(-7.5, 7.5), rz = pl.pos.z + rnd(-7.5, 7.5);
+        if (map.waterY != null && G.waterVisibleAt && G.waterVisibleAt(map, rx, rz)) {
+          this._rainRingT = (this._rainRingT || 0) - dt;
+          if (this._rainRingT <= 0) { this._rainRingT = 0.16; if (FX.ripple) FX.ripple(rx, map.waterY, rz, 0.22 + Math.random() * 0.2, 0.42, 0); }
+        } else {
+          const gy = G.groundY ? G.groundY(map, rx, rz, pl.pos.y + 2.5) : 0;
+          FX.burst(rx, gy + 0.05, rz, 1, 0xdbe9f4, 0.65, 0.032, 0.22, { up: 0.85, g: 8.5, floor: gy + 0.01 });
+        }
+      }
+    }
   },
   updateWeather(dt) {
     const p = this.player;
@@ -1110,6 +1210,7 @@ const Game = G.Game = {
       }
       if (p && p.pos) { pts.position.x = p.pos.x; pts.position.z = p.pos.z; }
     }
+    this._updateThunder(Math.max(0, Math.min(0.1, dt || 0)));
   },
   updateLensFx(dt) {
     // 每帧：更新日/月位置、阴影灯、星空跟随，并绘制分档镜头耀斑与脏镜（白天 = 暖色氦闪；夜图 = 冷色月晕 + 月牙月盘）
@@ -2858,7 +2959,7 @@ const Game = G.Game = {
     // ---------- 滑铲（第 13/40/91 批）：触屏键，或按住左 Shift / 左 Ctrl 冲刺键后按 C 触发 ----------
     if (this.input.slide) {
       this.input.slide = false;
-      if (p.onGround && p.slideT <= 0 && p.slideCd <= 0 && p.switchT <= 0) this.startSlide(p, wx, wz);
+      if (p.onGround && p.slideT <= 0 && p.slideCd <= 0 && p.switchT <= 0 && !p._wading) this.startSlide(p, wx, wz);
     }
     let spd = 4.9 * (w.mob || 1) * (p.mods ? p.mods.speed : 1) * p.stanceSpeedMul();
     if (G.playerSkillOn && G.playerSkillOn(p, 'light')) spd *= 1.10;   // 第 111 批：蓝色技能「轻装上阵」移速 +10%
@@ -2880,6 +2981,12 @@ const Game = G.Game = {
     if (p.slowT > 0) spd *= (p.slowMul || 0.6);          // 第 9 批：液氮 / 催泪 / 声波减速
     if (p.adrenalineT > 0) spd *= 1.18;                 // 第 9 批：肾上腺素击杀加速
     if (p.medT > 0) spd *= 0.38;                        // 第 29 批：打针注射中移动减速（可缓慢挪动，但不能开枪 / 奔跑 / 滑铲）
+    // 第 187 批：涉水系统 —— 进入溪谷山镇河水后按水深减速（河心约 0.57 倍）、禁止奔跑 / 滑铲，射击散布与后坐力惩罚
+    p._wading = false;
+    if (this.map && this.map.waterY != null && G.waterDepthAt) {
+      const _wd = G.waterDepthAt(this.map, p.pos.x, p.pos.z, p.pos.y);
+      if (_wd > 0.12) { p._wading = true; spd *= G.wadingSpeedMul(this.map, p.pos.x, p.pos.z, p.pos.y); }
+    }
     // 第 111 批：左 Shift 普通冲刺移速 +30%；左 Ctrl 单手战术冲刺移速 +50%，持续 5 秒后自动切换为普通冲刺并进入 3 秒冷却，冷却结束恢复
     {
       const fwdDot = wl > 0.03 ? (wx * (-Math.sin(p.yaw)) + wz * (-Math.cos(p.yaw))) / wl : 0;
@@ -2888,7 +2995,7 @@ const Game = G.Game = {
       const _std = _st ? dist2(p.pos.x, p.pos.z, _st.pos.x, _st.pos.z) : 0;
       const autoSprint = !!(autoMove && wl > 0.35 && (!_st || _std > 15) && p.onGround && p.stance === 'stand' && p.slideT <= 0 && p.switchT <= 0 && !p.reloading && p.adsK < 0.45 && !p.fireHeld && !p.vehicle && w && !w.melee && p.medT <= 0);
       const sprintWant = (this.input.sprintHeld || this.input.sprintTouch || this.input.sprintLatch || autoSprint) && !this.playerLocked;
-      const canSprint = sprintWant && p.onGround && p.stance === 'stand' && p.slideT <= 0 && p.switchT <= 0 && !p.reloading && p.adsK < 0.45 && !p.fireHeld && wl > 0.35 && fwdDot > 0.2 && !p.vehicle && !w.melee && p.medT <= 0;
+      const canSprint = sprintWant && p.onGround && p.stance === 'stand' && p.slideT <= 0 && p.switchT <= 0 && !p.reloading && p.adsK < 0.45 && !p.fireHeld && wl > 0.35 && fwdDot > 0.2 && !p.vehicle && !w.melee && p.medT <= 0 && !p._wading;
       // 双击 W 奔跑的自动解除：停步 / 后退 / 开火 / 开镜 / 换弹 / 蹲趴 / 滑铲 / 上载具 / 死亡
       if (this.input.sprintLatch && !canSprint) this.input.sprintLatch = false;
       p.sprinting = !!canSprint;
@@ -2932,7 +3039,8 @@ const Game = G.Game = {
       if (p.slideT <= 0) { p.slideCd = Math.max(p.slideCd || 0, 0.45); p.speedNow = 0; }
       if (!p._slideFxT || this.time - p._slideFxT > 0.055) {
         p._slideFxT = this.time;
-        FX.burst(p.pos.x - p.slideDX * 0.45, 0.1, p.pos.z - p.slideDZ * 0.45, 4, 0xd9cfbb, 1.15, 0.10, 0.38, { up: 0.85 });
+        if (p._wading && G.waterSplash && this.map.waterY != null) G.waterSplash(this, p.pos.x - p.slideDX * 0.45, this.map.waterY, p.pos.z - p.slideDZ * 0.45, 0.85, { sfx: false });
+        else FX.burst(p.pos.x - p.slideDX * 0.45, 0.1, p.pos.z - p.slideDZ * 0.45, 4, 0xcfc6b2, 1.15, 0.10, 0.38, { up: 0.85, floor: p.pos.y + 0.03 });
       }
     } else if (wl > 0.03) {
       const vx = wx * spd, vz = wz * spd;
@@ -3019,10 +3127,28 @@ const Game = G.Game = {
     }
     if (!p.onGround) {
       p.vy -= 17 * dt; p.pos.y += p.vy * dt;
-      if (p.pos.y <= _gy) { p.pos.y = _gy; p.vy = 0; p.onGround = true; }
+      if (p.pos.y <= _gy) {
+        const _landV = p.vy;
+        p.pos.y = _gy; p.vy = 0; p.onGround = true;
+        // 第 187 批：落地缓冲 —— 镜头下沉 + 落地扬尘 / 水面水花
+        if (_landV < -4.2) {
+          p.landT0 = p.landT = Math.min(0.32, 0.08 + (-_landV - 4.2) * 0.026);
+          if (p._wading && G.waterSplash && this.map.waterY != null) G.waterSplash(this, p.pos.x, this.map.waterY, p.pos.z, Math.min(1.4, 0.75 + (-_landV - 4.2) * 0.08), { sfx: true });
+          else { FX.burst(p.pos.x, _gy + 0.05, p.pos.z, 5, 0xcfc6b2, 1.25, 0.10, 0.4, { up: 0.6, floor: _gy + 0.02 }); sfx('step', { vol: 0.85 }); }
+        }
+      }
     }
+    if (p.landT > 0) p.landT = Math.max(0, p.landT - dt);
     if (p.onGround) p._airJumps = 0;
-    if (p.onGround && p.speedNow > 1.5) { p.stepT -= dt; if (p.stepT <= 0) { p.stepT = p.sprinting ? 0.27 : 0.4; sfx('step'); } }
+    // 第 187 批：材质脚步 —— 草地 / 石板 / 木桥 / 水面等不同音色、频率与粒子反馈
+    if (p.onGround && p.speedNow > 1.5) {
+      p.stepT -= dt;
+      if (p.stepT <= 0) {
+        p.stepT = p._wading ? 0.52 : (p.sprinting ? 0.27 : 0.4);
+        if (G.playFootstep) G.playFootstep(this, p, { vol: 0.95, splash: p._wading ? 0.62 : 0.42 });
+        else sfx('step');
+      }
+    }
     // 瞄准镜（第 6 批：智能开镜受独立开关 smartAdsEn 控制；自动战斗接管时无视开关）
     const adsAutoOn = p.autoBattle || !!p.smartAdsEn;
     const fireAutoOn = p.autoBattle || !!p.smartFireEn;
@@ -3359,7 +3485,16 @@ const Game = G.Game = {
       let sx = origin.x + dir.x * 0.9, sy = origin.y - 0.1, sz = origin.z + dir.z * 0.9;
       if (tp && p.flash) { const mw = p.muzzleWorld(); sx = mw.x; sy = mw.y; sz = mw.z; }
       else if (this.viewRoot && this.viewRoot.userData.flash) { this.viewRoot.userData.flash.getWorldPosition(_e2); sx = _e2.x; sy = _e2.y; sz = _e2.z; }
-      FX.tracer(sx, sy, sz, ex, ey, ez, 0xffe2a8, 0.04);
+      // 第 187 批：曳光弹间隔（每 3 发 1 条；霰弹/狙击全曳光）+ 抛壳 + 枪口硝烟
+      const _shotNo = (p._shotN = (p._shotN || 0) + 1);
+      if (w.pellets || w.rocket || w.melee || w.cls === 'sniper' || _shotNo % 3 === 1) FX.tracer(sx, sy, sz, ex, ey, ez, 0xffe2a8, 0.04);
+      if (i === 0 && !w.melee) {
+        FX.burst(sx, sy, sz, 1, 0xc7cdd3, 0.42, 0.085, 0.40, { up: 0.30, g: -0.2, floor: p.pos.y + 0.05 });
+        if (FX.casing && !w.rocket) {
+          const _cyw = p.yaw || 0, _cfx = -Math.sin(_cyw), _cfz = -Math.cos(_cyw), _crx = Math.cos(_cyw), _crz = -Math.sin(_cyw);
+          FX.casing(sx + _crx * 0.14 - _cfx * 0.10, sy - 0.06, sz + _crz * 0.14 - _cfz * 0.10, _crx * 1.35 + _cfx * rnd(0.1, 0.45), rnd(1.5, 2.2), _crz * 1.35 + _cfz * rnd(0.1, 0.45), p.pos.y + 0.02);
+        }
+      }
       if (hits.length) {
         for (const best of hits) {
           const hx = origin.x + dir.x * best.t, hy = origin.y + dir.y * best.t, hz = origin.z + dir.z * best.t;
@@ -6934,6 +7069,52 @@ const Game = G.Game = {
         z.mesh.label.position.y = 3.1 + Math.sin(this.time * 2 + z.z) * 0.12;
       }
     }
+    this._updateNightLights(dt);   // 第 187 批：黑夜自动枪灯 / 车灯
+  },
+  /* 第 187 批：夜间氛围照明 —— 仅黑夜且战斗中启用 1 盏玩家枪灯 + 1 盏所乘载具前大灯（最多 2 盏聚光，手机端同样只此 2 盏） */
+  _updateNightLights(dt) {
+    const sc = this.scene, p = this.player, cam = this.camera;
+    if (!sc || !p) return;
+    const night = !!this._night && this.state === 'battle' && p.alive;
+    if (!this._gunLight) {
+      try {
+        const gl = new THREE.SpotLight(0xfff3d8, 0, 28, 0.34, 0.55, 1.25);
+        gl.visible = false; sc.add(gl);
+        const gt = new THREE.Object3D(); sc.add(gt); gl.target = gt;
+        this._gunLight = gl; this._gunLightTarget = gt;
+      } catch (e) { return; }
+    }
+    if (this._gunLight.parent !== sc) { sc.add(this._gunLight); }
+    if (this._gunLightTarget.parent !== sc) { sc.add(this._gunLightTarget); }
+    const gunOn = night && !p.vehicle && cam;
+    this._gunLight.visible = !!gunOn;
+    if (gunOn) {
+      cam.getWorldDirection(_e1);
+      const fx = _e1.x, fy = _e1.y, fz = _e1.z;
+      this._gunLight.position.set(cam.position.x + fx * 0.25, cam.position.y - 0.12 + fy * 0.25, cam.position.z + fz * 0.25);
+      this._gunLightTarget.position.set(cam.position.x + fx * 14, cam.position.y + fy * 14, cam.position.z + fz * 14);
+      this._gunLight.intensity = (G.S.settings.quality === 'low' || this.isTouch) ? 0.95 : 1.25;
+    } else this._gunLight.intensity = 0;
+    const v = p.vehicle;
+    if (!this._vehLight) {
+      try {
+        const vl = new THREE.SpotLight(0xfff0c2, 0, 42, 0.52, 0.5, 1.2);
+        vl.visible = false; sc.add(vl);
+        const vt = new THREE.Object3D(); sc.add(vt); vl.target = vt;
+        this._vehLight = vl; this._vehLightTarget = vt;
+      } catch (e) { return; }
+    }
+    if (this._vehLight.parent !== sc) { sc.add(this._vehLight); }
+    if (this._vehLightTarget.parent !== sc) { sc.add(this._vehLightTarget); }
+    const vehOn = night && v && v.alive && v.def;
+    this._vehLight.visible = !!vehOn;
+    if (vehOn) {
+      const def = v.def, fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), r = (def.radius || 2) * 0.82;
+      const fy0 = def.fly ? 0.15 : 1.15;
+      this._vehLight.position.set(v.pos.x + fx * r, (v.pos.y || 0) + fy0, v.pos.z + fz * r);
+      this._vehLightTarget.position.set(v.pos.x + fx * 22, (v.pos.y || 0) + (def.fly ? -1.8 : -0.35), v.pos.z + fz * 22);
+      this._vehLight.intensity = this.isTouch ? 1.65 : 2.1;
+    } else this._vehLight.intensity = 0;
   },
 
   /* 第 57 批：第三人称越肩机位统一解算（相机 + 瞄准方向共用，保证准星/弹道一致）
@@ -7010,7 +7191,7 @@ const Game = G.Game = {
       const bobY = Math.sin(p.bobT * 2) * 0.035 * bobAmt, bobX = Math.cos(p.bobT) * 0.024 * bobAmt;
       cam.position.set(
         p.pos.x + Math.cos(p.yaw) * bobX + (sh > 0 ? rnd(-1, 1) * sh * 0.06 : 0),
-        p.pos.y + (p.eyeH || 1.56) + 0.06 + bobY + (sh > 0 ? rnd(-1, 1) * sh * 0.05 : 0),
+        p.pos.y + (p.eyeH || 1.56) + 0.06 + bobY - ((p.landT > 0) ? Math.sin((1 - p.landT / Math.max(0.05, p.landT0 || 0.2)) * Math.PI) * 0.11 : 0) + (sh > 0 ? rnd(-1, 1) * sh * 0.05 : 0),
         p.pos.z - Math.sin(p.yaw) * bobX + (sh > 0 ? rnd(-1, 1) * sh * 0.06 : 0)
       );
       cam.rotation.set(clamp(p.pitch + p.kick, -1.45, 1.45), p.yaw + p.kickYaw, -0.065 * (p._slideVis || 0) - vaultRoll);

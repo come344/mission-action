@@ -1696,20 +1696,49 @@ Object.assign(Game, {
       v.pos.y = (typeof map.terrainY === 'function' && G.groundY) ? G.groundY(map, nx, nz, Math.max(0.5, (v.pos.y || 0) + 0.6)) : 0;
     }
     v.pos.x = nx; v.pos.z = nz;
+    // 第 187 批：载具涉水 —— 地面载具进入溪谷山镇河道后受水阻限速至 40%，车身随河床下沉，轮后持续溅起水花
+    v._inWater = false;
+    if (!def.fly && map.waterY != null && G.waterVisibleAt && G.waterVisibleAt(map, v.pos.x, v.pos.z)) {
+      const wy = map.waterY, gy = (typeof map.terrainY === 'function') ? map.terrainY(v.pos.x, v.pos.z) : (v.pos.y || 0);
+      if (wy - gy > 0.12 && (v.pos.y || 0) <= wy + 0.25) {
+        v._inWater = true;
+        const cap = def.speed * 0.40;
+        const csp = Math.hypot(v.vel.x, v.vel.z);
+        if (csp > cap) { const k = Math.max(cap / csp, 1 - dt * 2.2); v.vel.x *= k; v.vel.z *= k; }
+      }
+    }
+    if (v._inWater) v._splashSfxT = Math.max(0, (v._splashSfxT || 0) - dt); else v._splashSfxT = 0;
     const moved = Math.hypot(nx - ox, nz - oz);
     v.speedNow = moved / Math.max(dt, 1e-4);
     const exp = sp * dt;
     if (exp > 0.02 && moved < exp * 0.22) v.stuckT += dt; else v.stuckT = Math.max(0, v.stuckT - dt * 1.6);
-    // 行驶尘烟 / 尾气（靠近玩家才生成，节省性能）
+    // 行驶尘烟 / 尾气（靠近玩家才生成，节省性能；涉水时改为车轮水花）
     const pl = this.player;
     if (sp > 2.2 && pl && (!def.fly || true)) {
       const pd = dist2(pl.pos.x, pl.pos.z, v.pos.x, v.pos.z);
       if (pd < 2500) {
-        v.fxT = (v.fxT || 0) - dt;
-        if (v.fxT <= 0) {
-          v.fxT = def.fly ? 0.09 : 0.07;
-          const fx0 = v.pos.x + Math.sin(v.yaw) * def.radius * 0.7, fz0 = v.pos.z + Math.cos(v.yaw) * def.radius * 0.7;
-          FX.burst(fx0, v.pos.y + (def.fly ? 0.2 : 0.25), fz0, 2, def.fly ? 0x9aa4ad : 0xcfc3a8, 1.3, def.fly ? 0.2 : 0.12, def.fly ? 0.9 : 0.5, { up: def.fly ? -0.6 : 0.5 });
+        if (!v._inWater) {
+          v.fxT = (v.fxT || 0) - dt;
+          if (v.fxT <= 0) {
+            v.fxT = def.fly ? 0.09 : 0.07;
+            const fx0 = v.pos.x + Math.sin(v.yaw) * def.radius * 0.7, fz0 = v.pos.z + Math.cos(v.yaw) * def.radius * 0.7;
+            FX.burst(fx0, v.pos.y + (def.fly ? 0.2 : 0.25), fz0, 2, def.fly ? 0x9aa4ad : 0xcfc3a8, 1.3, def.fly ? 0.2 : 0.12, def.fly ? 0.9 : 0.5, { up: def.fly ? -0.6 : 0.5 });
+          }
+        }
+      }
+    }
+    if (v._inWater && sp > 0.8) {
+      const pdw = pl ? dist2(pl.pos.x, pl.pos.z, v.pos.x, v.pos.z) : 0;
+      if (pdw < 3600) {
+        v.waterFxT = (v.waterFxT || 0) - dt;
+        if (v.waterFxT <= 0) {
+          v.waterFxT = 0.11;
+          const fx0 = -Math.sin(v.yaw), fz0 = -Math.cos(v.yaw);
+          const wx0 = v.pos.x - fx0 * def.radius * 0.55, wz0 = v.pos.z - fz0 * def.radius * 0.55;
+          const sc = def.id === 'tank' ? 0.95 : (def.id === 'jeep' ? 0.52 : 0.72);
+          if (G.waterSplash) G.waterSplash(this, wx0 + rnd(-0.4, 0.4), map.waterY, wz0 + rnd(-0.4, 0.4), sc, { sfx: false });
+          FX.burst(v.pos.x + fx0 * def.radius * 0.75 + rnd(-0.5, 0.5), map.waterY + 0.08, v.pos.z + fz0 * def.radius * 0.75 + rnd(-0.5, 0.5), 3, 0xe4f6ff, 1.9 + sp * 0.07, 0.09, 0.42, { up: 0.95, g: 10, floor: map.waterY + 0.02 });
+          if (v._splashSfxT <= 0) { v._splashSfxT = 0.34; try { sfx('splash', { spatial: { x: v.pos.x, z: v.pos.z, y: map.waterY + 0.3, maxDist: 55 } }); } catch (e) { } }
         }
       }
     }
@@ -2785,9 +2814,50 @@ Object.assign(Game, {
         }
       }
       // 视觉同步
+      const _vmap = this.map;
       const bob = def.fly ? Math.sin(this.time * 1.7 + v.id) * 0.22 : 0;
-      v.group.position.set(v.pos.x, v.pos.y + bob, v.pos.z);
+      let _visY = v.pos.y + bob;
+      if (v.group.rotation.order !== 'YXZ') v.group.rotation.order = 'YXZ';
+      if (!def.fly) {
+        // 第 187 批：悬挂姿态 —— 按地形前后/左右车轮高度差倾斜车身，并随速度叠加轻微路面颠簸
+        let _tp = 0, _tr = 0;
+        if (_vmap && typeof _vmap.terrainY === 'function' && G.groundY) {
+          const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
+          const rr = Math.max(1.2, def.radius * 0.72), yy = (v.pos.y || 0) + 0.65;
+          const hF = G.groundY(_vmap, v.pos.x + fx * rr, v.pos.z + fz * rr, yy);
+          const hB = G.groundY(_vmap, v.pos.x - fx * rr, v.pos.z - fz * rr, yy);
+          const hR = G.groundY(_vmap, v.pos.x + rx * rr, v.pos.z + rz * rr, yy);
+          const hL = G.groundY(_vmap, v.pos.x - rx * rr, v.pos.z - rz * rr, yy);
+          _tp = clamp(Math.atan2(hF - hB, rr * 2), -0.16, 0.16);
+          _tr = clamp(Math.atan2(hR - hL, rr * 2), -0.14, 0.14);
+        }
+        v._tiltP = lerp(v._tiltP || 0, _tp, Math.min(1, dt * 5.5));
+        v._tiltR = lerp(v._tiltR || 0, _tr, Math.min(1, dt * 5.5));
+        v.group.rotation.x = v._tiltP; v.group.rotation.z = v._tiltR;
+        if (v.speedNow > 0.6) _visY += Math.sin(this.time * 12.5 + v.id * 2.7) * 0.018 * Math.min(1, v.speedNow / 6);
+      } else {
+        v.group.rotation.x = lerp(v.group.rotation.x, 0, Math.min(1, dt * 5));
+        v.group.rotation.z = lerp(v.group.rotation.z, 0, Math.min(1, dt * 5));
+      }
+      v.group.position.set(v.pos.x, _visY, v.pos.z);
       v.group.rotation.y = v.yaw;
+      // 第 187 批：直升机低空旋翼下洗气流 —— 水面吹出扩散涟漪与水雾，地面吹起环形尘土
+      if (def.fly && def.vtol && v.pos.y < 9 && pd < 3600) {
+        v.downFxT = (v.downFxT || 0) - dt;
+        if (v.downFxT <= 0) {
+          v.downFxT = 0.13;
+          if (_vmap && _vmap.waterY != null && G.waterVisibleAt && G.waterVisibleAt(_vmap, v.pos.x, v.pos.z)) {
+            const wx0 = v.pos.x + rnd(-1.7, 1.7), wz0 = v.pos.z + rnd(-1.7, 1.7);
+            if (FX.ripple) FX.ripple(wx0, _vmap.waterY, wz0, 1.15 + Math.random() * 0.55, 0.75, 0);
+            FX.burst(wx0, _vmap.waterY + 0.06, wz0, 2, 0xe0f3ff, 1.2, 0.05, 0.36, { up: 1.5, g: 7, floor: _vmap.waterY + 0.01 });
+          } else {
+            for (let k = 0; k < 3; k++) {
+              const a = rnd(TAU), rr2 = rnd(1.2, 3.2);
+              FX.burst(v.pos.x + Math.cos(a) * rr2, (v.pos.y > 4 ? 0.12 : (v.pos.y + 0.1)), v.pos.z + Math.sin(a) * rr2, 1, 0xcfc6b2, 1.6, 0.11, 0.5, { up: 0.3, g: 4.5 });
+            }
+          }
+        }
+      }
       if (v.parts) {
         if (v.parts.rotor) v.parts.rotor.rotation.y += dt * (def.id === 'spaa' ? 3.4 : 27);   // 第 98 批：自行高炮搜索雷达慢速旋转，直升机旋翼保持高速
         // 第 98 批：舰载战机高速飞行时双发尾喷蓝橙尾焰
