@@ -1503,6 +1503,14 @@ Object.assign(Game, {
     FX.burst(x, y + 1.2, z, 36, 0xffa040, 10.5, 0.2, 0.8, { up: 2.4 });
     FX.burst(x, y + 1.0, z, 18, 0x4a4a4a, 6.5, 0.3, 1.0, { up: 2.0, g: 1.6 });
     FX.smoke(x, y + 2.0, z, 5.2, 4.2);
+    // 第 189 批：载具爆炸金属碎片（PC 26 块 / 手机减半；存活 3~5s / 手机 2~3s 后缩小淡出；不参与碰撞与寻路）
+    try {
+      const _vcols = [0x3a4046, 0x4a5140, 0x5a626a, 0x7d735a, 0x2a2e33];
+      if (def.id === 'jeep') _vcols.push(0x6b5a3a, 0x3f4a35);
+      if (v.ownerTeam != null && v.ownerTeam >= 0 && G.teamHex) _vcols.push(G.teamHex(v.ownerTeam));
+      FX.debrisBurst(x, y + 1.05, z, 22, { colors: _vcols, kind: 'vehicle', restMode: false, lifeMin: this.isTouch ? 2 : 3, lifeMax: this.isTouch ? 3 : 5, sizeMin: 0.34, sizeMax: 0.86, speed: 9.0, upMin: 0.5, upMax: 1.15, spread: 0.85, outMin: 0.4, outMax: 1.05, dust: true, slabChance: 0.4, fade: 0.75 });
+      FX.debrisBurst(x, y + 0.75, z, 4, { colors: _vcols, kind: 'vehicle', restMode: false, lifeMin: this.isTouch ? 2 : 3.2, lifeMax: this.isTouch ? 3 : 4.6, sizeMin: 0.9, sizeMax: 1.35, speed: 5.4, upMin: 0.45, upMax: 0.95, spread: 0.55, outMin: 0.3, outMax: 0.75, dust: false, slabChance: 0.75, fade: 0.9 });
+    } catch (e) { }
     const pl = this.player;
     const pd = pl ? dist2(pl.pos.x, pl.pos.z, x, z) : 999;
     if (pd < 600) sfx('vehBoom', { veh: def.id });
@@ -1586,6 +1594,25 @@ Object.assign(Game, {
     FX.flash(d.x, cy, d.z, isTree ? 2.4 : 4.4, 0.28);
     FX.burst(d.x, cy * 0.7, d.z, isTree ? 14 : 28, isTree ? 0x4a6e35 : 0xb7ad9c, isTree ? 5 : 7.2, 0.16, 0.72, { up: 1.7, g: 1.4 });
     FX.smoke(d.x, cy, d.z, isTree ? 2.2 : 3.8, 3.2);
+    // 第 189 批：建筑/树木破坏碎片（墙体屋顶大块 + 断墙底座残骸；落地停留 6~10s 后缩小淡出，手机数量减半；纯视觉）
+    try {
+      const _dcols = [], _dms = d.meshes || [];
+      for (let i = 0; i < _dms.length && _dcols.length < 6; i++) {
+        const mm = _dms[i] && _dms[i].material;
+        if (mm && mm.color && typeof mm.color.getHex === 'function') { const hx = mm.color.getHex(); if (hx !== 0xffffff && _dcols.indexOf(hx) < 0) _dcols.push(hx); }
+      }
+      if (isTree) { [0x4a6e35, 0x5f7d3d, 0x3b5a2c, 0x6b5334].forEach(c => { if (_dcols.indexOf(c) < 0) _dcols.push(c); }); }
+      else if (d.kind === 'fuel') { [0xb3683a, 0x8a8f96, 0x555c62, 0x3a4046].forEach(c => { if (_dcols.indexOf(c) < 0) _dcols.push(c); }); }
+      else { [0x5b6268, 0x8b8f7e, 0x6f7468, 0x9a8b70].forEach(c => { if (_dcols.indexOf(c) < 0) _dcols.push(c); }); }
+      const _gy = G.groundY ? G.groundY(this.map, d.x, d.z, d.h * 0.4) : 0;
+      const _by = Math.max(_gy, 0.12);
+      if (isTree) {
+        FX.debrisBurst(d.x, _by + Math.min(d.h * 0.45, 2.3), d.z, 14, { colors: _dcols, kind: 'build', restMode: true, lifeMin: 6, lifeMax: 9, sizeMin: 0.28, sizeMax: 0.72, speed: 4.6, upMin: 0.55, upMax: 1.05, spread: 0.9, outMin: 0.35, outMax: 0.85, dust: true, slabChance: 0.25 });
+      } else {
+        FX.debrisBurst(d.x, _by + Math.min(d.h * 0.5, 3.2), d.z, 24, { colors: _dcols, kind: 'build', restMode: true, lifeMin: 6, lifeMax: 10, sizeMin: 0.55, sizeMax: 1.25, speed: 6.4, upMin: 0.48, upMax: 1.05, boxW: d.w, boxD: d.d, boxH: Math.min(d.h, 4.2), outMin: 0.55, outMax: 1.1, dust: true, slabChance: 0.5 });
+        FX.debrisBurst(d.x, _by + 0.4, d.z, 4, { colors: _dcols, kind: 'build', restMode: true, lifeMin: 8, lifeMax: 10, sizeMin: 1.4, sizeMax: 2.3, speed: 2.2, upMin: 0.5, upMax: 0.95, spread: Math.max(0.8, Math.min(d.w, d.d) * 0.3), outMin: 0.2, outMax: 0.5, dust: false, slabChance: 0.85, fade: 1.3 });
+      }
+    } catch (e) { }
     const pd = this.player ? dist2(this.player.pos.x, this.player.pos.z, d.x, d.z) : 999;
     if (pd < 48) sfx('break');
     if (pd < 28) this.shake = Math.max(this.shake, 0.32);

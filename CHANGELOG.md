@@ -1,5 +1,10 @@
 # 更新日志
 
+## v94.95 / 第 189 批（2027-01-02）— 建筑破坏碎片 + 载具爆炸碎片（72 槽对象池 / 短时演出后淡出回收）
+- 碎片对象池：`src/g3_actors.js` FX 新增 `debris` 72 槽池（单个 `InstancedMesh(BoxGeometry(1,1,1))` + `instanceColor` 逐块配色，单 draw call、`frustumCulled=false`）；PC 同屏上限 72 / 手机 40，手机生成数量减半；超出上限按 `seq` 回收最早碎片；`FX.debrisBurst(x,y,z,count,opts)` 支持建筑 `boxW/boxD/boxH` 外墙/屋顶矩形分布与队色/材质采样配色；`FX.reset` 清空全部并归零矩阵。
+- 物理与生命周期：重力（入水 6.5 / 陆地 17.5）、旋转、落地弹跳衰减、落地扬尘 `FX.burst`、入水涟漪 `FX.ripple`；建筑碎片 `restMode=true` 落地后开始停留计时 6~10s，载具碎片从生成计时 3~5s（手机 2~3s），到期 smoothstep 缩小淡出后回收；纯视觉不生成碰撞体、不改寻路/AI、不写存档。
+- 接入：`src/g4_vehicles.js` `destroyDestructible` 建筑生成 24 块墙块（0.55~1.25m，含大板）+ 4 块断墙底座残骸（1.4~2.3m，8~10s），树木 14 块木/叶碎片（6~9s），颜色采样自建筑材质并兜底类别配色；`destroyVehicle` 生成 22 块金属/队色碎片 + 4 块大件残骸（PC 3~5s / 手机 2~3s，数量减半）；保留原有爆炸/烟雾/音效/殉爆/计分/驾驶员处理。
+- 测试：新增 `tests/regression/t230_batch189.mjs` 22/0（源码断言 + 运行时池/建筑/载具/手机上限回收/切图清空/水面碎片/无碰撞无存档/截图 `t230_armorfield_debris_pc.png`）；回归 t227 17/0、t228 18/0、t229 15/0、t212 13/0 通过。
 ## v94.94 / 第 188 批（2027-01-02）— 雷暴真实感升级：7 类雷声 + 长滚尾 + 分叉闪电 + 云层强闪
 - 雷声合成升级：`src/g1_data.js` 新增 `thNoise`/`thSwell`/`thCrack`/`thBoom`/`thunderSynth` 辅助；雷声噪声源 `src.loop = true` + 随机起始偏移（不再被 0.6s 噪声缓冲截断），新增多段涌动包络 `thSwell` 与随机撕裂炸裂簇 `thCrack`，`thBoom` 正弦 sub-boom + 三角二次谐波（手机小扬声器可听见）；每层随机频率/时长/音量/声像漂移，每次雷声都不同；总峰值缩放 0.52 防削波。
 - 7 类雷声：原 4 类 `thunderNear`/`thunderMid`/`thunderFar`/`thunderRoll` 重构，新增 `thunderSharp`（撕裂型近雷）、`thunderDouble`（约 0.55–0.85s 后第二记滚雷+二次闪电）、`thunderDeep`（深渊长滚雷约 5.6–6.8s）；`_spawnThunder` 按权重随机 7 类（near 20% / sharp 11% / mid 20% / far 18% / roll 10% / double 8% / deep 13%），延迟 0.28–4.2s 随类别变化；自动间隔 8–22s 有 35% 延长至最高 25s，双响雷后额外 +2.2s。

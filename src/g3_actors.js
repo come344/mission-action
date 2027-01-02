@@ -461,6 +461,21 @@ const FX = G.Effects = {
       this.shellIM = im; this._shellDummy = new THREE.Object3D();
       for (let i = 0; i < 28; i++) this.shells.push({ active: false, x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0, wx: 0, wz: 0, life: 0, floor: 0.04, bounces: 0 });
     } catch (e) { }
+    // 第 189 批：建筑 / 载具破坏碎片对象池（72 槽 InstancedMesh 单次绘制；飞行/落地弹跳/停留后缩小淡出；纯视觉，不进碰撞/寻路/存档）
+    this.debris = []; this.debrisIM = null; this._debrisDummy = null; this._debrisCap = 72; this._debrisSeq = 0;
+    try {
+      const dGeo = new THREE.BoxGeometry(1, 1, 1);
+      const dMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      const im = new THREE.InstancedMesh(dGeo, dMat, 72);
+      im.frustumCulled = false; im.renderOrder = 2;
+      const dm = new THREE.Object3D(); dm.scale.setScalar(0); dm.updateMatrix();
+      const dc = new THREE.Color(0xffffff);
+      for (let i = 0; i < 72; i++) { im.setMatrixAt(i, dm.matrix); im.setColorAt(i, dc); }
+      im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      scene.add(im);
+      this.debrisIM = im; this._debrisDummy = new THREE.Object3D(); this._debrisColor = new THREE.Color();
+      for (let i = 0; i < 72; i++) this.debris.push({ active: false, x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0, wx: 0, wy: 0, wz: 0, sx: 0.5, sy: 0.35, sz: 0.5, floor: 0.04, t: 0, rest: 6, fade: 1.1, age: 0, bounces: 0, landed: false, restMode: true, kind: 'build', dust: false, water: false, seq: 0 });
+    } catch (e) { }
     this.inited = true;
   },
   reset() {
@@ -475,6 +490,12 @@ const FX = G.Effects = {
       const dm = this._shellDummy; dm.scale.setScalar(0); dm.updateMatrix();
       for (let i = 0; i < this.shells.length; i++) { this.shells[i].active = false; this.shellIM.setMatrixAt(i, dm.matrix); }
       this.shellIM.instanceMatrix.needsUpdate = true;
+    }
+    if (this.debris && this.debrisIM && this._debrisDummy) {
+      const dm = this._debrisDummy; dm.position.set(0, -99, 0); dm.rotation.set(0, 0, 0); dm.scale.setScalar(0); dm.updateMatrix();
+      for (let i = 0; i < this.debris.length; i++) { this.debris[i].active = false; this.debrisIM.setMatrixAt(i, dm.matrix); }
+      this.debrisIM.instanceMatrix.needsUpdate = true;
+      this._debrisWasAny = false;
     }
     if (this.trGeo) this.trGeo.setDrawRange(0, 0);
     if (this.pGeo) this.pGeo.setDrawRange(0, 0);
@@ -570,8 +591,152 @@ const FX = G.Effects = {
     c.wx = rnd(-14, 14); c.wz = rnd(-14, 14);
     c.floor = (floorY != null ? floorY : 0.04) + 0.022;
   },
+  /* 第 189 批：破坏碎片 —— 对象池复用（同屏 PC 72 / 手机 40，超出优先回收最早碎片），
+   * 重力 + 旋转 + 落地弹跳 + 落地扬尘/水面涟漪；restMode 建筑碎片落地后停留 6~10s、载具碎片存活 3~5s 后缩小淡出；
+   * 手机端数量减半、上限 40；不生成碰撞体、不改寻路、不写存档。 */
+  debrisBurst(x, y, z, count, opts) {
+    if (!this.inited || !this.debris || !this.debris.length || !this.debrisIM || !this._debrisDummy) return 0;
+    opts = opts || {};
+    const gm = (typeof G !== 'undefined') ? G.Game : null;
+    const touch = (gm && gm.isTouch) || (typeof _PIX_TOUCH !== 'undefined' && _PIX_TOUCH);
+    const cap = touch ? 40 : 72;
+    let n = Math.max(0, Math.round((count || 10) * (touch ? 0.5 : 1)));
+    if (!n) return 0;
+    const map = gm && gm.map;
+    const cols = (opts.colors && opts.colors.length) ? opts.colors : [(opts.color != null ? opts.color : 0x9a9384)];
+    const restMode = opts.restMode !== false;
+    const lifeMin = opts.lifeMin != null ? opts.lifeMin : (restMode ? 6 : 3);
+    const lifeMax = opts.lifeMax != null ? opts.lifeMax : (restMode ? 10 : 5);
+    const sizeMin = opts.sizeMin != null ? opts.sizeMin : 0.3;
+    const sizeMax = opts.sizeMax != null ? opts.sizeMax : 0.9;
+    const spd = opts.speed != null ? opts.speed : 5.2;
+    const upMin = opts.upMin != null ? opts.upMin : 0.55;
+    const upMax = opts.upMax != null ? opts.upMax : 1.15;
+    const outMin = opts.outMin != null ? opts.outMin : 0.28;
+    const outMax = opts.outMax != null ? opts.outMax : 0.85;
+    const spread = opts.spread != null ? opts.spread : 0;
+    const fade = opts.fade != null ? opts.fade : (restMode ? 1.15 : 0.75);
+    const slabChance = opts.slabChance != null ? opts.slabChance : 0.35;
+    const dm = this._debrisDummy, col = this._debrisColor || (this._debrisColor = new THREE.Color());
+    let made = 0;
+    for (let k = 0; k < n; k++) {
+      let slotIdx = -1, firstFree = -1, act = 0, oldestIdx = -1, oldestSeq = Infinity;
+      for (let i = 0; i < this.debris.length; i++) {
+        const q = this.debris[i];
+        if (!q.active) { if (firstFree < 0) firstFree = i; continue; }
+        act++;
+        if (q.seq < oldestSeq) { oldestSeq = q.seq; oldestIdx = i; }
+      }
+      if (act >= cap && oldestIdx >= 0) slotIdx = oldestIdx;
+      else if (firstFree >= 0) slotIdx = firstFree;
+      else if (oldestIdx >= 0) slotIdx = oldestIdx;
+      if (slotIdx < 0) break;
+      const d = this.debris[slotIdx];
+      const c = cols[(Math.random() * cols.length) | 0];
+      d.active = true; d.t = 0; d.age = 0; d.seq = ++this._debrisSeq; d.color = c; d.bounces = 0; d.landed = false; d.restMode = restMode; d.kind = opts.kind || 'build';
+      d.rest = lifeMin + Math.random() * Math.max(0, lifeMax - lifeMin);
+      d.fade = fade;
+      const isSlab = Math.random() < slabChance;
+      const base = sizeMin + Math.random() * Math.max(0, sizeMax - sizeMin);
+      const sx = base;
+      const sy = base * (isSlab ? 0.22 : (0.34 + Math.random() * 0.42));
+      const sz = base * (isSlab ? (0.55 + Math.random() * 0.45) : (0.42 + Math.random() * 0.55));
+      d.sx = Math.max(0.12, sx); d.sy = Math.max(0.1, sy); d.sz = Math.max(0.12, sz);
+      let outAng;
+      if (opts.boxW > 0 && opts.boxD > 0) {
+        // 建筑按外墙 / 屋顶矩形体积分布生成，沿相对建筑中心的外向方向抛射（不是从中心一坨炸开）
+        const side = (Math.random() * 4) | 0, u = Math.random() * 2 - 1, rj = 0.72 + Math.random() * 0.36;
+        let dx0, dz0;
+        if (side === 0) { dx0 = u * opts.boxW * 0.5; dz0 = -opts.boxD * 0.5 * rj; }
+        else if (side === 1) { dx0 = u * opts.boxW * 0.5; dz0 = opts.boxD * 0.5 * rj; }
+        else if (side === 2) { dx0 = -opts.boxW * 0.5 * rj; dz0 = u * opts.boxD * 0.5; }
+        else { dx0 = opts.boxW * 0.5 * rj; dz0 = u * opts.boxD * 0.5; }
+        d.x = x + dx0; d.z = z + dz0;
+        d.y = y + (opts.boxH ? (Math.random() * 0.78 - 0.30) * opts.boxH : Math.random() * 0.35);
+        outAng = Math.atan2(dx0 / Math.max(0.4, opts.boxW * 0.5), dz0 / Math.max(0.4, opts.boxD * 0.5)) + rnd(-0.45, 0.45);
+      } else {
+        const a = Math.random() * TAU, r0 = spread ? Math.random() * spread : 0;
+        d.x = x + Math.cos(a) * r0; d.z = z + Math.sin(a) * r0;
+        d.y = y + (opts.yJitter != null ? (Math.random() - 0.35) * opts.yJitter : Math.random() * 0.35);
+        outAng = a;
+      }
+      const rs = spd * (0.45 + Math.random() * 0.9);
+      const out = rs * (outMin + Math.random() * Math.max(0, outMax - outMin));
+      d.vx = Math.cos(outAng) * out + (opts.vx || 0);
+      d.vz = Math.sin(outAng) * out + (opts.vz || 0);
+      d.vy = rs * (upMin + Math.random() * Math.max(0, upMax - upMin));
+      d.rx = Math.random() * TAU; d.ry = Math.random() * TAU; d.rz = Math.random() * TAU;
+      d.wx = rnd(-8, 8); d.wy = rnd(-6, 6); d.wz = rnd(-8, 8);
+      let fy = 0.04; d.water = false;
+      try {
+        if (map) {
+          fy = G.groundY ? G.groundY(map, d.x, d.z, d.y) : 0;
+          if (map.waterY != null && G.waterVisibleAt && G.waterVisibleAt(map, d.x, d.z) && fy < map.waterY) { fy = map.waterY - 0.12; d.water = true; }
+        }
+      } catch (e) { }
+      d.floor = fy + 0.04; d.dust = (opts.dust !== false) && !d.water;
+      col.setHex(c).multiplyScalar(0.82 + Math.random() * 0.32);
+      try { this.debrisIM.setColorAt(slotIdx, col); } catch (e) { }
+      dm.position.set(d.x, d.y, d.z); dm.rotation.set(d.rx, d.ry, d.rz); dm.scale.set(d.sx, d.sy, d.sz); dm.updateMatrix();
+      this.debrisIM.setMatrixAt(slotIdx, dm.matrix);
+      made++;
+    }
+    if (made) {
+      try { this.debrisIM.instanceMatrix.needsUpdate = true; if (this.debrisIM.instanceColor) this.debrisIM.instanceColor.needsUpdate = true; } catch (e) { }
+    }
+    return made;
+  },
   update(dt) {
     if (!this.inited) return;
+    /* 第 189 批：破坏碎片物理与实例矩阵更新（最多 72 块；纯视觉不参与碰撞） */
+    if (this.debris && this.debrisIM && this._debrisDummy) {
+      const dm = this._debrisDummy; let any = false;
+      for (let i = 0; i < this.debris.length; i++) {
+        const d = this.debris[i];
+        if (!d.active) continue;
+        any = true; d.age += dt;
+        if (!d.restMode || d.landed) d.t += dt;
+        d.vy -= (d.water ? 6.5 : 17.5) * dt;
+        d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt;
+        d.rx += d.wx * dt; d.ry += d.wy * dt; d.rz += d.wz * dt;
+        const hh = d.sy * 0.42;
+        if (d.y <= d.floor + hh) {
+          d.y = d.floor + hh;
+          if (!d.landed) {
+            d.landed = true;
+            if (d.dust) {
+              try { FX.burst(d.x, d.floor + 0.05, d.z, d.kind === 'vehicle' ? 2 : 3, d.kind === 'vehicle' ? 0x8a8f96 : 0xbfb6a4, 1.2, 0.08, 0.35, { up: 0.55, g: 4, floor: d.floor + 0.01 }); } catch (e) { }
+            }
+            if (d.water) { try { FX.ripple(d.x, d.floor + 0.16, d.z, 0.35, 0.55, 0); } catch (e) { } }
+          }
+          if (d.vy < -1.0) {
+            d.vy = -d.vy * (d.kind === 'vehicle' ? 0.32 : 0.26);
+            d.vx *= 0.62; d.vz *= 0.62; d.wx *= 0.55; d.wy *= 0.55; d.wz *= 0.55;
+            d.bounces++;
+            if (d.water) { d.vx *= 0.35; d.vz *= 0.35; d.vy *= 0.3; }
+          } else {
+            d.vy = 0; const fr = Math.max(0, 1 - 7 * dt); d.vx *= fr; d.vz *= fr;
+            const ar = Math.max(0, 1 - 5 * dt); d.wx *= ar; d.wy *= ar; d.wz *= ar;
+            if (d.kind !== 'vehicle') {
+              d.rx += (Math.round(d.rx / (Math.PI / 2)) * (Math.PI / 2) - d.rx) * Math.min(1, dt * 6);
+              d.rz += (Math.round(d.rz / (Math.PI / 2)) * (Math.PI / 2) - d.rz) * Math.min(1, dt * 6);
+            }
+          }
+        }
+        let k = 1;
+        if (d.t >= d.rest) {
+          const rem = d.rest + d.fade - d.t;
+          if (rem <= 0) {
+            d.active = false; dm.position.set(0, -99, 0); dm.rotation.set(0, 0, 0); dm.scale.setScalar(0); dm.updateMatrix(); this.debrisIM.setMatrixAt(i, dm.matrix);
+            continue;
+          }
+          k = clamp(rem / Math.max(0.05, d.fade), 0, 1); k = k * k * (3 - 2 * k);
+        }
+        dm.position.set(d.x, d.y, d.z); dm.rotation.set(d.rx, d.ry, d.rz); dm.scale.set(d.sx * k, d.sy * k, d.sz * k);
+        dm.updateMatrix(); this.debrisIM.setMatrixAt(i, dm.matrix);
+      }
+      if (any || this._debrisWasAny) { this.debrisIM.instanceMatrix.needsUpdate = true; this._debrisWasAny = any; }
+    }
     /* 第 187 批：弹壳物理与实例矩阵更新 */
     if (this.shells && this.shellIM && this._shellDummy) {
       const dm = this._shellDummy; let dirty = false;
