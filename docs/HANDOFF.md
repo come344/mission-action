@@ -2,6 +2,13 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.100 / 第 194 批（核弹小镇出生点左右对调：我方换到左路、对方换到右路，双方仍朝向中心前方）— 2027-01-02
+- 文件：`src/g2_world.js`（`_buildMapInner` 在出生点自检 try 块后新增仅 `meta.id === 'nuketown'` 生效的 `spawnsA` / `spawnsB` 位置数组对调：我方 team 0 取得原 `spawns.b` 的 8 个点，对方 team 1 取得原 `spawns.a` 的 8 个点；出生/复活朝向沿用 `dirToYaw(-sp.x, -sp.z)` / `dirToYaw(-sp.x + rnd(-3,3), -sp.z + rnd(-3,3))` 指向地图中心前方，未改朝向逻辑；其他地图不变）、`package.json` 94.100.0、新增 `tests/regression/t235_batch194.mjs` 19/0（截图 `tests/screenshots/t235_nuketown_spawn_pc.png`）。
+- 需求：用户「核弹小镇这张图的出生点调换一下位置，我方调换到左边，对方调换到右边，调换之后各方的方向还是朝向前面」。
+- 实现结果：从玩家初始朝前视角，原核弹小镇我方队友在屏幕右侧、对方在屏幕左侧；对调后我方 8 个出生点换到右半区（原对方点：x≈20.8~28.4、均值 z≈+15），对方 8 个出生点换到左半区（原我方点：x≈-31~-23、均值 z≈-18）；从 A[0] 朝前看队友出生点投影全部在屏幕左（rightDot<-1.5）、对方全部在屏幕右（rightDot>1.5），实机开局玩家/队友/敌方均仍面向地图中心前方（点积>0.9），我方阵亡 pickSpawn 仍从新 A 池出生；地图连通性/公平度门禁保持通过（reachRatio≥0.98、fairness≤2.6），其他地图沙漠等仍保持原 A 左/B 右。
+- 验证：t235 19/0（桌面+手机：位置对调、视角左右投影、朝向、连通性、实机开局/阵亡选点、其他地图不受影响）；回归 t233 24/0；t140 20/1（唯一失败为内置 balance_report 子进程 300s 环境超时；独立运行 balance_report 6m45、63/63 地图连通通过、issues=0，其余 20 项全过）。
+- 发布：release 待发布 finished，产物 待发布 字节，sha256 `待发布`。
+
 ## 0. v94.99 / 第 193 批（1P 手臂后半截补齐 / Tunguska 履带重做 / 核弹小镇墙面闪烁检查修复 / 军需箱每日 10 次上限）— 2027-01-02
 - 文件：`src/g2_world.js`（`buildViewmodel` 右臂新增 `elbowR` 肘垫 + `upperR` 上臂 `.56m` 存 `root.userData.armRElbow/armRUpper`；`_vmGripLimb` 在小臂末端补 `ep` 肘垫 + `up` 上臂 `upLen=.58` 并加 `userData.elbow/armUpper/armSide`；手枪左臂改从左下斜入方向 `(-0.95,0.08,-0.20)` 且 `basePos` y `-0.155→-0.120`（抬高 3.5cm），左袖宽/高 `.076/.068`；`layNuketown` 与全局外围围墙 `addWallZ` 东西收口 `(-S/2+T/2, S/2-T/2)` 及道路/皮卡/货车/阳台栏杆/灯具/沙发/车道/栅栏柱等 10+ 处共面重叠修复）、`src/g4_game.js`（`_nadeHand` 增 `nadeElbow/nadeUp`、`_medHand` 增 `medElbow/medUp` 补齐辅助 1P 手模）、`src/g4_vehicles.js`（`_vTankTrack` 新增 `beamW/beamInset` 选项；`_vBuildTunguska` 承重梁缩窄 `beamW:.22/beamInset:.15`、路轮与链轮中心 x `±1.88/±1.87→±1.58` 收进履带外缘 1.81m 内，新增加宽护板/红条/前后挡泥板/车首备用履带板，`grp.userData.track.reworked=193`）、`src/g1_data.js`（`CRATE_DAILY_MAX=10` 暴露 `G.CRATE_DAILY_MAX`；`todayStr(ts)` 支持时间戳；新增 `crateDailyInfo(now)` 返回 `{date,used,left,max}`；`openCrate(useCp,now)` 满 10 次返回 `{ok:false,msg:'今日军需箱开启次数已用完（10/10），明天再来'}` 且不扣库存/CP，成功递增 used；默认存档增 `crateDaily:{date:'',used:0}`）、`src/g6_account.js`（`mergeSaves` 合并 `crateDaily`：同自然日取 max(used)，跨日取较新日期记录）、`src/g5_ui.js`（军需箱弹窗顶部「🕒 今日开箱 x/10」；按钮/文案按剩余次数禁用与提示，lobby 标题保持原精确文本）、`package.json` 94.99.0、新增 `tests/regression/t234_batch193.mjs` 19/0。
 - 需求：用户四项——「修复一下 1P 手臂，目前只显示前半截后半截不显示，把后半截补上」「tunguska 防空车增加履带」「检查核弹小镇墙面闪烁」「军需箱开箱限制次数，太多不好」。

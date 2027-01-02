@@ -2106,6 +2106,14 @@ function _buildMapInner(mapId, big, opt) {
     nav.relocate(hpSpots[4], main, HR, { ratio: 0.42, min: 16, avoid: zones, minSep: ZR + 2 });
     sites.forEach(st => nav.relocate(st, main, st.r, { ratio: 0.36, min: 8, inner: 0.85 }));
   } catch (e) { /* 自检失败不影响地图构建 */ }
+  // 第 194 批：核弹小镇对调双方出生点 —— 我方（team 0 / spawns.a）换到左路，对方（team 1 / spawns.b）换到右路；
+  // 只互换出生点位置数组，出生/复活的朝向仍由 dirToYaw(-x,-z) 指向地图中心前方，不反向。
+  if (meta.id === 'nuketown') {
+    const _nkOldA = spawnsA.slice(), _nkOldB = spawnsB.slice();
+    spawnsA.length = 0; spawnsB.length = 0;
+    _nkOldB.forEach(p => spawnsA.push(p));
+    _nkOldA.forEach(p => spawnsB.push(p));
+  }
   // 第 15 批：可破坏物像素化后重新收集 mesh（pixelizeGroup 会替换几何体，但保留 userData.destId）
   const destructibles = B.destructibles || [];
   if (destructibles.length) {

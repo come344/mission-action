@@ -1,5 +1,9 @@
 # 更新日志
 
+## v94.100 / 第 194 批（2027-01-02）— 核弹小镇出生点左右对调（我方→左路、对方→右路，双方仍朝向前方）
+- `src/g2_world.js` `_buildMapInner` 在出生点导航自检后新增 `if (meta.id === 'nuketown')` 分支：保存 `spawnsA/spawnsB` 副本后清空并互换内容，我方 team 0 改用原对方 8 个出生点（右半区 x≈20.8~28.4），对方 team 1 改用原我方 8 个出生点（左半区 x≈-31~-23）；只换位置，不改 `dirToYaw(-sp.x,-sp.z)` 朝向逻辑，出生/复活仍面向地图中心前方；其他地图不受影响。
+- 玩家视角：从出生点朝前看，队友出生点投影全部位于屏幕左侧、敌方全部位于屏幕右侧；实机 TDM 开局玩家/队友/敌方位置与朝向、阵亡 `pickSpawn` 新 A 池、连通性/公平度均通过。
+- 测试：新增 `tests/regression/t235_batch194.mjs` 19/0（桌面+手机，截图 `tests/screenshots/t235_nuketown_spawn_pc.png`）；回归 t233 24/0；t140 20/1（唯一失败为内置 balance_report 子进程 300s 环境超时；独立运行 balance_report 6m45、63/63 地图连通通过、issues=0，其余 20 项全过）。
 ## v94.99 / 第 193 批（2027-01-02）— 1P 手臂后半截补齐 / Tunguska 履带重做 / 核弹小镇墙闪修复 / 军需箱每日 10 次上限
 - 1P 手臂：`src/g2_world.js` `buildViewmodel` 右手枪模补 `elbowR` 肘垫 + `upperR` 0.56m 上臂（`root.userData.armRElbow/armRUpper`）；`_vmGripLimb` 在小臂末端补肘垫 `ep` + 上臂 `up`（`upLen=0.58`，`userData.elbow/armUpper/armSide`），随 `handL` 换弹隐藏联动。手枪左臂改为从左下斜入 `(-0.95,0.08,-0.20)`、`basePos` y `-0.155→-0.120`、袖宽/高 `.076/.068`，整条手臂在镜头前完整可见；`src/g4_game.js` 的 `_nadeHand`/`_medHand` 同步补 `nadeElbow/nadeUp`、`medElbow/medUp`。`t216` 13/0、`t234` 19/0。
 - Tunguska 履带：`src/g4_vehicles.js` `_vTankTrack` 新增 `beamW/beamInset`；`_vBuildTunguska` 承重梁缩窄 `.22/.15`、路轮与链轮中心 `±1.88/±1.87→±1.58` 全部收进履带环内，新增侧裙护板/红条/前后挡泥板/车首备用履带板，`track.reworked=193`；元数据 2 履带（宽 .46，N=42，L=10.96）/10 路轮/4 链轮。截图 `tests/screenshots/t234_batch193_tunguska_side_pc.png`、`t234_batch193_tunguska_34_pc.png`。
