@@ -8,7 +8,7 @@
 - 实现结果：① 7 类雷声（近炸/中距/远距低滚/连续低滚/撕裂近雷/双响雷/深渊长滚雷）全部随机参数合成，循环噪声长滚尾不再被 0.6s 缓冲截断，sub-boom 二次谐波保证手机外放可听，手机端 lite 精简声层；② 雷声按相机相对方位左右定位，滚雷/深渊/双响带声像缓慢漂移；③ 暴雨闪电显示分叉折线 + 光晕，夜间云层强闪更亮且灯光提亮更高，双响雷带二次短闪；④ 自动触发 8–25s 不连续轰炸，7 类权重随机覆盖；⑤ 原 4 类名称/延迟/音量与 t228 断言全部兼容。
 - 验证：t229 15/0；t228 18/0；t227 17/0；t204 35/0；t208 6/0；t196 20/0；t161 23/0；t211 8/0；t213 12/0。
 - 截图：`tests/screenshots/t229_riverbend_lightning_pc.png`（暴雨河图光晕/分叉闪电/云层强闪）。
-- 发布：release __RELEASE_ID__ finished，产物 3554823 字节，sha256 `a37f9bb95a2dd8d678420eb803745b5176e5e5db53c03ea5c1a8020f0935decf`。
+- 发布：release 7726115301569563622 finished，产物 3554823 字节，sha256 `a37f9bb95a2dd8d678420eb803745b5176e5e5db53c03ea5c1a8020f0935decf`。
 
 ## 0. v94.93 / 第 187 批（真实感增强：雷暴真实雷声 + 涉水系统 + 材质脚步 + 抛壳硝烟 + 载具悬挂下洗 + 夜间灯光月光）— 2027-01-02
 - 文件：`src/g1_data.js`（`thunderNear/thunderMid/thunderFar/thunderRoll` 4 类程序合成雷声 + `opt.pan` 立体声像总线，修复声像节点回授；新增 `stepGrass/stepDirt/stepStone/stepWood/stepSand/stepSnow/stepMetal/stepWater/shell` 9 个音效 case 与节流规则）、`src/g2_world.js`（`G.waterDepthAt` / `G.wadingSpeedMul` / `G.surfaceTypeAt` / `G.footstepSound` / `G.playFootstep`；`riverbend` 桥面按 `map.platforms` 判木/石；河水 GLSL 夜间月光反射带）、`src/g3_actors.js`（FX 28 发 `InstancedMesh` 弹壳池 + `FX.casing`；玩家/人机涉水减速/禁奔跑/散布 ×1.28；材质脚步空间音与涉水水花；开火抛壳/枪口硝烟/曳光间隔）、`src/g4_game.js`（`_spawnThunder` / `triggerThunder` / `_updateThunder` 暴雨雷暴闪电 + 4 类雷声距离延迟/左右声像 + `#lightningFlash` 懒创建；暴雨雨点水花与河面雨圈；玩家 `_wading`；落地缓冲 `landT` 镜头下沉；`playerShoot` 抛壳/硝烟/曳光；`_updateNightLights` 夜间枪灯/车大灯最多 2 盏 SpotLight；`WEATHER_MAP.rain.hint` 改「视野受阻 · 雷暴闪电」）、`src/g4_vehicles.js`（载具涉水限速 0.40×/下沉/水花/水雾/音效；四轮高差悬挂 pitch/roll；直升机 <9m 下洗涟漪/水雾/环形尘土；`_vmap` 修复）、`package.json` 94.93.0、新增 `tests/regression/t228_batch187.mjs` 18/0。
