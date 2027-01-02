@@ -7686,7 +7686,33 @@ const Game = G.Game = {
       hL.position.y = (vm.userData.handLY != null ? vm.userData.handLY : -0.13) + _relY - _oneF * 0.12;
       hL.position.z = (vm.userData.handLZ != null ? vm.userData.handLZ : 0.1) + _relZ - _oneF * 0.12;
       const _hlStyle = vm.userData.handLStyle || 'fore';
-      hL.visible = _hlStyle !== 'none' && _oneF < 0.55;   // 单手举枪时左臂完全放下隐藏；双手拿枪时左手贴在护木/握把支点
+      hL.visible = _hlStyle !== 'none' && _oneF < 0.55;   // 双手拿枪时左手贴在护木/握把支点；单手冲刺切到专用自由左手
+    }
+    // 第 195 批：单手战术冲刺 —— 左手放出来（专用半握拳自由手 + 小臂前半截，无肘部/上臂），摆在枪身左侧靠前位置，随步伐小幅摆动
+    const sArm = vm.userData.sprintArmL;
+    if (sArm) {
+      const _hlStyleS = vm.userData.handLStyle || 'fore';
+      const _showSA = _hlStyleS !== 'none' && _oneF >= 0.55;
+      if (sArm.visible !== _showSA) sArm.visible = _showSA;
+      if (_showSA) {
+        const _sw = Math.sin((p.bobT || 0) * 2 + 0.85);
+        const _saIn = clamp((_oneF - 0.55) / 0.45, 0, 1);   // 切入单手冲刺时左手从画面下缘抬起，避免突兀闪现
+        // 相机空间目标（vm 挂在相机下，vm.position 即相机空间）：手掌位于枪身左侧偏下、尽量贴近枪侧
+        const _px = 0.150 + _sw * 0.010 + (1 - _saIn) * 0.030;
+        const _py = -0.195 + _sw * 0.020 - (1 - _saIn) * 0.200;
+        const _pz = -0.50 - _sw * 0.008;
+        const _iq = vm.userData._spQInv || (vm.userData._spQInv = new THREE.Quaternion());
+        const _tv = vm.userData._spV || (vm.userData._spV = new THREE.Vector3());
+        _iq.copy(vm.quaternion).invert();
+        _tv.set(_px, _py, _pz).sub(vm.position).applyQuaternion(_iq);
+        sArm.position.copy(_tv);
+        // 手背朝向镜头、拇指略朝内侧枪身，随手部摆动轻微转腕
+        const _qDes = vm.userData._spQDes || (vm.userData._spQDes = new THREE.Quaternion());
+        const _eul = vm.userData._spEul || (vm.userData._spEul = new THREE.Euler());
+        _eul.set(-0.12 + _sw * 0.035, 0.28 + _sw * 0.045, -0.22 + _sw * 0.045);
+        _qDes.setFromEuler(_eul);
+        sArm.quaternion.copy(_iq).multiply(_qDes);
+      }
     }
     if (p.swingT > 0 && w.melee) {
       const k = 1 - clamp(p.swingT / 0.28, 0, 1);

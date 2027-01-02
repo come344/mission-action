@@ -7521,6 +7521,41 @@ function buildViewmodel(wid, skinColor, opticId, attsArg) {
   handL.userData.rig = _supRoot.style;
   handL.userData.hand = { palm: true, fingers: 4, thumb: 1, side: 'L' };
   root.userData.handL = handL; root.userData.handLY = _supRoot.y; root.userData.handLZ = _supRoot.z; root.userData.handLX = _supRoot.x;
+  // 第 195 批：单手战术冲刺专用左手（自由手，半握拳 + 小臂前半截，无肘垫/上臂；原点在手掌中心，局部坐标按相机朝向建好）
+  const sprintArmL = new THREE.Group(); sprintArmL.visible = false; sprintArmL.userData.sprintArm = true;
+  {
+    const _faDir = new THREE.Vector3(-0.62, -0.72, 0.32).normalize();
+    const _faQ = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), _faDir);
+    const _wX = 0.0, _wY = -0.050, _wZ = 0.006;
+    // 手套腕口
+    const _cuff = new THREE.Mesh(CH_BOX, _vmGloveM); _cuff.scale.set(0.080, 0.080, 0.070);
+    _cuff.position.set(_wX + _faDir.x * 0.018, _wY + _faDir.y * 0.018, _wZ + _faDir.z * 0.018); _cuff.quaternion.copy(_faQ); sprintArmL.add(_cuff);
+    // 小臂袖（只做前半截：从腕口向左下后方伸出画面，末端不再接肘垫/上臂）
+    const _sl = new THREE.Mesh(CH_BOX, _vmSleeveM); _sl.scale.set(0.088, 0.088, 0.38);
+    const _slC = 0.040 + 0.19;
+    _sl.position.set(_wX + _faDir.x * _slC, _wY + _faDir.y * _slC, _wZ + _faDir.z * _slC); _sl.quaternion.copy(_faQ); sprintArmL.add(_sl);
+    // 小臂束带（深色分段，增强织物层次）
+    const _band = new THREE.Mesh(CH_BOX, _vmSleeveDkM); _band.scale.set(0.093, 0.093, 0.055);
+    const _bC = 0.070 + 0.050;
+    _band.position.set(_wX + _faDir.x * _bC, _wY + _faDir.y * _bC, _wZ + _faDir.z * _bC); _band.quaternion.copy(_faQ); sprintArmL.add(_band);
+    // 手掌（手背朝向镜头 +Z）与手背护垫
+    _vmBox(sprintArmL, _vmGloveM, 0.076, 0.092, 0.052, 0, 0.004, 0, 0, 0, 0.04);
+    _vmBox(sprintArmL, _vmGlovePadM, 0.054, 0.058, 0.014, 0, 0.012, 0.030, 0, 0, 0.04);
+    // 掌根/腕背连接
+    _vmBox(sprintArmL, _vmGloveM, 0.062, 0.052, 0.062, 0, -0.050, 0.008, -0.12, 0, 0.04);
+    // 四指半握拳：近节立起、中节前弯、末节回收（手背侧可见指节起伏）
+    const _fx = [-0.0285, -0.0095, 0.0095, 0.0285];
+    for (let f = 0; f < 4; f++) {
+      const x = _fx[f], k = Math.abs(f - 1.5) * 0.006;
+      _vmBox(sprintArmL, _vmGloveM, 0.017, 0.042, 0.050, x, 0.070 - k, -0.004, -0.35, 0, 0.04);
+      _vmBox(sprintArmL, _vmGlovePadM, 0.017, 0.020, 0.044, x, 0.090 - k, -0.034, -0.85, 0, 0.04);
+      _vmBox(sprintArmL, _vmGloveM, 0.016, 0.042, 0.020, x, 0.068 - k, -0.057, 0.35, 0, 0.04);
+    }
+    // 拇指（+X 靠近枪一侧，半屈贴掌前）
+    _vmBox(sprintArmL, _vmGloveM, 0.028, 0.038, 0.050, 0.045, 0.010, -0.010, -0.20, 0.15, -0.28);
+    _vmBox(sprintArmL, _vmGlovePadM, 0.024, 0.030, 0.034, 0.052, -0.014, -0.032, -0.25, 0.10, -0.20);
+  }
+  root.add(sprintArmL); root.userData.sprintArmL = sprintArmL;
   root.userData.handLStyle = _supRoot.style; root.userData.supportGrip = _supRoot;
   root.userData.handPalm = true; root.userData.hands = { left: true, right: true, palms: 2, fingers: 8, thumbs: 2 };
   // 枪口火光

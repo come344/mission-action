@@ -2,6 +2,13 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.101 / 第 195 批（单手战术冲刺调出左手：专用半握拳自由左手 + 小臂前半截，靠枪身左侧并随步伐摆动）— 2027-01-02
+- 文件：`src/g2_world.js`（`buildViewmodel` 在 `handL` 之后新增专用 `sprintArmL` group：原点在手掌中心、按相机朝向建好手掌/手背护垫/腕背连接/四指半握拳（近节立起-中节前弯-末节回收）/拇指/手套腕口/小臂袖（只做前半截 0.38m，方向 `(-0.62,-0.72,0.32)`，无肘垫/上臂）/小臂深色束带，共 20 件网格；`sprintArmL.userData.sprintArm=true`，挂 `root.userData.sprintArmL` 默认隐藏）、`src/g4_game.js`（`syncViewmodel` 新增 `sArm` 分支：`_oneF>=0.55` 且非近战显示，按相机空间目标 `(0.150+摆, -0.195+摆, -0.50)` 经 `vm.quaternion` 逆四元数转回 vm 局部，手掌靠枪身左侧 0.15~0.19m；手背朝镜头、绕 Z 微倾 -0.22rad，随 `Math.sin(p.bobT*2+0.85)` 上下/左右/前后 ±0.01~0.02m 与转腕 ±0.045rad 摆动；进入冲刺 `_oneF` 0.55→1 时从画面下缘 0.20m 平滑抬起；原 `hL.visible = _hlStyle !== 'none' && _oneF < 0.55` 保持不动，双手冲刺/非冲刺/换弹/近战逻辑不受影响）、`package.json` 94.101.0、新增 `tests/regression/t236_batch195.mjs` 20/0（PC+手机截图 `tests/screenshots/t236_batch195_sprint_m4a1_pc/mb.png`、`t236_batch195_sprint_glock_pc/mb.png`、`t236_batch195_sprint_mp5_pc/mb.png`）。
+- 需求：用户「单手战术冲刺动作在冲刺时把左手调出来，位置尽量靠枪的左边一些的位置位置，只露出前半截就行，动作符合现实」。
+- 实现结果：① 单手举枪冲刺时显示专用自由左手（半握拳、手背护垫/拇指可见，手背朝镜头、拇指靠枪侧），只含手掌+小臂前半截，无肘垫/上臂；② 位置在画面中下部、枪身左侧靠前（M4A1 x 差 0.188m / Glock 0.153m / MP5 0.190m，桌面 NDC x≈0.21、y≈-0.41，手机 x≈0.17），小臂向画面左下角延伸出镜头；③ 随步伐 2 倍频轻幅摆动，进入单手冲刺时从下缘平滑抬起，双手冲刺/普通持枪/近战/换弹保持原动作；④ M4A1、Glock、MP5 三种手型（fore/pistol/vgrip）及桌面、手机双端均验证。
+- 验证：t236 20/0；相关回归 t216 13/0、t234 19/0、t235 19/0。
+- 发布：release PENDING finished，产物 PENDING 字节，sha256 `PENDING`。
+
 ## 0. v94.100 / 第 194 批（核弹小镇出生点左右对调：我方换到左路、对方换到右路，双方仍朝向中心前方）— 2027-01-02
 - 文件：`src/g2_world.js`（`_buildMapInner` 在出生点自检 try 块后新增仅 `meta.id === 'nuketown'` 生效的 `spawnsA` / `spawnsB` 位置数组对调：我方 team 0 取得原 `spawns.b` 的 8 个点，对方 team 1 取得原 `spawns.a` 的 8 个点；出生/复活朝向沿用 `dirToYaw(-sp.x, -sp.z)` / `dirToYaw(-sp.x + rnd(-3,3), -sp.z + rnd(-3,3))` 指向地图中心前方，未改朝向逻辑；其他地图不变）、`package.json` 94.100.0、新增 `tests/regression/t235_batch194.mjs` 19/0（截图 `tests/screenshots/t235_nuketown_spawn_pc.png`）。
 - 需求：用户「核弹小镇这张图的出生点调换一下位置，我方调换到左边，对方调换到右边，调换之后各方的方向还是朝向前面」。
