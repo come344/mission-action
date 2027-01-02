@@ -5322,6 +5322,7 @@ function sfx(name, opt) {
   if (name === 'step') _cd = 55;
   else if (name.indexOf('step') === 0) _cd = 45;
   else if (name === 'splash' || name === 'splashBig') _cd = 70;
+  else if (name === 'swim') _cd = 180;   // 第 190 批：游泳划水节流
   else if (name === 'shell') _cd = 55;
   else if (name === 'engine' || name === 'heliRotor' || name === 'vehHeliRotor' || name.indexOf('vehEngine') === 0) _cd = 110;
   else if (/Mg$/.test(name) || name === 'sentryFire' || name === 'heliGun' || name === 'droneZap' || name === 'flamerFire') _cd = 42;
@@ -5839,6 +5840,11 @@ function sfx(name, opt) {
       noiseBurst(0.55, 0.28, 1050, 240, 'bandpass', 0.7);
       noiseBurst(0.75, 0.16, 360, 110, 'lowpass');
       nz(t, 0.22, 0.08, 2600, 'highpass');
+      break;
+    case 'swim': // 第 190 批：游泳划水 —— 双手拨水的带通水流 + 低频闷响 + 细碎水滴
+      noiseBurst(0.34, 0.10, 880, 260, 'bandpass', 0.7);
+      noiseBurst(0.24, 0.055, 360, 130, 'lowpass');
+      nz(t, 0.16, 0.04, 2300, 'highpass');
       break;
     /* 第 187 批：材质脚步 —— 草地 / 泥土 / 石板 / 木板 / 沙地 / 雪地 / 金属 / 涉水各有独立音色 */
     case 'stepGrass':

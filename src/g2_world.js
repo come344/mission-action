@@ -4372,6 +4372,17 @@ G.wadingSpeedMul = function (map, x, z, y) {
   if (d < 0.10) return 1;
   return clamp(1 - d * 0.42, 0.42, 0.90);   // 溪谷山镇河心约 1.03m 深 → 0.57 倍移速
 };
+/* 第 190 批：游泳系统公共判定 —— 水深超过 SWIM_DEPTH 自动收枪漂浮游泳；浅水仍按涉水行走 */
+G.SWIM_DEPTH = 0.78;          // 触发游泳的最小水深（溪谷山镇河心约 1.03m，河道中央约 7.3m 宽为游泳区）
+G.SWIM_FLOAT_Y = 0.88;        // 漂浮时身体基准点位于水面下方的距离（躯干贴水面，眼位在水面上方约 0.24m）
+G.canSwimAt = function (map, x, z, y) {
+  return G.waterDepthAt(map, x, z, y) > G.SWIM_DEPTH;
+};
+G.swimFloatY = function (map, x, z) {
+  if (!map || map.waterY == null) return 0;
+  const gy = (G.groundY ? G.groundY(map, x, z, map.waterY - 0.4) : ((typeof map.terrainY === 'function') ? map.terrainY(x, z) : 0));
+  return Math.max(gy, map.waterY - G.SWIM_FLOAT_Y);
+};
 G.surfaceTypeAt = function (map, x, y, z) {
   if (!map) return 'stone';
   const wy = map.waterY;
@@ -5372,13 +5383,16 @@ G.updateOperatorLimbs = function (parts, dt, st) {
   if (!parts) return;
   const kn = parts.knees || [], el = parts.elbows || [], hd = parts.head;
   const d = Math.max(0, dt || 0), k = Math.min(1, d * 11), sp = st && st.speed || 0, spv = st && st.sprintVis || 0;
-  const slide = st && st.slide || 0, vault = st && st.vault || 0, med = st && st.med || 0, reload = st && st.reload || 0, melee = st && st.melee || 0, thr = st && st.throw || 0;
+  const slide = st && st.slide || 0, vault = st && st.vault || 0, med = st && st.med || 0, reload = st && st.reload || 0, melee = st && st.melee || 0, thr = st && st.throw || 0, swim = st && st.swim || 0;
   const animT = st && st.animT || 0;
-  // 膝关节：大腿后摆 / 奔跑 / 滑铲 / 翻越时屈膝（负角 = 小腿向后收）
+  // 第 190 批：游泳划水驱动的膝 / 肘联动相位
+  const swPhase = st && st.swimT || 0, swC = Math.sin(swPhase * 1.55), swK = Math.sin(swPhase * 2.1 + 0.9);
+  // 膝关节：大腿后摆 / 奔跑 / 滑铲 / 翻越 / 游泳打水时屈膝（负角 = 小腿向后收）
   for (let i = 0; i < 2; i++) {
     const hipR = (parts.legs && parts.legs[i]) ? parts.legs[i].rotation.x : 0;
     let tgt = -0.06;
-    if (slide > 0.05) tgt = i === 0 ? -0.10 : -0.38 * slide;
+    if (swim > 0.05) tgt = -0.22 - 0.30 * swim + (i === 0 ? swK : -swK) * 0.28 * swim;
+    else if (slide > 0.05) tgt = i === 0 ? -0.10 : -0.38 * slide;
     else if (vault > 0) tgt = -0.25 - Math.max(0, hipR) * 0.55;
     else if (spv > 0.05) tgt = -0.26 - Math.max(0, -hipR) * 0.92 - Math.max(0, hipR) * 0.36;
     else if (sp > 0.35) tgt = -0.08 - Math.max(0, -hipR) * 0.88 - Math.max(0, hipR) * 0.26;
@@ -5388,7 +5402,8 @@ G.updateOperatorLimbs = function (parts, dt, st) {
   // 肘关节：持枪 / 冲刺摆臂 / 换弹 / 近战 / 投掷 / 打针自动弯曲
   let eL = 0.12 + Math.max(0, (parts.arms && parts.arms[0]) ? parts.arms[0].rotation.x : 0) * 0.18;
   let eR = 0.12 + Math.max(0, (parts.arms && parts.arms[1]) ? parts.arms[1].rotation.x : 0) * 0.18;
-  if (med > 0) { eL = 0.52; eR = 0.92; }
+  if (swim > 0.05) { eL = 0.66 + Math.max(0, swC) * 0.34; eR = 0.66 + Math.max(0, swC) * 0.34; }
+  else if (med > 0) { eL = 0.52; eR = 0.92; }
   else if (melee > 0) { eR = 0.42; eL = 0.72; }
   else if (thr > 0) { eR = 0.62; eL = 0.42; }
   else if (reload > 0) { eL = 0.96; eR = 1.02; }

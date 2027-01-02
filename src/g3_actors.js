@@ -1045,6 +1045,8 @@ class Actor {
     this.vaultPeak = 0; this.vaultTop = 0; this.vaultCd = 0; this.vaultDirX = 0; this.vaultDirZ = -1; this._vaultScanT = 0;
     // 第 23 批：奔跑状态（玩家左 Shift / 触屏键；人机远距转点冲刺）+ 远距观感平滑渲染坐标
     this.sprinting = false; this._sprintVis = 0; this.sprintMood = rnd(0.36, 0.96); this._visX = null; this._visZ = null;
+    // 第 190 批：游泳状态（深水自动触发）/ 涉水标记 / 可视化权重 / 划水相位与音效节拍
+    this.swimming = false; this._wading = false; this._swimVis = 0; this._swimT = 0; this._swimFxT = 0; this._swimTipShown = false; this._surface = null;
     // 第 115 批：人机拟人化随机路线 / 临场判断
     this._route = null; this._routeT = rnd(2.2, 5.0); this._holdT = 0; this._planT = rnd(1.5, 3.5); this._humanPlan = 'advance';
     // 第 55 批：冲刺两套交替动作 —— 0 单手举枪 / 1 双手拿枪（每次开始冲刺上升沿切换；默认初值 1，首次冲刺切到 0）
@@ -1053,6 +1055,7 @@ class Actor {
   }
   setStance(s) {
     if (s !== 'stand' && s !== 'crouch' && s !== 'prone') s = 'stand';
+    if (this.swimming && s !== 'stand') return false;   // 第 190 批：游泳中强制站姿，禁止蹲 / 趴
     if ((this.slideT > 0 || this.vaultT > 0) && s !== 'stand') return false;   // 滑铲 / 翻越期间锁定站姿，结束后才可再蹲/趴
     if (this.stance === s) return false;
     // 第 57 批：趴下需要完整的 2m 身位空间，贴墙/夹角里空间不够时拒绝趴下，防止头脚穿墙
@@ -1068,14 +1071,18 @@ class Actor {
   stanceSpreadMul() { return this.slideT > 0 ? 1.22 : this.stance === 'prone' ? 0.52 : this.stance === 'crouch' ? 0.76 : 1; }
   updateStanceVis(dt, instant) {
     const slT = this.slideT > 0 ? 1 : 0;
+    const swT = this.swimming ? 1 : 0;   // 第 190 批：游泳权重
     const target = this.slideT > 0 ? 0 : (this.stance === 'prone' ? 2 : this.stance === 'crouch' ? 1 : 0);
     const base = this.isBot ? 1.46 : 1.56;
-    if (instant) { this._stVis = target; this._slideVis = slT; this.eyeH = this.stanceEyeTarget() - slT * 0.44; return; }
+    if (instant) { this._stVis = target; this._slideVis = slT; this._swimVis = swT; this.eyeH = this.stanceEyeTarget() - slT * 0.44 - swT * 0.50; return; }
     this._stVis = lerp(this._stVis || 0, target, Math.min(1, dt * 10));
     // 第 13 批：滑铲可视化权重（15/s 过渡）+ 视点高度压低 0.44m
     this._slideVis = lerp(this._slideVis || 0, slT, Math.min(1, dt * 15));
+    // 第 190 批：游泳可视化权重（6/s 过渡）+ 视点压低 0.50m（第三人称身体浮起 0.84m 后眼位约在水面上方 0.24m）
+    this._swimVis = lerp(this._swimVis || 0, swT, Math.min(1, dt * 6));
     const sv = clamp(this._slideVis, 0, 1), ease = sv * sv * (3 - 2 * sv);
-    this.eyeH = lerp(this.eyeH || base, this.stanceEyeTarget() - ease * 0.44, Math.min(1, dt * 13));
+    const swv = clamp(this._swimVis, 0, 1), swE = swv * swv * (3 - 2 * swv);
+    this.eyeH = lerp(this.eyeH || base, this.stanceEyeTarget() - ease * 0.44 - swE * 0.50, Math.min(1, dt * 13));
   }
   get isAlly() { return this.isPlayer || this.team === 0; }
   buildMesh() {
@@ -1204,7 +1211,7 @@ class Actor {
     this.slowMul = Math.min(this.slowMul || 1, eff);
   }
   startMedInject(silent) {
-    if (!this.alive || this.medT > 0 || this.vaultT > 0 || this.vehicle || this.medUses <= 0) return false;
+    if (!this.alive || this.medT > 0 || this.vaultT > 0 || this.vehicle || this.medUses <= 0 || this.swimming) return false;   // 第 190 批：游泳中无法打针
     if (this.hp >= this.maxHp - 0.5) return false;
     if (this.game && this.game.paused) return false;
     this.medUses--;
@@ -1345,6 +1352,7 @@ class Actor {
     const _sy = (this.game && this.game.map && typeof this.game.map.terrainY === 'function') ? this.game.map.terrainY(x, z) : 0;   // 第 159 批：出生即落在地形高度
     this.pos.set(x, _sy, z); this.vy = 0; this.onGround = true;
     this.stance = 'stand'; this._stVis = 0; this.eyeH = this.isBot ? 1.46 : 1.56; this.stanceThinkT = rnd(1.5, 3.5);
+    this.swimming = false; this._wading = false; this._swimVis = 0; this._swimT = 0; this._swimFxT = 0; this._swimTipShown = false; this._surface = null;   // 第 190 批：复活清空游泳状态
     this.yaw = yaw; this.pitch = 0;
     this.hp = this.maxHp; this.alive = true; this.deadT = 0;
     this.target = null; this.seesTarget = false; this.path = null; this.repathT = 0; this.thinkT = rnd(0.05, 0.25);
@@ -1508,6 +1516,7 @@ class Actor {
       if (G.playerSkillOn) { if (G.playerSkillOn(this, 'steadyshot')) err *= 0.65; if (G.playerSkillOn(this, 'quickaim')) err *= 0.80; }
       if (w.pellets) err *= 1.35 + dist * 0.09;
       if (this._wading) err *= 1.28;   // 第 187 批：涉水射击更不稳
+      if (this.swimming) err *= 1.18;   // 第 190 批：游泳单手举枪更不稳（人机可还击，玩家游泳时收枪）
       if (this.blindT > 0) err *= 7;
       const er = err * Math.sqrt(Math.random()) * DEG, ea = rnd(TAU);
       yaw0 += Math.cos(ea) * er / Math.max(0.35, Math.cos(pitch0));
@@ -1826,6 +1835,21 @@ class Actor {
       }
     }
     if (this.medT > 0) { this.speedNow = 0; this.vel.x = 0; this.vel.z = 0; this.sprinting = false; this.animate(dt); return; }
+    // 第 190 批：人机游泳判定 —— 深水（> G.SWIM_DEPTH）自动收枪游泳：强制站姿、禁滑铲 / 翻越 / 小跳，浮在水面划过河
+    const _wasSwimB = !!this.swimming;
+    this._wading = false; this.swimming = false;
+    let _wdB = 0;
+    if (g.map && g.map.waterY != null && G.waterDepthAt) {
+      _wdB = G.waterDepthAt(g.map, this.pos.x, this.pos.z, this.pos.y);
+      if (_wdB > 0.12) {
+        this._wading = true;
+        if (_wdB > (G.SWIM_DEPTH || 0.78)) {
+          this.swimming = true;
+          if (this.stance !== 'stand') this.setStance('stand');
+          if (this.slideT > 0) this.slideT = 0;
+        }
+      }
+    }
     let mvx = 0, mvz = 0, spd = 4.05 * skill.speed * (w.mob || 1) * this.stanceSpeedMul() * ((this.mods && this.mods.speed) || 1);
     /* 第 104 批：人机同样享受新增机动强化（蹲行 / 残血 / 击杀冲刺 / 横移 / 冲刺） */
     if (this.mods) {
@@ -1838,11 +1862,16 @@ class Actor {
     if (this.perks) { if (this.perks.indexOf('sprint') >= 0) spd *= 1.13; if (this.perks.indexOf('runner') >= 0) spd *= 1.09; if (this.perks.indexOf('killerTempo') >= 0 && this.tempoT && g.time < this.tempoT) spd *= 1.08; }
     if (this.slowT > 0) spd *= (this.slowMul || 0.6);
     if (this.adrenalineT > 0) spd *= 1.18;
-    // 第 187 批：人机涉水 —— 河床行走减速、不能奔跑、射击散布增大
-    this._wading = false;
-    if (g.map && g.map.waterY != null && G.waterDepthAt) {
-      const wd = G.waterDepthAt(g.map, this.pos.x, this.pos.z, this.pos.y);
-      if (wd > 0.12) { this._wading = true; spd *= G.wadingSpeedMul(g.map, this.pos.x, this.pos.z, this.pos.y); }
+    // 第 187 批：人机涉水 —— 河床行走减速、不能奔跑、射击散布增大（第 190 批：浅水涉水 / 深水游泳分支）
+    if (this._wading && !this.swimming) {
+      spd *= G.wadingSpeedMul(g.map, this.pos.x, this.pos.z, this.pos.y);
+    } else if (this.swimming) {
+      spd = Math.min(spd * 0.753, 3.25);   // 约 3.05m/s 游泳速度（4.05 × 0.753），保留减速但不超过 3.25m/s 上限
+      if (!_wasSwimB) {
+        this.vy = 0; this.onGround = true;
+        const _plB = g.player;
+        if (_plB && g.map && g.map.waterY != null && G.waterSplash && dist2(_plB.pos.x, _plB.pos.z, this.pos.x, this.pos.z) < 55 * 55) G.waterSplash(g, this.pos.x, g.map.waterY, this.pos.z, 0.62, { sfx: false });
+      } else { this.vy = 0; this.onGround = true; }
     }
     const t = this.target, _dtNow = g.time;
     let inCombat = false;
@@ -2090,8 +2119,8 @@ class Actor {
         }
       }
     }
-    // 第 7 批：人机姿态决策（半蹲 / 匍匐）—— 交战时随机采用战术姿态，赶路 / 脱战后自动起身
-    if (!g.frozenAI) {
+    // 第 7 批：人机姿态决策（半蹲 / 匍匐）—— 交战时随机采用战术姿态，赶路 / 脱战后自动起身（第 190 批：游泳中强制站姿）
+    if (!g.frozenAI && !this.swimming) {
       this.stanceThinkT -= dt;
       if (this.slideT > 0) { /* 第 13 批：滑铲期间锁定姿态 */ }
       else if (this.stanceThinkT <= 0) {
@@ -2126,11 +2155,11 @@ class Actor {
     }
     const len = Math.hypot(mvx, mvz);
     // 第 73 批：交火中偶尔小跳/跃步规避（不频繁，不打断翻越/滑铲/趴姿）
-    if (!g.frozenAI && inCombat && this.onGround && this.slideT <= 0 && this.vaultT <= 0 && this.stance === 'stand' && !this.reloading && Math.random() < dt * 0.22) {
+    if (!g.frozenAI && !this.swimming && inCombat && this.onGround && this.slideT <= 0 && this.vaultT <= 0 && this.stance === 'stand' && !this.reloading && Math.random() < dt * 0.22) {
       this.vy = 4.1; this.onGround = false;
     }
     // 第 13 批：人机滑铲 —— 交战横移/残血时概率更高，赶路偶尔滑铲；由 Game.startSlide 统一启动
-    if (!g.frozenAI && this.onGround && this.slideT <= 0 && this.slideCd <= 0 && len > 0.25 && this.stance === 'stand' && g.startSlide) {
+    if (!g.frozenAI && !this.swimming && this.onGround && this.slideT <= 0 && this.slideCd <= 0 && len > 0.25 && this.stance === 'stand' && g.startSlide) {
       const chance = inCombat ? (this.hp < this.maxHp * 0.55 ? 0.62 : 0.34) : 0.09;
       if (Math.random() < dt * chance) g.startSlide(this, mvx, mvz);
     }
@@ -2149,7 +2178,7 @@ class Actor {
     } else if (len > 0.01) {
       if (len > 1) { mvx /= len; mvz /= len; }
       // 第 42/101 批：人机翻越 —— 行进方向正前方是翻越上限内的障碍（木箱 / 矮墙 / 矮掩体）时，自动翻越过去
-      if (!g.frozenAI && this.onGround && this.vaultCd <= 0 && this.slideT <= 0 && this.stance === 'stand' && this.medT <= 0) {
+      if (!g.frozenAI && !this.swimming && this.onGround && this.vaultCd <= 0 && this.slideT <= 0 && this.stance === 'stand' && this.medT <= 0) {
         this._vaultScanT = (this._vaultScanT || 0) - dt;
         if (this._vaultScanT <= 0) {
           this._vaultScanT = 0.10 + Math.random() * 0.06;
@@ -2196,7 +2225,7 @@ class Actor {
       // 第 156 批：被低掩体 / 沙袋 / 矮墙挡住（交火与赶路都生效）→ 0.22s 后主动尝试翻越，不再死顶或只会横移
       if (blockedMove) {
         this._lowBlockT = (this._lowBlockT || 0) + dt;
-        if (this._lowBlockT > 0.22 && this.vaultCd <= 0 && this.stance === 'stand' && this.onGround && this.medT <= 0) {
+        if (this._lowBlockT > 0.22 && this.vaultCd <= 0 && this.stance === 'stand' && this.onGround && this.medT <= 0 && !this.swimming) {
           const vl = Math.hypot(this.vel.x, this.vel.z) || 1;
           const vi = findVault(g.map, this, this.vel.x / vl, this.vel.z / vl);
           if (vi && this.startVault(vi)) {
@@ -2283,6 +2312,13 @@ class Actor {
     // 第 73 批：人机小跳的垂直物理（着地即恢复；翻越/滑铲走各自轨迹）；第 121 批：支持航母甲板高处平台（G.groundY）
     if (this.vaultT <= 0 && this.slideT <= 0 && !(this._climbBot != null)) {
       const _gy = G.groundY ? G.groundY(g.map, this.pos.x, this.pos.z, this.pos.y) : 0;
+      if (this.swimming) {
+        // 第 190 批：游泳浮力 —— 身体平滑浮到水面（不低于河床），随划水轻微起伏，不再走重力 / 落地水花
+        this.onGround = true; this.vy = 0;
+        const _ty = (G.swimFloatY ? G.swimFloatY(g.map, this.pos.x, this.pos.z) : Math.max(_gy, g.map.waterY - 0.88)) + Math.sin((this._swimT || 0) * 1.7 + this.id * 0.7) * 0.022;
+        this.pos.y += (_ty - this.pos.y) * Math.min(1, dt * 5);
+        this._surface = 'water';
+      } else {
       // 第 159 批：多地形行走 —— 上坡自动抬升、缓下坡贴地，超过 0.45m 落差才转入坠落
       if (this.onGround) {
         if (this.pos.y < _gy - 0.002) this.pos.y = Math.min(_gy, this.pos.y + 9 * dt);
@@ -2300,9 +2336,25 @@ class Actor {
           if (_landV < -5 && this._wading && G.waterSplash) G.waterSplash(g, this.pos.x, g.map.waterY, this.pos.z, 0.72, { sfx: false });
         }
       }
+      }
+    }
+    // 第 190 批：人机游泳涟漪 / 划水声（仅在玩家附近节流生成，控制手机性能）
+    if (this.swimming) {
+      this._surface = 'water';
+      this._swimT = (this._swimT || 0) + dt * (0.62 + this.speedNow * 0.24);
+      this._swimFxT = (this._swimFxT == null ? 0 : this._swimFxT) - dt;
+      if (this._swimFxT <= 0) {
+        this._swimFxT = this.speedNow > 0.6 ? 0.42 : 0.72;
+        const _plW = g.player;
+        if (_plW && g.map && g.map.waterY != null) {
+          const _d2w = dist2(_plW.pos.x, _plW.pos.z, this.pos.x, this.pos.z);
+          if (G.waterSplash && _d2w < 55 * 55) G.waterSplash(g, this.pos.x, g.map.waterY, this.pos.z, this.speedNow > 0.6 ? 0.40 : 0.24, { sfx: false });
+          if (_d2w < 26 * 26 && this.speedNow > 0.6) sfx('swim', { spatial: { x: this.pos.x, z: this.pos.z, maxDist: 26 }, vol: 0.42 });
+        }
+      }
     }
     // 第 187 批：人机材质脚步（近处才发声，按草地/石板/木桥/水面等不同音色，3D 空间定位）
-    if (this.onGround && this.speedNow > 1.2 && this.slideT <= 0 && this.vaultT <= 0) {
+    if (this.onGround && this.speedNow > 1.2 && this.slideT <= 0 && this.vaultT <= 0 && !this.swimming) {
       this.stepT = (this.stepT == null ? rnd(0.12, 0.34) : this.stepT) - dt;
       if (this.stepT <= 0) {
         this.stepT = this.sprinting ? 0.29 : 0.42;
@@ -2334,14 +2386,16 @@ class Actor {
     if (this.medT <= 0 && this._medProp && this._medProp.visible) this._medProp.visible = false;
     this.updateStanceVis(dt);
     const sp = this.speedNow || 0;
+    // 第 190 批：游泳可视化权重（划水相位由 updatePlayer / updateBot 每帧推进，第一人称镜头也共用）
+    const swv = clamp(this._swimVis || 0, 0, 1);
     // 第 23 批：奔跑可视化权重（玩家 / 人机通用；交火时人机不会进入，玩家开火 / 开镜会自动退出奔跑）
     const wantSprint = (this.sprinting && sp > 1.4 && this.slideT <= 0 && this.stance === 'stand' && (this._stVis || 0) < 0.35) ? 1 : 0;
     this._sprintVis = lerp(this._sprintVis || 0, wantSprint, Math.min(1, dt * 8));
     const spv = clamp(this._sprintVis || 0, 0, 1);
     this._sprintStyVis = lerp(this._sprintStyVis || 0, (this._sprintStyle === 1 ? 1 : 0), Math.min(1, dt * 9));
     const styV = clamp(this._sprintStyVis, 0, 1);   // 0 单手举枪 / 1 双手拿枪 的平滑权重
-    // 第 24 批：行走步频随速度变化（慢走慢摆、快跑大步），无滑动感
-    if (sp > 0.35) {
+    // 第 24 批：行走步频随速度变化（慢走慢摆、快跑大步），无滑动感（第 190 批：游泳由划水动作接管）
+    if (sp > 0.35 && !this.swimming) {
       this.animT += dt * sp * 2.05;
       const amp = sp > 0.6 ? (0.62 + spv * 0.28) : 0.4;
       const s = Math.sin(this.animT) * amp;
@@ -2577,12 +2631,34 @@ class Actor {
         }
       }
     }
-    // 第 162 批：多关节人物联动 —— 肘 / 膝随行走、冲刺、滑铲、翻越、换弹、近战、投掷、打针自动弯曲
+    // 第 190 批：游泳姿态 —— 上身前倾近水平浮在水面，双臂对称蛙泳划水 + 双腿交替打水，枪收在身侧（第一人称同步收枪）
+    if (swv > 0.01) {
+      const stk = this._swimT || 0, cyc = Math.sin(stk * 1.55), kick = Math.sin(stk * 2.1 + 0.9), mv = sp > 0.45 ? 1 : 0.35, sweep = cyc * 0.5 + 0.5;
+      this.mesh.rotation.x -= swv * 1.12;
+      this.mesh.position.y += swv * 0.84 + Math.sin(stk * 1.7) * 0.022 * swv;
+      if (p.arms) {
+        p.arms[0].rotation.x = lerp(p.arms[0].rotation.x, -0.42 - sweep * 0.72, swv * 0.88);
+        p.arms[1].rotation.x = lerp(p.arms[1].rotation.x, -0.42 - sweep * 0.72, swv * 0.88);
+        p.arms[0].rotation.z = lerp(p.arms[0].rotation.z || 0, 0.26 + sweep * 0.46, swv * 0.85);
+        p.arms[1].rotation.z = lerp(p.arms[1].rotation.z || 0, -(0.26 + sweep * 0.46), swv * 0.85);
+        p.arms[0].rotation.y = lerp(p.arms[0].rotation.y || 0, -0.30 - sweep * 0.25, swv * 0.8);
+        p.arms[1].rotation.y = lerp(p.arms[1].rotation.y || 0, 0.30 + sweep * 0.25, swv * 0.8);
+      }
+      if (p.legs) {
+        p.legs[0].rotation.x = lerp(p.legs[0].rotation.x, -0.22 + kick * 0.34 * mv, swv * 0.88);
+        p.legs[1].rotation.x = lerp(p.legs[1].rotation.x, -0.22 - kick * 0.34 * mv, swv * 0.88);
+      }
+      if (gN) {
+        gN.position.set(0.17, 0.98, -0.06); gN.rotation.set(1.32, 0.0, 0.34);
+      }
+    }
+    // 第 162 批：多关节人物联动 —— 肘 / 膝随行走、冲刺、滑铲、翻越、换弹、近战、投掷、打针自动弯曲（第 190 批：增加游泳划水联动）
     if (G.updateOperatorLimbs) G.updateOperatorLimbs(p, dt, {
       speed: sp, sprintVis: spv, slide: sl,
       vault: this.vaultT > 0 ? Math.sin(clamp(1 - this.vaultT / (this.vaultDur || 0.55), 0, 1) * Math.PI) : 0,
       med: this.medT > 0 ? 1 : 0, reload: this.reloading ? 1 : 0,
       melee: this.meleeAnimT > 0 ? 1 : 0, throw: this.throwAnimT > 0 ? 1 : 0,
+      swim: swv, swimT: this._swimT || 0,
       pitch: this.pitch, animT: this.animT, oneHand: this._sprintStyle === 0
     });
     // 第 19 批：距离 LOD（第 24 批：可动手脚低模；回滞 1.12× / 0.84× 防阈值附近闪切）
@@ -2906,7 +2982,7 @@ class Player extends Actor {
   }
   /* 投掷物 */
   throwGrenade(kind) {
-    if (!this.alive || this.game.playerLocked || this.medT > 0) return false;
+    if (!this.alive || this.game.playerLocked || this.medT > 0 || this.swimming) return false;   // 第 190 批：游泳中无法投掷
     if (this.game.noSkills) { if (this.isPlayer && G.UI && G.UI.toast) G.UI.toast('该模式已禁用所有技能与投掷物'); return false; }
     const isLethal = kind === 'lethal';
     if (isLethal && this.lethalCd > 0) return false;

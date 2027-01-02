@@ -1396,6 +1396,7 @@ Object.assign(Game, {
     v.bound = true;
     actor.pos.set(v.pos.x, v.def.fly ? v.pos.y : 0, v.pos.z);
     actor.vel.x = 0; actor.vel.z = 0; actor.stance = 'stand'; actor.slideT = 0;
+    actor.swimming = false; actor._wading = false; actor._swimVis = 0; actor.eyeH = actor.isBot ? 1.46 : 1.56;   // 第 190 批：登车清空游泳状态，恢复站立眼高
     actor.target = null; actor.path = null; actor.vehGoal = null; actor.lootTarget = null;
     if (actor.isBot) {
       actor.mesh && (actor.mesh.visible = false); actor.plate && (actor.plate.visible = false);
@@ -1418,6 +1419,7 @@ Object.assign(Game, {
   exitVehicle(actor, force, smart) {
     const v = actor && actor.vehicle; if (!v) return false;
     v.driver = null; actor.vehicle = null;
+    actor.swimming = false; actor._wading = false; actor._swimVis = 0; actor.eyeH = actor.isBot ? 1.46 : 1.56;   // 第 190 批：下车清空游泳状态，落水后由下一帧自动重新判定
     // 第 92 批：下车复位变焦 / 锁定 / 当前武器槽
     v.zoomOn = false; v.zoomK = 0; v.selWeapon = 1; v.lockTarget = null; v.lockType = null; v.lockT = 0; v.lockProg = 0; v.locked = false; v.lockName = '';
     if (actor.isPlayer) actor.adsK = 0;

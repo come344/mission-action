@@ -2,6 +2,13 @@
 
 > **下一次接手的 AI：先读 [`AGENTS.md`](../AGENTS.md) 和本文件，再开始改动。** 每次同步/每批结束前必须更新本文件；不要只在聊天里交接。
 
+## 0. v94.96 / 第 190 批（人物游泳系统：玩家 + 人机深水自动游泳 / 收枪漂浮 / 蛙泳划水 / 水面反馈）— 2027-01-02
+- 文件：`src/g2_world.js`（新增 `G.SWIM_DEPTH=0.78`、`G.SWIM_FLOAT_Y=0.88`、`G.canSwimAt`、`G.swimFloatY`；`G.updateOperatorLimbs` 增加 `swim/swimT` 膝/肘联动；原 `waterDepthAt`/`wadingSpeedMul` 不变）、`src/g3_actors.js`（Actor 构造/`respawnAt` 增加游泳状态与清理、`setStance` 游泳强制站姿、`startMedInject`/`throwGrenade` 游泳拦截、`updateStanceVis` 新增 `_swimVis` 6/s 与 eyeH -0.50m、`updateBot` 深水自动游泳 + 浮力 + 禁姿态/小跳/滑铲/翻越 + 移速 `min(spd×0.753,3.25)` + 53m 涟漪/26m 空间划水声 + 射击散布 ×1.18、`animate` 第三人称游泳姿态（前倾 1.12rad / 上浮 0.84m / 双臂蛙泳划水 / 双腿交替打水 / 枪收身侧）、`updateBot` 游动相位 `_swimT`）、`src/g4_game.js`（`updatePlayer` 深水自动游泳判定/强制站姿/取消滑铲翻越/移速 `min(spd×0.684,3.6)`/收枪清空 ADS 与开火/入水 `waterSplash`+提示/浮力+起伏/守卫拦截；`playerShoot`/`playerMelee`/`startSlide` 游泳拒绝；`syncViewmodel` 游泳压枪并在 `_swimVis>0.55` 隐藏第一人称枪模；`updateCamera` 第一人称划水起伏 + 不低于水面 0.14m、`thirdCamBase` 游泳机位压低 0.22m 且不低于水面 0.36m）、`src/g4_vehicles.js`（`enterVehicle`/`exitVehicle` 清空游泳并恢复站高）、`src/g1_data.js`（`sfx('swim')` 拨水合成 + 180ms 节流）、`package.json` 94.96.0、新增 `tests/regression/t231_batch190.mjs` 23/0、更新 `tests/regression/t228_batch187.mjs`（河心改浅滩涉水回归，河心改由 t231 验证自动游泳）。
+- 需求：用户「给人物添加游泳功能」。
+- 实现结果：① 溪谷山镇河心等深水区（水深 >0.78m）玩家/人机自动进入游泳：身体浮到水面（基准 waterY-0.88，不低于河床）并随划水轻微起伏，浅水 0.12~0.78m 仍为涉水行走；② 玩家游泳时强制站姿、收枪、禁跳跃/翻越/蹲趴/滑铲/开镜/开火/近战/投掷/打针，移速约 3.35m/s（上限 3.6）；人机自动游过深水（约 2.6~3.2m/s，上限 3.25），仍可单手举枪还击但散布 ×1.18；③ 第三人称上身前倾近水平 + 对称蛙泳划水 + 交替打水 + 肘膝屈伸联动；第一人称眼位贴水面 + 划水起伏 + 枪模淡出隐藏；第三人称机位贴水面不没入水中；④ 入水大水花/提示，游动周期涟漪/水花 + `swim` 合成划水音效（180ms 节流，人机 26m 内空间音）；⑤ 上岸/复活/上下载具完整恢复；实机截图 `tests/screenshots/t231_riverbend_swim_pc.png`。
+- 验证：t231 23/0；回归 t230 22/0、t229 15/0、t228 18/0、t227 17/0、t226 20/0、t224 24/0、t212 13/0、t204 35/0、t161 23/0、t137 49/0，全量相关 10/10 通过。
+- 发布：release `__RELEASE_ID__`，产物 `__BYTES__` 字节（待回填 sha256）。
+
 ## 0. v94.95 / 第 189 批（建筑破坏碎片 + 载具爆炸碎片：72 槽对象池 / 落地弹跳 / 停留后缩小淡出）— 2027-01-02
 - 文件：`src/g3_actors.js`（FX 新增 `debris` 72 槽 `InstancedMesh` 碎片池 + `instanceColor`、`debrisBurst(x,y,z,count,opts)`、update 物理/落地弹跳/扬尘/涟漪/停留计时/smoothstep 缩小淡出/seq 回收最早、reset 清空归零；支持 `boxW/boxD/boxH` 建筑外墙屋顶矩形分布与 `kind/restMode/lifeMin/lifeMax/sizeMin/sizeMax/speed/spread/slabChance/fade/dust` 等参数）、`src/g4_vehicles.js`（`destroyDestructible` 接入建筑 24 墙块 + 4 残骸与树木 14 碎片，颜色采样建筑材质 + 类别兜底；`destroyVehicle` 接入 22 金属/队色碎片 + 4 大件残骸，PC 3~5s / 手机 2~3s、手机数量减半）、`package.json` 94.95.0、新增 `tests/regression/t230_batch189.mjs` 22/0。
 - 需求：用户引用此前「破坏后碎片会消失」方案（短时视觉演出、落地淡出回收、对象池复用、同屏上限 60–80、手机 2–3s/数量减半、建筑 6–10s、切图清理、不参与碰撞/寻路/AI/存档）并回复「可以，做好点」。

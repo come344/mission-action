@@ -1,5 +1,12 @@
 # 更新日志
 
+## v94.96 / 第 190 批（2027-01-02）— 人物游泳系统（玩家与人机：深水自动收枪漂浮 / 蛙泳划水 / 水面反馈）
+- 公共判定：`src/g2_world.js` 新增 `G.SWIM_DEPTH = 0.78`、`G.SWIM_FLOAT_Y = 0.88`、`G.canSwimAt(map,x,z,y)`、`G.swimFloatY(map,x,z)`（`max(groundY, waterY-0.88)`，漂浮不低于河床）；原第 187 批 `waterDepthAt` / `wadingSpeedMul` 公式保留，浅水（0.12~0.78m）继续涉水行走。
+- 玩家游泳：`src/g4_game.js` `updatePlayer` 在涉水判定后若水深 > `SWIM_DEPTH` 自动置 `p.swimming=true`：强制站姿、取消滑铲/翻越、移速 `min(spd×0.684, 3.6)`（约 3.35m/s，保留减速类修正）；收枪清空 `fireHeld/adsHeld/smartADS/smartFire`，禁跳跃/翻越/蹲趴/开镜/开火（`playerShoot`/`playerMelee`/`throwGrenade`/`startMedInject`/`startSlide`/`setStance` 全部拦截）；浮力平滑浮到水面并带轻微起伏，入水触发 `G.waterSplash` 大水花与首次提示，游动周期性生成水面涟漪/水花与 `sfx('swim')` 划水声。
+- 人机游泳：`src/g3_actors.js` `updateBot` 深水自动游泳（强制站姿、禁姿态决策/小跳/滑铲/翻越、移速 `min(spd×0.753, 3.25)`，约 2.6~3.2m/s），同样浮力 + 起伏 + 53m 内涟漪/26m 内空间划水声；仍可单手还击但散布额外 ×1.18；人机实际可游过河心（回归测试位移 >1.2m/1.2s）。
+- 姿态与镜头：`Actor.updateStanceVis` 增加 `_swimVis` 权重（6/s）与 eyeH 降低 0.50m（玩家 1.56→1.06、人机 1.46→0.96）；`animate` 第三人称前倾 1.12rad、身体上浮 0.84m、双臂对称蛙泳划水 + 双腿交替打水 + 枪收身侧；`G.updateOperatorLimbs` 增加 `swim` 膝/肘联动；第一人称相机随划水起伏且始终高于水面 0.14m、枪模下压并在权重 >0.55 时隐藏；第三人称机位压低 0.22m 且不低于水面 0.36m。
+- 音效/清理：`src/g1_data.js` 新增 `swim` WebAudio 合成 case（拨水带通 + 低频 + 水珠）与 180ms 节流；`respawnAt` 清空游泳状态、`enterVehicle`/`exitVehicle` 清空游泳并恢复站高（1.46/1.56）。
+- 测试：新增 `tests/regression/t231_batch190.mjs` 23/0（8 项源码断言 + 公共判定/玩家深水游泳与第一人称镜头/守卫/浅水涉水保留/上岸恢复/高空跳水入水/第三人称姿态机位/复活清零/人机游泳与移动/音效节流/实机截图 `t231_riverbend_swim_pc.png`）；同步更新 `t228_batch187.mjs` 的河心涉水移动回归改为西侧浅滩（水深约 0.5~0.7m）验证涉水，河心改为由 t231 验证自动游泳；回归结果见 HANDOFF / RELEASES。
 ## v94.95 / 第 189 批（2027-01-02）— 建筑破坏碎片 + 载具爆炸碎片（72 槽对象池 / 短时演出后淡出回收）
 - 碎片对象池：`src/g3_actors.js` FX 新增 `debris` 72 槽池（单个 `InstancedMesh(BoxGeometry(1,1,1))` + `instanceColor` 逐块配色，单 draw call、`frustumCulled=false`）；PC 同屏上限 72 / 手机 40，手机生成数量减半；超出上限按 `seq` 回收最早碎片；`FX.debrisBurst(x,y,z,count,opts)` 支持建筑 `boxW/boxD/boxH` 外墙/屋顶矩形分布与队色/材质采样配色；`FX.reset` 清空全部并归零矩阵。
 - 物理与生命周期：重力（入水 6.5 / 陆地 17.5）、旋转、落地弹跳衰减、落地扬尘 `FX.burst`、入水涟漪 `FX.ripple`；建筑碎片 `restMode=true` 落地后开始停留计时 6~10s，载具碎片从生成计时 3~5s（手机 2~3s），到期 smoothstep 缩小淡出后回收；纯视觉不生成碰撞体、不改寻路/AI、不写存档。

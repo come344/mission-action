@@ -2894,7 +2894,7 @@ const Game = G.Game = {
    *  - 视点与命中框降低（见 Actor.updateStanceVis / rayActor），滑行时散布 ×1.22
    *  - 冷却 1.55s（人机 1.7~3.2s），滑铲中按跳跃可取消并起跳 */
   startSlide(ent, wx, wz) {
-    if (!ent || !ent.alive || ent.slideT > 0 || ent.slideCd > 0 || ent.onGround === false || ent.medT > 0) return false;
+    if (!ent || !ent.alive || ent.slideT > 0 || ent.slideCd > 0 || ent.onGround === false || ent.medT > 0 || ent.swimming || ent._wading) return false;   // 第 190 批：涉水 / 游泳中禁止滑铲
     let dx = 0, dz = 0;
     const wl = Math.hypot(wx || 0, wz || 0);
     if (wl > 0.15) { dx = wx / wl; dz = wz / wl; }
@@ -3059,7 +3059,7 @@ const Game = G.Game = {
     }
     const w = p.wdef;
     // 第 42 批：智能战斗 / 自动战斗 / 自动寻路 自动翻越 —— 行进方向遇到矮障碍时自动跨过去
-    if (p.vaultT <= 0 && p.onGround && (p.smart || p.autoBattle) && !this.frozenAI && !p.vehicle && p.vaultCd <= 0 && p.medT <= 0 && p.slideT <= 0 && wl > 0.25) {
+    if (p.vaultT <= 0 && p.onGround && (p.smart || p.autoBattle) && !this.frozenAI && !p.vehicle && p.vaultCd <= 0 && p.medT <= 0 && p.slideT <= 0 && wl > 0.25 && !p.swimming) {
       p._vaultScanT = (p._vaultScanT || 0) - dt;
       if (p._vaultScanT <= 0) {
         p._vaultScanT = 0.10;
@@ -3071,10 +3071,26 @@ const Game = G.Game = {
         }
       }
     }
+    // 第 190 批：游泳判定 —— 深水（水深 > G.SWIM_DEPTH）自动进入游泳：先强制站姿再算移速，收枪漂浮、不能蹲趴 / 跳跃 / 翻越 / 滑铲
+    const _wasSwim = !!p.swimming;
+    p._wading = false; p.swimming = false;
+    if (this.map && this.map.waterY != null && G.waterDepthAt) {
+      const _wd = G.waterDepthAt(this.map, p.pos.x, p.pos.z, p.pos.y);
+      if (_wd > 0.12) {
+        p._wading = true;
+        if (_wd > (G.SWIM_DEPTH || 0.78)) p.swimming = true;
+      }
+    }
+    if (p.swimming) {
+      if (p.stance !== 'stand') p.setStance('stand');
+      if (p.slideT > 0) { p.slideT = 0; p.slideCd = Math.max(p.slideCd || 0, 0.85); }
+      if (p.vaultT > 0) p.vaultT = 0;
+      p._surface = 'water';
+    }
     // ---------- 滑铲（第 13/40/91 批）：触屏键，或按住左 Shift / 左 Ctrl 冲刺键后按 C 触发 ----------
     if (this.input.slide) {
       this.input.slide = false;
-      if (p.onGround && p.slideT <= 0 && p.slideCd <= 0 && p.switchT <= 0 && !p._wading) this.startSlide(p, wx, wz);
+      if (p.onGround && p.slideT <= 0 && p.slideCd <= 0 && p.switchT <= 0 && !p._wading && !p.swimming) this.startSlide(p, wx, wz);
     }
     let spd = 4.9 * (w.mob || 1) * (p.mods ? p.mods.speed : 1) * p.stanceSpeedMul();
     if (G.playerSkillOn && G.playerSkillOn(p, 'light')) spd *= 1.10;   // 第 111 批：蓝色技能「轻装上阵」移速 +10%
@@ -3097,10 +3113,19 @@ const Game = G.Game = {
     if (p.adrenalineT > 0) spd *= 1.18;                 // 第 9 批：肾上腺素击杀加速
     if (p.medT > 0) spd *= 0.38;                        // 第 29 批：打针注射中移动减速（可缓慢挪动，但不能开枪 / 奔跑 / 滑铲）
     // 第 187 批：涉水系统 —— 进入溪谷山镇河水后按水深减速（河心约 0.57 倍）、禁止奔跑 / 滑铲，射击散布与后坐力惩罚
-    p._wading = false;
-    if (this.map && this.map.waterY != null && G.waterDepthAt) {
-      const _wd = G.waterDepthAt(this.map, p.pos.x, p.pos.z, p.pos.y);
-      if (_wd > 0.12) { p._wading = true; spd *= G.wadingSpeedMul(this.map, p.pos.x, p.pos.z, p.pos.y); }
+    // 第 190 批：浅水继续涉水行走；深水（> SWIM_DEPTH）自动游泳：收枪漂浮、移速约 3.35m/s、入水水花 + 划水音效
+    if (p._wading && !p.swimming) {
+      spd *= G.wadingSpeedMul(this.map, p.pos.x, p.pos.z, p.pos.y);
+    } else if (p.swimming) {
+      spd = Math.min(spd * 0.684, 3.6);   // 约 3.35 m/s 游泳速度（4.9 × 0.684，上限 3.6m/s）
+      p.fireHeld = false; p.adsHeld = false; p.smartADS = false; p.smartFire = false;
+      if (!_wasSwim) {
+        const _fallS = Math.max(0, -(p.vy || 0));
+        if (this.map && this.map.waterY != null && G.waterSplash) G.waterSplash(this, p.pos.x, this.map.waterY, p.pos.z, clamp(0.62 + _fallS * 0.09, 0.62, 1.45), { sfx: true });
+        if (!p._swimTipShown) { p._swimTipShown = true; if (G.UI && G.UI.toast) G.UI.toast('🏊 进入深水区 · 自动游泳（收起武器，无法开火）'); }
+      }
+      p.vy = 0; p.onGround = true;
+      if (this.input.jump) this.input.jump = false;
     }
     // 第 111 批：左 Shift 普通冲刺移速 +30%；左 Ctrl 单手战术冲刺移速 +50%，持续 5 秒后自动切换为普通冲刺并进入 3 秒冷却，冷却结束恢复
     {
@@ -3213,7 +3238,7 @@ const Game = G.Game = {
     // 跳跃 & 重力
     const _wantJump = this.input.jump || this.keys['Space'];
     // 第 42 批：障碍前按空格自动翻越（优先于普通跳跃 / 滑铲跳；高墙或过厚障碍仍走普通跳跃）
-    if (_wantJump && p.onGround && p.vaultT <= 0 && p.vaultCd <= 0 && p.medT <= 0) {
+    if (_wantJump && p.onGround && p.vaultT <= 0 && p.vaultCd <= 0 && p.medT <= 0 && !p.swimming) {
       let vdx = 0, vdz = 0;
       if (wl > 0.12) { vdx = wx / wl; vdz = wz / wl; }
       else if (p.slideT > 0) { vdx = p.slideDX; vdz = p.slideDZ; }
@@ -3226,13 +3251,19 @@ const Game = G.Game = {
         return;
       }
     }
-    if (p.slideT > 0 && _wantJump) { p.slideT = 0; p.slideCd = 0.85; }   // 滑铲跳：取消滑铲立即起跳
-    if (_wantJump && p.onGround) {
+    if (p.slideT > 0 && _wantJump && !p.swimming) { p.slideT = 0; p.slideCd = 0.85; }   // 滑铲跳：取消滑铲立即起跳
+    if (_wantJump && p.onGround && !p.swimming) {
       if (p.stance !== 'stand') { p.setStance('stand'); this.input.jump = false; sfx('step'); }
       else { p.vy = 5.5 * (p.perks.includes('runner') ? 1.12 : 1); p.onGround = false; this.input.jump = false; sfx('step'); }
     } else if (this.input.jump && !p.onGround) { this.input.jump = false; }
     // 第 121 批：地面高度支持航母飞行甲板（G.groundY）；第 159 批：多地形上坡自动抬升 / 缓下坡贴地，>0.45m 落差才坠落
     const _gy = G.groundY ? G.groundY(this.map, p.pos.x, p.pos.z, p.pos.y) : 0;
+    if (p.swimming) {
+      // 第 190 批：游泳浮力 —— 身体平滑浮到水面（不低于河床），划水轻微上下起伏，不走落地重力
+      p.onGround = true; p.vy = 0;
+      const _swimY = (G.swimFloatY ? G.swimFloatY(this.map, p.pos.x, p.pos.z) : Math.max(_gy, this.map.waterY - 0.88)) + Math.sin((p._swimT || 0) * 1.7 + 0.4) * 0.022;
+      p.pos.y += (_swimY - p.pos.y) * Math.min(1, dt * 6);
+    } else {
     if (p.onGround) {
       if (p.pos.y < _gy - 0.002) p.pos.y = Math.min(_gy, p.pos.y + 9 * dt);
       else if (p.pos.y > _gy + 0.002) {
@@ -3253,10 +3284,11 @@ const Game = G.Game = {
         }
       }
     }
+    }
     if (p.landT > 0) p.landT = Math.max(0, p.landT - dt);
     if (p.onGround) p._airJumps = 0;
     // 第 187 批：材质脚步 —— 草地 / 石板 / 木桥 / 水面等不同音色、频率与粒子反馈
-    if (p.onGround && p.speedNow > 1.5) {
+    if (p.onGround && p.speedNow > 1.5 && !p.swimming) {
       p.stepT -= dt;
       if (p.stepT <= 0) {
         p.stepT = p._wading ? 0.52 : (p.sprinting ? 0.27 : 0.4);
@@ -3264,15 +3296,28 @@ const Game = G.Game = {
         else sfx('step');
       }
     }
+    // 第 190 批：游泳划水 —— 水面周期性涟漪 / 水花 + 划水音效（随游速加快），静止漂浮时只留轻微波纹
+    if (p.swimming) {
+      p._surface = 'water';
+      p._swimT = (p._swimT || 0) + dt * (0.62 + p.speedNow * 0.24);
+      p._swimFxT = (p._swimFxT == null ? 0 : p._swimFxT) - dt;
+      if (p._swimFxT <= 0) {
+        const _movingS = p.speedNow > 0.8;
+        p._swimFxT = _movingS ? 0.34 : 0.66;
+        const _fwx = -Math.sin(p.yaw), _fwz = -Math.cos(p.yaw);
+        if (G.waterSplash && this.map && this.map.waterY != null) G.waterSplash(this, p.pos.x + (_movingS ? _fwx * 0.22 : 0), this.map.waterY, p.pos.z + (_movingS ? _fwz * 0.22 : 0), _movingS ? 0.42 : 0.22, { sfx: false });
+        sfx('swim', { vol: _movingS ? 0.62 : 0.32 });
+      }
+    }
     // 瞄准镜（第 6 批：智能开镜受独立开关 smartAdsEn 控制；自动战斗接管时无视开关）
     const adsAutoOn = p.autoBattle || !!p.smartAdsEn;
     const fireAutoOn = p.autoBattle || !!p.smartFireEn;
-    const wantAds = (p.adsHeld || (p.smartADS && adsAutoOn)) && !p.reloading && p.switchT <= 0 && !w.melee && p.medT <= 0;
+    const wantAds = (p.adsHeld || (p.smartADS && adsAutoOn)) && !p.reloading && p.switchT <= 0 && !w.melee && p.medT <= 0 && !p.swimming;
     const adsBefore = p.adsK;
     p.adsK = lerp(p.adsK, wantAds ? 1 : 0, Math.min(1, dt * 11 * ((p.mods && p.mods.ads) || 1) * (p.perks && p.perks.includes('sleight') ? 1.10 : 1) * (G.weaponFeel ? G.weaponFeel(w).ads : 1) * ((G.playerSkillOn && G.playerSkillOn(p, 'quickaim')) ? 1.25 : 1)));   // 第 59/60/111 批：战术速拔 + 技能「快速瞄准」开镜 +25%
     if (adsBefore < 0.5 && p.adsK >= 0.5 && !w.melee) sfx('scope');   // 开镜音效
     // 开火（第 6 批：自动射击受独立开关 smartFireEn 控制）
-    const wantFire = (p.fireHeld || (smartOn && fireAutoOn && p.smartTarget && p.smartFire && p.smartTarget.alive)) && p.medT <= 0;
+    const wantFire = (p.fireHeld || (smartOn && fireAutoOn && p.smartTarget && p.smartFire && p.smartTarget.alive)) && p.medT <= 0 && !p.swimming;
     if (!wantFire) p.semiLatch = false;
     if (p.switchT > 0 && this.viewWeaponId !== p.slots[p.pendingSlot >= 0 ? p.pendingSlot : p.slot]) {
       // 切换完成后重建视模
@@ -3551,6 +3596,7 @@ const Game = G.Game = {
   /* ---------------- 玩家开火 ---------------- */
   playerShoot() {
     const p = this.player, w = p.wdef;
+    if (!p || p.swimming) return false;   // 第 190 批：游泳中收枪，禁止开火（人机仍可单手还击但散布增大）
     this._lensFlash = Math.max(this._lensFlash || 0, 0.09);   // 第 66 批：枪口火光轻微照亮镜片灰尘
     const _trS = G.weaponTrait(w);   // 第 43 批：当前武器特性
     p.lastFireT = this.time; p.syncSlot();
@@ -3637,6 +3683,7 @@ const Game = G.Game = {
   },
   playerMelee() {
     const p = this.player;
+    if (!p || p.swimming) return;   // 第 190 批：游泳中无法近战
     const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
     const origin = { x: p.pos.x, y: p.pos.y + (p.eyeH || 1.56) - 0.16, z: p.pos.z };
     for (const o of this.actors) {
@@ -7244,7 +7291,7 @@ const Game = G.Game = {
     const eyeY = p.pos.y + (p.eyeH || 1.56) + 0.06;
     const ax = p.pos.x, ay = eyeY, az = p.pos.z;
     let cx = ax - fwdX * distW + rightX * shoulder;
-    let cy = ay + 0.42;
+    let cy = ay + 0.42 - clamp(p._swimVis || 0, 0, 1) * 0.22;   // 第 190 批：游泳时第三人称机位略压低，贴近水面看划水动作
     let cz = az - fwdZ * distW + rightZ * shoulder;
     let frac = 1;
     const cols = this.map && this.map.colliders;
@@ -7253,6 +7300,7 @@ const Game = G.Game = {
       cx = sw.x; cy = sw.y; cz = sw.z; frac = sw.frac;
     }
     if (cy < p.pos.y + 0.22) cy = p.pos.y + 0.22;   // 贴地 / 低机位不钻入地面
+    if (p.swimming && this.map && this.map.waterY != null && cy < this.map.waterY + 0.36) cy = this.map.waterY + 0.36;   // 第 190 批：游泳相机不没入水面
     return { ax, ay, az, cx, cy, cz, eyeY, fwdX, fwdZ, rightX, rightZ, frac };
   },
 
@@ -7263,6 +7311,7 @@ const Game = G.Game = {
     if (p.vehicle) return;   // 第 15 批：驾驶载具时镜头由 updatePlayerVehicle 的追尾镜头接管
     if (this.subState === 'killcam') return;
     const third = !!G.S.settings.thirdPerson;
+    const swm = clamp(p._swimVis || 0, 0, 1);   // 第 190 批：游泳镜头权重
     const baseFov = G.S.settings.fov || 76;
     const w = p.wdef, ads = p.adsK;
     // 第 7 批：ACOG / 高倍镜（含 AR、SMG、机枪等装 ACOG 后有效倍率 1.7~2×）全部进入清晰的瞄准镜视野，不再被枪模遮挡
@@ -7289,7 +7338,8 @@ const Game = G.Game = {
       const cb = this.thirdCamBase();
       const eyeY = cb.eyeY;
       const bobY = Math.sin(p.bobT * 2) * 0.02 * (p.speedNow > 0.5 && p.onGround ? 1 : 0) * (1 - ads * 0.8);
-      const cx = cb.cx, cy = cb.cy + bobY, cz = cb.cz;
+      const swimBobT = Math.sin((p._swimT || 0) * 1.7 + 0.4) * 0.024 * swm;
+      const cx = cb.cx, cy = cb.cy + bobY + swimBobT, cz = cb.cz;
       // 相机贴到角色身上（近墙收近）时隐藏自身模型，避免看到模型内部/穿模；动画仍持续推进
       this._thirdCamClose = Math.hypot(cb.cx - cb.ax, cb.cy - cb.ay, cb.cz - cb.az) < 1.12;
       cam.position.set(
@@ -7304,12 +7354,14 @@ const Game = G.Game = {
       this._thirdCamClose = false;
       const bobAmt = (p.speedNow > 0.5 && p.onGround ? 1 : 0) * (1 - ads * 0.85);
       const bobY = Math.sin(p.bobT * 2) * 0.035 * bobAmt, bobX = Math.cos(p.bobT) * 0.024 * bobAmt;
+      const swimBob = Math.sin((p._swimT || 0) * 1.7 + 0.4) * 0.028 * swm;   // 第 190 批：游泳第一人称随划水轻微起伏
       cam.position.set(
         p.pos.x + Math.cos(p.yaw) * bobX + (sh > 0 ? rnd(-1, 1) * sh * 0.06 : 0),
-        p.pos.y + (p.eyeH || 1.56) + 0.06 + bobY - ((p.landT > 0) ? Math.sin((1 - p.landT / Math.max(0.05, p.landT0 || 0.2)) * Math.PI) * 0.11 : 0) + (sh > 0 ? rnd(-1, 1) * sh * 0.05 : 0),
+        p.pos.y + (p.eyeH || 1.56) + 0.06 + bobY + swimBob - ((p.landT > 0) ? Math.sin((1 - p.landT / Math.max(0.05, p.landT0 || 0.2)) * Math.PI) * 0.11 : 0) + (sh > 0 ? rnd(-1, 1) * sh * 0.05 : 0),
         p.pos.z - Math.sin(p.yaw) * bobX + (sh > 0 ? rnd(-1, 1) * sh * 0.06 : 0)
       );
-      cam.rotation.set(clamp(p.pitch + p.kick, -1.45, 1.45), p.yaw + p.kickYaw, -0.065 * (p._slideVis || 0) - vaultRoll);
+      if (p.swimming && this.map && this.map.waterY != null && cam.position.y < this.map.waterY + 0.14) cam.position.y = this.map.waterY + 0.14;   // 镜头始终在水面之上
+      cam.rotation.set(clamp(p.pitch + p.kick, -1.45, 1.45), p.yaw + p.kickYaw, -0.065 * (p._slideVis || 0) - vaultRoll + Math.sin((p._swimT || 0) * 1.55) * 0.018 * swm);
     }
     this.camSnap = false;
     // 第 62 批：机械瞄具开镜不显示镜内准星/黑圈（即使高倍狙击枪装回机瞄，也只用机械瞄具本身瞄准）
@@ -7320,6 +7372,7 @@ const Game = G.Game = {
   syncViewmodel(dt, scoped) {
     const p = this.player, vm = this.viewRoot; if (!vm) return;
     const ads = p.adsK, w = p.wdef;
+    const swm = clamp(p._swimVis || 0, 0, 1);   // 第 190 批：游泳收枪权重
     const third = !!G.S.settings.thirdPerson;
     if (third) {
       // 第三人称：隐藏第一人称枪模，显示玩家自身角色并播放持枪/行走/换弹/滑铲动作
@@ -7343,7 +7396,7 @@ const Game = G.Game = {
       const nh = this._nadeHand;
       if (nh) {
         const hold = !!this.input.grenadeHold, T = p._fpThrowT || 0;
-        if (hold || T > 0) {
+        if ((hold || T > 0) && !p.swimming) {
           nh.visible = true;
           let px = 0.43, py = -0.27, pz = -0.52, rx = -0.5, ry = 0.42, rz = 0.62, bodyVis = true;
           if (hold) {
@@ -7433,6 +7486,8 @@ const Game = G.Game = {
     // 第 13 批：第一人称滑铲 —— 枪模压低 3.5cm 并侧倾 0.16rad，配合 eyeH 下沉（镜头高度由 updateStanceVis 压低 0.44m）
     const slv = clamp(p._slideVis || 0, 0, 1);
     if (slv > 0.001) { _e1.y -= slv * 0.03; _e1.x += slv * 0.018; lower += slv * 0.035; tiltZ += slv * 0.16; }
+    // 第 190 批：游泳第一人称收枪 —— 枪模下压侧收并淡出隐藏，双手划水视野不受遮挡
+    if (swm > 0.001) { _e1.y -= swm * 0.10; _e1.x += swm * 0.06; lower += swm * 0.55; tiltZ += swm * 0.45; tiltY += swm * 0.22; }
     if (p.switchT > 0) lower = Math.sin(clamp(1 - p.switchT / 0.34, 0, 1) * Math.PI) * 0.17;
     if (p.reloading) {
       const k = clamp(1 - p.reloadT / (p.reloadT0 || 1), 0, 1);
@@ -7550,7 +7605,7 @@ const Game = G.Game = {
     }
     // 第 62 批：机械瞄具（含高倍狙击枪装回机瞄）开镜保持枪模可见，仅靠机械瞄具瞄准
     const _ironVm = !w.optic || w.optic === 'iron';
-    vm.visible = !(scoped && ads > 0.78 && !_ironVm);
+    vm.visible = !(scoped && ads > 0.78 && !_ironVm) && swm <= 0.55;   // 第 190 批：游泳超过半程彻底隐藏第一人称枪模
   },
 
   /* ---------------- 人机目标（导航） ---------------- */

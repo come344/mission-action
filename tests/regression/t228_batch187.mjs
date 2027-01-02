@@ -121,15 +121,17 @@ try {
   // B. 玩家涉水移动 + 材质脚步 + 落地缓冲 + 抛壳/硝烟/曳光间隔
   const r = J(await ev(`JSON.stringify((()=>{
     const g = G.Game, o = {};
-    const p = g.player, map = g.map, cx = map.terrainInfo.riverCx(20), gy = map.terrainY(cx, 20);
+    const p = g.player, map = g.map, cx = map.terrainInfo.riverCx(20);
+    // 第 190 批：河心深水区（水深约 1.03m）改为自动游泳；涉水行走回归改为在西侧浅滩（水深约 0.5~0.7m）验证
+    const wx0 = cx - 3.85, gy = map.terrainY(wx0, 20);
     g.actors = [p]; g.vehicles = []; g.projectiles = []; g.vehShots = [];
     FX.reset();
     G.S.settings.thirdPerson = false;
-    p.vehicle = null; p.alive = true; p.fireHeld = false; p.adsHeld = false; p.medT = 0; p.slideT = 0; p.vaultT = 0;
-    p.pos.set(cx, gy, 20); p.yaw = 0; p.pitch = 0; p.onGround = true; p.vy = 0; p.stance = 'stand';
+    p.vehicle = null; p.alive = true; p.fireHeld = false; p.adsHeld = false; p.medT = 0; p.slideT = 0; p.vaultT = 0; p.swimming = false; p._swimVis = 0;
+    p.pos.set(wx0, gy, 20); p.yaw = 0; p.pitch = 0; p.onGround = true; p.vy = 0; p.stance = 'stand';
     g.isTouch = false; g.keys = { KeyW: true }; g.input.sprintHeld = true; g.input.sprintTouch = false; g.input.sprintLatch = false; g.input.jump = false; g.input.slide = false;
-    for (let i = 0; i < 14; i++) g.updatePlayer(0.05);
-    o.wading = !!p._wading; o.wadeSpd = +p.speedNow.toFixed(2); o.wadeSprint = !!p.sprinting; o.surface = p._surface;
+    for (let i = 0; i < 6; i++) g.updatePlayer(0.05);
+    o.wading = !!p._wading; o.wadeSwim = !!p.swimming; o.wadeSpd = +p.speedNow.toFixed(2); o.wadeSprint = !!p.sprinting; o.surface = p._surface;
     o.yFollow = +(p.pos.y - map.terrainY(p.pos.x, p.pos.z)).toFixed(2);
     // 岸上同装备（保留冲刺）应明显更快
     const lx = cx + 20, lz = 20;
@@ -165,8 +167,8 @@ try {
     FX.reset(); p._shotN = 0; g.playerShoot(); o.smokeParts = FX.parts.filter(q => q.life > 0 && q.cr === 199 / 255 && Math.abs(q.cb - 211 / 255) < 0.01).length;
     return o;
   })())`));
-  chk('运行时：玩家在河心移动 _wading=true、冲刺键失效（sprinting=false）、移速约 2.6~3.1、沿河床贴地、脚步表面判定 water；上岸后 _wading=false 且带冲刺移速明显更快（>1.5×）',
-    r.wading && r.wadeSprint === false && r.wadeSpd >= 2.2 && r.wadeSpd <= 3.3 && Math.abs(r.yFollow) < 0.08 && r.surface === 'water'
+  chk('运行时：玩家在浅滩移动 _wading=true 且未触发游泳、冲刺键失效（sprinting=false）、移速约 4.0~4.3、沿河床贴地、脚步表面判定 water；上岸后 _wading=false 且带冲刺移速明显更快（>1.5×）',
+    r.wading && r.wadeSwim === false && r.wadeSprint === false && r.wadeSpd >= 3.4 && r.wadeSpd <= 4.6 && Math.abs(r.yFollow) < 0.08 && r.surface === 'water'
     && r.landWading === false && r.landSpd >= 4.8 && r.landSpd > r.wadeSpd * 1.5, r);
   chk('运行时：2.8m 高处落地触发落地缓冲 landT/landT0（0.08~0.32s）',
     r.landT >= 0 && r.landT <= 0.32 && r.landT0 >= 0.08 && r.landT0 <= 0.32 && r.landT < r.landT0, r);
