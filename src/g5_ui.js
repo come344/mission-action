@@ -816,13 +816,16 @@ const UI = G.UI = {
       </div>` : `<div class="crateEmpty"><div class="crBox idle">📦</div><b>服役宝箱 · 每场结算必得</b><span>完成任意模式（含训练场）都会结算丰富奖励：CP 点数、军需箱与经验。开箱随机获得 CP、双倍经验卡、枪皮与角色等稀有收藏。</span></div>`;
     const log = (S.crateLog || []).slice(0, 6).map(r => `<div class="drawLogRow"><i>📦</i><b style="color:${r.color}">${r.rarityName}</b><span>${r.items.map(i => i.icon + i.label + ' +' + i.amount).join(' · ')}</span></div>`).join('');
     /* 第 184 批：删除每日免费领取条 —— 仅保留库存军需箱开启（结算/周常/通行证等产出）与 CP 开启 */
-    const body = `<div class="crateTop"><span>📦 我的军需箱 <b>${boxes}</b></span><span>💎 CP <b>${cp}</b></span><span>下次 CP 开启：<b>${G.CP_CRATE_COST} CP</b></span></div>
+    // 第 193 批：军需箱每日开启次数上限（库存箱与 CP 开启共用，每日 0 点重置）
+    const _cd = G.crateDailyInfo ? G.crateDailyInfo() : { used: 0, left: G.CRATE_DAILY_MAX || 10, max: G.CRATE_DAILY_MAX || 10 };
+    const _cLimit = _cd.left <= 0, _canFree = boxes > 0 && !_cLimit, _canCp = cp >= G.CP_CRATE_COST && !_cLimit;
+    const body = `<div class="crateTop"><span>📦 我的军需箱 <b>${boxes}</b></span><span>💎 CP <b>${cp}</b></span><span>🕒 今日开箱 <b>${_cd.used}/${_cd.max}</b></span><span>下次 CP 开启：<b>${G.CP_CRATE_COST} CP</b></span></div>
       ${reveal}
       <div class="drawBtns">
-        <button class="drawBtn${boxes > 0 ? '' : ' no'}" data-act="openCrateFree"${boxes > 0 ? '' : ' disabled aria-disabled="true"'}>📦 开启军需箱${boxes > 0 ? '（剩 ' + boxes + ' 个）' : '（暂无库存）'}</button>
-        <button class="drawBtn alt${cp >= G.CP_CRATE_COST ? '' : ' no'}" data-act="openCrateCp"${cp >= G.CP_CRATE_COST ? '' : ' disabled aria-disabled="true"'}>💎 用 ${G.CP_CRATE_COST} CP 开启</button>
+        <button class="drawBtn${_canFree ? '' : ' no'}" data-act="openCrateFree"${_canFree ? '' : ' disabled aria-disabled="true"'}>📦 开启军需箱${_cLimit ? '（今日次数已用完）' : boxes > 0 ? '（剩 ' + boxes + ' 个 · 今日余 ' + _cd.left + ' 次）' : '（暂无库存）'}</button>
+        <button class="drawBtn alt${_canCp ? '' : ' no'}" data-act="openCrateCp"${_canCp ? '' : ' disabled aria-disabled="true"'}>${_cLimit ? '💎 今日开箱次数已用完' : '💎 用 ' + G.CP_CRATE_COST + ' CP 开启（余 ' + _cd.left + ' 次）'}</button>
       </div>
-      <div class="miniNote">开箱概率：普通 55% / 精良 28% / 史诗 13% / 传说 4%（传说必出额外军需箱 + 高概率未拥有收藏）。每局结算（胜利 / 失败 / 平局 / 排位）都送军需箱，MVP 与排位 / 大战场再额外多送。</div>
+      <div class="miniNote">每日最多开启 <b>${_cd.max}</b> 次军需箱（库存军需箱与 CP 开启共用次数，每日 0 点重置；今日已开 ${_cd.used} 次，剩余 ${_cd.left} 次）。开箱概率：普通 55% / 精良 28% / 史诗 13% / 传说 4%（传说必出额外军需箱 + 高概率未拥有收藏）。每局结算（胜利 / 失败 / 平局 / 排位）都送军需箱，MVP 与排位 / 大战场再额外多送。</div>
       ${log ? `<div class="secTitle" style="margin-top:6px">最近开箱记录</div><div class="drawLog">${log}</div>` : ''}`;
     this.openModal('军需箱', '每模式结算奖励 · 开箱得 CP / 双倍卡 / 稀有收藏', body, [{ label: '关闭', fn: () => this.closeModal() }]);
     ['btnCrate', 'btnCrateTop'].forEach(id => { const el = this.$(id); if (el) el.classList.add('sideOn'); });

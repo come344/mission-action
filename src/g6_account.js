@@ -172,6 +172,12 @@
       if (r.length) out[k] = r;
     });
     if ((a.weekKey || '') === (b.weekKey || '')) numMax('weekKills');
+    // 第 193 批：军需箱每日开启次数合并 —— 同一天取较大已用次数（防双端各开一轮绕过上限），不同天取较新日期记录
+    const _cda = a.crateDaily || {}, _cdb = b.crateDaily || {};
+    if (_cda.date || _cdb.date) {
+      const _da = String(_cda.date || ''), _db = String(_cdb.date || '');
+      out.crateDaily = _da > _db ? Object.assign({}, _cda) : _db > _da ? Object.assign({}, _cdb) : { date: _da, used: Math.max(Number(_cda.used) || 0, Number(_cdb.used) || 0) };
+    }
     ['unlockedOutfits', 'unlockedSkins', 'unlockedCards', 'outfits', 'skinsList'].forEach(k => { if (Array.isArray(a[k]) || Array.isArray(b[k])) unionArr(k); });
     // 第 93 批：已取消隐藏发现奖励，合并时清理旧存档遗留字段，避免双端继续携带
     delete out.hiddenFound; delete out.hiddenLog;

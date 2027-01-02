@@ -130,7 +130,7 @@ for (const cfg of [{ w: 1280, h: 680, m: false, tag: '桌面' }, { w: 844, h: 39
       const c0=cnt(); S.cp=100000; S.draw.left=100; let granted=0, okDraws=0;
       const realRnd=Math.random; for(let i=0;i<70;i++){ const res=G.doDraw(); if(res&&res.ok){ okDraws++; const txt=((res.prize&&res.prize.text)||'')+((res.prize&&res.prize.name)||''); if(/解锁|新名片|新枪皮|新角色|新武器/.test(txt)) granted++; } }
       const c1=cnt(); S.boxes=40; let gz=0, okCrate=0;
-      for(let i=0;i<40;i++){ const res=G.openCrate(false); if(res&&res.ok){ okCrate++; const it=(res.rec&&res.rec.items)||[]; if(it.some(x=>/随机新|解锁/.test((x.label||'')+(x.text||'')))) gz++; } }
+      for(let i=0;i<40;i++){ if(S.crateDaily){ S.crateDaily.date='2000-01-01'; S.crateDaily.used=0; } const res=G.openCrate(false); if(res&&res.ok){ okCrate++; const it=(res.rec&&res.rec.items)||[]; if(it.some(x=>/随机新|解锁/.test((x.label||'')+(x.text||'')))) gz++; } }
       const c2=cnt();
       S.sign={month:'',count:0,last:'',days:{},log:[]}; let signG=0; const rr=Math.random; Math.random=()=>0.1;
       for(let d=1;d<=10;d++){ S.sign.month=''; const res=G.claimMonthlySign(new Date(2027,5,d,10)); const txt=JSON.stringify(res); if(/granted|解锁|随机惊喜/.test(txt)) signG++; }

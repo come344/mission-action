@@ -18,7 +18,7 @@ chk('源码（第 179 批更新）：M151 轮胎直径 0.72×0.36 落地 y=0.375
   && /_vWheel\(grp, put, vCyl, wheels, sx \* 0\.87, 0\.375, 1\.15, 0\.72, 0\.36/.test(HTML)
   && /_vWheel\(grp, put, vCyl, wheels, sx \* 0\.88, 0\.385, -1\.2, 0\.74, 0\.36/.test(HTML)
   && /_vWheel\(grp, put, vCyl, wheels, sx \* 0\.88, 0\.385, 1\.2, 0\.74, 0\.36/.test(HTML)
-  && /_vTankTrack\(c, sx, \{ x: 1\.58, w: 0\.46, len: 4\.95, yBot: 0\.11, yTop: 0\.87, track, tread: 0x3a4146 \}\);/.test(HTML)
+  && /_vTankTrack\(c, sx, \{ x: 1\.58, w: 0\.46, len: 4\.95, yBot: 0\.11, yTop: 0\.87, track, tread: 0x3a4146, beamW: 0\.22, beamInset: 0\.15 \}\);/.test(HTML)
   && /sprocketTeeth = 8; grp\.userData\.track\.roadWheels = 5/.test(HTML)
   && !/P\(0\.44, 0\.32, 5\.05, track, 'pillar'\)/.test(HTML) && !/P\(0\.44, 0\.18, 5\.08, track, 'pillar'\)/.test(HTML));
 

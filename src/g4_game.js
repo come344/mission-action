@@ -2572,6 +2572,10 @@ const Game = G.Game = {
       const nh = new THREE.Group();
       const armM = new THREE.Mesh(UNIT_BOX, new THREE.MeshLambertMaterial({ color: 0x2c343e }));
       armM.scale.set(0.085, 0.085, 0.32); armM.position.set(0.02, -0.05, 0.17); nh.add(armM);
+      // 第 193 批：丢雷手模补齐肘垫 + 上臂（原来只有一截小臂，甩手时在半空截断）
+      const nadeArmDk = new THREE.MeshLambertMaterial({ color: 0x232c34 });
+      const nadeElbow = new THREE.Mesh(UNIT_BOX, nadeArmDk); nadeElbow.scale.set(0.10, 0.10, 0.105); nadeElbow.position.set(0.022, -0.086, 0.325); nadeElbow.rotation.x = 0.25; nadeElbow.userData.elbow = true; nh.add(nadeElbow);
+      const nadeUp = new THREE.Mesh(UNIT_BOX, new THREE.MeshLambertMaterial({ color: 0x2c343e })); nadeUp.scale.set(0.104, 0.104, 0.56); nadeUp.position.set(0.048, -0.205, 0.565); nadeUp.rotation.set(0.42, 0, -0.08); nadeUp.userData.armUpper = true; nh.add(nadeUp);
       const glove = new THREE.Mesh(UNIT_BOX, new THREE.MeshLambertMaterial({ color: 0x1a2026 }));
       glove.scale.set(0.095, 0.1, 0.11); glove.position.set(0, -0.005, 0.02); nh.add(glove);
       const body = new THREE.Mesh(UNIT_SPH, new THREE.MeshLambertMaterial({ color: 0x3f4a2a }));
@@ -2622,6 +2626,10 @@ const Game = G.Game = {
       const gloveM = new THREE.MeshLambertMaterial({ color: 0x1a2026 });
       const armM = new THREE.Mesh(UNIT_BOX, sleeveM);
       armM.scale.set(0.078, 0.078, 0.34); armM.position.set(0.04, -0.075, 0.19); mh.add(armM);
+      // 第 193 批：打针持针手模补齐肘垫 + 上臂（原来只有一截小臂悬空）
+      const medArmDk = new THREE.MeshLambertMaterial({ color: 0x232c34 });
+      const medElbow = new THREE.Mesh(UNIT_BOX, medArmDk); medElbow.scale.set(0.092, 0.092, 0.105); medElbow.position.set(0.042, -0.110, 0.355); medElbow.rotation.x = 0.25; medElbow.userData.elbow = true; mh.add(medElbow);
+      const medUp = new THREE.Mesh(UNIT_BOX, sleeveM); medUp.scale.set(0.094, 0.094, 0.58); medUp.position.set(0.066, -0.224, 0.605); medUp.rotation.set(0.42, 0, -0.08); medUp.userData.armUpper = true; mh.add(medUp);
       const cuff = new THREE.Mesh(UNIT_BOX, cuffM); cuff.scale.set(0.10, 0.10, 0.055); cuff.position.set(0.012, -0.03, 0.05); mh.add(cuff);
       const glove = new THREE.Mesh(UNIT_BOX, gloveM);
       glove.scale.set(0.098, 0.104, 0.115); glove.position.set(0, -0.002, 0.012); mh.add(glove);

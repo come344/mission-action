@@ -23,7 +23,7 @@ chk('源码：默认存档不再含 freeCrateDate；migrateSave 与云存档 mer
   && /delete out\.meta; delete out\.credits; delete out\.freeCrateDate;/.test(HTML));
 chk('源码/界面：大厅入口文案只提军需箱库存与 CP 开启；军需箱弹窗保留库存开启与 CP 开启，标题区分「军需箱开启 / CP 开启」',
   /有 ' \+ _boxN \+ ' 个军需箱可开启/.test(HTML) && /暂无军需箱（完成对局结算获得，或用 CP 开启）/.test(HTML)
-  && /我的军需箱/.test(HTML) && /开启军需箱\$\{boxes > 0 \? '（剩 ' \+ boxes \+ ' 个）' : '（暂无库存）'\}/.test(HTML)
+  && /我的军需箱/.test(HTML) && /开启军需箱\$\{_cLimit \? '（今日次数已用完）' : boxes > 0 \? '（剩 ' \+ boxes \+ ' 个 · 今日余 ' \+ _cd\.left \+ ' 次）' : '（暂无库存）'\}/.test(HTML)
   && /last\.free \? '军需箱开启' : 'CP 开启'/.test(HTML) && /data-act="openCrateFree"/.test(HTML) && /data-act="openCrateCp"/.test(HTML));
 
 async function run(tag, cfg) {

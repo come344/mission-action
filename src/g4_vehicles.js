@@ -329,8 +329,9 @@ function _vTankTrack(c, sx, o) {
   if (grp) grp.userData.track = { style: 'continuous-cleats', loop: true, cleats: true, width: w, animated: true };
   const spec = _trackLoopSpec(len, yBot, yTop);
   const midY = (yTop + yBot) / 2, bodyH = Math.max(0.2, yTop - yBot);
-  // 内侧承重梁（遮住车底空隙）
-  put(grp, P(w * 0.9, bodyH * 0.9, len - 0.12, track, 'pillar'), x, midY, 0);
+  // 内侧承重梁（遮住车底空隙；第 193 批支持内缩/减窄，让轮组落在履带环内部可见，用于 Tunguska 重新包覆履带）
+  const beamW = o.beamW || w * 0.9, beamX = x - sx * (o.beamInset || 0);
+  put(grp, P(beamW, bodyH * (o.beamH || 0.9), len - 0.12, track, 'pillar'), beamX, midY, 0);
   // 上下履带主带（与可动齿块路径对齐）
   put(grp, P(w, 0.15, spec.Lb, track, 'pillar'), x, yBot, 0);
   put(grp, P(w, 0.15, spec.Lb, track, 'pillar'), x, yTop, 0);
@@ -670,15 +671,19 @@ function _vBuildTunguska(c) {
   for (const sx of [-1, 1]) {
     // 第 169 批：履带防空车 2K22 Tunguska 履带重做 —— 连续履带环 + 上下/斜段齿块（与主战坦克同款 _vTankTrack，加宽履带 0.46m + 齿纹 0x3a4146），
     // 5 路轮/侧外露放大（r0.39→0.46）落地，前后主动轮/诱导轮改带 8 齿的链轮视觉件，轮组仍 10 旋转件
-    _vTankTrack(c, sx, { x: 1.58, w: 0.46, len: 4.95, yBot: 0.11, yTop: 0.87, track, tread: 0x3a4146 });
-    grp.userData.track.spockets = 2; grp.userData.track.sprocketTeeth = 8; grp.userData.track.roadWheels = 5;
-    put(grp, P(0.52, 0.12, 4.7, dk, 'roof'), sx * 1.6, 1.07, 0);
-    put(grp, P(0.16, 0.5, 4.2, bodyL), sx * 1.48, 0.86, 0.02);
-    put(grp, P(0.17, 0.15, 2.2, ac, 'stripe'), sx * 1.49, 1.04, -0.3);
-    for (let i = 0; i < 5; i++) _vWheel(grp, put, vCyl, wheels, sx * 1.88, 0.36, -1.7 + i * 0.85, 0.46, 0.25, 0x1b1f21, 0x5f666a);
+    // 第 193 批：履带重新包覆轮组 —— 承重梁内缩减窄，5 路轮/主动轮收进履带环内部（履带外侧带体在轮面之外），
+    // 车体两侧补上外置履带护板（挡泥侧裙）+ 前后挡泥板 + 车首备用履带板，远中近距离都能明确读成履带防空车
+    _vTankTrack(c, sx, { x: 1.58, w: 0.46, len: 4.95, yBot: 0.11, yTop: 0.87, track, tread: 0x3a4146, beamW: 0.22, beamInset: 0.15 });
+    grp.userData.track.spockets = 2; grp.userData.track.sprocketTeeth = 8; grp.userData.track.roadWheels = 5; grp.userData.track.reworked = 193;
+    put(grp, P(0.54, 0.12, 4.7, dk, 'roof'), sx * 1.6, 1.07, 0);
+    put(grp, P(0.09, 0.23, 4.35, bodyL, 'roof'), sx * 1.905, 1.10, 0.02);
+    put(grp, P(0.035, 0.075, 2.2, ac, 'stripe'), sx * 1.968, 1.105, -0.3);
+    put(grp, P(0.50, 0.24, 0.075, dark2), sx * 1.58, 0.90, 2.50);
+    put(grp, P(0.50, 0.24, 0.075, dark2), sx * 1.58, 0.90, -2.50);
+    for (let i = 0; i < 5; i++) _vWheel(grp, put, vCyl, wheels, sx * 1.58, 0.36, -1.7 + i * 0.85, 0.46, 0.25, 0x1b1f21, 0x5f666a);
     // 前主动轮 / 后诱导轮：带 8 齿的链轮（第 171 批：独立旋转组装入 c.spinners，随履带同向正反转；不增减 built.wheels 数量）
     for (const sz of [-2.08, 2.08]) {
-      const sp = new THREE.Group(); put(grp, sp, sx * 1.87, 0.49, sz);
+      const sp = new THREE.Group(); put(grp, sp, sx * 1.58, 0.49, sz);
       cyl(sp, 0.52, 0.28, 0x2d3236, 0, 0, 0, 0, 0, Math.PI / 2);
       cyl(sp, 0.24, 0.32, 0x4b5256, 0, 0, 0, 0, 0, Math.PI / 2);
       for (let k = 0; k < 8; k++) {
@@ -692,6 +697,8 @@ function _vBuildTunguska(c) {
     put(grp, P(0.25, 0.2, 0.5, body), sx * 1.42, 1.35, -2.2);
   }
   put(grp, P(0.76, 0.09, 0.8, bodyL), 0, 1.68, 0.95);
+  // 第 193 批：车首备用履带板（4 块，加强履带车识别）
+  for (const bx of [-0.5, 0.5]) { put(grp, P(0.42, 0.055, 0.34, 0x3a4146, 'pillar'), bx, 1.665, -1.92); put(grp, P(0.42, 0.055, 0.34, 0x3a4146, 'pillar'), bx, 1.665, -1.50); }
   antenna(0.86, 1.62, 1.4, 1.3);
   // 炮塔：双联 30mm 高炮 + 两侧各 4 联防空导弹 + 搜索雷达/跟踪雷达
   turret.position.set(0, 1.68, -0.2);

@@ -71,7 +71,7 @@ for (const cfg of CASES) {
       // 抽奖 40 次、开箱 12 次都不产出强化晶体
       S.cp=999999; G.syncWeek(S); S.draw.left=50; const beforeCp=S.cp;
       let drawBad=0; for(let i=0;i<40;i++){ S.draw.left=1; const r=G.doDraw(); if(!r||!r.ok||/强化晶体/.test((r.prize.name||'')+' '+(r.prize.text||''))) drawBad++; }
-      S.boxes=12; let crateBad=0; for(let i=0;i<12;i++){ const r=G.openCrate(false); if(!r||!r.ok||r.rec.items.some(x=>x.kind==='credits')||r.rec.items.some(x=>/强化晶体/.test(x.label||''))) crateBad++; }
+      S.boxes=12; let crateBad=0; for(let i=0;i<12;i++){ if(S.crateDaily){ S.crateDaily.date='2000-01-01'; S.crateDaily.used=0; } const r=G.openCrate(false); if(!r||!r.ok||r.rec.items.some(x=>x.kind==='credits')||r.rec.items.some(x=>/强化晶体/.test(x.label||''))) crateBad++; }
       out.drawBad=drawBad; out.crateBad=crateBad; out.creditsAfter=('credits' in S) ? S.credits : 'absent';
       return out;
     })())`));

@@ -1,5 +1,11 @@
 # 更新日志
 
+## v94.99 / 第 193 批（2027-01-02）— 1P 手臂后半截补齐 / Tunguska 履带重做 / 核弹小镇墙闪修复 / 军需箱每日 10 次上限
+- 1P 手臂：`src/g2_world.js` `buildViewmodel` 右手枪模补 `elbowR` 肘垫 + `upperR` 0.56m 上臂（`root.userData.armRElbow/armRUpper`）；`_vmGripLimb` 在小臂末端补肘垫 `ep` + 上臂 `up`（`upLen=0.58`，`userData.elbow/armUpper/armSide`），随 `handL` 换弹隐藏联动。手枪左臂改为从左下斜入 `(-0.95,0.08,-0.20)`、`basePos` y `-0.155→-0.120`、袖宽/高 `.076/.068`，整条手臂在镜头前完整可见；`src/g4_game.js` 的 `_nadeHand`/`_medHand` 同步补 `nadeElbow/nadeUp`、`medElbow/medUp`。`t216` 13/0、`t234` 19/0。
+- Tunguska 履带：`src/g4_vehicles.js` `_vTankTrack` 新增 `beamW/beamInset`；`_vBuildTunguska` 承重梁缩窄 `.22/.15`、路轮与链轮中心 `±1.88/±1.87→±1.58` 全部收进履带环内，新增侧裙护板/红条/前后挡泥板/车首备用履带板，`track.reworked=193`；元数据 2 履带（宽 .46，N=42，L=10.96）/10 路轮/4 链轮。截图 `tests/screenshots/t234_batch193_tunguska_side_pc.png`、`t234_batch193_tunguska_34_pc.png`。
+- 核弹小镇墙面闪烁：`src/g2_world.js` 全局外围围墙东西 `addWallZ` 改 `(-S/2+T/2, S/2-T/2)` 消除四角顶面重叠（碰撞连续）；核弹小镇道路（±25,w18.5）、皮卡后斗/侧板、厢式货车后门、阳台正/侧栏杆与立柱、暖灯、沙发靠背、车道、栅栏外端柱等共面重叠逐项错层；检测脚本 476 盒体/0 共面重叠；`t233` 24/0（含连通性/碰撞/铁梯/截图）。
+- 军需箱每日上限：`src/g1_data.js` `CRATE_DAILY_MAX=10`、`todayStr(ts)`、`crateDailyInfo(now)`、`openCrate(useCp,now)` 满额拒绝（不扣库存/CP）并返回 `daily`，默认存档 `crateDaily`；`src/g6_account.js` `mergeSaves` 同日取 max/跨日取新；`src/g5_ui.js` 弹窗顶部今日开箱 x/10、按钮按剩余次数禁用与文案提示。回归 t215 20/0、t225 21/0、t234 19/0；旧 t137（40 次开箱）/t163（12 次开箱）测试循环内重置日期模拟跨日；t137 49/0、t163 24/0。
+- 其它回归：t210 7/0、t173 25/0、t212 13/0、t205 21/0、t139 通过；`tests/regression/t234_batch193.mjs` 新增。
 ## v94.98 / 第 192 批（2027-01-02）— 新地图「核弹小镇」（COD 核弹小镇风格 72×72 黄昏环形死胡同：双层小楼 / 阳台铁梯 / 可破坏木栅栏 / 中央巴士车辆）
 - 新地图 `nuketown`：`src/g1_data.js` 新增 `核弹小镇`（72×72 `kind:'urban'` `zoneR:6.5` `noDistrict:true`，黄昏暖橙天空/雾/地面），插在 `riverbend` 之前；全量 52 图 / 标准 40 / 装甲 12 / 大战场 11；`MODE_MAPS` 12 个常规与排位模式加入（`tdm` 用其替换 `megacity` 维持 13 张），大战场/装甲/守卫战不含。
 - 布局与建筑：`src/g2_world.js` 新增 `layNuketown`：南北黄/绿配色双层小楼（底层可进、内隔墙与家具、二层平台 y=3.76 含室内与前挑阳台、门/窗洞、四坡屋顶/烟囱），两座可进车库；2 部外侧铁梯写入 `B.ladders`（北楼 `(-8.55,-16)` → 梯顶 `(-6.35,-16,3.76)`，南楼镜像），接入分层寻路与 `G.playerLadder`；中央环岛废弃巴士 + 2 轿车 + 皮卡 + 厢式货车 + 路缘/斑马线/黄虚线；12 片可破坏木栅栏（南北各 6、中央 2.2m 通道）、后院工具棚/晾衣绳/秋千/狗屋、靶场挡墙 + 3 假人、消防栓/信箱/垃圾桶/自行车、沙袋/木箱/油桶与 10 棵无条纹多团块树。

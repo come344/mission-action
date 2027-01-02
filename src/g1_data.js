@@ -3834,7 +3834,7 @@ function defaultSave() {
     season: null, seasonResetNotice: null,
     weekKey: '', weekKills: 0, board: { week: '', myRank: 0, bestRank: 0, prevRank: 0, noticeWeek: '' },
     draw: { week: '', left: 5, total: 0, log: [], last: null },
-    crateLog: [], crateLast: null,
+    crateLog: [], crateLast: null, crateDaily: { date: '', used: 0 },
     /* 第 65 批：每月签到（month=YYYY-MM，count=本月已签天数，last=最后签到日期，total=累计签到天数，跨月自动重置） */
     sign: { month: '', count: 0, last: '', total: 0, log: [] },
     /* 第 24 批：赛季通行证（1-150 级，100CP 购买，赛季重置）+ 赛季通行证提前解锁的武器 */
@@ -4286,6 +4286,8 @@ G.grantXP = grantXP;
  * 第 14 批：CP 点数 / 军需箱 / 每周抽奖活动 / 每周 100 人机排行榜
  * ============================================================ */
 const CP_CRATE_COST = 100, DRAW_MAX = 5, DRAW_COST = 100;
+/* 第 193 批：军需箱每日开启次数上限（库存军需箱与 CP 开启共用，每日 0 点重置），防止无限开箱 */
+const CRATE_DAILY_MAX = 10;
 /* 第 91 批：经济上限 —— 抽奖 CP/强化晶体上限、单场结算强化晶体上限（签到第 7/14/21 天里程碑 50/100/150） */
 const DRAW_CP_MAX = 80, DRAW_CREDITS_MAX = 50, MATCH_CREDITS_MAX = 25;
 
@@ -4655,9 +4657,20 @@ const CRATE_RARITY = {
   epic: { name: '史诗军需箱', color: '#c58bff', cp: [110, 190], tokenP: 0.7, tokenMax: 2, xpP: 0.7, xp: [400, 700] },
   legend: { name: '传说军需箱', color: '#ffc94e', cp: [200, 360], tokenP: 1, tokenMax: 2, xpP: 1, xp: [700, 1200] }
 };
-G.CRATE_RARITY = CRATE_RARITY; G.CP_CRATE_COST = CP_CRATE_COST; G.DRAW_MAX = DRAW_MAX; G.DRAW_COST = DRAW_COST; G.DRAW_CP_MAX = DRAW_CP_MAX; G.DRAW_CREDITS_MAX = DRAW_CREDITS_MAX; G.MATCH_CREDITS_MAX = MATCH_CREDITS_MAX;
+G.CRATE_RARITY = CRATE_RARITY; G.CP_CRATE_COST = CP_CRATE_COST; G.CRATE_DAILY_MAX = CRATE_DAILY_MAX; G.DRAW_MAX = DRAW_MAX; G.DRAW_COST = DRAW_COST; G.DRAW_CP_MAX = DRAW_CP_MAX; G.DRAW_CREDITS_MAX = DRAW_CREDITS_MAX; G.MATCH_CREDITS_MAX = MATCH_CREDITS_MAX;
+function crateDailyInfo(now) {
+  const S = G.S || {};
+  const day = todayStr(now);
+  const rec = S.crateDaily && S.crateDaily.date === day ? S.crateDaily : null;
+  const used = rec ? Math.max(0, Math.min(CRATE_DAILY_MAX, Math.floor(Number(rec.used) || 0))) : 0;
+  return { date: day, used, left: CRATE_DAILY_MAX - used, max: CRATE_DAILY_MAX };
+}
+G.crateDailyInfo = crateDailyInfo;
 function openCrate(useCp, now) {
   const S = G.S; syncWeek(S, now);
+  // 第 193 批：每日开启次数上限（库存与 CP 共用；先校验次数再扣库存/CP，避免达到上限时误扣）
+  const _cd = crateDailyInfo(now);
+  if (_cd.left <= 0) return { ok: false, msg: '今日军需箱开启次数已用完（' + _cd.used + '/' + _cd.max + '），明天再来', daily: _cd };
   let free = false;
   if (!useCp) {
     if ((S.boxes || 0) > 0) { S.boxes--; free = true; }
@@ -4666,6 +4679,8 @@ function openCrate(useCp, now) {
     if ((S.cp || 0) < CP_CRATE_COST) return { ok: false, msg: 'CP 不足 ' + CP_CRATE_COST + '（当前 CP ' + Math.floor(S.cp || 0) + '）：打对局 / 抽奖可获得 CP' };
     S.cp -= CP_CRATE_COST;
   }
+  if (!S.crateDaily || S.crateDaily.date !== _cd.date) S.crateDaily = { date: _cd.date, used: 0 };
+  S.crateDaily.used = (_cd.used || 0) + 1;
   const r = Math.random(), rarity = r < 0.04 ? 'legend' : r < 0.17 ? 'epic' : r < 0.45 ? 'rare' : 'common';
   const cfg = CRATE_RARITY[rarity], items = [];
   const cpN = rndInt(cfg.cp[0], cfg.cp[1]); items.push({ icon: '💎', label: 'CP 点数', kind: 'cp', amount: cpN, color: '#8fe6ff' });
@@ -4688,7 +4703,7 @@ function openCrate(useCp, now) {
   S.crateLog = [rec].concat(S.crateLog || []).slice(0, 12);
   S.crateLast = rec;
   persist();
-  return { ok: true, rec, free, cp: S.cp, boxes: S.boxes };
+  return { ok: true, rec, free, cp: S.cp, boxes: S.boxes, daily: crateDailyInfo(now) };
 }
 G.openCrate = openCrate;
 
@@ -5017,8 +5032,8 @@ const TASK_POOL = [
   { key: 'pistolKills', label: '使用手枪击杀 3 人', target: 3, reward: 430, metric: 'pistolKills' },
   { key: 'grenadeKills', label: '手雷造成 1 次击杀', target: 1, reward: 400, metric: 'grenadeKills' }
 ];
-function todayStr() {
-  const d = new Date();
+function todayStr(ts) {
+  const d = new Date(ts == null ? Date.now() : ts);
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 function ensureDaily() {

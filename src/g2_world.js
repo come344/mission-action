@@ -1985,8 +1985,9 @@ function _buildMapInner(mapId, big, opt) {
   const perimWalls = [
     B.addWallX(-S / 2, S / 2, -S / 2, H, T, perimCol),
     B.addWallX(-S / 2, S / 2, S / 2, H, T, perimCol),
-    B.addWallZ(-S / 2, S / 2, -S / 2, H, T, perimCol),
-    B.addWallZ(-S / 2, S / 2, S / 2, H, T, perimCol)
+    // 第 193 批：东西围墙在南北墙之间收口，消除四角 1×1×9 共面重叠导致的边缘闪烁
+    B.addWallZ(-S / 2 + T / 2, S / 2 - T / 2, -S / 2, H, T, perimCol),
+    B.addWallZ(-S / 2 + T / 2, S / 2 - T / 2, S / 2, H, T, perimCol)
   ];
   {
     const pm = pixelBox(4, 4, 4, perimCol, 'wall').material;
@@ -2141,8 +2142,9 @@ function layNuketown(B, S, R) {
 
   // ---- 中央环形沥青场地 + 东西出入道路 ----
   B.addBox(0, 0, 31, 23.6, 0.08, asph, { kind: 'floor', noCollide: true });
-  B.addBox(-24.75, 0, 18.5, 6.4, 0.08, asph, { kind: 'floor', noCollide: true });
-  B.addBox(24.75, 0, 18.5, 6.4, 0.08, asph, { kind: 'floor', noCollide: true });
+  // 第 193 批：东西道路改为中心 ±25 / 宽 18（与路缘相接不共面，消除侧边闪烁）
+  B.addBox(-25.0, 0, 18.5, 6.4, 0.08, asph, { kind: 'floor', noCollide: true });
+  B.addBox(25.0, 0, 18.5, 6.4, 0.08, asph, { kind: 'floor', noCollide: true });
   // 宽人行道（南北两侧 top .12）+ 东西路缘（top .12），互不重叠避免闪烁
   B.addBox(0, -12.5, 31, 1.4, 0.12, conc, { kind: 'floor', noCollide: true });
   B.addBox(0, 12.5, 31, 1.4, 0.12, conc, { kind: 'floor', noCollide: true });
@@ -2226,7 +2228,7 @@ function layNuketown(B, S, R) {
     B.addBox(cx, cz + 0.55, 1.9, 1.72, 0.06, 0x3a4a52, { y: 1.78, noCollide: true });
     B.addBox(cx, cz - 2.32, 1.92, 0.12, 0.62, col, { y: 1.0, kind: 'panel' });
     for (const sx of [-1, 1]) {
-      B.addBox(cx + sx * 0.92, cz - 1.05, 0.09, 2.2, 0.36, col, { y: 1.0, noCollide: true });
+      B.addBox(cx + sx * 0.92, cz - 1.05, 0.09, 2.2, 0.33, col, { y: 1.03, noCollide: true });
       B.addBox(cx + sx * 0.94, cz + 0.55, 0.06, 1.6, 0.36, glassD, { y: 1.16, noCollide: true });
       for (const wz of [-1.52, 1.58]) wheel(cx + sx * 0.98, 0.45, cz + wz, 0.42, 0.28, false);
     }
@@ -2234,7 +2236,7 @@ function layNuketown(B, S, R) {
     B.addBox(cx, cz + 2.46, 1.98, 0.14, 0.2, 0x50555a, { y: 0.46, noCollide: true });
     for (const sx of [-0.68, 0.68]) B.addBox(cx + sx, cz + 2.45, 0.32, 0.07, 0.16, 0xe8d9a0, { y: 0.78, noCollide: true });
     B.addBox(cx - 0.28, cz - 1.15, 1.2, 1.25, 0.55, 0x6a5a42, { y: 1.02, noCollide: true });
-    B.addBox(cx + 0.58, cz - 1.25, 0.6, 0.9, 0.5, 0x5a5f66, { y: 1.02, noCollide: true });
+    B.addBox(cx + 0.63, cz - 1.25, 0.6, 0.9, 0.5, 0x5a5f66, { y: 1.02, noCollide: true });
   }
   pickup(-12.3, 6.7, 0x5f7480);
 
@@ -2245,7 +2247,7 @@ function layNuketown(B, S, R) {
     B.addBox(cx, cz + 1.95, 2.12, 1.35, 0.06, 0x5a6a70, { y: 1.91, noCollide: true });
     B.addBox(cx, cz, 2.28, 3.3, 0.24, 0x8a5a42, { y: 1.12, noCollide: true });
     B.addBox(cx, cz - 2.63, 2.1, 0.06, 1.82, 0x7a7468, { y: 0.74, noCollide: true });
-    B.addBox(cx, cz - 2.67, 0.08, 0.09, 1.82, 0x4a4338, { y: 0.74, noCollide: true });
+    B.addBox(cx, cz - 2.705, 0.08, 0.09, 1.82, 0x4a4338, { y: 0.74, noCollide: true });
     for (const sx of [-1, 1]) {
       B.addBox(cx + sx * 1.02, cz + 1.95, 0.06, 1.15, 0.46, glassD, { y: 1.20, noCollide: true });
       for (const wz of [-1.95, 1.65]) wheel(cx + sx * 1.08, 0.48, cz + wz, 0.46, 0.3, false);
@@ -2326,12 +2328,13 @@ function layNuketown(B, S, R) {
     B.addBox(hx + 3.8, hz - frontDir * 1.8, 0.8, 0.8, 1.35, 0x8a6a58, { y: upTop + 1.05, noCollide: true, kind: 'wall' });
     B.addBox(hx + 3.8, hz - frontDir * 1.8, 0.95, 0.95, 0.14, 0x5a5550, { y: upTop + 2.4, noCollide: true });
     // 阳台栏杆（视觉，不碰撞；平台边缘由导航/地面高度处理）
+    // 第 193 批：阳台栏杆转角收口（正面栏杆缩短 0.2m、侧立柱只留外端一根并避开正面栏杆），消除转角共面闪烁
     for (const sx of [-1, 1]) {
       B.addBox(hx + sx * 7.32, zFront + frontDir * 0.95, 0.12, 1.9, 0.1, trimCol, { y: floorY + 0.95, noCollide: true });
-      for (const k of [0, 1]) B.addBox(hx + sx * 7.32, zFront + frontDir * (0.12 + k * 0.82), 0.14, 0.14, 0.98, trimCol, { y: floorY, noCollide: true });
+      B.addBox(hx + sx * 7.32, zFront + frontDir * 1.78, 0.14, 0.14, 0.98, trimCol, { y: floorY, noCollide: true });
     }
-    B.addBox(hx, zFront + frontDir * 1.86, 14.7, 0.12, 0.1, trimCol, { y: floorY + 0.95, noCollide: true });
-    B.addBox(hx, zFront + frontDir * 1.86, 14.7, 0.1, 0.08, trimCol, { y: floorY + 0.25, noCollide: true });
+    B.addBox(hx, zFront + frontDir * 1.86, 14.5, 0.12, 0.1, trimCol, { y: floorY + 0.95, noCollide: true });
+    B.addBox(hx, zFront + frontDir * 1.86, 14.5, 0.1, 0.08, trimCol, { y: floorY + 0.25, noCollide: true });
     for (let k = -3; k <= 3; k++) B.addBox(hx + k * 2.1, zFront + frontDir * 1.86, 0.14, 0.14, 0.98, trimCol, { y: floorY, noCollide: true });
 
     // 门廊（木地板 top .2 + 台阶 + 两根柱 + 雨棚 + 暖灯）
@@ -2339,8 +2342,8 @@ function layNuketown(B, S, R) {
     B.addBox(hx, zFront + frontDir * 1.62, 4.1, 0.55, 0.14, conc, { kind: 'floor', noCollide: true });
     for (const sx of [-1, 1]) B.addCyl(hx + sx * 3.4, zFront + frontDir * 1.28, 0.14, 2.9, woodD, { kind: 'pillar' });
     B.addBox(hx, zFront + frontDir * 0.86, 7.6, 1.85, 0.14, roofCol, { y: 2.9, noCollide: true });
-    B.addBox(hx - 1.85, zFront + frontDir * 0.34, 0.22, 0.2, 0.26, 0xffd27a, { y: 2.3, emissive: true, ei: 1.0, noCollide: true });
-    B.addBox(hx + 1.85, zFront + frontDir * 0.34, 0.22, 0.2, 0.26, 0xffd27a, { y: 2.3, emissive: true, ei: 1.0, noCollide: true });
+    B.addBox(hx - 1.85, zFront + frontDir * 0.40, 0.22, 0.2, 0.26, 0xffd27a, { y: 2.3, emissive: true, ei: 1.0, noCollide: true });
+    B.addBox(hx + 1.85, zFront + frontDir * 0.40, 0.22, 0.2, 0.26, 0xffd27a, { y: 2.3, emissive: true, ei: 1.0, noCollide: true });
     // 门前花坛 / 灌木
     for (const sx of [-1, 1]) {
       B.addBox(hx + sx * 5.7, zFront + frontDir * 0.48, 2.3, 0.7, 0.42, 0x4f6a3a, { kind: 'crate', noCollide: true });
@@ -2352,7 +2355,7 @@ function layNuketown(B, S, R) {
     B.addBox(hx - 4.8, hz - frontDir * 3.35, 3.6, 0.42, 0.7, 0xb8ac90, { y: 1.65, noCollide: true });
     B.addBox(hx + 5.8, hz - frontDir * 3.35, 1.05, 0.8, 2.0, 0xb8c0c0, { kind: 'panel' });
     B.addBox(hx - 6.5, hz + frontDir * 2.35, 0.95, 2.35, 0.85, accentCol, { kind: 'crate' });
-    B.addBox(hx - 6.98, hz + frontDir * 2.35, 0.22, 2.35, 1.18, shade(accentCol, 0.82), { noCollide: true });
+    B.addBox(hx - 7.095, hz + frontDir * 2.35, 0.22, 2.35, 1.18, shade(accentCol, 0.82), { noCollide: true });
     B.addBox(hx + 2.6, hz + frontDir * 2.15, 1.4, 0.8, 0.45, 0x8a6a48, { kind: 'crate' });
     B.addBox(hx + 2.6, zFront - frontDir * 0.62, 1.6, 0.32, 0.5, 0x6a5038, { kind: 'crate' });
     B.addBox(hx + 2.6, zFront - frontDir * 0.52, 1.25, 0.08, 0.66, glassD, { y: 0.8, noCollide: true });
@@ -2388,7 +2391,7 @@ function layNuketown(B, S, R) {
     const zF = gz + frontDir * d / 2;
     // 卷帘门上方导轨盒 + 侧柱暖灯
     B.addBox(gx, zF + frontDir * 0.32, 5.2, 0.14, 0.42, 0x918a7c, { y: 2.3, noCollide: true });
-    B.addBox(gx + 2.62, zF + frontDir * 0.34, 0.18, 0.18, 0.24, 0xffd27a, { y: 2.25, emissive: true, ei: 1.0, noCollide: true });
+    B.addBox(gx + 2.62, zF + frontDir * 0.40, 0.18, 0.18, 0.24, 0xffd27a, { y: 2.25, emissive: true, ei: 1.0, noCollide: true });
     B.addBox(gx + 2.35, gz - frontDir * 0.8, 0.55, 2.1, 1.05, accent, { kind: 'crate' });
     B.addBox(gx - 2.45, gz + frontDir * 0.3, 0.45, 1.8, 0.75, 0x5a5f66, { noCollide: true });
     // 车库顶水箱/杂物
@@ -2397,8 +2400,9 @@ function layNuketown(B, S, R) {
   garage(11.05, -20.0, 1, 0xc9ae64, 0x6f4c3c, 0x556b7a);
   garage(-11.05, 20.0, -1, 0x86a080, 0x405248, 0x7a463a);
   // 车道（top .16，压过路缘/人行道 .12 不闪）+ 油渍
-  B.addBox(11.05, -14.1, 5.4, 4.6, 0.16, 0x9a9488, { kind: 'floor', noCollide: true });
-  B.addBox(-11.05, 14.1, 5.4, 4.6, 0.16, 0x9a9488, { kind: 'floor', noCollide: true });
+  // 第 193 批：车道起点延到 ±11.68（宽 4.72），与南北人行道错开 .12m 不共面
+  B.addBox(11.05, -14.04, 5.4, 4.72, 0.16, 0x9a9488, { kind: 'floor', noCollide: true });
+  B.addBox(-11.05, 14.04, 5.4, 4.72, 0.16, 0x9a9488, { kind: 'floor', noCollide: true });
   B.addBox(10.6, -14.0, 1.4, 1.1, 0.02, 0x424244, { kind: 'floor', noCollide: true, y: 0.16 });
   B.addBox(-11.5, 14.3, 1.2, 1.4, 0.02, 0x424244, { kind: 'floor', noCollide: true, y: 0.16 });
 
@@ -2412,7 +2416,8 @@ function layNuketown(B, S, R) {
         b.addBox(fx, fz, 2.9, 0.38, 0.13, 0x9a7a50, { y: 0.62, noCollide: true });
       });
     }
-    for (const px of [-11.8, -2.15, 2.15, 11.8]) B.addBox(px, fz, 0.22, 0.42, 1.85, woodD, { kind: 'pillar' });
+    // 第 193 批：外端柱外移 0.1m，避免与 3.06m 顶横档端面重叠共面
+    for (const px of [-11.9, -2.15, 2.15, 11.9]) B.addBox(px, fz, 0.22, 0.42, 1.85, woodD, { kind: 'pillar' });
     // 栅栏旁辐射警示牌（画布纹理，双面显示）
     B.addBox(-8.2, fz + sign * 0.22, 0.95, 0.06, 0.95, 0xd6b43a, { y: 0.45, noCollide: true });
   }
@@ -7364,8 +7369,17 @@ function buildViewmodel(wid, skinColor, opticId, attsArg) {
   const _vmGloveM = G._vmGloveMat || (G._vmGloveMat = new THREE.MeshLambertMaterial({ color: 0x3b4334 }));
   const _vmFlashGeo = G._vmFlashGeo || (G._vmFlashGeo = (() => { const fg = new THREE.PlaneGeometry(0.4, 0.4); fg.__shared = true; return fg; })());
   _vmSleeveM.__shared = true; _vmGloveM.__shared = true;
+  const _vmSleeveDkM = G._vmSleeveDarkMat || (G._vmSleeveDarkMat = new THREE.MeshLambertMaterial({ color: 0x232c34 }));
+  _vmSleeveDkM.__shared = true;
   const sleeve = new THREE.Mesh(CH_BOX, _vmSleeveM);
   sleeve.scale.set(0.075, 0.075, 0.34); sleeve.position.set(0.02, -0.075, 0.18); sleeve.rotation.x = 0.25; root.add(sleeve);
+  // 第 193 批：补齐第一人称右臂后半截（肘垫 + 上臂）—— 原来只有一小截小臂在镜头前截断；上臂继续向后下方延伸越过近裁剪面，手臂从画面边缘自然伸出
+  const elbowR = new THREE.Mesh(CH_BOX, _vmSleeveDkM);
+  elbowR.scale.set(0.090, 0.090, 0.105); elbowR.position.set(0.02, -0.117, 0.345); elbowR.rotation.x = 0.25;
+  elbowR.userData.elbow = true; elbowR.userData.armSide = 'R'; root.add(elbowR);
+  const upperR = new THREE.Mesh(CH_BOX, _vmSleeveM);
+  upperR.scale.set(0.092, 0.092, 0.56); upperR.position.set(0.045, -0.223, 0.585); upperR.rotation.set(0.42, 0, -0.08);
+  upperR.userData.armUpper = true; upperR.userData.armSide = 'R'; root.add(upperR);
   // 第 162 批：第一人称右手同样带手掌 + 四指 + 拇指（与第三人称手掌模型一致）
   const handR = new THREE.Group(); handR.position.set(0.005, -0.07, 0.02); root.add(handR);
   const glove = new THREE.Mesh(CH_BOX, _vmGloveM);
@@ -7378,6 +7392,7 @@ function buildViewmodel(wid, skinColor, opticId, attsArg) {
   handR.userData.hand = { palm: true, fingers: 4, thumb: 1, side: 'R' };
   // 第 55 批：保存右手袖口 / 手掌基准，用于第一人称两套冲刺动作（单手举枪 / 双手拿枪）
   root.userData.handR = sleeve; root.userData.gloveR = handR;
+  root.userData.armRElbow = elbowR; root.userData.armRUpper = upperR;
   root.userData.handRY = sleeve.position.y; root.userData.handRZ = sleeve.position.z; root.userData.handRX = sleeve.rotation.x;
   root.userData.gloveRY = handR.position.y; root.userData.gloveRZ = handR.position.z;
   // 第 175 批：第一人称左手合理握枪姿势（按枪型独立建模，不再悬空；手套两段配色便于看清手指）
@@ -7402,6 +7417,15 @@ function buildViewmodel(wid, skinColor, opticId, attsArg) {
     cuff.quaternion.setFromUnitVectors(_vmQuatZ, dir);
     const sl = _vmBox(handL, _vmSleeveM, slW, slH, slLen, wrist.x + dir.x * (0.028 + slLen * 0.5), wrist.y + dir.y * (0.028 + slLen * 0.5), wrist.z + dir.z * (0.028 + slLen * 0.5));
     sl.quaternion.setFromUnitVectors(_vmQuatZ, dir);
+    // 第 193 批：补齐第一人称左臂后半截（肘垫 + 上臂）—— 小臂末端不再悬空截断，上臂沿左下后方向继续延伸出画面
+    const _ex = wrist.x + dir.x * (0.028 + slLen), _ey = wrist.y + dir.y * (0.028 + slLen), _ez = wrist.z + dir.z * (0.028 + slLen);
+    const ep = _vmBox(handL, _vmSleeveDkM, slW * 1.06, slH * 1.06, 0.10, _ex + dir.x * 0.012, _ey + dir.y * 0.012, _ez + dir.z * 0.012);
+    ep.quaternion.setFromUnitVectors(_vmQuatZ, dir); ep.userData.elbow = true; ep.userData.armSide = 'L';
+    const upDir = new THREE.Vector3(dir.x * 0.92, dir.y - 0.22, dir.z * 1.06).normalize();
+    const upLen = 0.58;
+    const up = _vmBox(handL, _vmSleeveM, slW * 1.04, slH * 1.04, upLen,
+      _ex + upDir.x * (0.045 + upLen * 0.5), _ey + upDir.y * (0.045 + upLen * 0.5), _ez + upDir.z * (0.045 + upLen * 0.5));
+    up.quaternion.setFromUnitVectors(_vmQuatZ, upDir); up.userData.armUpper = true; up.userData.armSide = 'L';
   };
   if (_supRoot.style === 'pistol') {
     // 手枪：握把在枪局部 (0,-.085,.022) 略后倾；handL 原点在握把左后下方
@@ -7420,7 +7444,8 @@ function buildViewmodel(wid, skinColor, opticId, attsArg) {
     // 拇指沿握把左侧、套筒下方向前指
     _vmBox(handL, _vmGloveM, 0.032, 0.036, 0.068, -0.049, 0.022, -0.032, 0.06, 0.02, 0.06);
     _vmBox(handL, _vmGlovePadM, 0.028, 0.028, 0.046, -0.042, 0.034, -0.077, 0.02, 0.18, 0);
-    _vmGripLimb(new THREE.Vector3(-0.050, -0.064, 0.042), _foreDir.clone(), 0.082, 0.072, 0.080, 0.080, 0.38);
+    // 第 193 批：手枪左臂改从画面左下方斜入（原来手腕贴着底边，小臂/上臂全部掉出画面只剩半只手）
+    _vmGripLimb(new THREE.Vector3(-0.050, -0.064, 0.042), new THREE.Vector3(-0.95, 0.08, -0.20).normalize(), 0.076, 0.068, 0.074, 0.068, 0.38);
   } else if (_supRoot.style === 'vgrip') {
     // 竖前握把：握把横截面约 ±gw，高约 0..0.115m（相对 handL 原点）
     const gw = Math.max(0.024, Math.min(_supRoot.hw, 0.040));
@@ -7497,7 +7522,8 @@ function buildViewmodel(wid, skinColor, opticId, attsArg) {
   gun.userData.muzzle.parent.add(flash);
   root.userData.flash = flash;
   // 第 175 批：手枪双手托握时枪身略抬高内收，让双手与握把完整进入画面
-  root.userData.basePos = _supRoot.style === 'pistol' ? new THREE.Vector3(0.205, -0.155, -0.40) : new THREE.Vector3(0.24, -0.2, -0.42);
+  // 第 193 批：手枪枪模再抬高 3.5cm，让左手腕/袖口完整入镜（原来左手在画面底边被截断，只露半只手看不到手臂）
+  root.userData.basePos = _supRoot.style === 'pistol' ? new THREE.Vector3(0.205, -0.120, -0.40) : new THREE.Vector3(0.24, -0.2, -0.42);
   // 第 7 / 9 批：按瞄具类型调整开镜枪模位置 —— 镂空红点/全息/微红点/反射/竞速镜中心精确对到屏幕中心
   const _op = gun.userData.optic || 'iron';
   const _opDef = OPTICS[_op] || {};
