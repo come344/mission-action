@@ -8,7 +8,7 @@
 - 实现结果：① 暴雨雷暴闪电双闪，近炸雷/中距滚雷/远闷雷/连续滚雷 4 类雷声按距离延迟与左右方位播放；② 玩家与人机涉水按水深减速、禁冲刺/滑铲并溅水花，人机涉水散布提高；③ 8 种材质脚步音 + 弹壳落地音，人机近距脚步空间定位，草木沙地脚步微尘；④ 玩家/人机开火抛壳（28 发 InstancedMesh 弹壳池）、枪口硝烟、曳光间隔，高落差落地镜头缓冲；⑤ 地面载具涉水限速/下沉/轮后水花/船首水雾，四轮地形悬挂倾斜与颠簸，直升机低空下洗水面涟漪/陆地尘土；⑥ 黑夜徒步枪灯与乘车前大灯（最多 2 盏 SpotLight，晴天隐藏），河面夜间月光反射带；⑦ 未实现：门窗开关、树叶摆动、弹道下坠/穿透薄木板/跳弹、室内枪声混响。
 - 验证：t228 18/0；t227 17/0；t204 35/0；t196 20/0；t161 23/0；其余回归见 `tests/logs/`。
 - 截图：`tests/screenshots/t228_riverbend_rain_thunder_pc.png`（暴雨河面雷暴 HUD）、`t228_riverbend_night_moonlight_pc.png`（黑夜河图枪灯照明）。
-- 发布：release __RELEASE_ID__ finished，产物 3538571 字节，sha256 `e52ea4effe75bb31f006a5a28f04cc0ff7a39cb714a165f02aaed495ad4edf7d`。
+- 发布：release 7726106936478846217 finished，产物 3538571 字节，sha256 `e52ea4effe75bb31f006a5a28f04cc0ff7a39cb714a165f02aaed495ad4edf7d`。
 
 ## 0. v94.92 / 第 186 批（溪谷山镇真实动态河水 + 子弹/投掷物/载具/爆炸水花）— 2027-01-02
 - 文件：`src/g2_world.js`（`riverbend` 河面升级 `ShaderMaterial riverWaterMat` + 128²/低画质 96² `riverbendWaterDepth` 深度图；解析波法线/流动噪声/顺流泡沫/深度浅滩与深水色/菲涅尔天空反射/太阳高光/岸线泡沫/6 处桥墩环浪；`WATER_LITE` 低画质与触屏减负；旧 16 条静态水纹片删除；`G.waterVisibleAt` / `G.rayWater`；`map.waterMat` 导出；`disposeMapGroup` 回收 uniform `__owned` 贴图）、`src/g3_actors.js`（FX 涟漪池 14 Ring + 水柱池 6 圆筒、`FX.ripple` / `FX.column`、`FX.burst` `opts.floor`、`G.waterSplash` 白蓝水花粒子/分层涟漪/大水柱水雾/`splash` 音效/72m 剔除/低画质减粒子；人机子弹水面截停）、`src/g4_game.js`（玩家子弹水面截停；投掷物 `inWater` 漂浮 + 取消河道上方 `y<0.12` 硬地面托底；水面引信起爆 `explodeAt` 水柱；火系投掷物落水熄灭；`updateRockets` 水面爆炸；`_updateWaterMat` 每帧同步时间/太阳/天气/夜战）、`src/g4_vehicles.js`（`updateVehShots` 机炮/炮弹/火箭/地狱火水面截停与水花/水柱）、`src/g1_data.js`（`splash` / `splashBig` 音效 + 70ms 节流）、`package.json` 94.92.0、更新 `tests/regression/t204_batch159.mjs`、新增 `tests/regression/t227_batch186.mjs` 17/0。
